@@ -15,8 +15,6 @@ import sxb.protocol.SxbOp155ProjectCompanyEconomyEquityContractsResultV1T;
 
 /** 在一次经济读取中观察到的稳定源模组标识符。 */
 public final class EconomySourceModIdsV1 {
-  private static final String UNKNOWN = "unknown";
-
   private final List<String> values;
 
   private EconomySourceModIdsV1(List<String> values) {

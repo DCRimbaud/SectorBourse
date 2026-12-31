@@ -1680,6 +1680,15 @@ fn verify_risk(
         .map_err(|_| oracle_error("risk_tick_overflow", "snapshot tick exceeds i64"))?;
     for account_id in snapshot.account_ids() {
         let reserved_capacity = snapshot.margin_capacity().total_held(account_id);
+        let cost_basis_equity = state
+            .runtime()
+            .stock_risk_cost_basis_equity(account_id)
+            .map_err(|error| {
+                oracle_error(
+                    "risk_cost_basis_error",
+                    format!("cost-basis equity for {account_id} failed: {error}"),
+                )
+            })?;
         let result = state
             .runtime()
             .stock_risk_result(account_id, market.view())
@@ -1697,6 +1706,7 @@ fn verify_risk(
             risk.as_ref(),
             ledger,
             reserved_capacity,
+            cost_basis_equity,
             &expected_policy,
             tick,
         )?;
@@ -1710,6 +1720,7 @@ fn verify_risk_snapshot(
     risk: &StockRiskSnapshotV1,
     ledger: &LedgerAudit<'_>,
     reserved_capacity: Money,
+    cost_basis_equity: Money,
     expected_policy: &StockRiskPolicyV1,
     tick: i64,
 ) -> Result<(), OracleViolation> {
@@ -1891,11 +1902,28 @@ fn verify_risk_snapshot(
     let risk_buffer = equity
         .checked_sub(maintenance_margin)
         .map_err(|_| oracle_error("risk_arithmetic_overflow", "risk buffer overflow"))?;
-    let available = equity
+    let market_available = equity
         .checked_sub(initial_margin)
         .and_then(|value| value.checked_sub(reserved_capacity))
         .and_then(|value| value.checked_sub(cash_reserved_order))
         .map_err(|_| oracle_error("risk_arithmetic_overflow", "available margin overflow"))?;
+    // 生产风险计算规则：浮盈不能扩张新开仓购买力，但浮亏和已为负的可用保证金仍按原值报告。
+    // 因此仅在市值口径可用保证金为正时扣除未实现浮盈并夹到零，与 StockRiskCalculator 同口径。
+    let available = if market_available.minor_units() <= 0 {
+        market_available
+    } else {
+        let unrealized_gain = if cost_basis_equity < equity {
+            equity
+                .checked_sub(cost_basis_equity)
+                .map_err(|_| oracle_error("risk_arithmetic_overflow", "unrealized gain overflow"))?
+        } else {
+            Money::zero()
+        };
+        let adjusted = market_available.checked_sub(unrealized_gain).map_err(|_| {
+            oracle_error("risk_arithmetic_overflow", "cost-basis available overflow")
+        })?;
+        Money::from_minor_units(adjusted.minor_units().max(0))
+    };
     if risk.long_risk_value() != long_value
         || risk.short_risk_value() != short_value
         || risk.gross_exposure() != gross

@@ -1773,7 +1773,6 @@ final class LiveRuntimeDomainCorporateV1 {
     request.setExpectedGeneration(owner.observation.generation.value());
     request.setExpectedSequence(expectedSequence);
     request.setCommand(payload);
-    ObservationV1 before = owner.observation;
     sxb.protocol.ResponseEnvelopeV1T response =
         owner.invokeTyped(
             sxb.protocol.LiveOperation.SETTLE_TERMINATION,

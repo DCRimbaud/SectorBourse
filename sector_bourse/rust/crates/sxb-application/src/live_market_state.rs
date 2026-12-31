@@ -1186,7 +1186,7 @@ impl LiveMarketStateV1 {
         // 重建不是只换报价：候选路径每推进一个内部步都必须同步写入日内历史，
         // 否则重建后的 stateHash 会与正常推进结果分叉。
         let mut intraday_history = self.intraday_history.clone();
-        let price_path = match self.price_path.as_ref() {
+        let mut price_path = match self.price_path.as_ref() {
             None => {
                 return Err(failure(
                     LiveRuntimeErrorCode::InvalidMarketState,
@@ -1249,7 +1249,11 @@ impl LiveMarketStateV1 {
                 ));
             }
         };
-        let clock = rebase_clock_to_path_quotes(&clock, &price_path, None)?;
+        // 外部报价刷新会先把新干净标记放进候选 clock；路径若继续使用旧锚点，rebase 时
+        // 会把旧报价反写覆盖候选 lane。这里把路径报价同步到候选 clock，再由 rebase 按
+        // 候选 lane 自身版本与报价校验闭合，使正常推进、收盘重建和外部刷新共用一套规则。
+        price_path = price_path.synchronize_quotes_to_clock(&clock)?;
+        let clock = rebase_clock_to_path_quotes(&clock, &price_path, None, Some(&self.clock))?;
         Self::build(
             clock,
             impact_policy,
@@ -1738,6 +1742,7 @@ impl LiveMarketStateV1 {
                 projection.instrument_id.as_str(),
                 projection.quantity.units(),
             )),
+            None,
         )?;
         self.clock = clock;
         self.record_intraday_current_step_deferred()?;
@@ -1768,7 +1773,7 @@ impl LiveMarketStateV1 {
         if !path_candidate.advance_one_execution_step()? {
             return Ok(false);
         }
-        let clock = rebase_clock_to_path_quotes(&self.clock, &path_candidate, None)?;
+        let clock = rebase_clock_to_path_quotes(&self.clock, &path_candidate, None, None)?;
         self.price_path = Some(path_candidate);
         self.clock = clock;
         self.record_intraday_current_step_deferred()?;
@@ -1882,7 +1887,7 @@ impl LiveMarketStateV1 {
         })?;
         let mut path_candidate = path.clone();
         path_candidate.finish_current_day()?;
-        let clock = rebase_clock_to_path_quotes(&self.clock, &path_candidate, None)?;
+        let clock = rebase_clock_to_path_quotes(&self.clock, &path_candidate, None, None)?;
         let result = clock.close_day().map_err(|error| {
             failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
         })?;
@@ -2119,6 +2124,7 @@ fn rebase_clock_to_path_quotes(
     clock: &MarketSessionClockV1,
     path: &LiveMarketPricePathStateV1,
     fill: Option<(&str, i64)>,
+    previous_clock: Option<&MarketSessionClockV1>,
 ) -> Result<MarketSessionClockV1, LiveRuntimeError> {
     if clock.lanes().markets().len() != path.instruments().len()
         || clock.lanes().markets().keys().ne(path.instruments().keys())
@@ -2138,6 +2144,40 @@ fn rebase_clock_to_path_quotes(
         })?;
         let path_state = entry.state();
         let before_snapshot = before.snapshot();
+        // 重建入口可能传入普通推进后的 candidate clock，也可能传入报价刷新先生成的
+        // candidate clock。两者都已经在候选阶段累加过各自的版本；previous_clock 只用于
+        // 判断候选版本是否已经计数，绝不能拿来作为最终版本起点，否则会把正常推进的版本
+        // 覆盖回旧值。新交易日从版本 1 重新起步，因此跨日时直接视为候选时钟已权威。
+        let candidate_already_versioned = if let Some(previous_clock) = previous_clock {
+            let previous_snapshot = previous_clock
+                .lanes()
+                .current_market_state(instrument_id)
+                .ok_or_else(|| {
+                    failure(
+                        LiveRuntimeErrorCode::InvalidMarketState,
+                        format!(
+                            "previous market clock is missing lane {instrument_id} during rebase"
+                        ),
+                    )
+                })?
+                .snapshot();
+            if previous_snapshot.day_id() != before_snapshot.day_id() {
+                true
+            } else if before_snapshot.state_version() < previous_snapshot.state_version() {
+                return Err(failure(
+                    LiveRuntimeErrorCode::InvalidMarketState,
+                    format!(
+                        "market lane snapshot version regressed for {instrument_id}: {} -> {}",
+                        previous_snapshot.state_version(),
+                        before_snapshot.state_version(),
+                    ),
+                ));
+            } else {
+                before_snapshot.state_version() > previous_snapshot.state_version()
+            }
+        } else {
+            false
+        };
         let mut next_day = before.day_state().clone();
         let mut next_snapshot_version = before_snapshot.state_version();
         let mut fill_changed = false;
@@ -2246,7 +2286,11 @@ fn rebase_clock_to_path_quotes(
             || before_snapshot.ask() != path_state.ask()
             || before_snapshot.impact_state_hash() != path_state.impact_state().impact_state_hash()
             || before_snapshot.impact_state_version() != path_state.impact_state().state_version();
-        if !fill_changed && quote_changed {
+        // 成交一定需要单独补记版本；纯报价变化只有在候选时钟尚未累计该版本时才在这里补记。
+        // 模拟报价刷新已由 refreshed_lane 推进候选版本，而普通推进/收盘的版本也由 clock
+        // 操作累计；若此处无条件再加一，就会让同一 tick 的报价刷新出现 +2。反过来，若外部
+        // 重建传入的是未推进版本的候选时钟，此处仍会补上这一变化，保持公开 API 自洽。
+        if !fill_changed && quote_changed && !candidate_already_versioned {
             next_snapshot_version = next_snapshot_version.checked_add(1).ok_or_else(|| {
                 failure(
                     LiveRuntimeErrorCode::Overflow,

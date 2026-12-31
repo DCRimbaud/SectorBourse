@@ -31,11 +31,11 @@ public final class CompanyRailViewV1 extends UiContainer {
   private static final int SELECTION_GAP = 4;
   private static final int CLEAR_HEIGHT = 20;
   private static final int COLUMN_HEIGHT = 18;
-  private static final int ROW_STRIDE = 24;
-  private static final int ROW_HEIGHT = 22;
+  private static final int ROW_STRIDE = 44;
+  private static final int ROW_HEIGHT = 40;
+  private static final int SCROLLBAR_GUTTER = 8;
   private static final int CONTROL_GAP = 4;
   private static final int MAX_FILTERS = 3;
-  private static final int SCROLL_BAR_WIDTH = 3;
   private static final int SCROLL_ROWS_PER_NOTCH = 3;
   private static final String TITLE_FONT = "insignia15LTaa";
   private static final String BODY_FONT = "default";
@@ -43,7 +43,6 @@ public final class CompanyRailViewV1 extends UiContainer {
   private final int width;
   private final int height;
   private final TradingTextFieldV1 searchField;
-  private final Button applyButton;
   private final List<Button> filterButtons;
   private final Button clearButton;
   private final List<Button> rowButtons;
@@ -58,7 +57,7 @@ public final class CompanyRailViewV1 extends UiContainer {
   private UiRect rowsAreaBounds = UiRect.EMPTY;
   private UiRect[] selectionBounds = new UiRect[0];
   private String hoveredRowId = "";
-  private boolean scrollBarHovered;
+  private final UiScrollbarV1 scrollbar = new UiScrollbarV1();
   private int pendingFilterFromIndex = -1;
   private long pendingFilterStartNanos = Long.MIN_VALUE;
 
@@ -74,7 +73,7 @@ public final class CompanyRailViewV1 extends UiContainer {
     UiProductionDataChainV1.bindField(this, "company.rail.total_count");
     UiProductionDataChainV1.bindField(this, "company.rail.visible_count");
     UiProductionDataChainV1.bindField(this, "company.rail.search");
-    rowPoolSize = Math.max(1, rowCapacity(height, false, 0));
+    rowPoolSize = Math.max(1, rowCapacity(height, false, 0, true));
     List<Button> createdRows = new ArrayList<Button>(rowPoolSize);
     for (int index = 0; index < rowPoolSize; index++) {
       final int slot = index;
@@ -94,6 +93,7 @@ public final class CompanyRailViewV1 extends UiContainer {
               },
               false);
       rowButton.setEnabled(false);
+      rowButton.setSelectionFillSuppressed(true);
       UiProductionDataChainV1.bindControl(rowButton, "@company-row-select");
       createdRows.add(rowButton);
       addChild(rowButton);
@@ -118,18 +118,8 @@ public final class CompanyRailViewV1 extends UiContainer {
             search.cancelled());
     UiProductionDataChainV1.bindControl(searchField, "company-rail-search");
     addChild(searchField);
-    applyButton =
-        createControlButton(
-            search.applyLabel(),
-            SEARCH_HEIGHT,
-            UiTheme.defaults().colors().info(),
-            ignored -> {
-              this.content.search().applyActivation().run();
-              return true;
-            });
-    applyButton.setEnabled(search.applyEnabled());
-    UiProductionDataChainV1.bindControl(applyButton, "@company-search-apply");
-    addChild(applyButton);
+    // 搜索框在每次文本变化时就已经刷新结果，回车提交也只重复同一查询；不再并排绘制
+    // 一个重复的“查找”按钮，把整行宽度留给占位符和真实查询文本。
 
     List<Button> createdFilters = new ArrayList<Button>(MAX_FILTERS);
     for (int index = 0; index < MAX_FILTERS; index++) {
@@ -182,12 +172,18 @@ public final class CompanyRailViewV1 extends UiContainer {
 
   /** 共享可见行预算；摘要条不可点击，但会占用列表上方的真实布局高度。 */
   public static int rowCapacity(int height, boolean clearActionVisible, int selectionCount) {
+    return rowCapacity(height, clearActionVisible, selectionCount, true);
+  }
+
+  /** 共享行预算；目标公司列表隐藏通用列头时把这 18px 返还给可见公司行。 */
+  public static int rowCapacity(
+      int height, boolean clearActionVisible, int selectionCount, boolean headersVisible) {
     int safeSelections = Math.max(0, selectionCount);
     int headerTop =
         SELECTION_TOP
             + safeSelections * (SELECTION_HEIGHT + SELECTION_GAP)
             + (clearActionVisible ? CLEAR_HEIGHT + CONTROL_GAP : 0);
-    int rowsTop = headerTop + COLUMN_HEIGHT + CONTROL_GAP;
+    int rowsTop = headerTop + (headersVisible ? COLUMN_HEIGHT + CONTROL_GAP : CONTROL_GAP);
     return Math.max(1, (height - rowsTop - 6) / ROW_STRIDE);
   }
 
@@ -205,13 +201,6 @@ public final class CompanyRailViewV1 extends UiContainer {
   /** 程序化同步外部清空，不触发用户 changed 回调。 */
   public void setSearchText(String value) {
     searchField.setText(value == null ? "" : value);
-  }
-
-  @SuppressFBWarnings(
-      value = "EI_EXPOSE_REP",
-      justification = "The view owns the retained apply button used by its root focus contract.")
-  public Button applyButton() {
-    return applyButton;
   }
 
   public Button filterButton(int index) {
@@ -243,7 +232,6 @@ public final class CompanyRailViewV1 extends UiContainer {
   public List<UiNode> focusTargets() {
     List<UiNode> targets = new ArrayList<UiNode>();
     targets.add(searchField);
-    targets.add(applyButton);
     for (int index = 0; index < content.filters().size(); index++) {
       targets.add(filterButtons.get(index));
     }
@@ -255,7 +243,11 @@ public final class CompanyRailViewV1 extends UiContainer {
             content.rows().size(),
             Math.min(
                 rowButtons.size(),
-                rowCapacity(height, content.clearAction() != null, content.selections().size())));
+                rowCapacity(
+                    height,
+                    content.clearAction() != null,
+                    content.selections().size(),
+                    headersVisible(content))));
     for (int index = 0; index < visibleRows; index++) {
       targets.add(rowButtons.get(index));
     }
@@ -275,8 +267,7 @@ public final class CompanyRailViewV1 extends UiContainer {
     int previousSelected = selectedFilterIndex(content);
     int nextSelected = selectedFilterIndex(checked);
     if (previousSelected != nextSelected) {
-      pendingFilterFromIndex =
-          previousSelected >= 0 && nextSelected >= 0 ? previousSelected : -1;
+      pendingFilterFromIndex = previousSelected >= 0 && nextSelected >= 0 ? previousSelected : -1;
       pendingFilterStartNanos = pendingFilterFromIndex >= 0 ? System.nanoTime() : Long.MIN_VALUE;
     }
     content = checked;
@@ -322,26 +313,9 @@ public final class CompanyRailViewV1 extends UiContainer {
             HEADER_HEIGHT);
 
     int available = Math.max(1, viewWidth - SIDE_PADDING * 2);
-    int applyWidth =
-        Math.max(
-            44,
-            Math.min(
-                76,
-                applyButton
-                    .measure(MeasureSpec.unspecified(), MeasureSpec.exactly(SEARCH_HEIGHT), context)
-                    .width()));
-    int searchWidth = Math.max(1, available - applyWidth - CONTROL_GAP);
     UiLayoutPass.layoutChild(
         searchField,
-        UiRect.of(originX + SIDE_PADDING, originY + SEARCH_TOP, searchWidth, SEARCH_HEIGHT),
-        context);
-    UiLayoutPass.layoutChild(
-        applyButton,
-        UiRect.of(
-            originX + SIDE_PADDING + searchWidth + CONTROL_GAP,
-            originY + SEARCH_TOP,
-            applyWidth,
-            SEARCH_HEIGHT),
+        UiRect.of(originX + SIDE_PADDING, originY + SEARCH_TOP, available, SEARCH_HEIGHT),
         context);
 
     int filterCount = Math.min(MAX_FILTERS, content.filters().size());
@@ -369,8 +343,7 @@ public final class CompanyRailViewV1 extends UiContainer {
     selectionBounds = new UiRect[selectionCount];
     for (int index = 0; index < selectionCount; index++) {
       int y = originY + SELECTION_TOP + index * (SELECTION_HEIGHT + SELECTION_GAP);
-      selectionBounds[index] =
-          UiRect.of(originX + SIDE_PADDING, y, available, SELECTION_HEIGHT);
+      selectionBounds[index] = UiRect.of(originX + SIDE_PADDING, y, available, SELECTION_HEIGHT);
     }
 
     boolean clearVisible = content.clearAction() != null;
@@ -385,20 +358,30 @@ public final class CompanyRailViewV1 extends UiContainer {
       UiLayoutPass.layoutChild(clearButton, UiRect.EMPTY, context);
     }
 
+    boolean headersVisible = headersVisible(content);
     int headerTop = clearTop - originY + (clearVisible ? CLEAR_HEIGHT + CONTROL_GAP : 0);
     int statusWidth =
         Math.min(82, Math.max(52, Math.round((viewWidth - SIDE_PADDING * 2) * 0.27f)));
     int statusLeft = contentRight - statusWidth;
     int nameLeft = originX + SIDE_PADDING;
     int nameWidth = Math.max(1, statusLeft - 6 - nameLeft);
-    nameHeaderBounds = UiRect.of(nameLeft, originY + headerTop, nameWidth, COLUMN_HEIGHT);
-    statusHeaderBounds = UiRect.of(statusLeft, originY + headerTop, statusWidth, COLUMN_HEIGHT);
+    nameHeaderBounds =
+        headersVisible
+            ? UiRect.of(nameLeft, originY + headerTop, nameWidth, COLUMN_HEIGHT)
+            : UiRect.EMPTY;
+    statusHeaderBounds =
+        headersVisible
+            ? UiRect.of(statusLeft, originY + headerTop, statusWidth, COLUMN_HEIGHT)
+            : UiRect.EMPTY;
 
-    int rowsTop = originY + headerTop + COLUMN_HEIGHT + CONTROL_GAP;
+    int rowsTop =
+        originY + headerTop + (headersVisible ? COLUMN_HEIGHT + CONTROL_GAP : CONTROL_GAP);
     int capacity =
         Math.min(
             content.rows().size(),
-            Math.min(rowButtons.size(), rowCapacity(viewHeight, clearVisible, selectionCount)));
+            Math.min(
+                rowButtons.size(),
+                rowCapacity(viewHeight, clearVisible, selectionCount, headersVisible)));
     int rowsBottom = rowsTop + capacity * ROW_STRIDE;
     rowsAreaBounds =
         UiRect.of(originX + SIDE_PADDING, rowsTop, available, Math.max(0, rowsBottom - rowsTop));
@@ -412,11 +395,7 @@ public final class CompanyRailViewV1 extends UiContainer {
       rowButton.setEnabled(true);
       UiLayoutPass.layoutChild(
           rowButton,
-          UiRect.of(
-              originX + SIDE_PADDING,
-              rowsTop + index * ROW_STRIDE,
-              Math.max(1, viewWidth - SIDE_PADDING * 2),
-              ROW_HEIGHT),
+          UiRect.of(originX + SIDE_PADDING, rowsTop + index * ROW_STRIDE, available, ROW_HEIGHT),
           context);
     }
     if (content.rows().isEmpty()) {
@@ -432,24 +411,50 @@ public final class CompanyRailViewV1 extends UiContainer {
   @Override
   public boolean handleInput(UiInputEventV1 event) {
     Objects.requireNonNull(event, "event");
+    RailScrollV1 scroll = content.scroll();
+    UiRect track = scrollbarTrackBounds();
+    UiRect hit = scrollbarHitBounds(track);
     if (event.kind() == UiInputEventV1.Kind.POINTER_MOVE) {
-      setHoveredRowId(rowIdAt(event.y()));
-      setScrollBarHovered(
-          rowsAreaBounds.isPositive()
-              && event.x() >= bounds().right() - 9f
-              && rowsAreaBounds.contains(event.x(), event.y()));
+      boolean scrollbarActive =
+          scroll != null
+              && scrollbar.handlePointerMove(
+                  hit,
+                  track,
+                  scroll.visibleFraction(),
+                  scroll.scrollFraction(),
+                  event.x(),
+                  event.y(),
+                  this::scrollRailToFraction);
+      if (scrollbarActive) {
+        setHoveredRowId("");
+        invalidate(bounds());
+        return true;
+      }
+      setHoveredRowId(rowIdAt(event.x(), event.y()));
       return false;
     }
-    RailScrollV1 scroll = content.scroll();
     if (scroll == null) {
       return false;
     }
-    if (event.kind() == UiInputEventV1.Kind.WHEEL
-        && bounds().contains(event.x(), event.y())) {
-      int rows = Math.round(-event.wheelDelta() * SCROLL_ROWS_PER_NOTCH);
-      if (rows == 0 && event.wheelDelta() != 0f) {
-        rows = event.wheelDelta() > 0f ? -1 : 1;
-      }
+    if (event.kind() == UiInputEventV1.Kind.POINTER_DOWN
+        && scrollbar.handlePointerDown(
+            hit,
+            track,
+            scroll.visibleFraction(),
+            scroll.scrollFraction(),
+            event.x(),
+            event.y(),
+            this::scrollRailToFraction)) {
+      setHoveredRowId("");
+      invalidate(bounds());
+      return true;
+    }
+    if (event.kind() == UiInputEventV1.Kind.POINTER_UP && scrollbar.handlePointerUp()) {
+      invalidate(bounds());
+      return true;
+    }
+    if (event.kind() == UiInputEventV1.Kind.WHEEL && bounds().contains(event.x(), event.y())) {
+      int rows = UiScrollbarV1.wheelRows(event.wheelDelta(), SCROLL_ROWS_PER_NOTCH);
       scroll.scrollByRows(rows);
       return true;
     }
@@ -464,6 +469,19 @@ public final class CompanyRailViewV1 extends UiContainer {
       }
     }
     return false;
+  }
+
+  @Override
+  public UiNode hitTest(float pointX, float pointY) {
+    if (!bounds().contains(pointX, pointY)) {
+      return null;
+    }
+    UiRect track = scrollbarTrackBounds();
+    if (track.isPositive() && scrollbarHitBounds(track).contains(pointX, pointY)) {
+      // 滚动槽命中优先级高于行按钮；正文保持完整宽度，不为点击余量挤压公司名和状态列。
+      return this;
+    }
+    return super.hitTest(pointX, pointY);
   }
 
   /**
@@ -490,7 +508,16 @@ public final class CompanyRailViewV1 extends UiContainer {
   @Override
   protected void onPointerExit() {
     setHoveredRowId("");
-    setScrollBarHovered(false);
+    scrollbar.reset();
+    invalidate(bounds());
+  }
+
+  @Override
+  protected void onPointerCaptureCancelled() {
+    if (scrollbar.dragging()) {
+      scrollbar.cancelDrag();
+      invalidate(bounds());
+    }
   }
 
   @Override
@@ -507,17 +534,14 @@ public final class CompanyRailViewV1 extends UiContainer {
       paintSelectionStrips(context);
       paintHeaders(context);
       paintRows(context);
-      paintScrollbar(context);
       super.paint(context);
+      paintScrollbar(context);
     } finally {
       context.popClip();
     }
   }
 
   private void configureControls() {
-    CompanyRailContentV1.SearchV1 search = content.search();
-    applyButton.setLabel(search.applyLabel());
-    applyButton.setEnabled(search.applyEnabled());
     for (int index = 0; index < filterButtons.size(); index++) {
       CompanyRailContentV1.ActionV1 action = filterAt(index);
       Button button = filterButtons.get(index);
@@ -568,8 +592,7 @@ public final class CompanyRailViewV1 extends UiContainer {
     } else {
       pendingFilterFromIndex = -1;
       pendingFilterStartNanos = Long.MIN_VALUE;
-      animating =
-          filterSelectionHighlight.paint(context, selected, target, radius, fill, 0.97f);
+      animating = filterSelectionHighlight.paint(context, selected, target, radius, fill, 0.97f);
     }
     if (animating) {
       invalidate(bounds());
@@ -595,6 +618,10 @@ public final class CompanyRailViewV1 extends UiContainer {
     return -1;
   }
 
+  private static boolean headersVisible(CompanyRailContentV1 rail) {
+    return !rail.nameHeader().isEmpty() || !rail.statusHeader().isEmpty();
+  }
+
   private static UiRect groupedSurface(UiRect bounds) {
     return UiRect.of(
         bounds.x() + 2f,
@@ -614,6 +641,9 @@ public final class CompanyRailViewV1 extends UiContainer {
   }
 
   private void paintStructure(UiRenderContext context) {
+    if (!headersVisible(content)) {
+      return;
+    }
     UiTheme.Colors colors = context.theme().colors();
     UiRect area = bounds();
     int selectionCount = content.selections().size();
@@ -640,12 +670,8 @@ public final class CompanyRailViewV1 extends UiContainer {
       }
       CompanyRailContentV1.SelectionV1 selection = content.selections().get(index);
       context.fillRounded(strip, 5f, colors.surface(), 0.78f);
+      context.fillRounded(strip, 5f, selection.tone().argb(), 0.08f);
       context.strokeRounded(strip, 5f, colors.border(), 0.70f, 0.62f);
-      context.fillRounded(
-          UiRect.of(strip.x(), strip.y() + 4f, 2f, Math.max(1f, strip.height() - 8f)),
-          1f,
-          selection.tone().argb(),
-          0.86f);
       float labelWidth =
           Math.min(
               strip.width() * 0.44f,
@@ -730,67 +756,70 @@ public final class CompanyRailViewV1 extends UiContainer {
       CompanyRailContentV1.RowV1 row = content.rows().get(index);
       UiRect rowRect =
           UiRect.of(
-              bounds().x() + 3f,
-              rowButton.bounds().y(),
-              Math.max(1f, bounds().width() - 10f),
-              ROW_HEIGHT);
+              rowButton.bounds().x() + 1f,
+              rowButton.bounds().y() + 1f,
+              Math.max(1f, rowButton.bounds().width() - 4f),
+              ROW_HEIGHT - 2f);
       boolean hovered = row.id().equals(hoveredRowId);
       if (row.selected()) {
-        context.fill(rowRect, colors.surfaceAlternate(), 0.74f);
-        context.fill(rowRect, colors.focus(), 0.12f);
-        context.fill(
-            UiRect.of(rowRect.x(), rowRect.y(), 2f, rowRect.height()), colors.focus(), 0.92f);
+        UiRoundedGlassPaintV1.fill(context, rowRect, colors.surface(), 0.98f, 7f);
+        UiRoundedGlassPaintV1.fill(context, rowRect, colors.focus(), 0.055f, 7f);
+        UiRoundedGlassPaintV1.outline(context, rowRect, colors.focus(), 0.82f, 1.2f, 7f);
       } else if (hovered) {
-        context.fill(rowRect, colors.rail(), 0.26f);
-        context.fill(
-            UiRect.of(rowRect.x(), rowRect.y(), 1.5f, rowRect.height()), colors.focus(), 0.55f);
-      } else if ((index & 1) == 1) {
-        context.fill(rowRect, colors.surfaceAlternate(), 0.18f);
+        UiRoundedGlassPaintV1.fill(context, rowRect, colors.surface(), 0.98f, 7f);
+        UiRoundedGlassPaintV1.outline(context, rowRect, colors.focus(), 0.44f, 1f, 7f);
+      } else {
+        UiRoundedGlassPaintV1.fill(
+            context, rowRect, colors.surfaceAlternate(), (index & 1) == 0 ? 0.66f : 0.48f, 7f);
+        UiRoundedGlassPaintV1.outline(context, rowRect, colors.border(), 0.20f, 1f, 7f);
       }
       int statusWidth =
-          Math.min(82, Math.max(52, Math.round((bounds().width() - SIDE_PADDING * 2) * 0.27f)));
-      int statusLeft = Math.round(bounds().right() - SIDE_PADDING - statusWidth);
-      int nameLeft = Math.round(bounds().x() + SIDE_PADDING);
-      int nameWidth = Math.max(1, statusLeft - 6 - nameLeft);
+          Math.min(
+              74, Math.max(46, Math.round(context.textWidth(row.statusText(), BODY_FONT) + 14f)));
+      int statusLeft = Math.round(rowRect.right() - 8f - statusWidth);
+      UiRect statusRect = UiRect.of(statusLeft, rowRect.y() + 9f, statusWidth, 20f);
+      UiRoundedGlassPaintV1.fill(context, statusRect, row.statusTone().argb(), 0.13f, 9f);
+      UiRoundedGlassPaintV1.outline(context, statusRect, row.statusTone().argb(), 0.28f, 1f, 9f);
+      int nameLeft = Math.round(rowRect.x() + 9f);
+      int nameWidth = Math.max(1, statusLeft - 7 - nameLeft);
       int nameColor =
           row.nameColorArgb() != 0
               ? row.nameColorArgb()
               : row.selected() ? colors.focus() : colors.text();
+      boolean hasSubtitle = !row.subtitle().isEmpty();
       drawText(
           context,
           row.name(),
-          UiRect.of(nameLeft, rowButton.bounds().y(), nameWidth, ROW_HEIGHT),
-          BODY_FONT,
+          UiRect.of(nameLeft, rowRect.y() + (hasSubtitle ? 3f : 9f), nameWidth, 18f),
+          TITLE_FONT,
           nameColor,
           UiTextAlignment.LEFT);
+      if (hasSubtitle) {
+        drawText(
+            context,
+            row.subtitle(),
+            UiRect.of(nameLeft, rowRect.y() + 21f, nameWidth, 14f),
+            BODY_FONT,
+            colors.mutedText(),
+            UiTextAlignment.LEFT);
+      }
       drawText(
           context,
           row.statusText(),
-          UiRect.of(statusLeft, rowButton.bounds().y(), statusWidth, ROW_HEIGHT),
+          statusRect,
           BODY_FONT,
           row.statusTone().argb(),
-          UiTextAlignment.RIGHT);
+          UiTextAlignment.CENTER);
     }
   }
 
   private void paintScrollbar(UiRenderContext context) {
     RailScrollV1 scroll = content.scroll();
-    if (scroll == null || !scroll.scrollable() || !rowsAreaBounds.isPositive()) {
+    UiRect track = scrollbarTrackBounds();
+    if (scroll == null || !scroll.scrollable() || !track.isPositive()) {
       return;
     }
-    float trackHeight = Math.max(1f, rowsAreaBounds.height() - 2f);
-    UiRect track =
-        UiRect.of(
-            bounds().right() - 5f, rowsAreaBounds.y() + 1f, SCROLL_BAR_WIDTH, trackHeight);
-    context.fillRounded(track, 1.5f, context.theme().colors().border(), 0.32f);
-    float thumbHeight =
-        Math.max(18f, Math.min(trackHeight, trackHeight * scroll.visibleFraction()));
-    float thumbY = track.y() + (trackHeight - thumbHeight) * scroll.scrollFraction();
-    context.fillRounded(
-        UiRect.of(track.x(), thumbY, track.width(), thumbHeight),
-        1.5f,
-        context.theme().colors().mutedText(),
-        scrollBarHovered ? 0.90f : 0.58f);
+    scrollbar.paint(context, track, scroll.visibleFraction(), scroll.scrollFraction());
     if (scroll.firstVisibleRow() > 0) {
       context.fill(
           UiRect.of(rowsAreaBounds.x(), rowsAreaBounds.y(), rowsAreaBounds.width(), 1f),
@@ -872,10 +901,17 @@ public final class CompanyRailViewV1 extends UiContainer {
     return index >= 0 && index < content.filters().size() ? content.filters().get(index) : null;
   }
 
-  private String rowIdAt(float y) {
+  private String rowIdAt(float x, float y) {
+    if (!rowsAreaBounds.isPositive() || !rowsAreaBounds.contains(x, y)) {
+      return "";
+    }
     for (int index = 0; index < rowButtons.size(); index++) {
       UiRect rowBounds = rowButtons.get(index).bounds();
-      if (rowBounds.isPositive() && y >= rowBounds.y() && y < rowBounds.bottom()) {
+      if (rowBounds.isPositive()
+          && x >= rowBounds.x()
+          && x < rowBounds.right()
+          && y >= rowBounds.y()
+          && y < rowBounds.bottom()) {
         return index < content.rows().size() ? content.rows().get(index).id() : "";
       }
     }
@@ -891,12 +927,35 @@ public final class CompanyRailViewV1 extends UiContainer {
     invalidate(bounds());
   }
 
-  private void setScrollBarHovered(boolean next) {
-    if (scrollBarHovered == next) {
+  private UiRect scrollbarTrackBounds() {
+    RailScrollV1 scroll = content.scroll();
+    if (scroll == null || !scroll.scrollable() || !rowsAreaBounds.isPositive()) {
+      return UiRect.EMPTY;
+    }
+    return UiRect.of(
+        bounds().right() - UiScrollbarV1.TRACK_WIDTH - 2f,
+        rowsAreaBounds.y() + 1f,
+        UiScrollbarV1.TRACK_WIDTH,
+        Math.max(1f, rowsAreaBounds.height() - 2f));
+  }
+
+  private UiRect scrollbarHitBounds(UiRect track) {
+    if (track == null || !track.isPositive()) {
+      return UiRect.EMPTY;
+    }
+    return UiRect.of(
+        bounds().right() - SCROLLBAR_GUTTER, track.y(), SCROLLBAR_GUTTER, track.height());
+  }
+
+  private void scrollRailToFraction(float fraction) {
+    RailScrollV1 scroll = content.scroll();
+    if (scroll == null || !scroll.scrollable()) {
       return;
     }
-    scrollBarHovered = next;
-    invalidate(bounds());
+    float clamped = Math.max(0f, Math.min(1f, fraction));
+    int maximum = scroll.totalRowCount() - scroll.visibleRowCount();
+    int target = Math.round(clamped * maximum);
+    scroll.scrollByRows(target - scroll.firstVisibleRow());
   }
 
   @Override

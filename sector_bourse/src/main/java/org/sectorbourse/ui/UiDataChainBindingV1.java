@@ -236,6 +236,7 @@ public final class UiDataChainBindingV1 {
         hitHandler);
   }
 
+  /** 逐步登记单个可见数据项及其来源、绘制和命中处理器。 */
   public static final class BuilderV1 {
     private final UiDataChainInventoryV1.Kind kind;
     private final String id;

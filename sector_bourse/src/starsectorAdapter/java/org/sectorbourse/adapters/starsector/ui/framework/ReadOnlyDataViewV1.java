@@ -20,7 +20,7 @@ import org.sectorbourse.ui.TradingWorkstationPortholeV1;
 import org.sectorbourse.ui.WorkstationButtonRowLayoutV1;
 
 /** 订单、成交、持仓、账户、活动托盘和失效检查器共同使用的只读 retained 视图。 */
-public final class ReadOnlyDataViewV1 extends UiContainer {
+public final class ReadOnlyDataViewV1 extends UiContainer implements RetainedPageViewV1 {
   private static final int TAB_HEIGHT = 30;
   private static final int TAB_GAP = 2;
   private static final int TOOLBAR_SIDE_PADDING = 6;
@@ -41,6 +41,8 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
   private final List<UiRect> toolbarRowRects = new ArrayList<UiRect>();
   private final ScrollView scrollView;
   private final List<Table> tables;
+  private final List<Button> cardButtons;
+  private final List<MetricStripViewV1> leadingMetrics;
   private final List<Button> calendarButtons;
   private final Map<String, Button> actionButtons;
   private final Button previousButton;
@@ -84,6 +86,8 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
     this.chainSurface = hint.isEmpty() ? inferChainSurface(checked) : hint;
     bindReadOnlyFields(chainSurface);
     this.actionButtons = new HashMap<String, Button>();
+    this.cardButtons = new ArrayList<Button>();
+    this.leadingMetrics = new ArrayList<MetricStripViewV1>();
     this.calendarButtons = new ArrayList<Button>();
     if (checked.tabLabels().size() > 1) {
       tabs =
@@ -112,21 +116,28 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
         button.setGrouped(true);
       }
     }
-    Column body = new Column(UiStyle.of().fillWidth(true).padding(10).gap(8));
+    boolean marketInspector = "market".equals(chainSurface);
+    Column body =
+        new Column(
+            UiStyle.of()
+                .fillWidth(true)
+                .padding(marketInspector ? 12 : 10)
+                .gap(marketInspector ? 10 : 8));
     tables = new ArrayList<Table>();
-    for (ReadOnlyDataContentV1.BlockV1 block : checked.blocks()) {
-      if (block instanceof ReadOnlyDataContentV1.TextV1) {
-        addTextBlock(body, (ReadOnlyDataContentV1.TextV1) block);
-      } else if (block instanceof ReadOnlyDataContentV1.TableV1) {
-        addTableBlock(body, (ReadOnlyDataContentV1.TableV1) block);
-      } else if (block instanceof ReadOnlyDataContentV1.ActionListV1) {
-        addActionListBlock(body, (ReadOnlyDataContentV1.ActionListV1) block);
-      } else if (block instanceof ReadOnlyDataContentV1.MetricsV1) {
-        addMetricsBlock(body, (ReadOnlyDataContentV1.MetricsV1) block);
-      } else if (block instanceof ReadOnlyDataContentV1.CalendarV1) {
-        addCalendarBlock(body, (ReadOnlyDataContentV1.CalendarV1) block);
-      } else {
-        throw new IllegalArgumentException("unsupported read-only data block");
+    boolean leadingMetricPhase = "orders".equals(chainSurface) || "account".equals(chainSurface);
+    if (marketInspector) {
+      // 行情检查器内部按“公司头卡 / 指标条 / 每张表独立卡 / 动作卡”分组。
+      // 通用只读页仍走原平铺结构，避免本页的视觉分隔意外改变订单/观景台等页面。
+      addMarketInspectorBlocks(body, checked.blocks());
+    } else {
+      for (ReadOnlyDataContentV1.BlockV1 block : checked.blocks()) {
+        // 订单和账户的首组指标卡固定在筛选栏上方；其余内容才进入唯一滚动正文。
+        if (leadingMetricPhase && block instanceof ReadOnlyDataContentV1.MetricsV1) {
+          addLeadingMetricsBlock((ReadOnlyDataContentV1.MetricsV1) block);
+          continue;
+        }
+        leadingMetricPhase = false;
+        addStandardReadOnlyBlock(body, block);
       }
     }
     scrollView = new ScrollView(UiStyle.of().fillWidth(true).padding(CONTENT_PADDING), body);
@@ -192,6 +203,23 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
   @Override
   public void paint(UiRenderContext context) {
     Objects.requireNonNull(context, "context");
+    if (bounds().isPositive() && "market".equals(chainSurface)) {
+      UiTheme.Colors colors = context.theme().colors();
+      // 行情检查器以完整不透明内衬作为分组底，父级面板的流动高光只能停留在外框，
+      // 不会再穿过表卡之间的半透明区域形成像滚动条一样的竖向残影。
+      UiRect surface =
+          UiRect.of(
+              bounds().x() + 2f,
+              bounds().y() + 2f,
+              Math.max(1f, bounds().width() - 4f),
+              Math.max(1f, bounds().height() - 4f));
+      UiRoundedGlassPaintV1.fillPanel(
+          context,
+          surface,
+          colors.surfaceAlternate(),
+          1f,
+          Math.max(0f, UiRoundedGlassPaintV1.panelRadius(context) - 2f));
+    }
     for (UiRect row : toolbarRowRects) {
       if (row.isPositive()) {
         UiRoundedGlassPaintV1.groove(
@@ -298,6 +326,7 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
       result.add(tabs);
     }
     result.addAll(toolbarButtons);
+    result.addAll(cardButtons);
     result.addAll(calendarButtons);
     result.add(scrollView);
     if (previousButton != null) {
@@ -322,9 +351,17 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
     int viewWidth = Math.max(1, Math.round(assignedBounds.width()));
     int viewHeight = Math.max(1, Math.round(assignedBounds.height()));
     int cursorY = 0;
+    for (MetricStripViewV1 metric : leadingMetrics) {
+      int metricWidth = Math.max(1, viewWidth - 12);
+      MeasureResult measured =
+          metric.measure(MeasureSpec.exactly(metricWidth), MeasureSpec.unspecified(), context);
+      int metricHeight = Math.max(1, measured.height());
+      UiLayoutPass.layoutChild(metric, UiRect.of(6, cursorY, metricWidth, metricHeight), context);
+      cursorY += metricHeight + 6;
+    }
     if (tabs != null) {
-      UiLayoutPass.layoutChild(tabs, UiRect.of(0, 0, viewWidth, TAB_HEIGHT), context);
-      cursorY = TAB_HEIGHT + TAB_GAP;
+      UiLayoutPass.layoutChild(tabs, UiRect.of(0, cursorY, viewWidth, TAB_HEIGHT), context);
+      cursorY += TAB_HEIGHT + TAB_GAP;
     }
     cursorY = layoutToolbar(viewWidth, cursorY, context);
     int footerHeight = pager == null ? 0 : PAGER_HEIGHT;
@@ -428,6 +465,13 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
   }
 
   private Button createActionButton(ReadOnlyDataContentV1.ActionV1 action, boolean fillWidth) {
+    UiTheme.Colors colors = UiTheme.defaults().colors();
+    int textColor = colors.info();
+    if ("market".equals(chainSurface) && fillWidth) {
+      // 行情检查器把主操作与次级操作分出层级：进入交易使用蓝色强调，
+      // 自选/移除自选保持中性白底，避免两个同等权重按钮并排显得整块面板没有焦点。
+      textColor = "market-enter-trade".equals(action.id()) ? colors.focus() : colors.text();
+    }
     UiStyle style =
         UiStyle.of()
             .height(fillWidth ? 23 : TOOLBAR_BUTTON_HEIGHT)
@@ -441,8 +485,8 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
                 .alignment(UiTextAlignment.CENTER)
                 .wrap(true, fillWidth ? 1 : 2)
                 .ellipsize(fillWidth),
-            UiTheme.defaults().colors().info(),
-            UiTheme.defaults().colors().focus(),
+            textColor,
+            colors.focus(),
             ignored -> {
               action.activation().run();
               return true;
@@ -469,6 +513,65 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
             1f,
             block.highlightText(),
             block.highlightColorArgb()));
+  }
+
+  /** 行情检查器专用分组：连续说明文字合成一张公司头卡，表格与动作各入独立卡片， 指标条直接铺在检查器底色上，让三张数值卡本身承担一组视觉层级。 */
+  private void addMarketInspectorBlocks(Column body, List<ReadOnlyDataContentV1.BlockV1> blocks) {
+    int index = 0;
+    while (index < blocks.size()) {
+      ReadOnlyDataContentV1.BlockV1 block = blocks.get(index);
+      if (block instanceof ReadOnlyDataContentV1.TextV1) {
+        Column card = new Column(UiStyle.of().fillWidth(true).padding(12).gap(4));
+        while (index < blocks.size() && blocks.get(index) instanceof ReadOnlyDataContentV1.TextV1) {
+          addTextBlock(card, (ReadOnlyDataContentV1.TextV1) blocks.get(index));
+          index++;
+        }
+        body.addChild(new Stack(UiStyle.of().fillWidth(true), new ReadOnlyBlockBackdropV1(), card));
+        continue;
+      }
+      if (block instanceof ReadOnlyDataContentV1.MetricsV1) {
+        addMetricsBlock(body, (ReadOnlyDataContentV1.MetricsV1) block);
+        index++;
+        continue;
+      }
+      Column card = new Column(UiStyle.of().fillWidth(true).padding(12).gap(6));
+      if (block instanceof ReadOnlyDataContentV1.TableV1) {
+        addTableBlock(card, (ReadOnlyDataContentV1.TableV1) block);
+      } else if (block instanceof ReadOnlyDataContentV1.ActionListV1) {
+        addActionListBlock(card, (ReadOnlyDataContentV1.ActionListV1) block);
+      } else if (block instanceof ReadOnlyDataContentV1.CardGridV1) {
+        addCardGridBlock(card, (ReadOnlyDataContentV1.CardGridV1) block);
+      } else if (block instanceof ReadOnlyDataContentV1.ProgressV1) {
+        addProgressBlock(card, (ReadOnlyDataContentV1.ProgressV1) block);
+      } else if (block instanceof ReadOnlyDataContentV1.CalendarV1) {
+        addCalendarBlock(card, (ReadOnlyDataContentV1.CalendarV1) block);
+      } else {
+        throw new IllegalArgumentException("unsupported read-only data block");
+      }
+      body.addChild(new Stack(UiStyle.of().fillWidth(true), new ReadOnlyBlockBackdropV1(), card));
+      index++;
+    }
+  }
+
+  /** 统一分派非行情页面的平铺正文块。 */
+  private void addStandardReadOnlyBlock(Column body, ReadOnlyDataContentV1.BlockV1 block) {
+    if (block instanceof ReadOnlyDataContentV1.TextV1) {
+      addTextBlock(body, (ReadOnlyDataContentV1.TextV1) block);
+    } else if (block instanceof ReadOnlyDataContentV1.TableV1) {
+      addTableBlock(body, (ReadOnlyDataContentV1.TableV1) block);
+    } else if (block instanceof ReadOnlyDataContentV1.ActionListV1) {
+      addActionListBlock(body, (ReadOnlyDataContentV1.ActionListV1) block);
+    } else if (block instanceof ReadOnlyDataContentV1.MetricsV1) {
+      addMetricsBlock(body, (ReadOnlyDataContentV1.MetricsV1) block);
+    } else if (block instanceof ReadOnlyDataContentV1.CardGridV1) {
+      addCardGridBlock(body, (ReadOnlyDataContentV1.CardGridV1) block);
+    } else if (block instanceof ReadOnlyDataContentV1.ProgressV1) {
+      addProgressBlock(body, (ReadOnlyDataContentV1.ProgressV1) block);
+    } else if (block instanceof ReadOnlyDataContentV1.CalendarV1) {
+      addCalendarBlock(body, (ReadOnlyDataContentV1.CalendarV1) block);
+    } else {
+      throw new IllegalArgumentException("unsupported read-only data block");
+    }
   }
 
   private void addTableBlock(Column body, ReadOnlyDataContentV1.TableV1 block) {
@@ -559,7 +662,39 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
           new MetricStripViewV1.MetricV1(
               metric.label(), metric.value(), metric.caption(), metric.tone().argb()));
     }
-    body.addChild(new MetricStripViewV1(Math.max(1, width - 20), metrics));
+    int metricWidth = Math.max(1, width - ("market".equals(chainSurface) ? 44 : 20));
+    body.addChild(new MetricStripViewV1(metricWidth, metrics));
+  }
+
+  /** 构造固定在滚动区上方的指标条，保持与正文指标块相同的配色和文本测量。 */
+  private void addLeadingMetricsBlock(ReadOnlyDataContentV1.MetricsV1 block) {
+    List<MetricStripViewV1.MetricV1> metrics =
+        new ArrayList<MetricStripViewV1.MetricV1>(block.metrics().size());
+    for (ReadOnlyDataContentV1.MetricV1 metric : block.metrics()) {
+      metrics.add(
+          new MetricStripViewV1.MetricV1(
+              metric.label(), metric.value(), metric.caption(), metric.tone().argb()));
+    }
+    MetricStripViewV1 strip = new MetricStripViewV1(Math.max(1, width - 12), metrics);
+    leadingMetrics.add(strip);
+    addChild(strip);
+  }
+
+  /**
+   * 把订单卡片网格挂入唯一正文列。
+   *
+   * <p>网格内部每张卡片都有真实 Button 命中层，这里把按钮纳入焦点顺序但不另建滚动容器。外层 ScrollView 继续独占滚动；卡片点击通过内容注入的回调回到
+   * Presenter，从而保持选中状态与业务快照同源。
+   */
+  private void addCardGridBlock(Column body, ReadOnlyDataContentV1.CardGridV1 block) {
+    CardGridViewV1 grid = new CardGridViewV1(Math.max(1, width - 20), block.content());
+    cardButtons.addAll(grid.buttons());
+    body.addChild(grid);
+  }
+
+  /** 进度面板只展示调用方已计算好的比例，不拥有业务计算或点击状态。 */
+  private void addProgressBlock(Column body, ReadOnlyDataContentV1.ProgressV1 block) {
+    body.addChild(new ProgressPanelViewV1(Math.max(1, width - 20), block.content()));
   }
 
   private void addCalendarBlock(Column body, ReadOnlyDataContentV1.CalendarV1 block) {
@@ -690,6 +825,56 @@ public final class ReadOnlyDataViewV1 extends UiContainer {
       default:
         return new TextRole(
             UiTextStyle.singleLine("default", 15).wrap(true, 96).ellipsize(false).lineGap(2));
+    }
+  }
+
+  /** 行情检查器内的白色分组卡；只提供底板与轮廓，所有内容仍由原 retained 块承载。 */
+  private static final class ReadOnlyBlockBackdropV1 extends UiNode {
+    private ReadOnlyBlockBackdropV1() {
+      super(UiStyle.of().fillWidth(true).fillHeight(true));
+    }
+
+    @Override
+    public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
+      return UiSizing.resolve(style(), widthSpec, heightSpec, 0, 0);
+    }
+
+    @Override
+    public void paint(UiRenderContext context) {
+      UiRect bounds = bounds();
+      if (bounds == null || !bounds.isPositive()) {
+        return;
+      }
+      UiTheme.Colors colors = context.theme().colors();
+      UiRoundedGlassPaintV1.fillPanel(context, bounds, colors.surface(), 1f, 12f);
+      // 白卡负责主要层级，左侧短强调条只给分组一个视觉锚点；深色主题下边框略清楚但不形成黑盒。
+      UiRoundedGlassPaintV1.outlinePanel(context, bounds, colors.border(), 0.52f, 1f, 12f);
+      UiRoundedGlassPaintV1.fill(
+          context,
+          UiRect.of(bounds.x() + 12f, bounds.y() + 1.2f, Math.max(1f, bounds.width() - 24f), 1f),
+          colors.surface(),
+          0.56f,
+          1f);
+      UiRoundedGlassPaintV1.fill(
+          context,
+          UiRect.of(
+              bounds.x() + 1.2f,
+              bounds.y() + 12f,
+              3f,
+              Math.max(8f, Math.min(34f, bounds.height() - 24f))),
+          colors.focus(),
+          0.78f,
+          1.5f);
+      uiRectBottomHairline(context, bounds, colors.border());
+    }
+
+    private static void uiRectBottomHairline(UiRenderContext context, UiRect bounds, int argb) {
+      UiRoundedGlassPaintV1.fill(
+          context,
+          UiRect.of(bounds.x() + 12f, bounds.bottom() - 1f, Math.max(1f, bounds.width() - 24f), 1f),
+          argb,
+          0.20f,
+          1f);
     }
   }
 

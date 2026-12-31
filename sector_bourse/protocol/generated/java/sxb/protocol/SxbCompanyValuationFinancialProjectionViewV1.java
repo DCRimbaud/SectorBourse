@@ -51,6 +51,11 @@ public final class SxbCompanyValuationFinancialProjectionViewV1 extends com.goog
   public long scaledPermanentDamageMinorUnits() { int o = __offset(44); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public boolean hasScaledRestartCostMinorUnits() { int o = __offset(46); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
   public long scaledRestartCostMinorUnits() { int o = __offset(48); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public sxb.protocol.SxbCompanyValuationQuarterFinancialBarViewV1 quarterlyBars(int j) { return quarterlyBars(new sxb.protocol.SxbCompanyValuationQuarterFinancialBarViewV1(), j); }
+  public sxb.protocol.SxbCompanyValuationQuarterFinancialBarViewV1 quarterlyBars(sxb.protocol.SxbCompanyValuationQuarterFinancialBarViewV1 obj, int j) { int o = __offset(50); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
+  public int quarterlyBarsLength() { int o = __offset(50); return o != 0 ? __vector_len(o) : 0; }
+  public sxb.protocol.SxbCompanyValuationQuarterFinancialBarViewV1.Vector quarterlyBarsVector() { return quarterlyBarsVector(new sxb.protocol.SxbCompanyValuationQuarterFinancialBarViewV1.Vector()); }
+  public sxb.protocol.SxbCompanyValuationQuarterFinancialBarViewV1.Vector quarterlyBarsVector(sxb.protocol.SxbCompanyValuationQuarterFinancialBarViewV1.Vector obj) { int o = __offset(50); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
 
   public static int createSxbCompanyValuationFinancialProjectionViewV1(FlatBufferBuilder builder,
       int incomeOffset,
@@ -75,8 +80,9 @@ public final class SxbCompanyValuationFinancialProjectionViewV1 extends com.goog
       boolean hasScaledPermanentDamageMinorUnits,
       long scaledPermanentDamageMinorUnits,
       boolean hasScaledRestartCostMinorUnits,
-      long scaledRestartCostMinorUnits) {
-    builder.startTable(23);
+      long scaledRestartCostMinorUnits,
+      int quarterlyBarsOffset) {
+    builder.startTable(24);
     SxbCompanyValuationFinancialProjectionViewV1.addScaledRestartCostMinorUnits(builder, scaledRestartCostMinorUnits);
     SxbCompanyValuationFinancialProjectionViewV1.addScaledPermanentDamageMinorUnits(builder, scaledPermanentDamageMinorUnits);
     SxbCompanyValuationFinancialProjectionViewV1.addScaledOneHundredTwentyDayIncomeLossMinorUnits(builder, scaledOneHundredTwentyDayIncomeLossMinorUnits);
@@ -87,6 +93,7 @@ public final class SxbCompanyValuationFinancialProjectionViewV1 extends com.goog
     SxbCompanyValuationFinancialProjectionViewV1.addAssetBaseMinorUnits(builder, assetBaseMinorUnits);
     SxbCompanyValuationFinancialProjectionViewV1.addMarketCapMinorUnits(builder, marketCapMinorUnits);
     SxbCompanyValuationFinancialProjectionViewV1.addOperatingResultMinorUnits(builder, operatingResultMinorUnits);
+    SxbCompanyValuationFinancialProjectionViewV1.addQuarterlyBars(builder, quarterlyBarsOffset);
     SxbCompanyValuationFinancialProjectionViewV1.addUpkeep(builder, upkeepOffset);
     SxbCompanyValuationFinancialProjectionViewV1.addIncome(builder, incomeOffset);
     SxbCompanyValuationFinancialProjectionViewV1.addHasScaledRestartCostMinorUnits(builder, hasScaledRestartCostMinorUnits);
@@ -103,7 +110,7 @@ public final class SxbCompanyValuationFinancialProjectionViewV1 extends com.goog
     return SxbCompanyValuationFinancialProjectionViewV1.endSxbCompanyValuationFinancialProjectionViewV1(builder);
   }
 
-  public static void startSxbCompanyValuationFinancialProjectionViewV1(FlatBufferBuilder builder) { builder.startTable(23); }
+  public static void startSxbCompanyValuationFinancialProjectionViewV1(FlatBufferBuilder builder) { builder.startTable(24); }
   public static void addIncome(FlatBufferBuilder builder, int incomeOffset) { builder.addOffset(0, incomeOffset, 0); }
   public static void addUpkeep(FlatBufferBuilder builder, int upkeepOffset) { builder.addOffset(1, upkeepOffset, 0); }
   public static void addHasOperatingResultMinorUnits(FlatBufferBuilder builder, boolean hasOperatingResultMinorUnits) { builder.addBoolean(2, hasOperatingResultMinorUnits, false); }
@@ -127,6 +134,9 @@ public final class SxbCompanyValuationFinancialProjectionViewV1 extends com.goog
   public static void addScaledPermanentDamageMinorUnits(FlatBufferBuilder builder, long scaledPermanentDamageMinorUnits) { builder.addLong(20, scaledPermanentDamageMinorUnits, 0L); }
   public static void addHasScaledRestartCostMinorUnits(FlatBufferBuilder builder, boolean hasScaledRestartCostMinorUnits) { builder.addBoolean(21, hasScaledRestartCostMinorUnits, false); }
   public static void addScaledRestartCostMinorUnits(FlatBufferBuilder builder, long scaledRestartCostMinorUnits) { builder.addLong(22, scaledRestartCostMinorUnits, 0L); }
+  public static void addQuarterlyBars(FlatBufferBuilder builder, int quarterlyBarsOffset) { builder.addOffset(23, quarterlyBarsOffset, 0); }
+  public static int createQuarterlyBarsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
+  public static void startQuarterlyBarsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
   public static int endSxbCompanyValuationFinancialProjectionViewV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -190,11 +200,21 @@ public final class SxbCompanyValuationFinancialProjectionViewV1 extends com.goog
     _o.setHasScaledRestartCostMinorUnits(_oHasScaledRestartCostMinorUnits);
     long _oScaledRestartCostMinorUnits = scaledRestartCostMinorUnits();
     _o.setScaledRestartCostMinorUnits(_oScaledRestartCostMinorUnits);
+    sxb.protocol.SxbCompanyValuationQuarterFinancialBarViewV1T[] _oQuarterlyBars = new sxb.protocol.SxbCompanyValuationQuarterFinancialBarViewV1T[quarterlyBarsLength()];
+    for (int _j = 0; _j < quarterlyBarsLength(); ++_j) {_oQuarterlyBars[_j] = (quarterlyBars(_j) != null ? quarterlyBars(_j).unpack() : null);}
+    _o.setQuarterlyBars(_oQuarterlyBars);
   }
   public static int pack(FlatBufferBuilder builder, SxbCompanyValuationFinancialProjectionViewV1T _o) {
     if (_o == null) return 0;
     int _income = _o.getIncome() == null ? 0 : sxb.protocol.SxbCompanyValuationFinancialMetricViewV1.pack(builder, _o.getIncome());
     int _upkeep = _o.getUpkeep() == null ? 0 : sxb.protocol.SxbCompanyValuationFinancialMetricViewV1.pack(builder, _o.getUpkeep());
+    int _quarterlyBars = 0;
+    if (_o.getQuarterlyBars() != null) {
+      int[] __quarterlyBars = new int[_o.getQuarterlyBars().length];
+      int _j = 0;
+      for (sxb.protocol.SxbCompanyValuationQuarterFinancialBarViewV1T _e : _o.getQuarterlyBars()) { __quarterlyBars[_j] = sxb.protocol.SxbCompanyValuationQuarterFinancialBarViewV1.pack(builder, _e); _j++;}
+      _quarterlyBars = createQuarterlyBarsVector(builder, __quarterlyBars);
+    }
     return createSxbCompanyValuationFinancialProjectionViewV1(
       builder,
       _income,
@@ -219,6 +239,7 @@ public final class SxbCompanyValuationFinancialProjectionViewV1 extends com.goog
       _o.getHasScaledPermanentDamageMinorUnits(),
       _o.getScaledPermanentDamageMinorUnits(),
       _o.getHasScaledRestartCostMinorUnits(),
-      _o.getScaledRestartCostMinorUnits());
+      _o.getScaledRestartCostMinorUnits(),
+      _quarterlyBars);
   }
 }

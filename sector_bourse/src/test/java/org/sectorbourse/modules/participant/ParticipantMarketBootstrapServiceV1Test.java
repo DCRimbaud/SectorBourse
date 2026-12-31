@@ -6,6 +6,7 @@ package org.sectorbourse.modules.participant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -264,6 +265,22 @@ class ParticipantMarketBootstrapServiceV1Test {
         projectedResponse(context, null, MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
     payload(wrongEventHash).getResult().setEventInputHash(repeat('7'));
     ResponseEnvelopeV1T missingDiagnostic = invalidEnvelope("");
+    ParticipantMarketBootstrapServiceV1 validService =
+        new ParticipantMarketBootstrapServiceV1(request -> valid);
+    assertNotNull(
+        validService.create(
+            GENERATION_ID,
+            INSTRUMENT_ID,
+            10L,
+            42L,
+            10_000_000L,
+            1_000_000L,
+            INSTRUMENT_SPEC_HASH,
+            MARKET_OPEN_BASE_HASH,
+            Optional.empty(),
+            MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
+            Optional.<PublicMarketSignalBatchV1>empty(),
+            Optional.<ParticipantMarketContextV1>empty()));
     ResponseEnvelopeV1T[] malformed = {
       null,
       new ResponseEnvelopeV1T(),

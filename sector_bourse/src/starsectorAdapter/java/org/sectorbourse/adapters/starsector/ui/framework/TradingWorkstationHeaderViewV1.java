@@ -1,10 +1,10 @@
 /*
- * 职责：把单行命令栏的导航工作区入口、时间、账户/风险和关闭组合为同一 retained 树。
- * 输入/输出：四段槽位内容输出可复用 HeaderView，运行时 GL 与离屏 Java2D 只替换 UiRenderContext。
- * 不变量：导航内嵌于 header 导航槽；子节点不越过各自圆角玻璃槽；动态刷新不重建导航节点。
- * 边界：不绘制行外面板、不读取运行时快照、不发起交易；动作只由真实 Button 激活。
- * 失败语义：非法宽高、空导航或缺失文案立即拒绝；按钮动作必须显式提供。
- * 最近修改：2026-12-15。
+ * 职责：以 0.10.0 命令栏结构组合导航胶囊、行业条、预留入口、时钟、资金、舷窗和关闭。
+ * 输入/输出：Presenter/预览提供不可变内容与动作，本节点输出唯一 retained 命令栏子树。
+ * 不变量：所有子节点使用 TradingWorkstationHeaderLayoutV1 的同一几何；左组从左排布，右侧
+ *         账户组从右锚定；动态时钟/资金刷新原地改 Text，不重建导航按钮或丢失焦点。
+ * 边界：外圈装甲底板由共享壳层负责；本节点只画内部卡片、凹槽和控件，不读取业务状态。
+ * 失败语义：非法宽高、空导航或缺失必要文案立即拒绝；禁用入口不得伪造业务动作。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
@@ -17,46 +17,51 @@ import org.sectorbourse.ui.TradingWorkstationChromeV1;
 import org.sectorbourse.ui.TradingWorkstationHeaderLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 
-/** 单行命令栏共享组件树；品牌只在入场层出现，不再占用持久槽位。 */
+/** 0.10.0 交易终端顶部命令栏的生产 retained 组件树。 */
 public final class TradingWorkstationHeaderViewV1 extends UiContainer {
-  /** 命令栏内嵌导航的稳定配置；工作区切换时随整个 header 一起重建。 */
+  /**
+   * 导航数据模型。
+   *
+   * <p>字段依次对应：五项一级工作区、独立舷窗入口、交易总监占位、指数占位与行业涨跌条。 旧构造器参数名保留为诊断/详情/暂停仅是二进制兼容，生产 Presenter 始终传入语义明确的
+   * 舷窗/交易总监/指数项，不再把三个未来入口塞进旧尾部动作槽。
+   */
   public static final class Navigation {
     private final List<TradingNavigationViewV1.Item> primaryItems;
-    private final TradingNavigationViewV1.Item diagnosticsItem;
-    private final TradingNavigationViewV1.Item inspectorItem;
-    private final TradingNavigationViewV1.Item pauseItem;
+    private final TradingNavigationViewV1.Item portholeItem;
+    private final TradingNavigationViewV1.Item tradeDirectorItem;
+    private final TradingNavigationViewV1.Item indexItem;
     private final String status;
     private final List<SectorBreadthTableViewV1.EntryV1> sectorBreadthEntries;
 
     public Navigation(
         List<TradingNavigationViewV1.Item> primaryItems,
-        TradingNavigationViewV1.Item diagnosticsItem,
-        TradingNavigationViewV1.Item inspectorItem,
-        TradingNavigationViewV1.Item pauseItem,
+        TradingNavigationViewV1.Item portholeItem,
+        TradingNavigationViewV1.Item tradeDirectorItem,
+        TradingNavigationViewV1.Item indexItem,
         String status) {
       this(
           primaryItems,
-          diagnosticsItem,
-          inspectorItem,
-          pauseItem,
+          portholeItem,
+          tradeDirectorItem,
+          indexItem,
           status,
           Collections.<SectorBreadthTableViewV1.EntryV1>emptyList());
     }
 
     public Navigation(
         List<TradingNavigationViewV1.Item> primaryItems,
-        TradingNavigationViewV1.Item diagnosticsItem,
-        TradingNavigationViewV1.Item inspectorItem,
-        TradingNavigationViewV1.Item pauseItem,
+        TradingNavigationViewV1.Item portholeItem,
+        TradingNavigationViewV1.Item tradeDirectorItem,
+        TradingNavigationViewV1.Item indexItem,
         List<SectorBreadthTableViewV1.EntryV1> sectorBreadthEntries) {
-      this(primaryItems, diagnosticsItem, inspectorItem, pauseItem, "", sectorBreadthEntries);
+      this(primaryItems, portholeItem, tradeDirectorItem, indexItem, "", sectorBreadthEntries);
     }
 
     private Navigation(
         List<TradingNavigationViewV1.Item> primaryItems,
-        TradingNavigationViewV1.Item diagnosticsItem,
-        TradingNavigationViewV1.Item inspectorItem,
-        TradingNavigationViewV1.Item pauseItem,
+        TradingNavigationViewV1.Item portholeItem,
+        TradingNavigationViewV1.Item tradeDirectorItem,
+        TradingNavigationViewV1.Item indexItem,
         String status,
         List<SectorBreadthTableViewV1.EntryV1> sectorBreadthEntries) {
       Objects.requireNonNull(primaryItems, "primaryItems");
@@ -65,9 +70,9 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
       }
       this.primaryItems =
           Collections.unmodifiableList(new ArrayList<TradingNavigationViewV1.Item>(primaryItems));
-      this.diagnosticsItem = diagnosticsItem;
-      this.inspectorItem = inspectorItem;
-      this.pauseItem = pauseItem;
+      this.portholeItem = portholeItem;
+      this.tradeDirectorItem = tradeDirectorItem;
+      this.indexItem = indexItem;
       this.status = status == null ? "" : status;
       this.sectorBreadthEntries =
           sectorBreadthEntries == null
@@ -80,16 +85,16 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
       return primaryItems;
     }
 
-    public TradingNavigationViewV1.Item diagnosticsItem() {
-      return diagnosticsItem;
+    public TradingNavigationViewV1.Item portholeItem() {
+      return portholeItem;
     }
 
-    public TradingNavigationViewV1.Item inspectorItem() {
-      return inspectorItem;
+    public TradingNavigationViewV1.Item tradeDirectorItem() {
+      return tradeDirectorItem;
     }
 
-    public TradingNavigationViewV1.Item pauseItem() {
-      return pauseItem;
+    public TradingNavigationViewV1.Item indexItem() {
+      return indexItem;
     }
 
     public String status() {
@@ -98,6 +103,21 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
 
     public List<SectorBreadthTableViewV1.EntryV1> sectorBreadthEntries() {
       return sectorBreadthEntries;
+    }
+
+    /** 兼容旧源码访问器；新调用方应使用语义明确的 portholeItem()。 */
+    public TradingNavigationViewV1.Item diagnosticsItem() {
+      return portholeItem;
+    }
+
+    /** 兼容旧源码访问器；新调用方应使用 tradeDirectorItem()。 */
+    public TradingNavigationViewV1.Item inspectorItem() {
+      return tradeDirectorItem;
+    }
+
+    /** 兼容旧源码访问器；新调用方应使用 indexItem()。 */
+    public TradingNavigationViewV1.Item pauseItem() {
+      return indexItem;
     }
   }
 
@@ -133,7 +153,7 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
     }
   }
 
-  /** 资金栏单个“标签 + 数值”单元；按行优先顺序排列为两行四列。 */
+  /** 顶栏资金摘要的单个“标签 + 数值”单元。 */
   public static final class FundsMetricV1 {
     private final String label;
     private final String value;
@@ -152,26 +172,38 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
     }
   }
 
-  private static final String UI_FONT = "insignia15LTaa";
-  private static final UiTextStyle LINE = UiTextStyle.singleLine(UI_FONT, 18).ellipsize(true);
-  private static final UiTextStyle VALUE_LINE =
-      UiTextStyle.singleLine(UI_FONT, 18).alignment(UiTextAlignment.RIGHT).ellipsize(true);
-  private static final UiTextStyle CENTERED =
-      UiTextStyle.singleLine(UI_FONT, 18).alignment(UiTextAlignment.CENTER).ellipsize(true);
+  private static final UiTextStyle CLOCK_DATE_STYLE =
+      UiTextStyle.singleLine("default11", 14).alignment(UiTextAlignment.CENTER).ellipsize(true);
+  private static final UiTextStyle CLOCK_TIME_STYLE =
+      UiTextStyle.singleLine("default12bold", 16).alignment(UiTextAlignment.CENTER).ellipsize(true);
+  private static final UiTextStyle METRIC_LABEL_STYLE =
+      UiTextStyle.singleLine("default10", 14).ellipsize(true);
+  private static final UiTextStyle METRIC_VALUE_STYLE =
+      UiTextStyle.singleLine("default12bold", 15).alignment(UiTextAlignment.RIGHT).ellipsize(true);
+  private static final UiTextStyle CONTROL_LABEL_STYLE =
+      UiTextStyle.singleLine("default12", 16).ellipsize(true);
 
   private final int width;
   private final int height;
+  private final float navigationItemWidth;
+  private final int navigationItemCount;
   private final TradingNavigationViewV1 navigationView;
+  private final SectorBreadthTableViewV1 sectorBreadthView;
+  private final Button tradeDirectorButton;
+  private final Button indexButton;
   private final Text clockDate;
   private final Text clockTime;
   private final Text[] fundsText;
+  private final Column timeColumn;
+  private final Grid fundsGrid;
+  private final Button portholeButton;
   private final Button closeButton;
   private final String pauseButtonId;
   private Runnable closeAction;
   private TradingWorkstationHeaderLayoutV1.SlotV1 hoveredSlot =
       TradingWorkstationHeaderLayoutV1.SlotV1.NONE;
 
-  /** 使用冻结单行槽位几何创建共享命令栏组件树。 */
+  /** 使用 0.10.0 命令栏几何创建共享 retained 树。 */
   public TradingWorkstationHeaderViewV1(int width, int height, Content content) {
     super(UiStyle.fixed(width, height));
     if (width <= 0 || height <= 0) {
@@ -180,71 +212,69 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
     Content checked = Objects.requireNonNull(content, "content");
     this.width = width;
     this.height = height;
-    UiProductionDataChainV1.bindField(this, "workspace.header");
-    UiProductionDataChainV1.bindField(this, "workspace.inspector");
-    UiProductionDataChainV1.bindField(this, "workspace.campaign_pause");
-    TradingWorkstationHeaderLayoutV1 header =
-        TradingWorkstationHeaderLayoutV1.resolve(width, height);
+    Navigation source = checked.navigation;
+    navigationItemCount = source.primaryItems().size();
+    navigationItemWidth = navigationItemWidth(source.primaryItems());
+    TradingWorkstationHeaderLayoutV1 header = layout();
     UiTheme theme = UiTheme.defaults();
+    UiTheme.Colors colors = theme.colors();
     this.closeAction = checked.closeAction;
+    UiProductionDataChainV1.bindField(this, "workspace.header");
+    UiProductionDataChainV1.bindField(this, "workspace.navigation");
 
-    Navigation navigation = checked.navigation;
-    // 仅真正的暂停控件允许随时钟刷新标签；未来占位按钮不得被 setPauseControl 改写。
-    pauseButtonId =
-        navigation.pauseItem() == null || !"campaign_pause".equals(navigation.pauseItem().id())
-            ? null
-            : navigation.pauseItem().id();
-    int navigationWidth = Math.max(1, Math.round(header.navigation().width()));
-    int navigationHeight = Math.max(1, Math.round(header.navigation().height()));
     navigationView =
-        navigation.sectorBreadthEntries().isEmpty()
-            ? new TradingNavigationViewV1(
-                navigationWidth,
-                navigationHeight,
-                navigation.primaryItems(),
-                navigation.diagnosticsItem(),
-                navigation.inspectorItem(),
-                navigation.pauseItem(),
-                navigation.status())
-            : new TradingNavigationViewV1(
-                navigationWidth,
-                navigationHeight,
-                navigation.primaryItems(),
-                navigation.diagnosticsItem(),
-                navigation.inspectorItem(),
-                navigation.pauseItem(),
-                navigation.sectorBreadthEntries());
+        new TradingNavigationViewV1(
+            Math.max(1, Math.round(header.navigation().width())),
+            Math.max(1, Math.round(header.navigation().height())),
+            source.primaryItems());
+    sectorBreadthView = new SectorBreadthTableViewV1(source.sectorBreadthEntries());
+    tradeDirectorButton = placeholderButton(source.tradeDirectorItem(), colors);
+    indexButton = placeholderButton(source.indexItem(), colors);
+    portholeButton = actionButton(source.portholeItem(), colors, Button.ContourV1.SPACECRAFT);
+
     clockDate =
-        new Text(UiStyle.of().fillWidth(true), checked.clockDate, LINE, theme.colors().text(), 1f);
+        new Text(
+            UiStyle.of().fillWidth(true).fillHeight(true),
+            checked.clockDate,
+            CLOCK_DATE_STYLE,
+            colors.mutedText(),
+            1f);
     clockTime =
         new Text(
-            UiStyle.of().fillWidth(true),
+            UiStyle.of().fillWidth(true).fillHeight(true),
             checked.clockTime,
-            LINE.alignment(UiTextAlignment.LEFT),
-            theme.colors().text(),
+            CLOCK_TIME_STYLE,
+            colors.text(),
             1f);
     fundsText = new Text[8];
-    List<UiNode> fundsNodes = new ArrayList<UiNode>(fundsText.length);
+    List<UiNode> fundsNodes = new ArrayList<UiNode>(10);
     for (int index = 0; index < checked.fundsMetrics.size(); index++) {
       FundsMetricV1 metric = checked.fundsMetrics.get(index);
       Text label =
-          new Text(UiStyle.of().fillWidth(true), metric.label(), LINE, theme.colors().text(), 1f);
+          new Text(
+              UiStyle.of().fillWidth(true).fillHeight(true),
+              metric.label(),
+              METRIC_LABEL_STYLE,
+              colors.mutedText(),
+              1f);
       Text value =
           new Text(
-              UiStyle.of().fillWidth(true), metric.value(), VALUE_LINE, theme.colors().text(), 1f);
+              UiStyle.of().fillWidth(true).fillHeight(true),
+              metric.value(),
+              METRIC_VALUE_STYLE,
+              colors.text(),
+              1f);
       fundsText[index * 2] = label;
       fundsText[index * 2 + 1] = value;
       fundsNodes.add(label);
       fundsNodes.add(value);
       if ((index & 1) == 0) {
-        // 每行两项资金指标：用固定空白列隔开第一项数值与第二项标签。不能放大 Grid 的
-        // 统一间距，因为那会同时压缩两行文字高度，最终被 viewport evidence 判为纵向截断。
         fundsNodes.add(
             new Text(
                 UiStyle.of().fillWidth(true).fillHeight(true),
                 "",
-                LINE,
-                theme.colors().text(),
+                METRIC_LABEL_STYLE,
+                colors.text(),
                 0f));
       }
     }
@@ -252,41 +282,55 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
         new Button(
             UiStyle.of().padding(4),
             checked.closeLabel,
-            CENTERED,
-            theme.colors().text(),
+            CONTROL_LABEL_STYLE.alignment(UiTextAlignment.CENTER),
+            colors.mutedText(),
+            colors.inkFor(colors.primaryAction()),
             button -> {
               closeAction.run();
               return true;
             },
-            false);
+            true);
+    closeButton.setContour(Button.ContourV1.SPACECRAFT);
     UiProductionDataChainV1.bindControl(closeButton, "shell.close");
+    pauseButtonId =
+        source.indexItem() != null && "campaign_pause".equals(source.indexItem().id())
+            ? source.indexItem().id()
+            : null;
 
-    Column timeColumn = new Column(UiStyle.of().padding(2).gap(0), clockDate, clockTime);
-    // 资金格按“标签、数值、固定间隔离、标签、数值”行优先排布。列宽必须同时容纳英文最长的
-    // Cash balance / Avail. margin 与金额；旧列宽把权重压在首列、值列过窄且没有组间隔，
-    // 英文实机渲染时会让数值与下一标签视觉粘连。
-    Grid fundsGrid =
+    timeColumn =
+        new Column(
+            UiStyle.of().fillWidth(true).fillHeight(true).padding(4).gap(0), clockDate, clockTime);
+    // 与 0.10.0 对齐：每行两组“标签 + 右对齐数值”，中间保留空白列。标签和数值都使用
+    // 12px 内逻辑字号，避免旧 15px 位图字体把两行内容挤出 40px 卡片。
+    fundsGrid =
         new Grid(
-            UiStyle.of().fillWidth(true).fillHeight(true).padding(2).gap(2),
+            UiStyle.of().fillWidth(true).fillHeight(true).padding(4).gap(1),
             java.util.Arrays.asList(
                 GridTrack.weight(1.00f).min(70),
-                GridTrack.weight(1.00f).min(66),
+                GridTrack.weight(0.90f).min(70),
                 GridTrack.fixed(8),
-                GridTrack.weight(1.22f).min(86),
-                GridTrack.weight(1.00f).min(66)),
+                GridTrack.weight(1.30f).min(92),
+                GridTrack.weight(1.00f).min(70)),
             java.util.Arrays.asList(GridTrack.weight(1f), GridTrack.weight(1f)),
             fundsNodes.toArray(new UiNode[0]));
+
     addChild(navigationView);
+    addChild(sectorBreadthView);
+    if (tradeDirectorButton != null) {
+      addChild(tradeDirectorButton);
+    }
+    if (indexButton != null) {
+      addChild(indexButton);
+    }
     addChild(timeColumn);
     addChild(fundsGrid);
+    if (portholeButton != null) {
+      addChild(portholeButton);
+    }
     addChild(closeButton);
   }
 
-  /**
-   * 更新动态文本和暂停按钮标签；导航按钮身份、焦点和几何保持稳定。
-   *
-   * <p>工作区切换会重建整个 header；日常时钟、账户、行情和暂停状态刷新不得移除或重挂导航按钮。
-   */
+  /** 原地更新时钟、资金和关闭文案；节点树与导航焦点保持稳定。 */
   public void setContent(Content content) {
     Content checked = Objects.requireNonNull(content, "content");
     clockDate.setText(checked.clockDate);
@@ -301,7 +345,13 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
     invalidateLayout();
   }
 
-  /** 原地更新暂停/继续按钮标签与选中态，不重建导航节点或丢失焦点。 */
+  /** 仅行业快照变化时替换单元格，不重建导航或输入焦点。 */
+  public void setSectorBreadthEntries(List<SectorBreadthTableViewV1.EntryV1> entries) {
+    sectorBreadthView.setEntries(entries);
+    invalidateLayout();
+  }
+
+  /** 兼容旧暂停刷新；当前 0.10.0 命令栏不含暂停项时调用保持无操作。 */
   public void setPauseControl(String label, boolean paused) {
     if (pauseButtonId == null) {
       return;
@@ -310,12 +360,28 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
     navigationView.button(pauseButtonId).setSelected(paused);
   }
 
+  public TradingNavigationViewV1 navigationView() {
+    return navigationView;
+  }
+
+  public SectorBreadthTableViewV1 sectorBreadthView() {
+    return sectorBreadthView;
+  }
+
+  public Button tradeDirectorButton() {
+    return tradeDirectorButton;
+  }
+
+  public Button indexButton() {
+    return indexButton;
+  }
+
   @SuppressFBWarnings(
       value = "EI_EXPOSE_REP",
       justification =
-          "The header owns the navigation subtree and callers register its retained focus.")
-  public TradingNavigationViewV1 navigationView() {
-    return navigationView;
+          "The view owns the porthole button and the UI root intentionally registers it.")
+  public Button portholeButton() {
+    return portholeButton;
   }
 
   @SuppressFBWarnings(
@@ -325,7 +391,12 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
     return closeButton;
   }
 
-  /** 更新命令栏 hover 槽位；底板与内容使用同一 1px 抬升状态。 */
+  /** 当前尺寸下与绘制、测量和命中共用的只读几何。 */
+  public TradingWorkstationHeaderLayoutV1 headerLayout() {
+    return layout();
+  }
+
+  /** 更新命令栏 hover 槽位；底板与内容使用同一坐标而不改子节点边界。 */
   public boolean setHoveredSlot(TradingWorkstationHeaderLayoutV1.SlotV1 slot) {
     TradingWorkstationHeaderLayoutV1.SlotV1 next = Objects.requireNonNull(slot, "slot");
     if (hoveredSlot == next) {
@@ -338,26 +409,77 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
 
   @Override
   public void paint(UiRenderContext context) {
+    paintHeaderSurfaces(context);
     super.paint(context);
     paintHeaderAccents(context);
+  }
+
+  /**
+   * 绘制行业、时间与资金卡片本体。
+   *
+   * <p>导航槽由 TradingNavigationView 自绘，舷窗/关闭由独立 Button 自绘，预留入口由禁用 Button
+   * 自绘；这里只补余下三块共享圆角表面，避免生产壳层与离线预览各自维护一套卡片。
+   */
+  private void paintHeaderSurfaces(UiRenderContext context) {
+    UiTheme.Colors colors = context.theme().colors();
+    TradingWorkstationHeaderLayoutV1 header = layout();
+    paintHeaderCard(context, header.ticker(), colors);
+    paintHeaderCard(context, header.time(), colors);
+    paintHeaderCard(context, header.account(), colors);
+  }
+
+  private static void paintHeaderCard(
+      UiRenderContext context, TradingWorkstationLayoutV1.Bounds bounds, UiTheme.Colors colors) {
+    UiRect rect = UiRect.hostBounds(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+    float radius = TradingWorkstationChromeV1.HEADER_CARD_RADIUS;
+    UiRoundedGlassPaintV1.fill(context, rect, colors.surfaceAlternate(), 0.98f, radius);
+    UiRoundedGlassPaintV1.outline(context, rect, colors.border(), 0.32f, 1f, radius);
   }
 
   private void paintHeaderAccents(UiRenderContext context) {
     if (hoveredSlot == TradingWorkstationHeaderLayoutV1.SlotV1.NONE) {
       return;
     }
-    TradingWorkstationHeaderLayoutV1 segments =
-        TradingWorkstationHeaderLayoutV1.resolve(width, height);
+    TradingWorkstationHeaderLayoutV1 header = layout();
+    TradingWorkstationLayoutV1.Bounds bounds;
+    switch (hoveredSlot) {
+      case NAVIGATION:
+        bounds = header.navigation();
+        break;
+      case TICKER:
+        bounds = header.ticker();
+        break;
+      case TRADE_DIRECTOR:
+        bounds = header.tradeDirector();
+        break;
+      case INDEX:
+        bounds = header.index();
+        break;
+      case TIME:
+        bounds = header.time();
+        break;
+      case ACCOUNT:
+        bounds = header.account();
+        break;
+      case PORTHOLE:
+        bounds = header.porthole();
+        break;
+      case CLOSE:
+        bounds = header.close();
+        break;
+      default:
+        return;
+    }
     UiTheme.Colors colors = context.theme().colors();
-    TradingWorkstationLayoutV1.Bounds hovered =
-        hoveredSlot == TradingWorkstationHeaderLayoutV1.SlotV1.NAVIGATION
-            ? segments.navigation()
-            : hoveredSlot == TradingWorkstationHeaderLayoutV1.SlotV1.TIME
-                ? segments.time()
-                : hoveredSlot == TradingWorkstationHeaderLayoutV1.SlotV1.ACCOUNT
-                    ? segments.account()
-                    : segments.close();
-    paintGlassSlotAccents(context, hovered, colors.focus(), colors.info(), colors.warning(), 0.92f);
+    paintGlassSlotAccents(
+        context,
+        bounds,
+        colors.focus(),
+        colors.info(),
+        colors.warning(),
+        0.92f,
+        hoveredSlot == TradingWorkstationHeaderLayoutV1.SlotV1.PORTHOLE
+            || hoveredSlot == TradingWorkstationHeaderLayoutV1.SlotV1.CLOSE);
   }
 
   private static void paintGlassSlotAccents(
@@ -366,35 +488,30 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
       int primary,
       int secondary,
       int warm,
-      float opacity) {
+      float opacity,
+      boolean spacecraft) {
     if (bounds.width() < 40f || bounds.height() < 24f) {
       return;
     }
     float strength = Math.max(0f, Math.min(1f, opacity));
-    float inset = Math.min(0.75f, Math.min(bounds.width(), bounds.height()) * 0.2f);
-    UiRect glass =
-        UiRect.of(
-            bounds.x() + inset,
-            bounds.y() + inset,
-            Math.max(1f, bounds.width() - inset * 2f),
-            Math.max(1f, bounds.height() - inset * 2f));
+    UiRect glass = UiRect.hostBounds(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+    if (spacecraft) {
+      float large = Math.max(2f, Math.min(7f, glass.height() * 0.22f));
+      float small = Math.max(1f, Math.min(3f, large * 0.45f));
+      UiRoundedGlassPaintV1.fillChamfered(
+          context, glass, large, small, large, small, primary, 0.05f * strength);
+      UiRoundedGlassPaintV1.outlineChamfered(
+          context, glass, large, small, large, small, primary, 0.58f * strength, 1.15f);
+      return;
+    }
     float radius =
         Math.max(
             1f,
             Math.min(
-                TradingWorkstationChromeV1.HEADER_RADIUS - inset,
+                TradingWorkstationChromeV1.HEADER_CARD_RADIUS,
                 Math.min(glass.width(), glass.height()) * 0.5f));
-    UiRoundedGlassPaintV1.fillPanel(context, glass, primary, 0.05f, radius);
-    UiRoundedGlassPaintV1.outlinePanel(context, glass, primary, 0.58f, 1.15f, radius);
-    float highlightInset = 1.35f;
-    UiRect highlight =
-        UiRect.of(
-            glass.x() + highlightInset,
-            glass.y() + highlightInset,
-            Math.max(1f, glass.width() - highlightInset * 2f),
-            Math.max(1f, glass.height() - highlightInset * 2f));
-    UiRoundedGlassPaintV1.outlinePanel(
-        context, highlight, 0xffffffff, 0.46f, 0.95f, Math.max(1f, radius - highlightInset));
+    UiRoundedGlassPaintV1.fillPanel(context, glass, primary, 0.05f * strength, radius);
+    UiRoundedGlassPaintV1.outlinePanel(context, glass, primary, 0.58f * strength, 1.15f, radius);
     UiRoundedGlassPaintV1.paintGlassSheen(
         context, glass, primary, secondary, warm, strength * 0.72f, radius);
   }
@@ -407,12 +524,21 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
   @Override
   public MeasureResult measure(
       MeasureSpec widthSpec, MeasureSpec heightSpec, UiTextMeasureContext context) {
-    TradingWorkstationHeaderLayoutV1 header =
-        TradingWorkstationHeaderLayoutV1.resolve(width, height);
-    measureSlot(navigationView, safeHeaderContent(header.navigation()), context);
-    measureSlot(children().get(1), safeHeaderContent(header.time()), context);
-    measureSlot(children().get(2), safeHeaderContent(header.account()), context);
-    measureSlot(closeButton, safeHeaderContent(header.close()), context);
+    TradingWorkstationHeaderLayoutV1 header = layout();
+    measureSlot(navigationView, header.navigation(), context);
+    measureSlot(sectorBreadthView, header.ticker(), context);
+    if (tradeDirectorButton != null) {
+      measureSlot(tradeDirectorButton, header.tradeDirector(), context);
+    }
+    if (indexButton != null) {
+      measureSlot(indexButton, header.index(), context);
+    }
+    measureSlot(timeColumn, header.time(), context);
+    measureSlot(fundsGrid, header.account(), context);
+    if (portholeButton != null) {
+      measureSlot(portholeButton, header.porthole(), context);
+    }
+    measureSlot(closeButton, header.close(), context);
     return UiSizing.resolve(style(), widthSpec, heightSpec, width, height);
   }
 
@@ -426,22 +552,85 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
     TradingWorkstationHeaderLayoutV1 header =
         TradingWorkstationHeaderLayoutV1.resolve(
             Math.max(1, Math.round(assignedBounds.width())),
-            Math.max(1, Math.round(assignedBounds.height())));
-    layoutSlot(navigationView, safeHeaderContent(header.navigation()), context);
-    layoutSlot(children().get(1), safeHeaderContent(header.time()), context);
-    layoutSlot(children().get(2), safeHeaderContent(header.account()), context);
-    layoutSlot(closeButton, safeHeaderContent(header.close()), context);
+            Math.max(1, Math.round(assignedBounds.height())),
+            navigationItemWidth,
+            navigationItemCount);
+    layoutSlot(navigationView, header.navigation(), context);
+    layoutSlot(sectorBreadthView, header.ticker(), context);
+    if (tradeDirectorButton != null) {
+      layoutSlot(tradeDirectorButton, header.tradeDirector(), context);
+    }
+    if (indexButton != null) {
+      layoutSlot(indexButton, header.index(), context);
+    }
+    layoutSlot(timeColumn, header.time(), context);
+    layoutSlot(fundsGrid, header.account(), context);
+    if (portholeButton != null) {
+      layoutSlot(portholeButton, header.porthole(), context);
+    }
+    layoutSlot(closeButton, header.close(), context);
   }
 
-  private static TradingWorkstationLayoutV1.Bounds safeHeaderContent(
-      TradingWorkstationLayoutV1.Bounds slot) {
-    float side =
-        Math.min(slot.width() * 0.18f, TradingWorkstationHeaderLayoutV1.CONTENT_SIDE_INSET);
-    return TradingWorkstationLayoutV1.Bounds.overlay(
-        slot.x() + side,
-        slot.y(),
-        Math.max(1f, slot.width() - side * 2f),
-        Math.max(1f, slot.height()));
+  private TradingWorkstationHeaderLayoutV1 layout() {
+    return TradingWorkstationHeaderLayoutV1.resolve(
+        width, height, navigationItemWidth, navigationItemCount);
+  }
+
+  private Button placeholderButton(TradingNavigationViewV1.Item item, UiTheme.Colors colors) {
+    if (item == null) {
+      return null;
+    }
+    Button button =
+        new Button(
+            UiStyle.of().padding(4),
+            item.label(),
+            CONTROL_LABEL_STYLE.alignment(UiTextAlignment.CENTER),
+            colors.mutedText(),
+            colors.inkFor(colors.primaryAction()),
+            ignored -> {
+              item.activate();
+              return true;
+            },
+            true);
+    button.setContour(Button.ContourV1.SPACECRAFT);
+    button.setEnabled(item.enabled());
+    button.setSelected(item.selected());
+    UiProductionDataChainV1.bindControl(button, item.id());
+    return button;
+  }
+
+  private Button actionButton(
+      TradingNavigationViewV1.Item item, UiTheme.Colors colors, Button.ContourV1 contour) {
+    if (item == null) {
+      return null;
+    }
+    Button button =
+        new Button(
+            UiStyle.of().padding(4),
+            item.label(),
+            CONTROL_LABEL_STYLE.alignment(UiTextAlignment.CENTER),
+            colors.mutedText(),
+            colors.inkFor(colors.primaryAction()),
+            ignored -> {
+              item.activate();
+              return true;
+            },
+            true);
+    button.setContour(contour);
+    button.setEnabled(item.enabled());
+    button.setSelected(item.selected());
+    UiProductionDataChainV1.bindControl(button, item.id());
+    return button;
+  }
+
+  private static float navigationItemWidth(List<TradingNavigationViewV1.Item> items) {
+    int longest = 0;
+    for (TradingNavigationViewV1.Item item : items) {
+      longest = Math.max(longest, item.label().codePointCount(0, item.label().length()));
+    }
+    return longest > 4
+        ? TradingWorkstationHeaderLayoutV1.NAVIGATION_ITEM_WIDTH_EN
+        : TradingWorkstationHeaderLayoutV1.NAVIGATION_ITEM_WIDTH_ZH;
   }
 
   private static void measureSlot(

@@ -47,6 +47,8 @@ public final class LiveProtocolPerformanceProbeV1 {
 
   private LiveProtocolPerformanceProbeV1() {}
 
+  // 本探针由命令行门禁启动，stdout 是结构化证据出口，而不是游戏内调试残留。
+  @SuppressWarnings("PMD.SystemPrintln")
   public static void main(String[] arguments) throws Exception {
     if (arguments.length != 1) {
       throw new IllegalArgumentException(
@@ -63,6 +65,9 @@ public final class LiveProtocolPerformanceProbeV1 {
     }
     PerformanceEvidence performance = measureStatelessTypedFrames();
     LifecycleEvidence lifecycle = verifyLifecycle();
+    if (lifecycle.firstHandleId <= 0L) {
+      throw new IllegalStateException("lifecycle probe did not retain its first live handle");
+    }
     TypedChainEvidence chain = verifyStatefulTypedChain();
     long finalHandles = SectorBourseNativeBridge.activeLiveHandleCount();
     if (finalHandles != baselineHandles) {
@@ -104,6 +109,8 @@ public final class LiveProtocolPerformanceProbeV1 {
             + chain.sequenceAfterDividend
             + " lifecycleCycles="
             + LIFECYCLE_CYCLES
+            + " lifecycleHandleId="
+            + lifecycle.firstHandleId
             + " activeHandlesBefore="
             + baselineHandles
             + " activeHandlesAfter="

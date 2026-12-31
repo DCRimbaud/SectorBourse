@@ -147,6 +147,7 @@ public final class PriceChartProjectionPreviewTransportV1 {
         output.append(",\"maximumPoints\":").append(request.getMaximumPoints());
         break;
       case SxbPriceChartProjectionsRequestV1KindV1.ViewportInitial:
+      case SxbPriceChartProjectionsRequestV1KindV1.ViewportReset:
         output.append(",\"totalPoints\":").append(request.getTotalPoints());
         break;
       case SxbPriceChartProjectionsRequestV1KindV1.ViewportCreate:
@@ -177,9 +178,6 @@ public final class PriceChartProjectionPreviewTransportV1 {
             .append(request.getAnchorRatioBits())
             .append(",\"zoomIn\":")
             .append(request.getZoomIn());
-        break;
-      case SxbPriceChartProjectionsRequestV1KindV1.ViewportReset:
-        output.append(",\"totalPoints\":").append(request.getTotalPoints());
         break;
       case SxbPriceChartProjectionsRequestV1KindV1.ViewportPreset:
         output.append(",\"candleEndDays\":");

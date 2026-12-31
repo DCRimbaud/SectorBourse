@@ -238,6 +238,8 @@ struct CompanyDayObservationDto {
     shutdown_evidence: Option<Vec<ShutdownFacilityRequest>>,
     #[serde(default)]
     mobile_operating_observations: Vec<super::company_day::MobileOperatingObservationRequest>,
+    #[serde(default)]
+    quarterly_financial_observations: Vec<super::company_day::QuarterlyFinancialObservationRequest>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -1065,6 +1067,11 @@ fn decode_company_observation(
         .iter()
         .map(|item| item.to_domain(before))
         .collect::<Result<Vec<_>, _>>()?;
+    let quarterly_financial_observations = value
+        .quarterly_financial_observations
+        .iter()
+        .map(|item| item.to_domain(before))
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(LiveCompanyDayObservationV1 {
         game_day: value.game_day,
         batch,
@@ -1072,6 +1079,7 @@ fn decode_company_observation(
         shutdown_baseline,
         catalog,
         mobile_operating_observations,
+        quarterly_financial_observations,
     })
 }
 

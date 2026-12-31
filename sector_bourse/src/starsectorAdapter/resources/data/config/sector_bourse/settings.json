@@ -6,6 +6,7 @@
   "display": {
     "abbreviateLargeCreditAmounts": true,
     "directionColorConvention": "chinese",
+    "themeMode": "light",
     "playerFactionColorPreset": "purple",
     "language": "auto",
     "initialWorkspace": "instrument",

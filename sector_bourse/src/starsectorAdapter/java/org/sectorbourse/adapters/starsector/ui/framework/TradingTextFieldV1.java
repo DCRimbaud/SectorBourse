@@ -47,6 +47,7 @@ public final class TradingTextFieldV1 extends UiNode {
   private final Consumer<String> changed;
   private final Consumer<String> submitted;
   private final Runnable cancelled;
+  private final int trailingPadding;
   private String editBaseline;
   private boolean enabled;
   private boolean draggingSelection;
@@ -63,7 +64,17 @@ public final class TradingTextFieldV1 extends UiNode {
       Consumer<String> changed,
       Consumer<String> submitted,
       Runnable cancelled) {
-    this(style, state, emptyDisplay, textStyle, NO_CLIPBOARD, changed, submitted, cancelled, true);
+    this(
+        style,
+        state,
+        emptyDisplay,
+        textStyle,
+        NO_CLIPBOARD,
+        changed,
+        submitted,
+        cancelled,
+        true,
+        0);
   }
 
   /** 创建使用空剪贴板端口且显式指定初始启用状态的单行输入框。 */
@@ -85,7 +96,8 @@ public final class TradingTextFieldV1 extends UiNode {
         changed,
         submitted,
         cancelled,
-        initiallyEnabled);
+        initiallyEnabled,
+        0);
   }
 
   /** 创建带显式剪贴板端口与初始启用状态的单行输入框。 */
@@ -99,6 +111,35 @@ public final class TradingTextFieldV1 extends UiNode {
       Consumer<String> submitted,
       Runnable cancelled,
       boolean initiallyEnabled) {
+    this(
+        style,
+        state,
+        emptyDisplay,
+        textStyle,
+        clipboard,
+        changed,
+        submitted,
+        cancelled,
+        initiallyEnabled,
+        0);
+  }
+
+  /**
+   * 创建可在右侧预留单位后缀空间的输入框。
+   *
+   * <p>trailingPadding 只缩小文本编辑区域，不改变外框命中与背景绘制，因此父级可在同一外框内 绘制 “cr” 等单位，而光标和选择不会压到后缀上。
+   */
+  public TradingTextFieldV1(
+      UiStyle style,
+      TextInputStateV1 state,
+      String emptyDisplay,
+      UiTextStyle textStyle,
+      ClipboardPort clipboard,
+      Consumer<String> changed,
+      Consumer<String> submitted,
+      Runnable cancelled,
+      boolean initiallyEnabled,
+      int trailingPadding) {
     super(style);
     this.state = Objects.requireNonNull(state, "state");
     this.emptyDisplay = Objects.requireNonNull(emptyDisplay, "emptyDisplay");
@@ -107,6 +148,10 @@ public final class TradingTextFieldV1 extends UiNode {
     this.changed = Objects.requireNonNull(changed, "changed");
     this.submitted = Objects.requireNonNull(submitted, "submitted");
     this.cancelled = Objects.requireNonNull(cancelled, "cancelled");
+    if (trailingPadding < 0) {
+      throw new IllegalArgumentException("trailingPadding must not be negative");
+    }
+    this.trailingPadding = trailingPadding;
     editBaseline = state.text();
     enabled = initiallyEnabled;
     visibleStart = 0;
@@ -238,7 +283,7 @@ public final class TradingTextFieldV1 extends UiNode {
         UiRect.of(
             bounds().x() + HORIZONTAL_PADDING,
             bounds().y() + 5f,
-            Math.max(1f, bounds().width() - HORIZONTAL_PADDING * 2f),
+            Math.max(1f, bounds().width() - HORIZONTAL_PADDING * 2f - trailingPadding),
             Math.max(1f, bounds().height() - 10f));
     updateVisibleWindow(context, content.width());
     context.pushClip(content);
@@ -534,7 +579,7 @@ public final class TradingTextFieldV1 extends UiNode {
     return UiRect.of(
         bounds().x() + HORIZONTAL_PADDING,
         bounds().y() + 5f,
-        Math.max(1f, bounds().width() - HORIZONTAL_PADDING * 2f),
+        Math.max(1f, bounds().width() - HORIZONTAL_PADDING * 2f - trailingPadding),
         Math.max(1f, bounds().height() - 10f));
   }
 

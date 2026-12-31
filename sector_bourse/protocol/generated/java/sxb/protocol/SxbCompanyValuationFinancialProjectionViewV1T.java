@@ -42,6 +42,7 @@ public class SxbCompanyValuationFinancialProjectionViewV1T {
   private long scaledPermanentDamageMinorUnits;
   private boolean hasScaledRestartCostMinorUnits;
   private long scaledRestartCostMinorUnits;
+  private sxb.protocol.SxbCompanyValuationQuarterFinancialBarViewV1T[] quarterlyBars;
 
   public sxb.protocol.SxbCompanyValuationFinancialMetricViewV1T getIncome() { return income; }
 
@@ -135,6 +136,10 @@ public class SxbCompanyValuationFinancialProjectionViewV1T {
 
   public void setScaledRestartCostMinorUnits(long scaledRestartCostMinorUnits) { this.scaledRestartCostMinorUnits = scaledRestartCostMinorUnits; }
 
+  public sxb.protocol.SxbCompanyValuationQuarterFinancialBarViewV1T[] getQuarterlyBars() { return quarterlyBars; }
+
+  public void setQuarterlyBars(sxb.protocol.SxbCompanyValuationQuarterFinancialBarViewV1T[] quarterlyBars) { this.quarterlyBars = quarterlyBars; }
+
 
   public SxbCompanyValuationFinancialProjectionViewV1T() {
     this.income = null;
@@ -160,5 +165,6 @@ public class SxbCompanyValuationFinancialProjectionViewV1T {
     this.scaledPermanentDamageMinorUnits = 0L;
     this.hasScaledRestartCostMinorUnits = false;
     this.scaledRestartCostMinorUnits = 0L;
+    this.quarterlyBars = null;
   }
 }

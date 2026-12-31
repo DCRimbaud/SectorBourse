@@ -28,10 +28,20 @@ mod _wire_generated_bindings {
         let field_wallet_quantum = source.wallet_quantum;
         let field_has_game_day = source.has_game_day;
         let field_game_day = source.game_day;
-        let field_game_date_wire = source.game_date.as_ref().ok_or_else(|| "missing required field game_date".to_owned())?;
-        let field_game_date = field_game_date_wire.clone();
-        let field_unavailable_issue_wire = source.unavailable_issue.as_ref().ok_or_else(|| "missing required field unavailable_issue".to_owned())?;
-        let field_unavailable_issue = field_unavailable_issue_wire.clone();
+        let field_game_date;
+        if let Some(field_game_date_wire) = source.game_date.as_ref() {
+            let field_game_date_decoded = field_game_date_wire.clone();
+            field_game_date = field_game_date_decoded;
+        } else {
+            field_game_date = Default::default();
+        }
+        let field_unavailable_issue;
+        if let Some(field_unavailable_issue_wire) = source.unavailable_issue.as_ref() {
+            let field_unavailable_issue_decoded = field_unavailable_issue_wire.clone();
+            field_unavailable_issue = field_unavailable_issue_decoded;
+        } else {
+            field_unavailable_issue = Default::default();
+        }
         Ok(WalletObservationRequest {
             schema_version: field_schema_version,
             kind: field_kind,

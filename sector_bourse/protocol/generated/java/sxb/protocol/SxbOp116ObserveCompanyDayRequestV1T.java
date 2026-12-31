@@ -28,6 +28,7 @@ public class SxbOp116ObserveCompanyDayRequestV1T {
   private long gameDay;
   private sxb.protocol.SxbCompanyDayShutdownFacilityRequestV1T[] shutdownEvidence;
   private sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T[] mobileOperatingObservations;
+  private sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1T[] quarterlyFinancialObservations;
 
   public String getExpectedGeneration() { return expectedGeneration; }
 
@@ -65,6 +66,10 @@ public class SxbOp116ObserveCompanyDayRequestV1T {
 
   public void setMobileOperatingObservations(sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T[] mobileOperatingObservations) { this.mobileOperatingObservations = mobileOperatingObservations; }
 
+  public sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1T[] getQuarterlyFinancialObservations() { return quarterlyFinancialObservations; }
+
+  public void setQuarterlyFinancialObservations(sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1T[] quarterlyFinancialObservations) { this.quarterlyFinancialObservations = quarterlyFinancialObservations; }
+
 
   public SxbOp116ObserveCompanyDayRequestV1T() {
     this.expectedGeneration = null;
@@ -76,5 +81,6 @@ public class SxbOp116ObserveCompanyDayRequestV1T {
     this.gameDay = 0L;
     this.shutdownEvidence = null;
     this.mobileOperatingObservations = null;
+    this.quarterlyFinancialObservations = null;
   }
 }

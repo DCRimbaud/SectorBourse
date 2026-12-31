@@ -1,0 +1,307 @@
+/*
+ * 职责：为订单主工作区与右侧检查器构造与 v0.10.0 对齐的确定性样本内容。
+ * 边界：只提供预览样本，不读取游戏、运行时或正式存档；所有控件动作在预览中保持只读空操作。
+ */
+package org.sectorbourse.preview;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import org.sectorbourse.adapters.starsector.ui.framework.OrdersDashboardContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.OrdersDashboardContentV1.ActionV1;
+import org.sectorbourse.adapters.starsector.ui.framework.OrdersDashboardContentV1.ToneV1;
+import org.sectorbourse.adapters.starsector.ui.framework.OrdersInspectorContentV1;
+
+/** 订单页生产 retained 视图的预览内容样本。 */
+final class PreviewOrdersContentV1 {
+  private static final int ACCENT = 0xff125d86;
+  private static final int PURPLE = 0xff6d32c5;
+  private static final int TEAL = 0xff0f617e;
+  private static final int ORANGE = 0xff9a3412;
+  private static final int BROWN = 0xff7c4d03;
+
+  private PreviewOrdersContentV1() {}
+
+  static OrdersDashboardContentV1 dashboard(boolean history) {
+    List<OrdersDashboardContentV1.MetricV1> metrics =
+        history
+            ? Arrays.asList(
+                metric("历史委托", "126 笔", "只读", ToneV1.TEXT),
+                metric("已完成", "4 笔", "已结算", ToneV1.TEXT),
+                metric("已撤销", "2 笔", "已释放", ToneV1.TEXT),
+                metric("已过期", "1 笔", "已过期", ToneV1.WARNING))
+            : Arrays.asList(
+                metric("活动委托", "7 笔", "可撤 5 笔", ToneV1.TEXT),
+                metric("冻结资金", "12.45K cr", "订单预占", ToneV1.TEXT),
+                metric("今日成交", "4 笔", "成交额 8.64K", ToneV1.TEXT),
+                metric("需要关注", "1 笔", "价格触发", ToneV1.WARNING));
+
+    List<ActionV1> tabs =
+        Arrays.asList(
+            action("orders-tab-active", "活动", true, !history, ToneV1.MUTED, () -> {}),
+            action("orders-tab-history", "历史", true, history, ToneV1.MUTED, () -> {}));
+    List<ActionV1> filters = new ArrayList<ActionV1>();
+    if (history) {
+      filters.add(action("orders-filter-all", "全部 126", true, true, ToneV1.ACCENT, () -> {}));
+      filters.add(action("orders-filter-completed", "已成交 4", true, false, ToneV1.MUTED, () -> {}));
+      filters.add(action("orders-filter-cancelled", "已撤销 2", true, false, ToneV1.MUTED, () -> {}));
+      filters.add(action("orders-filter-expired", "已过期 1", true, false, ToneV1.MUTED, () -> {}));
+    } else {
+      filters.add(action("orders-filter-all", "全部 7", true, true, ToneV1.ACCENT, () -> {}));
+      filters.add(action("orders-filter-cancellable", "可撤 5", true, false, ToneV1.MUTED, () -> {}));
+      filters.add(action("orders-filter-batched", "分批 4", true, false, ToneV1.MUTED, () -> {}));
+      filters.add(action("orders-filter-pending", "待触发 3", true, false, ToneV1.MUTED, () -> {}));
+      filters.add(action("orders-filter-attention", "异常 1", true, false, ToneV1.MUTED, () -> {}));
+    }
+
+    OrdersDashboardContentV1.SearchV1 search =
+        new OrdersDashboardContentV1.SearchV1(
+            "orders-search",
+            "",
+            "搜索公司 / 类型",
+            true,
+            false,
+            new OrdersDashboardContentV1.SearchListenerV1() {
+              @Override
+              public void changed(String value) {}
+
+              @Override
+              public void submitted(String value) {}
+
+              @Override
+              public void cancelled() {}
+            });
+    ActionV1 recent = action("orders-sort-recent", "最近", true, false, ToneV1.MUTED, () -> {});
+    List<OrdersDashboardContentV1.OrderCardV1> cards = history ? historyCards() : activeCards();
+    OrdersDashboardContentV1.ExecutionV1 execution =
+        history
+            ? null
+            : new OrdersDashboardContentV1.ExecutionV1(
+                "分批执行",
+                "天工集团 · 剩余 60 / 100 股",
+                "今日上限 20 股",
+                Arrays.asList(
+                    timeline("03-24", "已成交 20", ToneV1.SUCCESS),
+                    timeline("03-25", "已成交 20", ToneV1.SUCCESS),
+                    timeline("03-26", "今日 20", ToneV1.ACCENT),
+                    timeline("03-27", "待执行 20", ToneV1.WARNING),
+                    timeline("03-28", "待执行 20", ToneV1.WARNING)),
+                0.4f,
+                "已执行 40%");
+    return new OrdersDashboardContentV1(
+        history,
+        metrics,
+        tabs,
+        filters,
+        search,
+        recent,
+        history ? "历史委托" : "活动委托",
+        history ? "126" : "7",
+        history ? "只读" : "悬停查看详情",
+        cards,
+        execution,
+        history ? "没有符合当前筛选的历史委托。" : "没有符合当前筛选的活动委托。");
+  }
+
+  static OrdersInspectorContentV1 inspector(boolean history) {
+    OrdersInspectorContentV1.DetailsV1 details =
+        new OrdersInspectorContentV1.DetailsV1(
+            "委托详情",
+            history ? "已成交" : "活动中",
+            history ? ToneV1.SUCCESS : ToneV1.ACCENT,
+            "天工集团",
+            ACCENT,
+            "买入",
+            ToneV1.POSITIVE,
+            "限价",
+            history ? "40 / 40 已成交" : "40 / 100 已成交",
+            history ? "0 剩余" : "60 剩余",
+            history ? 1f : 0.4f,
+            Arrays.asList(
+                kv("限价", "91.20", ToneV1.TEXT),
+                kv("有效期", "GTC", ToneV1.TEXT),
+                kv("冻结", "3.65K", ToneV1.TEXT),
+                kv("预计费用", "1.82", ToneV1.TEXT),
+                kv("今日上限", "20 股", ToneV1.TEXT),
+                kv("剩余批次", "3 批", ToneV1.TEXT)));
+    OrdersInspectorContentV1.PricePathV1 path =
+        new OrdersInspectorContentV1.PricePathV1(
+            "价格路径",
+            "限价 91.20",
+            Arrays.asList(
+                84.8f, 85.6f, 86.1f, 87.2f, 86.6f, 88.4f, 88f, 89.6f, 88.9f, 89.8f, 89.2f, 89.6f),
+            91.2f,
+            true,
+            "现价",
+            "89.60",
+            "距限价 -1.60");
+    OrdersInspectorContentV1.ConstraintsV1 constraints =
+        history
+            ? new OrdersInspectorContentV1.ConstraintsV1(
+                "成交结果",
+                Arrays.asList(
+                    kv("成交数量", "40 sh", ToneV1.TEXT),
+                    kv("成交均价", "91.20", ToneV1.TEXT),
+                    kv("成交金额", "3.65K cr", ToneV1.TEXT),
+                    kv("预计费用", "1.82 cr", ToneV1.TEXT),
+                    kv("终态", "已成交", ToneV1.SUCCESS)),
+                -1)
+            : new OrdersInspectorContentV1.ConstraintsV1(
+                "执行约束",
+                Arrays.asList(
+                    kv("可用保证金", "124.00K cr", ToneV1.TEXT),
+                    kv("今日剩余额度", "20 股", ToneV1.TEXT),
+                    kv("风险检查", "通过", ToneV1.SUCCESS),
+                    kv("冻结资金", "3.65K cr", ToneV1.TEXT),
+                    kv("预计费用", "1.82 cr", ToneV1.TEXT)),
+                3);
+    OrdersInspectorContentV1.SlicesV1 slices =
+        new OrdersInspectorContentV1.SlicesV1(
+            "切片记录",
+            history
+                ? Arrays.asList(
+                    slice("03-25", "20 股", "91.18", "已成交", ToneV1.SUCCESS),
+                    slice("03-24", "20 股", "91.20", "已成交", ToneV1.SUCCESS))
+                : Arrays.asList(
+                    slice("03-25", "20 股", "91.18", "已成交", ToneV1.SUCCESS),
+                    slice("03-24", "20 股", "91.20", "已成交", ToneV1.SUCCESS),
+                    slice("03-26", "20 股", "91.20", "待执行", ToneV1.WARNING),
+                    slice("03-27", "20 股", "91.20", "待执行", ToneV1.WARNING)));
+    OrdersInspectorContentV1.ActionsV1 actions =
+        new OrdersInspectorContentV1.ActionsV1(
+            action(
+                "cancel-selected-order",
+                history ? "只读" : "撤单",
+                !history,
+                false,
+                history ? ToneV1.MUTED : ToneV1.NEGATIVE,
+                () -> {}),
+            action("view-selected-order-company", "查看公司", true, false, ToneV1.ACCENT, () -> {}));
+    return new OrdersInspectorContentV1(
+        history,
+        details,
+        path,
+        constraints,
+        slices,
+        actions,
+        history ? "选择一笔历史委托查看详情。" : "选择一笔活动委托查看详情。");
+  }
+
+  private static List<OrdersDashboardContentV1.OrderCardV1> activeCards() {
+    String[][] rows = {
+      {"买入", "天工集团", "限价", "40 / 100", "91.20", "活动中", "分批 2/5", "冻结 3.65K · 费 1.82"},
+      {"卖出", "哈尔登民生集团", "止损", "25 / 25", "74.80", "待触发", "基础止损", "预计 1.87K · 费 0.93"},
+      {"买入", "奥雷利安工业集团", "市价", "10 / 40", "市价", "活动中", "分批 1/4", "预占 6.38K"},
+      {"卖出", "远洋系统集团", "限价", "75 / 75", "68.40", "部分成交", "当日有效", "成交 5.13K"},
+      {"买入", "子午线金属集团", "限价", "18 / 18", "83.10", "活动中", "GTC", "冻结 1.50K"},
+      {"卖出", "科尔文材料集团", "限价", "12 / 60", "94.00", "活动中", "分批 1/5", "成交 1.13K"},
+      {"买入", "晶格材料集团", "限价", "20 / 60", "100.00", "活动中", "分批 2/3", "冻结 2.00K"}
+    };
+    return cards(rows);
+  }
+
+  private static List<OrdersDashboardContentV1.OrderCardV1> historyCards() {
+    String[][] rows = {
+      {"买入", "天工集团", "限价", "40 / 40", "91.20", "已成交", "分批 5/5", "成交额 3.65K"},
+      {"卖出", "哈尔登民生集团", "止损", "25 / 25", "74.80", "已撤销", "基础止损", "撤回 1.87K"},
+      {"买入", "奥雷利安工业集团", "市价", "10 / 10", "市价", "已成交", "当日有效", "成交额 15.96K"},
+      {"卖出", "远洋系统集团", "限价", "75 / 75", "68.40", "已成交", "GTC", "成交额 5.13K"},
+      {"买入", "子午线金属集团", "限价", "18 / 18", "83.10", "已过期", "GTC", "未成交 1.50K"},
+      {"卖出", "科尔文材料集团", "限价", "12 / 60", "94.00", "已撤销", "分批 1/5", "已成交 1.13K"},
+      {"买入", "晶格材料集团", "限价", "20 / 60", "100.00", "已成交", "分批 2/3", "成交额 2.00K"},
+      {"卖出", "圣化金属合作社", "止损", "15 / 15", "112.50", "已过期", "基础止损", "未成交 1.69K"}
+    };
+    return cards(rows);
+  }
+
+  private static List<OrdersDashboardContentV1.OrderCardV1> cards(String[][] rows) {
+    int[] colors = {ACCENT, PURPLE, TEAL, ORANGE, BROWN, TEAL, ACCENT, TEAL};
+    List<OrdersDashboardContentV1.OrderCardV1> cards =
+        new ArrayList<OrdersDashboardContentV1.OrderCardV1>(rows.length);
+    for (int index = 0; index < rows.length; index++) {
+      String[] row = rows[index];
+      boolean buy = "买入".equals(row[0]);
+      ToneV1 sideTone = buy ? ToneV1.POSITIVE : ToneV1.NEGATIVE;
+      ToneV1 statusTone = statusTone(row[5]);
+      float progress = parseFilled(row[3]);
+      String title = row[1] + " · " + row[2] + row[0];
+      OrdersDashboardContentV1.TooltipV1 tooltip =
+          new OrdersDashboardContentV1.TooltipV1(
+              title, row[3] + " 股", "价格 " + row[4] + " · GTC · 自动分批", row[7], "今日上限 20 股 · 剩余 3 批");
+      cards.add(
+          new OrdersDashboardContentV1.OrderCardV1(
+              "preview-order-" + index,
+              row[0],
+              sideTone,
+              row[1],
+              colors[index % colors.length],
+              row[2],
+              row[3],
+              row[4],
+              row[5],
+              statusTone,
+              progress,
+              sideTone,
+              row[6],
+              row[7],
+              index == 0,
+              tooltip,
+              () -> {}));
+    }
+    return cards;
+  }
+
+  private static ToneV1 statusTone(String status) {
+    if (status.contains("撤")) {
+      return ToneV1.MUTED;
+    }
+    if (status.contains("过期")) {
+      return ToneV1.WARNING;
+    }
+    if (status.contains("成交") || status.contains("部分")) {
+      return ToneV1.SUCCESS;
+    }
+    if (status.contains("待")) {
+      return ToneV1.WARNING;
+    }
+    return ToneV1.ACCENT;
+  }
+
+  private static float parseFilled(String progress) {
+    String[] parts = progress.split("/");
+    if (parts.length != 2) {
+      return 0f;
+    }
+    try {
+      float filled = Float.parseFloat(parts[0].trim());
+      float total = Float.parseFloat(parts[1].trim());
+      return total <= 0f ? 0f : Math.max(0f, Math.min(1f, filled / total));
+    } catch (NumberFormatException ignored) {
+      return 0f;
+    }
+  }
+
+  private static OrdersDashboardContentV1.MetricV1 metric(
+      String label, String value, String baseline, ToneV1 tone) {
+    return new OrdersDashboardContentV1.MetricV1(label, value, baseline, tone);
+  }
+
+  private static ActionV1 action(
+      String id, String label, boolean enabled, boolean selected, ToneV1 tone, Runnable callback) {
+    return new ActionV1(id, label, enabled, selected, tone, callback);
+  }
+
+  private static OrdersDashboardContentV1.TimelinePointV1 timeline(
+      String day, String state, ToneV1 tone) {
+    return new OrdersDashboardContentV1.TimelinePointV1(day, state, tone);
+  }
+
+  private static OrdersInspectorContentV1.KeyValueV1 kv(String label, String value, ToneV1 tone) {
+    return new OrdersInspectorContentV1.KeyValueV1(label, value, tone);
+  }
+
+  private static OrdersInspectorContentV1.SliceRowV1 slice(
+      String date, String quantity, String price, String status, ToneV1 tone) {
+    return new OrdersInspectorContentV1.SliceRowV1(date, quantity, price, status, tone);
+  }
+}

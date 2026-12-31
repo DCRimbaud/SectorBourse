@@ -57,6 +57,55 @@ impl LiveCashStockRuntimeV1 {
         let input = derive_risk_input(self, account_id, policy, market)?;
         Ok(StockRiskCalculator.evaluate(&input))
     }
+
+    /// 计算账户按成本口径计量的权益，供只读风险和离线不变量审计使用。
+    ///
+    /// <p>该值减去借款、欠款、应付与空头负债后包含持仓成本，不包含未实现浮盈；
+    /// 新开仓可用保证金据此阻止浮盈在未平仓前循环放大购买力，而强平仍使用市值权益。
+    pub fn stock_risk_cost_basis_equity(
+        &self,
+        account_id: &str,
+    ) -> Result<Money, LiveRuntimeError> {
+        if !self.account_ids().contains(account_id) {
+            return Err(runtime_failure(
+                LiveRuntimeErrorCode::InvalidCommand,
+                format!("risk account {account_id} is not registered"),
+            ));
+        }
+        let projection = self.ledger().account_projection(account_id);
+        let cash_free = cash_balance(&projection, AccountCode::CashFree)?;
+        let cash_reserved_order = cash_balance(&projection, AccountCode::CashReservedOrder)?;
+        let cash_restricted_short = cash_balance(&projection, AccountCode::CashRestrictedShort)?;
+        let cash_settlement_holdback =
+            cash_balance(&projection, AccountCode::CashSettlementHoldback)?;
+        let cash_payable_reserve = cash_balance(&projection, AccountCode::CashPayableReserve)?;
+        let loan = liability_balance(&projection, AccountCode::MarginLoan)?;
+        let debt = liability_balance(&projection, AccountCode::Debt)?;
+        let payable = payable_balance(&projection)?;
+        let long_carrying = cash_balance(&projection, AccountCode::LongPosition)?;
+        let short_liability = liability_balance(&projection, AccountCode::ShortPosition)?;
+        let cash_total = add_money(
+            add_money(
+                add_money(
+                    add_money(cash_free, cash_reserved_order)?,
+                    cash_restricted_short,
+                )?,
+                cash_settlement_holdback,
+            )?,
+            cash_payable_reserve,
+        )?;
+        add_money(cash_total, long_carrying)?
+            .checked_sub(short_liability)
+            .map_err(|_| {
+                runtime_failure(LiveRuntimeErrorCode::Overflow, "short liability overflow")
+            })?
+            .checked_sub(loan)
+            .map_err(|_| runtime_failure(LiveRuntimeErrorCode::Overflow, "loan equity overflow"))?
+            .checked_sub(debt)
+            .map_err(|_| runtime_failure(LiveRuntimeErrorCode::Overflow, "debt equity overflow"))?
+            .checked_sub(payable)
+            .map_err(|_| runtime_failure(LiveRuntimeErrorCode::Overflow, "payable equity overflow"))
+    }
 }
 
 fn derive_risk_input(

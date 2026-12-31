@@ -15,16 +15,33 @@
   </module>
 
   <module name="TreeWalker">
-    <module name="AvoidStarImport"/>
+    <module name="AvoidStarImport">
+      <!--
+        typed 领域适配器共享数百个同族嵌套 DTO；显式逐项导入只会制造维护噪声。
+        这里仅允许 static member import 使用通配符，普通类型导入仍必须显式列出。
+      -->
+      <property name="allowStaticMemberImports" value="true"/>
+    </module>
     <module name="IllegalImport"/>
     <module name="RedundantImport"/>
     <module name="UnusedImports"/>
     <module name="NeedBraces"/>
-    <module name="LeftCurly"/>
+    <module name="LeftCurly">
+      <!--
+        google-java-format 将 case 作用域块的花括号放在下一行；这里保留其余结构的
+        左花括号检查，但把 LITERAL_CASE/LITERAL_DEFAULT 交给格式化器统一管理。
+      -->
+      <property
+        name="tokens"
+        value="ANNOTATION_DEF,CLASS_DEF,COMPACT_CTOR_DEF,CTOR_DEF,ENUM_CONSTANT_DEF,ENUM_DEF,INTERFACE_DEF,LAMBDA,LITERAL_CATCH,LITERAL_DO,LITERAL_ELSE,LITERAL_FINALLY,LITERAL_FOR,LITERAL_IF,LITERAL_SWITCH,LITERAL_SYNCHRONIZED,LITERAL_TRY,LITERAL_WHILE,METHOD_DEF,OBJBLOCK,RECORD_DEF,STATIC_INIT"/>
+    </module>
     <module name="RightCurly"/>
     <module name="WhitespaceAround">
       <property name="allowEmptyConstructors" value="true"/>
       <property name="allowEmptyMethods" value="true"/>
+      <!-- 与 google-java-format 保持同一空格规则，避免格式化器与静态门禁互相打架。 -->
+      <property name="allowEmptyLambdas" value="true"/>
+      <property name="allowEmptyTypes" value="true"/>
     </module>
     <module name="OneStatementPerLine"/>
     <module name="OneTopLevelClass"/>

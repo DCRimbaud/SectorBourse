@@ -47,7 +47,8 @@ class UiThemeExtensionContractTest {
   void everyDomainToneDelegatesToTheSingleThemeResolver() throws IOException {
     List<String> failures = new ArrayList<String>();
     for (Path sourcePath : productionRuntimeSources()) {
-      String fileName = sourcePath.getFileName().toString();
+      String fileName =
+          java.util.Objects.requireNonNull(sourcePath.getFileName(), "source file name").toString();
       if ("UiSemanticToneV1.java".equals(fileName) || "UiThemedToneV1.java".equals(fileName)) {
         continue;
       }
@@ -81,7 +82,10 @@ class UiThemeExtensionContractTest {
           .sorted()
           .forEach(sources::add);
       for (Path sourcePath : sources) {
-        if ("UiTheme.java".equals(sourcePath.getFileName().toString())) {
+        String fileName =
+            java.util.Objects.requireNonNull(sourcePath.getFileName(), "source file name")
+                .toString();
+        if ("UiTheme.java".equals(fileName)) {
           continue;
         }
         if (HARDCODED_PALETTE_DIRECTION.matcher(read(sourcePath)).find()) {

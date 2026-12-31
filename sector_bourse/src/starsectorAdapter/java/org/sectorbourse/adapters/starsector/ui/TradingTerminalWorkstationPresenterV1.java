@@ -8,6 +8,7 @@ package org.sectorbourse.adapters.starsector.ui;
 
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.CampaignClockAPI;
+import com.fs.starfarer.api.campaign.LocationAPI;
 import java.awt.Color;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -32,6 +33,11 @@ import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.Mar
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.MarketSectorAggregate;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.MarketSort;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.OrderFilter;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountCalendarContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountCalendarInspectorContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountDashboardContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountInspectorContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.CompanyInspectorContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyRailContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyRailViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchContentV1;
@@ -41,6 +47,9 @@ import org.sectorbourse.adapters.starsector.ui.framework.MarketRailContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketRailViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.OrdersDashboardContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.OrdersInspectorContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.PortholeDeckContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.PriceChartContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.PriceChartTradeSummaryV1;
 import org.sectorbourse.adapters.starsector.ui.framework.RailScrollV1;
@@ -51,8 +60,12 @@ import org.sectorbourse.adapters.starsector.ui.framework.TradingFormContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingNavigationViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingWorkstationHeaderViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingWorkstationProductionSceneV1;
+import org.sectorbourse.adapters.starsector.ui.framework.UiCardGridViewContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.UiProgressPanelContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.UiSemanticToneV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextHighlightV1;
+import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnapshotV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.MarketBreadthViewV1;
@@ -65,8 +78,11 @@ import org.sectorbourse.contracts.company.CompanyCategoryResolverV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleBlockerV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleReasonCodeV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
+import org.sectorbourse.contracts.company.CompanyMarketObservationV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionProjectionV1;
+import org.sectorbourse.contracts.execution.OrderFillPolicy;
 import org.sectorbourse.contracts.execution.OrderSide;
+import org.sectorbourse.contracts.execution.OrderType;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveEntryV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
@@ -76,15 +92,18 @@ import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.order.OrderReadViewV1;
 import org.sectorbourse.contracts.order.OrderStatus;
 import org.sectorbourse.contracts.order.OrderV2;
+import org.sectorbourse.contracts.order.ReservationV1;
 import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
 import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
 import org.sectorbourse.contracts.risk.StockRiskSnapshotV1;
+import org.sectorbourse.contracts.risk.StockRiskStatusV1;
 import org.sectorbourse.contracts.runtime.AccountDailyHistoryEntryV1;
 import org.sectorbourse.contracts.runtime.AccountLedgerEventV1;
 import org.sectorbourse.contracts.runtime.AccountUnrealizedPnlReadViewV1;
 import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
+import org.sectorbourse.contracts.runtime.CommittedPriceSampleV1;
 import org.sectorbourse.contracts.runtime.CompanyFinancialProjectionReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationGapReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
@@ -94,9 +113,14 @@ import org.sectorbourse.contracts.wallet.WalletRecoverySnapshotV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionStatusKindV1;
 import org.sectorbourse.ui.AccountActivityModeV1;
+import org.sectorbourse.ui.AccountCalendarMetricV1;
+import org.sectorbourse.ui.AccountCalendarScopeV1;
 import org.sectorbourse.ui.AccountCalendarWindowV1;
+import org.sectorbourse.ui.AccountPositionFilterV1;
 import org.sectorbourse.ui.CompanyNewsCopyV1;
 import org.sectorbourse.ui.CompanyResearchSectionV1;
+import org.sectorbourse.ui.OrdersViewFilterV1;
+import org.sectorbourse.ui.PortholeVisualSettingsV1;
 import org.sectorbourse.ui.PriceChartIndicatorV1;
 import org.sectorbourse.ui.PriceChartOverlayProjectionV1;
 import org.sectorbourse.ui.PriceChartPeriodV1;
@@ -129,10 +153,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       };
     }
     CampaignClockAPI clock = Global.getSector().getClock();
-    String date = clock.getDateString();
-    if (date == null || date.isEmpty()) {
-      date = clock.getCycle() + "-" + clock.getMonth() + "-" + clock.getDay();
-    }
+    // 顶部日期统一使用 StarsectorCampaignTime 的固定历法格式；原版 getDateString() 会随
+    // 本地化和配置变成 “Mar 26, c206” 一类格式，跨日刷新时会突然改变列宽与视觉节奏。
+    String date = StarsectorCampaignTime.gameDate(clock);
     int minute = 0;
     Calendar calendar = clock.getCal();
     if (calendar != null) {
@@ -141,6 +164,74 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     return new String[] {
       date, String.format(java.util.Locale.ROOT, "%02d:%02d", clock.getHour(), minute)
     };
+  }
+
+  /** 观景台右上角使用紧凑日期时间，格式与发布预览和日志时间保持同一 ISO 顺序。 */
+  String portholeClockStamp() {
+    if (Global.getSector() == null || Global.getSector().getClock() == null) {
+      return session().label("sxb.ui.clock.date_unavailable", "DATE --")
+          + " "
+          + session().label("sxb.ui.clock.time_unavailable", "--:--");
+    }
+    CampaignClockAPI clock = Global.getSector().getClock();
+    int minute = 0;
+    Calendar calendar = clock.getCal();
+    if (calendar != null) {
+      minute = calendar.get(Calendar.MINUTE);
+    }
+    // 舷窗时间同样从规范化的游戏日回显日期，避免负周期或月/日非零填充越过显示边界。
+    String date = StarsectorCampaignTime.gameDate(clock);
+    return String.format(Locale.ROOT, "%s %02d:%02d", date, clock.getHour(), minute);
+  }
+
+  /**
+   * 读取当前星区名用于观景台状态条。
+   *
+   * <p>游戏尚未创建战役、当前地点不可用或宿主查询失败时退回本地化占位，不允许异常穿过 UI 渲染边界。
+   */
+  String portholeLocationName() {
+    try {
+      if (Global.getSector() == null) {
+        return session().label("sxb.ui.porthole.unknown_location", "Unknown location");
+      }
+      LocationAPI location = Global.getSector().getCurrentLocation();
+      if (location == null) {
+        return session().label("sxb.ui.porthole.unknown_location", "Unknown location");
+      }
+      String name = location.getNameWithNoType();
+      if (name == null || name.trim().isEmpty()) {
+        return session().label("sxb.ui.porthole.unknown_location", "Unknown location");
+      }
+      return name.trim();
+    } catch (RuntimeException | LinkageError failure) {
+      session().logUiWarning("porthole location lookup failed", failure);
+      return session().label("sxb.ui.porthole.unknown_location", "Unknown location");
+    }
+  }
+
+  /** 观景台详情优先显示所选公司真实覆盖的本地市场，缺数据时退回当前星区。 */
+  String portholeLocalMarketName() {
+    for (GameMarketObservation market : companyMarketObservations(session().selectedInstrumentId)) {
+      if (market != null && market.name() != null && !market.name().trim().isEmpty()) {
+        return market.name().trim();
+      }
+    }
+    return portholeLocationName();
+  }
+
+  /** 观景台风险卡把无持仓和健康风险都归并成“健康”，避免同一种安全状态出现两种文案。 */
+  String portholeRiskText(CommittedSnapshotV1 snapshot) {
+    if (snapshot == null) {
+      return session()
+          .label("sxb.ui.runtime.unavailable", "The trading service is temporarily unavailable.");
+    }
+    if (snapshot.riskResult().isPresent() && snapshot.riskResult().get().snapshot().isPresent()) {
+      StockRiskStatusV1 status = snapshot.riskResult().get().snapshot().get().status();
+      if (status == StockRiskStatusV1.NO_EXPOSURE || status == StockRiskStatusV1.HEALTHY) {
+        return session().label("sxb.ui.risk.healthy", "Healthy");
+      }
+    }
+    return session().riskStateText(snapshot);
   }
 
   Color marketChangeColor(
@@ -929,12 +1020,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   }
 
   String workstationCloseLabel() {
-    // 关闭槽固定为 108px 且内容左右各缩进，英文 "CLOSE [ESC]" 会触发省略号。
-    // 快捷键说明不再塞进按钮文案，只保留完整可读的本地化 Close/关闭。
-    return session()
-        .localization
-        .text(TerminalLocalization.KEY_CLOSE, "Close")
-        .toUpperCase(Locale.ROOT);
+    // 0.10.0 关闭槽固定为 82px 的切角装甲按钮；短字号下 Close [ESC]/关闭 [ESC]
+    // 能完整放入，同时仍由输入路由处理实际 ESC，不能只留下没有快捷键提示的裸文案。
+    return session().localization.text(TerminalLocalization.KEY_CLOSE, "Close") + " [ESC]";
   }
 
   /** 顶部资金栏固定为两行四项：净资产、现金余额、总负债、可用保证金。 */
@@ -968,14 +1056,13 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     }
     return Arrays.asList(
         new TradingWorkstationHeaderViewV1.FundsMetricV1(
-            session().label("sxb.ui.account.net_assets", "Net assets"), netAssetsText),
+            session().label("sxb.ui.header.net_assets", "Net assets"), netAssetsText),
         new TradingWorkstationHeaderViewV1.FundsMetricV1(
-            session().label("sxb.ui.runtime.cash_balance", "Cash balance"), cashBalanceText),
+            session().label("sxb.ui.header.cash", "Cash"), cashBalanceText),
         new TradingWorkstationHeaderViewV1.FundsMetricV1(
-            session().label("sxb.ui.runtime.total_liabilities", "Total liabilities"),
-            totalLiabilitiesText),
+            session().label("sxb.ui.header.debt", "Debt"), totalLiabilitiesText),
         new TradingWorkstationHeaderViewV1.FundsMetricV1(
-            session().label("sxb.ui.runtime.available_margin", "Available margin"),
+            session().label("sxb.ui.header.available_margin", "Avail. margin"),
             availableMarginText));
   }
 
@@ -1012,8 +1099,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                   buttonPressed(
                       TradingTerminalSessionController.OPTION_WORKSPACE_PREFIX + workspace.id())));
     }
-    // 旧的详情、诊断和暂停按钮退出生产命令栏；舷窗成为独立工作区入口，
-    // 交易总监与指数在功能未实现前保持禁用占位，不伪造可点击动作。
+    // 0.10.0 结构把舷窗作为右侧独立工作区入口，交易总监与指数紧接行业条之后，
+    // 两者在功能未实现前保持禁用占位，不伪造可点击动作。
     TradingNavigationViewV1.Item portholeItem =
         new TradingNavigationViewV1.Item(
             WorkspaceId.PORTHOLE.id(),
@@ -1121,6 +1208,14 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
               session().sectorDisplayName(session().companyIndustryFilterId),
               CompanyRailContentV1.ToneV1.ACCENT));
     }
+    if (session().companyStatusFilter != null) {
+      selections.add(
+          new CompanyRailContentV1.SelectionV1(
+              "status",
+              session().productLabel("sxb.ui.column.status", "Status", "状态"),
+              session().companyLifecycleText(session().companyStatusFilter),
+              CompanyRailContentV1.ToneV1.ACCENT));
+    }
     int selectionCount = selections.size();
     boolean filtersActive = session().companyFiltersActive();
     CompanyRailContentV1.ActionV1 clearAction =
@@ -1134,8 +1229,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 () -> buttonPressed(TradingTerminalSessionController.OPTION_COMPANY_CLEAR_FILTERS))
             : null;
     String title = session().label("sxb.ui.company.list_title", "COMPANIES");
-    String nameHeader = session().label("sxb.ui.workstation.name", "NAME");
-    String statusHeader = session().label("sxb.ui.company.lifecycle_status", "STATUS");
+    // 目标公司轨直接以双行卡片展示名称和交易代码/行业，不再占用一行通用表头。
+    String nameHeader = "";
+    String statusHeader = "";
     String emptyMessage =
         filtersActive
             ? session()
@@ -1191,7 +1287,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     if (!allKeys.contains(activeKey)) {
       session().selectCompanyListKey(allKeys.get(0));
     }
-    int rowCapacity = CompanyRailViewV1.rowCapacity(viewHeight, filtersActive, selectionCount);
+    int rowCapacity =
+        CompanyRailViewV1.rowCapacity(viewHeight, filtersActive, selectionCount, false);
     int maxFirstRow = Math.max(0, allKeys.size() - rowCapacity);
     int firstRow = Math.max(0, Math.min(session().companyListScrollRow, maxFirstRow));
     session().companyListScrollRow = firstRow;
@@ -1207,6 +1304,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         new ArrayList<CompanyRailContentV1.RowV1>(visibleKeys.size());
     for (String selectionKey : visibleKeys) {
       String name = companySelectionDisplayName(selectionKey);
+      String subtitle = companySelectionSubtitle(selectionKey);
       String status = session().companySelectionStatusText(selectionKey);
       if (name.isEmpty() || status.isEmpty()) {
         continue;
@@ -1215,6 +1313,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
           new CompanyRailContentV1.RowV1(
               selectionKey,
               name,
+              subtitle,
               status,
               companySelectionStatusTone(selectionKey),
               TradingTerminalSessionController.companySelectionIsActive(
@@ -1249,6 +1348,25 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 session()
                     .catalogCompanyDisplayName(entry, session().localization.requestedLocale()))
         .orElse("");
+  }
+
+  /** 返回公司轨次行摘要：目录公司显示交易代码与行业，上市公司显示所属行业。 */
+  String companySelectionSubtitle(String key) {
+    if (key.startsWith("instrument:")) {
+      CompanyLifecycleStateV1 state =
+          session().companyForInstrumentPresentation(key.substring("instrument:".length()));
+      return state == null
+          ? session().label("sxb.ui.company.not_available", "N/A")
+          : session().sectorDisplayName(state.identity().normalizedSector());
+    }
+    String companyId = key.substring("catalog:".length());
+    return session()
+        .companyCatalog
+        .findByCompanyId(companyId)
+        .map(
+            entry ->
+                entry.ticker() + " · " + session().companyCategoryDisplayName(entry.categoryId()))
+        .orElse(session().label("sxb.ui.company.not_available", "N/A"));
   }
 
   int companySelectionNameColor(String key) {
@@ -1693,18 +1811,14 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     List<String> screened = session().marketScreenerFilteredIds(snapshot, universe);
     SessionMarketProjectionV1 projection = session().sessionMarketProjection(snapshot);
     List<TradingRuntimeSessionV1.SectorAggregateV1> rawSectorAggregates =
-        projection == null
-            ? Collections.<TradingRuntimeSessionV1.SectorAggregateV1>emptyList()
-            : projection.sectorAggregates;
+        projection.sectorAggregates;
     List<MarketSectorAggregate> sectorAggregates =
         new ArrayList<MarketSectorAggregate>(rawSectorAggregates.size());
     for (TradingRuntimeSessionV1.SectorAggregateV1 value : rawSectorAggregates) {
       sectorAggregates.add(session().new MarketSectorAggregate(value));
     }
     MarketBreadthViewV1 screenerBreadth =
-        projection == null || projection.screenerBreadth == null
-            ? new MarketBreadthViewV1()
-            : projection.screenerBreadth;
+        projection.screenerBreadth == null ? new MarketBreadthViewV1() : projection.screenerBreadth;
     int advancing = screenerBreadth.advancing;
     int declining = screenerBreadth.declining;
     int unchanged = screenerBreadth.unchanged;
@@ -1769,6 +1883,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
           .append("  ")
           .append(session().label("sxb.ui.market.sector_history_pending", "板块历史仍在积累"));
     }
+    boolean companyHeatmap =
+        session().marketScreenerMode == MarketScreenerContentV1.ViewV1.HEATMAP
+            && session().marketHeatmapScope == MarketHeatmapScope.COMPANY;
     List<MarketScreenerContentV1.ActionV1> toolbar =
         new ArrayList<MarketScreenerContentV1.ActionV1>();
     if (session().marketScreenerMode == MarketScreenerContentV1.ViewV1.HEATMAP) {
@@ -1787,6 +1904,37 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
               true,
               session().marketHeatmapScope == MarketHeatmapScope.COMPANY,
               () -> buttonPressed(TradingTerminalSessionController.OPTION_MARKET_HEATMAP_COMPANY)));
+      if (companyHeatmap) {
+        String industryLabel =
+            session().label("sxb.ui.market.sector_filter", "Industry filter")
+                + (session().marketSectorFilter == null
+                    ? ""
+                    : " · " + session().marketSectorDisplayName(session().marketSectorFilter));
+        // 公司热力图直接提供行业筛选入口，与点击行业块下钻共用 marketSectorFilter；
+        // 选中态只表示存在行业条件，具体行业名已写入按钮文案，避免另造第二份筛选状态。
+        toolbar.add(
+            new MarketScreenerContentV1.ActionV1(
+                "market-industry-filter",
+                industryLabel,
+                true,
+                session().marketSectorFilter != null,
+                () ->
+                    buttonPressed(TradingTerminalSessionController.OPTION_MARKET_INDUSTRY_FILTER)));
+      }
+      // 排行不再常驻在热力图下方：按钮按当前聚合口径打开对应板块或公司排行，
+      // 浮层内部仍读取本方法构造的同一份行集合，避免展示口径出现第二套统计。
+      toolbar.add(
+          new MarketScreenerContentV1.ActionV1(
+              "market-open-ranking",
+              session()
+                  .label(
+                      companyHeatmap
+                          ? "sxb.ui.market.company_ranking"
+                          : "sxb.ui.market.sector_ranking",
+                      companyHeatmap ? "Company ranking" : "Sector ranking"),
+              true,
+              session().marketRankingOpen,
+              () -> buttonPressed(TradingTerminalSessionController.OPTION_MARKET_RANKING_OPEN)));
     }
     toolbar.add(
         new MarketScreenerContentV1.ActionV1(
@@ -1816,7 +1964,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             true,
             false,
             () -> buttonPressed(TradingTerminalSessionController.OPTION_MARKET_PERIOD_CYCLE)));
-    if (session().marketSectorFilter != null) {
+    if (session().marketSectorFilter != null && !companyHeatmap) {
       toolbar.add(
           new MarketScreenerContentV1.ActionV1(
               "market-clear-sector",
@@ -1829,9 +1977,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                   buttonPressed(
                       TradingTerminalSessionController.OPTION_MARKET_SCREENER_CLEAR_SECTOR)));
     }
-    boolean companyHeatmap =
-        session().marketScreenerMode == MarketScreenerContentV1.ViewV1.HEATMAP
-            && session().marketHeatmapScope == MarketHeatmapScope.COMPANY;
     List<MarketScreenerContentV1.ColumnV1> columns =
         session().marketScreenerMode == MarketScreenerContentV1.ViewV1.LIST || companyHeatmap
             ? marketScreenerListColumns()
@@ -1929,6 +2074,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         .selectedView(session().marketScreenerMode, this::selectMarketScreenerView)
         .toolbar(toolbar)
         .summary(lead.toString(), detail.toString())
+        .breadth(advancing, declining, unchanged)
         .list(
             session().marketScreenerMode == MarketScreenerContentV1.ViewV1.HEATMAP
                 ? rankingTitle
@@ -2240,9 +2386,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     List<String> ids = session().sortedMarketIdsForActiveFilter(snapshot);
     SessionMarketProjectionV1 projection = session().sessionMarketProjection(snapshot);
     MarketBreadthViewV1 marketBreadth =
-        projection == null || projection.marketBreadth == null
-            ? new MarketBreadthViewV1()
-            : projection.marketBreadth;
+        projection.marketBreadth == null ? new MarketBreadthViewV1() : projection.marketBreadth;
     int advancing = marketBreadth.advancing;
     int declining = marketBreadth.declining;
     int unchanged = marketBreadth.unchanged;
@@ -2254,7 +2398,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     int worstColor = 0;
     ViewV1 bestReturn = null;
     ViewV1 worstReturn = null;
-    if (projection != null && projection.hasBestPeriodPerformer) {
+    if (projection.hasBestPeriodPerformer) {
       String instrumentId = projection.bestPeriodInstrumentId;
       bestName = session().instrumentDisplayName(instrumentId);
       bestColor = session().companyNameColor(instrumentId);
@@ -2262,7 +2406,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
           session()
               .marketReturnSummary(snapshot, instrumentId, snapshot.markets().get(instrumentId));
     }
-    if (projection != null && projection.hasWorstPeriodPerformer) {
+    if (projection.hasWorstPeriodPerformer) {
       String instrumentId = projection.worstPeriodInstrumentId;
       worstName = session().instrumentDisplayName(instrumentId);
       worstColor = session().companyNameColor(instrumentId);
@@ -2294,10 +2438,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 : "");
     StringBuilder sectorSummary = new StringBuilder();
     int shownSectors = 0;
-    List<TradingRuntimeSessionV1.SectorAggregateV1> sectorAggregates =
-        projection == null
-            ? Collections.<TradingRuntimeSessionV1.SectorAggregateV1>emptyList()
-            : projection.sectorAggregates;
+    List<TradingRuntimeSessionV1.SectorAggregateV1> sectorAggregates = projection.sectorAggregates;
     for (TradingRuntimeSessionV1.SectorAggregateV1 value : sectorAggregates) {
       MarketSectorAggregate aggregate = session().new MarketSectorAggregate(value);
       if (!aggregate.hasChange()) {
@@ -2469,30 +2610,48 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
    * <p>只呈现当前游戏日、资产与风险摘要，不重复交易操作；大舷窗透明开口由下方 retained 页面 的实际内容高度计算，壳体切孔和玻璃层仍由共享工作站绘制器负责。
    */
   ContextHeaderContentV1.BuilderV1 portholeContextHeaderContent(CommittedSnapshotV1 snapshot) {
-    SessionWorkstationContextV1 context = session().sessionWorkstationContext(snapshot);
-    String date = campaignClockLines()[0];
-    String netAssets =
-        context != null && context.hasNetAssets
-            ? session().money(context.netAssetsMinorUnits)
-            : "-";
-    String risk =
-        session().label("sxb.ui.runtime.risk", "Risk") + " " + session().riskStateText(snapshot);
+    PortholeVisualSettingsV1 visualSettings = session().portholeVisualSettings;
+    String localMarketStatus =
+        session().label("sxb.ui.porthole.local_market_open", "Local market open");
+    Optional<FillStagedCommitMarketStateV1> selectedMarket = session().selectedMarket(snapshot);
+    if (selectedMarket.isPresent()
+        && !"TRADABLE".equals(selectedMarket.get().availability().name())) {
+      localMarketStatus = session().availabilityText(selectedMarket.get().availability());
+    }
     return ContextHeaderContentV1.builder()
         .leading(contextHeaderTitle(WorkspaceId.PORTHOLE), ContextHeaderContentV1.ToneV1.ACCENT)
         .trailing(
-            date,
-            session().label("sxb.ui.account.net_assets", "Net assets") + " " + netAssets,
-            contextHeaderRiskTone(context))
+            portholeLocationName(), portholeClockStamp(), ContextHeaderContentV1.ToneV1.ACCENT)
         .detail(
-            snapshot.markets().size()
-                + " "
-                + session().label("sxb.ui.market.listed_companies", "listed companies")
-                + "   "
-                + session().label("sxb.ui.runtime.cash_balance", "Cash balance")
-                + " "
-                + session().money(snapshot.account().cashFree().minorUnits()),
+            portholeLocalMarketName() + " · " + localMarketStatus,
             ContextHeaderContentV1.ToneV1.MUTED)
-        .detailRight(risk, contextHeaderRiskTone(context));
+        .detailRight(
+            session()
+                    .label(
+                        visualSettings.dynamicLight()
+                            ? "sxb.ui.porthole.dynamic_light"
+                            : "sxb.ui.porthole.dynamic_light_off",
+                        visualSettings.dynamicLight() ? "Dynamic light on" : "Dynamic light off")
+                + " · "
+                + session().label("sxb.ui.porthole.glass_reflection", "Glare")
+                + " "
+                + visualSettings.glassReflectionPercent()
+                + "%",
+            ContextHeaderContentV1.ToneV1.INFO);
+  }
+
+  /**
+   * 只刷新观景台顶部状态条，不重建 1760px 主页面。
+   *
+   * <p>滑杆拖动或开关变化时，右侧控件自己已经完成局部重绘；这里仅把“动态光影/玻璃反光” 的新读数同步到旧 ContextHeader，避免整页重建打断拖动，也避免顶栏继续显示旧百分比。
+   */
+  void refreshPortholeContextHeader() {
+    if (contextHeaderView == null) {
+      return;
+    }
+    if (contextHeaderView.updateContent(stockContextHeaderContent())) {
+      contextHeaderLayoutDirty = true;
+    }
   }
 
   ContextHeaderContentV1.BuilderV1 companyContextHeaderContent(CommittedSnapshotV1 snapshot) {
@@ -2652,7 +2811,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       case COMPANY_RESEARCH:
         return session().label("sxb.ui.context.company_research", "Company research");
       case PORTHOLE:
-        return session().label("sxb.ui.context.porthole", "Viewing deck");
+        return session().label("sxb.ui.context.porthole", "Observation Deck");
       case DIAGNOSTICS:
         return session().label("sxb.ui.context.diagnostics", "System diagnostics");
       default:
@@ -2733,7 +2892,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       CommittedSnapshotV1 snapshot, int viewportHeight) {
     Optional<CompanyCatalogEntryV1> catalogCompany = session().selectedCatalogCompanyEntry();
     if (catalogCompany.isPresent()) {
-      return catalogCompanyContent(catalogCompany.get());
+      return catalogCompanyDashboardContent(catalogCompany.get());
     }
     if (snapshot == null) {
       return companyUnavailableContent(
@@ -2754,15 +2913,15 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     }
     switch (session().companyResearchSection) {
       case OPERATIONS_ASSETS:
-        return companyOperationsContent(state, instrumentId, selected.get());
+        return companyOperationsDashboardContent(state, instrumentId, selected.get());
       case FINANCIALS:
-        return companyFinancialsContent(instrumentId, selected.get());
+        return companyFinancialsDashboardContent(instrumentId, selected.get());
       case OWNERSHIP:
-        return companyOwnershipContent(state, instrumentId, selected.get());
+        return companyOwnershipDashboardContent(state, instrumentId, selected.get());
       case NEWS:
-        return companyNewsContent(selected.get(), viewportHeight);
+        return companyNewsBoardContent(selected.get(), viewportHeight);
       case OVERVIEW:
-        return companyOverviewContent(state, selected.get());
+        return companyOverviewDashboardContent(state, selected.get());
       default:
         return companyUnavailableContent(
             session()
@@ -2772,779 +2931,1431 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     }
   }
 
-  CompanyResearchContentV1 catalogCompanyContent(CompanyCatalogEntryV1 entry) {
-    List<CompanyResearchContentV1.BlockV1> blocks =
-        new ArrayList<CompanyResearchContentV1.BlockV1>();
-    if (session().companyResearchSection != CompanyResearchSectionV1.OVERVIEW) {
-      blocks.add(
-          companyText(
-              CompanyResearchContentV1.TextRoleV1.SECTION,
-              CompanyResearchContentV1.ToneV1.MUTED,
-              session()
-                  .label(
-                      session().companyResearchSection.labelKey(),
-                      session().companyResearchSection.fallbackLabel())
-                  .toUpperCase(Locale.ROOT)));
-      blocks.add(
-          companyText(
-              CompanyResearchContentV1.TextRoleV1.BODY,
-              CompanyResearchContentV1.ToneV1.MUTED,
-              session()
-                  .label(
-                      "sxb.ui.company.section_unavailable",
-                      "No committed evidence is available for this section.")));
-      return companyResearchContent(blocks, null);
+  /**
+   * 新公司概览页：把原本的纯文字堆叠收敛到指标、信号、覆盖证据和近期新闻四个区块。
+   *
+   * <p>所有数值仍来自同一个 committed market 与 Rust 投影；未被目标布局展示的字段已迁移到 右侧检查器或对应下钻页签，不在绘制阶段重新计算，也不生成示例方向。
+   */
+  CompanyResearchContentV1 companyOverviewDashboardContent(
+      CompanyLifecycleStateV1 state, FillStagedCommitMarketStateV1 market) {
+    String instrumentId = market.snapshot().instrumentId();
+    CompanyResearchContentV1.MetricsBlockV1 metrics = companyOverviewMetricBlock(state, market);
+    CompanyResearchContentV1.SignalPanelV1 signal = companySignalPanel(state, instrumentId, market);
+    CompanyResearchContentV1.CoveragePanelV1 coverage = companyCoveragePanel(state, instrumentId);
+    CompanyResearchContentV1.NewsFeedBlockV1 news = companyOverviewNewsFeed(market);
+    return companyResearchContent(
+        Collections.<CompanyResearchContentV1.BlockV1>singletonList(
+            CompanyResearchContentV1.overview(metrics, signal, coverage, news)),
+        null);
+  }
+
+  /** 目录候选没有市场和财务投影，但必须用同一 dashboard 模型呈现“无证据”而不是伪造数值。 */
+  CompanyResearchContentV1 catalogCompanyDashboardContent(CompanyCatalogEntryV1 entry) {
+    if (session().companyResearchSection == CompanyResearchSectionV1.NEWS) {
+      return catalogCompanyEmptyNewsBoard();
     }
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.SECTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
+    if (session().companyResearchSection != CompanyResearchSectionV1.OVERVIEW) {
+      return catalogCompanyEmptyBreakdown(entry);
+    }
+    String notAvailable = session().label("sxb.ui.company.not_available", "N/A");
+    CompanyResearchContentV1.MetricsBlockV1 metrics =
+        CompanyResearchContentV1.metrics(
+            "",
+            Arrays.asList(
+                new CompanyResearchContentV1.MetricV1(
+                    session()
+                        .productLabel(
+                            "sxb.ui.company.dashboard.catalog_status", "Listing status", "上市状态"),
+                    session().catalogCompanyShortStatusText(entry),
+                    "",
+                    CompanyResearchContentV1.ToneV1.INFO),
+                new CompanyResearchContentV1.MetricV1(
+                    session().label("sxb.ui.company.faction", "Faction"),
+                    session().factionDisplayName(entry.factionId()),
+                    entry.ticker(),
+                    CompanyResearchContentV1.ToneV1.TEXT),
+                new CompanyResearchContentV1.MetricV1(
+                    session().label("sxb.ui.company.industry", "Industry"),
+                    session().companyCategoryDisplayName(entry.categoryId()),
+                    "",
+                    CompanyResearchContentV1.ToneV1.TEXT),
+                new CompanyResearchContentV1.MetricV1(
+                    session()
+                        .productLabel(
+                            "sxb.ui.company.dashboard.catalog_evidence", "Market evidence", "市场证据"),
+                    notAvailable,
+                    session().catalogCompanyStatusText(entry),
+                    CompanyResearchContentV1.ToneV1.MUTED)));
+    CompanyResearchContentV1.SignalPanelV1 signal =
+        new CompanyResearchContentV1.SignalPanelV1(
             session()
-                .productLabel("sxb.ui.company.catalog_profile", "CATALOG COMPANY PROFILE", "目录公司档案")
-                .toUpperCase(Locale.ROOT)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.BODY,
-            CompanyResearchContentV1.ToneV1.INFO,
-            session().productLabel("sxb.ui.company.structure", "STRUCTURE", "结构")
-                + " "
-                + session()
-                    .productLabel("sxb.ui.company.catalog_candidate", "CATALOG CANDIDATE", "目录候选")
-                + "   "
-                + session().productLabel("sxb.ui.company.listed", "LISTING", "上市状态")
-                + " "
-                + session().catalogCompanyShortStatusText(entry)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.BODY,
-            CompanyResearchContentV1.ToneV1.TEXT,
-            session().productLabel("sxb.ui.company.faction", "FACTION", "势力")
-                + " "
-                + session().factionDisplayName(entry.factionId())
-                + "   "
-                + session().productLabel("sxb.ui.company.industry", "INDUSTRY", "行业")
-                + " "
-                + session().companyCategoryDisplayName(entry.categoryId())
-                + "   "
-                + session().productLabel("sxb.ui.company.catalog_state", "CATALOG STATE", "目录状态")
-                + " "
-                + session().catalogCompanyStatusText(entry)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.SECTION,
+                .productLabel(
+                    "sxb.ui.company.dashboard.signal_title",
+                    "Operating & valuation signal",
+                    "当前经营与估值信号"),
+            session().label("sxb.ui.company.news_neutral", "Neutral"),
             CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label("sxb.ui.company.industry_supply", "INDUSTRY & PRIMARY SUPPLY")
-                .toUpperCase(Locale.ROOT)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.BODY,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label(
-                    "sxb.ui.company.supply_catalog_unavailable",
-                    "No matching operating market exists in this save.")));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.BODY,
-            CompanyResearchContentV1.ToneV1.MUTED,
+            0L,
+            0L,
+            notAvailable,
+            notAvailable,
+            Collections.singletonList(
+                new CompanyResearchContentV1.ProgressItemV1(
+                    session()
+                        .productLabel(
+                            "sxb.ui.company.dashboard.market_evidence",
+                            "Listed market evidence",
+                            "上市市场证据"),
+                    notAvailable,
+                    0f,
+                    CompanyResearchContentV1.ToneV1.MUTED)),
+            Collections.<CompanyResearchContentV1.ProgressItemV1>emptyList(),
+            "",
             session()
                 .productLabel(
                     "sxb.ui.company.catalog_unavailable",
                     "This company is not listed yet.",
-                    "该公司尚未上市。")));
-    return companyResearchContent(blocks, null);
+                    "该公司尚未上市。"));
+    CompanyResearchContentV1.CoveragePanelV1 coverage =
+        new CompanyResearchContentV1.CoveragePanelV1(
+            session()
+                .productLabel(
+                    "sxb.ui.company.dashboard.coverage_title", "Research coverage", "研究覆盖"),
+            notAvailable,
+            0f,
+            Arrays.asList(
+                new CompanyResearchContentV1.StatV1(
+                    session()
+                        .productLabel(
+                            "sxb.ui.company.dashboard.covered_markets_stat",
+                            "Covered markets",
+                            "覆盖市场"),
+                    "0"),
+                new CompanyResearchContentV1.StatV1(
+                    session()
+                        .productLabel(
+                            "sxb.ui.company.dashboard.observation_windows_stat",
+                            "Observation windows",
+                            "观察窗口"),
+                    "0")),
+            session()
+                .productLabel(
+                    "sxb.ui.company.industry_supply", "Industry & primary supply", "行业与主要供给商品"),
+            notAvailable,
+            session().label("sxb.ui.company.covered_markets", "Covered markets"),
+            Collections.<String>emptyList(),
+            session()
+                .productLabel(
+                    "sxb.ui.company.dashboard.coverage_evidence", "Coverage evidence", "覆盖来源"),
+            Collections.<CompanyResearchContentV1.ProgressItemV1>emptyList());
+    CompanyResearchContentV1.NewsFeedBlockV1 news =
+        CompanyResearchContentV1.newsFeed(
+            session().productLabel("sxb.ui.company.dashboard.recent_news", "Recent news", "近期资讯"),
+            "",
+            null,
+            Collections.<CompanyResearchContentV1.NewsCardV1>emptyList());
+    return companyResearchContent(
+        Collections.<CompanyResearchContentV1.BlockV1>singletonList(
+            CompanyResearchContentV1.overview(metrics, signal, coverage, news)),
+        null);
   }
 
-  CompanyResearchContentV1 companyOverviewContent(
+  private CompanyResearchContentV1 catalogCompanyEmptyBreakdown(CompanyCatalogEntryV1 entry) {
+    String notAvailable = session().label("sxb.ui.company.not_available", "N/A");
+    CompanyResearchSectionV1 section = session().companyResearchSection;
+    String title = session().label(section.labelKey(), section.fallbackLabel());
+    String subtitle =
+        session()
+            .productLabel(
+                "sxb.ui.company.catalog_unavailable",
+                "Catalog candidate: no listed market evidence in this save.",
+                "目录候选：当前存档没有对应的上市市场证据。");
+    List<CompanyResearchContentV1.ProgressItemV1> primaryRows =
+        Collections.singletonList(
+            new CompanyResearchContentV1.ProgressItemV1(
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.catalog_evidence", "Listing evidence", "上市证据"),
+                notAvailable,
+                0f,
+                CompanyResearchContentV1.ToneV1.MUTED));
+    List<CompanyResearchContentV1.DetailRowV1> detailRows =
+        Collections.singletonList(
+            new CompanyResearchContentV1.DetailRowV1(
+                session().label("sxb.ui.company.catalog_state", "Catalog state"),
+                session().catalogCompanyStatusText(entry),
+                session().catalogCompanyShortStatusText(entry),
+                CompanyResearchContentV1.ToneV1.INFO));
+    List<CompanyResearchContentV1.KeyValueV1> summaryRows =
+        Collections.singletonList(
+            new CompanyResearchContentV1.KeyValueV1(
+                session().label("sxb.ui.company.catalog_state", "Catalog state"),
+                session().catalogCompanyShortStatusText(entry)));
+    return companyResearchContent(
+        Collections.<CompanyResearchContentV1.BlockV1>singletonList(
+            CompanyResearchContentV1.breakdown(
+                title,
+                subtitle,
+                Arrays.asList(
+                    new CompanyResearchContentV1.MetricV1(
+                        session().label("sxb.ui.company.faction", "Faction"),
+                        session().factionDisplayName(entry.factionId()),
+                        entry.ticker(),
+                        CompanyResearchContentV1.ToneV1.TEXT),
+                    new CompanyResearchContentV1.MetricV1(
+                        session().label("sxb.ui.company.industry", "Industry"),
+                        session().companyCategoryDisplayName(entry.categoryId()),
+                        "",
+                        CompanyResearchContentV1.ToneV1.TEXT),
+                    new CompanyResearchContentV1.MetricV1(
+                        session().label("sxb.ui.company.catalog_state", "Catalog state"),
+                        session().catalogCompanyShortStatusText(entry),
+                        "",
+                        CompanyResearchContentV1.ToneV1.INFO)),
+                title,
+                primaryRows,
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.coverage_evidence", "Coverage evidence", "覆盖来源"),
+                Collections.<String>emptyList(),
+                subtitle,
+                0f,
+                notAvailable,
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.key_snapshot", "Catalog detail", "目录明细"),
+                detailRows,
+                session()
+                    .productLabel("sxb.ui.company.dashboard.key_snapshot", "Key snapshot", "关键摘要"),
+                summaryRows)),
+        null);
+  }
+
+  private CompanyResearchContentV1 catalogCompanyEmptyNewsBoard() {
+    String empty =
+        session()
+            .productLabel(
+                "sxb.ui.company.catalog_unavailable",
+                "Catalog candidates have no listed-company news in this save.",
+                "目录候选在当前存档中没有上市公司资讯。");
+    List<CompanyResearchContentV1.NewsFilterV1> filters =
+        Arrays.asList(
+            catalogNewsFilter(
+                "all", session().productLabel("sxb.ui.company.news_filter.all", "All", "全部"), true),
+            catalogNewsFilter(
+                "operations",
+                session().productLabel("sxb.ui.company.news_filter.operations", "Operations", "经营"),
+                false),
+            catalogNewsFilter(
+                "risk",
+                session().productLabel("sxb.ui.company.news_filter.risk", "Risk", "风险"),
+                false),
+            catalogNewsFilter(
+                "corporate",
+                session().productLabel("sxb.ui.company.news_filter.corporate", "Corporate", "公司行动"),
+                false));
+    return companyResearchContent(
+        Collections.<CompanyResearchContentV1.BlockV1>singletonList(
+            CompanyResearchContentV1.newsBoard(
+                session().productLabel("sxb.ui.company.news_title", "Company news", "公司资讯"),
+                filters,
+                session()
+                    .productLabel("sxb.ui.company.news_period_current", "Current period", "本月"),
+                Collections.<CompanyResearchContentV1.NewsCardV1>emptyList(),
+                empty)),
+        null);
+  }
+
+  private static CompanyResearchContentV1.NewsFilterV1 catalogNewsFilter(
+      String id, String label, boolean selected) {
+    return new CompanyResearchContentV1.NewsFilterV1(
+        id,
+        label,
+        selected,
+        false,
+        () -> {
+          // 目录候选不存在已上市新闻流；按钮保持禁用，不允许伪造筛选结果。
+        });
+  }
+
+  private CompanyResearchContentV1.MetricsBlockV1 companyOverviewMetricBlock(
       CompanyLifecycleStateV1 state, FillStagedCommitMarketStateV1 market) {
-    List<CompanyResearchContentV1.BlockV1> blocks =
-        new ArrayList<CompanyResearchContentV1.BlockV1>();
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.SECTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label("sxb.ui.company.profile", "COMPANY FUNDAMENTALS")
-                .toUpperCase(Locale.ROOT)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.BODY,
-            CompanyResearchContentV1.ToneV1.INFO,
-            session().label("sxb.ui.company.structure", "STRUCTURE")
+    String instrumentId = market.snapshot().instrumentId();
+    Optional<CompanyFinancialProjectionReadViewV1> financial =
+        session().companyFinancialForDisplay(instrumentId, market);
+    Optional<CompanyValuationGapReadViewV1> valuation =
+        session().companyValuationGapForDisplay(instrumentId, market);
+    OptionalLong operatingResult =
+        financial.isPresent() ? financial.get().operatingResultMinorUnits() : OptionalLong.empty();
+    String priceCaption = session().sectorDisplayName(state.identity().normalizedSector());
+    CompanyResearchContentV1.ToneV1 priceTone = CompanyResearchContentV1.ToneV1.FOCUS;
+    CommittedSnapshotV1 snapshot = session().displaySnapshot().orElse(null);
+    float[] priceTrend = companyPriceSparkline(snapshot, instrumentId, market);
+    if (snapshot != null) {
+      ViewV1 sessionReturn = session().currentSessionReturnSummary(snapshot, instrumentId, market);
+      if (sessionReturn.available()) {
+        // 指标卡紧挨着“最新价”，用当日涨跌作为副标题比再重复一次所属行业更直接；
+        // 方向色复用与顶栏/检查器相同的当日收益结论，避免同一价格在不同区域颜色不一致。
+        priceCaption =
+            session().marketReturnText(sessionReturn)
                 + " "
-                + session().companyStructureText(state.identity().aggregationKind())
-                + "   "
-                + session().label("sxb.ui.company.listed", "LISTING")
+                + session().label("sxb.ui.company.session_change", "Session");
+        priceTone = companyDirectionTone(sessionReturn.changePpm());
+      }
+    }
+    CompanyResearchContentV1.ToneV1 operatingTone =
+        !operatingResult.isPresent()
+            ? CompanyResearchContentV1.ToneV1.MUTED
+            : companyDirectionTone(operatingResult.getAsLong());
+    String operatingCaption =
+        operatingResult.isPresent()
+            ? session().label("sxb.ui.company.operating_result", "Monthly result (est.)")
                 + " "
-                + (state.listed()
-                    ? session().label("sxb.ui.company.listed_active", "ACTIVE")
-                    : session().label("sxb.ui.company.listed_inactive", "NOT LISTED"))
-                + "   "
-                + session().label("sxb.ui.company.observation_windows", "VALID WINDOWS")
+                + session().signedMoney(operatingResult.getAsLong())
+            : session().label("sxb.ui.company.not_available", "N/A");
+    return CompanyResearchContentV1.metrics(
+        "",
+        Arrays.asList(
+            new CompanyResearchContentV1.MetricV1(
+                session().label("sxb.ui.workstation.last", "LAST"),
+                TradingTerminalSessionController.priceText(market.snapshot().cleanMark()),
+                priceCaption,
+                priceTone,
+                priceTrend),
+            new CompanyResearchContentV1.MetricV1(
+                session().label("sxb.ui.company.market_cap", "Market cap"),
+                session().companyMarketCapText(instrumentId, market),
+                "",
+                CompanyResearchContentV1.ToneV1.TEXT,
+                // 冻结股本下市值与价格只差常数倍，复用同一真实价格走势不会改变形状，
+                // 也不额外读取一次历史数据。
+                priceTrend),
+            new CompanyResearchContentV1.MetricV1(
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.monthly_operating_income",
+                        "Monthly operating income",
+                        "月经营收入"),
+                financial.isPresent()
+                    ? financialMetricText(financial.get().income())
+                    : session().label("sxb.ui.company.not_available", "N/A"),
+                operatingCaption,
+                operatingTone),
+            new CompanyResearchContentV1.MetricV1(
+                session().label("sxb.ui.company.fundamental_reference", "Fundamental reference"),
+                valuation.isPresent()
+                    ? TradingTerminalSessionController.priceText(
+                        valuation.get().fundamentalReferencePrice())
+                    : session().label("sxb.ui.company.not_available", "N/A"),
+                valuation.isPresent()
+                    ? session().label("sxb.ui.company.valuation_signal", "Valuation gap")
+                        + " "
+                        + valuationPercentText(valuation.get().valuationGapPpm())
+                    : "",
+                valuation.isPresent()
+                    ? companyDirectionTone(valuation.get().valuationGapPpm())
+                    : CompanyResearchContentV1.ToneV1.MUTED)));
+  }
+
+  /**
+   * 从会话已缓存的真实价格历史取最近最多 24 个样本，供概览价格/市值卡绘制迷你走势。
+   *
+   * <p>只在公司页内容重建时调用一次；不新增 ABI 读取，不伪造缺失历史。数据不足两个点时 返回空数组，指标卡自动退回纯文字。末点使用当前已提交清洁价，避免走势停在上一笔历史。
+   */
+  private float[] companyPriceSparkline(
+      CommittedSnapshotV1 snapshot, String instrumentId, FillStagedCommitMarketStateV1 market) {
+    if (snapshot == null || market == null) {
+      return new float[0];
+    }
+    List<CommittedPriceSampleV1> source =
+        session().committedPriceHistory(snapshot, instrumentId, false);
+    if (source == null || source.size() < 2) {
+      return new float[0];
+    }
+    int points = Math.min(24, source.size());
+    float[] trend = new float[points];
+    int start = source.size() - points;
+    for (int index = 0; index < points; index++) {
+      trend[index] = source.get(start + index).price().raw();
+    }
+    trend[points - 1] = market.snapshot().cleanMark().raw();
+    return trend;
+  }
+
+  private CompanyResearchContentV1.SignalPanelV1 companySignalPanel(
+      CompanyLifecycleStateV1 state, String instrumentId, FillStagedCommitMarketStateV1 market) {
+    Optional<CompanyValuationReadViewV1.SignalBalanceV1> balance =
+        session().companySignalBalanceForDisplay(market);
+    long bullishWeight = balance.isPresent() ? balance.get().bullishWeightRaw() : 0L;
+    long bearishWeight = balance.isPresent() ? balance.get().bearishWeightRaw() : 0L;
+    long total = bullishWeight + bearishWeight;
+    String notAvailable = session().label("sxb.ui.company.not_available", "N/A");
+    String bullishText =
+        total > 0L
+            ? session().productLabel("sxb.ui.company.dashboard.bullish_share", "Bullish", "多")
                 + " "
-                + state.validObservationWindows()
-                + "   "
-                + session().label("sxb.ui.company.coverage", "COVERAGE")
+                + String.format(Locale.ROOT, "%.1f%%", 100d * bullishWeight / total)
+            : notAvailable;
+    String bearishText =
+        total > 0L
+            ? session().productLabel("sxb.ui.company.dashboard.bearish_share", "Bearish", "空")
                 + " "
-                + BigDecimal.valueOf(state.coverage().ppm(), 4).stripTrailingZeros().toPlainString()
-                + "%"));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.SECTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label("sxb.ui.company.operating_metrics", "OPERATING METRICS")
-                .toUpperCase(Locale.ROOT)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.BODY,
-            CompanyResearchContentV1.ToneV1.TEXT,
-            companyOperatingMetricsText(state, market.snapshot().instrumentId(), market)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.SECTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label(
-                    "sxb.ui.company.current_drivers_title", "CURRENT OPERATING & VALUATION SIGNALS")
-                .toUpperCase(Locale.ROOT)));
-    blocks.add(companySignalBalanceBlock(market));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.BODY,
-            CompanyResearchContentV1.ToneV1.INFO,
-            companyFundamentalSummaryLine(market.snapshot().instrumentId(), market)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.SECTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label("sxb.ui.company.industry_supply", "INDUSTRY & PRIMARY SUPPLY")
-                .toUpperCase(Locale.ROOT)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.BODY,
-            CompanyResearchContentV1.ToneV1.INFO,
-            session().companyIndustrySupplyText(state, market.snapshot().instrumentId(), 8)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.CAPTION,
-            state.blockers().isEmpty()
-                ? CompanyResearchContentV1.ToneV1.INFO
-                : CompanyResearchContentV1.ToneV1.WARNING,
-            companyObservationText(state)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.SECTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label("sxb.ui.company.covered_markets", "MARKET FOOTPRINT")
-                .toUpperCase(Locale.ROOT)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.BODY,
-            CompanyResearchContentV1.ToneV1.INFO,
-            companyMarketFootprintText(state, 8)));
-    CompanyNewsFeedV1.FeedV1 feed = companyNewsFeed(market);
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.SECTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session().label("sxb.ui.company.news_title", "PUBLIC NEWS").toUpperCase(Locale.ROOT)));
-    if (feed.rows().isEmpty()) {
-      blocks.add(
-          companyText(
-              CompanyResearchContentV1.TextRoleV1.CAPTION,
-              CompanyResearchContentV1.ToneV1.MUTED,
-              session().label("sxb.ui.company.news_empty", "No recent public company news.")));
+                + String.format(Locale.ROOT, "%.1f%%", 100d * bearishWeight / total)
+            : notAvailable;
+    String stanceLabel =
+        total <= 0L
+            ? session().label("sxb.ui.company.news_neutral", "Neutral")
+            : companySignalDirectionText(bullishWeight - bearishWeight);
+    CompanyResearchContentV1.ToneV1 stanceTone =
+        total <= 0L
+            ? CompanyResearchContentV1.ToneV1.MUTED
+            : companyDirectionTone(bullishWeight - bearishWeight);
+    Optional<CompanyFinancialProjectionReadViewV1> financial =
+        session().companyFinancialForDisplay(instrumentId, market);
+    Optional<CompanyValuationGapReadViewV1> valuation =
+        session().companyValuationGapForDisplay(instrumentId, market);
+    List<CompanyResearchContentV1.ProgressItemV1> drivers =
+        new ArrayList<CompanyResearchContentV1.ProgressItemV1>();
+    if (financial.isPresent()) {
+      OptionalLong operatingResult = financial.get().operatingResultMinorUnits();
+      OptionalLong completeIncome = financial.get().income().completeSumMinorUnits();
+      float margin =
+          operatingResult.isPresent()
+                  && completeIncome.isPresent()
+                  && completeIncome.getAsLong() > 0L
+              ? clamp01((float) operatingResult.getAsLong() / (float) completeIncome.getAsLong())
+              : 0f;
+      drivers.add(
+          new CompanyResearchContentV1.ProgressItemV1(
+              session().label("sxb.ui.company.operating_flash", "Operating flash"),
+              operatingResult.isPresent()
+                  ? session().signedMoney(operatingResult.getAsLong())
+                  : notAvailable,
+              margin,
+              operatingResult.isPresent()
+                  ? companyDirectionTone(operatingResult.getAsLong())
+                  : CompanyResearchContentV1.ToneV1.MUTED));
     } else {
-      CompanyNewsFeedV1.PageV1 page = feed.page(0, 2);
-      CompanyResearchContentV1.NewsFeedBlockV1 newsBlock =
-          companyNewsFeedBlock(page.rows(), market.snapshot().instrumentId(), market, false);
-      if (newsBlock.cards().isEmpty()) {
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.CAPTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                session().label("sxb.ui.company.news_empty", "No recent public company news.")));
-      } else {
-        blocks.add(newsBlock);
-        int remaining = page.totalRows() - page.rows().size();
-        if (remaining > 0) {
-          blocks.add(
-              companyText(
-                  CompanyResearchContentV1.TextRoleV1.CAPTION,
-                  CompanyResearchContentV1.ToneV1.INFO,
-                  remaining
-                      + " "
-                      + session().label("sxb.ui.company.news_more", "more")
-                      + "   "
-                      + session().label("sxb.ui.company.tab.news", "News")));
+      drivers.add(
+          new CompanyResearchContentV1.ProgressItemV1(
+              session().label("sxb.ui.company.operating_flash", "Operating flash"),
+              notAvailable,
+              0f,
+              CompanyResearchContentV1.ToneV1.MUTED));
+    }
+    if (valuation.isPresent()) {
+      float pricedToReference =
+          valuation.get().fundamentalReferencePrice().raw() <= 0L
+              ? 0f
+              : clamp01(
+                  (float) market.snapshot().cleanMark().raw()
+                      / (float) valuation.get().fundamentalReferencePrice().raw());
+      drivers.add(
+          new CompanyResearchContentV1.ProgressItemV1(
+              session().label("sxb.ui.company.valuation_signal", "Valuation gap"),
+              valuationPercentText(valuation.get().valuationGapPpm()),
+              pricedToReference,
+              companyDirectionTone(valuation.get().valuationGapPpm())));
+    } else {
+      drivers.add(
+          new CompanyResearchContentV1.ProgressItemV1(
+              session().label("sxb.ui.company.valuation_signal", "Valuation gap"),
+              notAvailable,
+              0f,
+              CompanyResearchContentV1.ToneV1.MUTED));
+    }
+    drivers.add(
+        new CompanyResearchContentV1.ProgressItemV1(
+            session().label("sxb.ui.company.coverage", "Coverage"),
+            companyCoveragePercentText(state),
+            companyCoverageFraction(state),
+            CompanyResearchContentV1.ToneV1.INFO));
+    // 季度柱状图只消费 Rust 在季末提交并由 ABI57 返回的真实季度历史；若尚未跨越完整季度，
+    // 列表自然只有一个当前季度柱，不能用当前值倒推出过去季度。
+    List<CompanyResearchContentV1.ProgressItemV1> bars =
+        companyQuarterProgressBars(financial.orElse(null));
+    String barsTitle =
+        bars.isEmpty()
+            ? ""
+            : session()
+                .productLabel(
+                    "sxb.ui.company.dashboard.quarterly_operating_profit",
+                    "Quarterly operating profit",
+                    "季度经营利润");
+    return new CompanyResearchContentV1.SignalPanelV1(
+        session()
+            .productLabel(
+                "sxb.ui.company.dashboard.signal_title",
+                "Operating & valuation signal",
+                "当前经营与估值信号"),
+        stanceLabel,
+        stanceTone,
+        bullishWeight,
+        bearishWeight,
+        bullishText,
+        bearishText,
+        drivers,
+        bars,
+        barsTitle,
+        companyObservationText(state));
+  }
+
+  /**
+   * 把 Rust 已投影的季度经营利润转换为共享趋势柱组件。
+   *
+   * <p>数据边界：只接受 ABI57 返回的真实季度事实，按绝对值归一化为 0..1 的视觉填充，收入与亏损仍用
+   * 原始符号显示和方向色表达；空列表保持为空，不补零柱。每个标签同时包含游戏周期和季度号， 因为最近四季可能跨越 206Q4/207Q1 这类年度边界，单独显示 Q1..Q4 会产生歧义。
+   */
+  private List<CompanyResearchContentV1.ProgressItemV1> companyQuarterProgressBars(
+      CompanyFinancialProjectionReadViewV1 financial) {
+    if (financial == null || financial.quarterlyBars().isEmpty()) {
+      return Collections.emptyList();
+    }
+    double maximumMagnitude = 0d;
+    for (CompanyFinancialProjectionReadViewV1.QuarterBarV1 bar : financial.quarterlyBars()) {
+      maximumMagnitude =
+          Math.max(maximumMagnitude, Math.abs((double) bar.operatingResultMinorUnits()));
+    }
+    List<CompanyResearchContentV1.ProgressItemV1> bars =
+        new ArrayList<CompanyResearchContentV1.ProgressItemV1>();
+    for (CompanyFinancialProjectionReadViewV1.QuarterBarV1 bar : financial.quarterlyBars()) {
+      long value = bar.operatingResultMinorUnits();
+      double magnitude = Math.abs((double) value);
+      float fill =
+          maximumMagnitude <= 0d
+              ? 0f
+              : (float) Math.max(0d, Math.min(1d, magnitude / maximumMagnitude));
+      bars.add(
+          new CompanyResearchContentV1.ProgressItemV1(
+              companyQuarterPeriodLabel(bar),
+              session().signedMoney(value),
+              fill,
+              companyDirectionTone(value)));
+    }
+    return bars;
+  }
+
+  /**
+   * 格式化季度趋势柱的跨年稳定标签。
+   *
+   * <p>季度事实的 0-based 索引每四个推进一个游戏周期；显示层保留“周期号 + 季度号”而不是只显示
+   * Q1..Q4，这样跨年时相邻柱仍能被玩家和离线测试明确区分。方法只格式化已校验的只读 DTO， 不读取 Session 或生成任何业务数值。
+   */
+  static String companyQuarterPeriodLabel(CompanyFinancialProjectionReadViewV1.QuarterBarV1 bar) {
+    return bar.calendarCycleNumber() + " Q" + bar.calendarQuarterNumber();
+  }
+
+  private CompanyResearchContentV1.CoveragePanelV1 companyCoveragePanel(
+      CompanyLifecycleStateV1 state, String instrumentId) {
+    String notAvailable = session().label("sxb.ui.company.not_available", "N/A");
+    List<String> marketLabels = new ArrayList<String>();
+    for (int index = 0;
+        index < state.coveredMarketIds().size() && marketLabels.size() < 3;
+        index++) {
+      marketLabels.add(economyMarketName(state.coveredMarketIds().get(index)));
+    }
+    int covered = state.coveredMarketIds().size();
+    int missing = state.missingMarketIds().size();
+    float presence = covered + missing <= 0 ? 0f : clamp01((float) covered / (covered + missing));
+    List<CompanyResearchContentV1.ProgressItemV1> sources =
+        Arrays.asList(
+            new CompanyResearchContentV1.ProgressItemV1(
+                session().label("sxb.ui.company.dashboard.market_coverage", "Market coverage"),
+                presence <= 0f
+                    ? notAvailable
+                    : String.format(Locale.ROOT, "%.0f%%", presence * 100f),
+                presence,
+                presence >= 0.8f
+                    ? CompanyResearchContentV1.ToneV1.SUCCESS
+                    : CompanyResearchContentV1.ToneV1.WARNING),
+            new CompanyResearchContentV1.ProgressItemV1(
+                session().label("sxb.ui.company.observation_windows", "Observation windows"),
+                Integer.toString(state.validObservationWindows()),
+                clamp01(state.validObservationWindows() / 12f),
+                CompanyResearchContentV1.ToneV1.INFO),
+            new CompanyResearchContentV1.ProgressItemV1(
+                session().label("sxb.ui.company.blockers", "Blockers"),
+                companyBlockerSummary(state),
+                state.blockers().isEmpty() ? 1f : 0f,
+                state.blockers().isEmpty()
+                    ? CompanyResearchContentV1.ToneV1.SUCCESS
+                    : CompanyResearchContentV1.ToneV1.WARNING));
+    return new CompanyResearchContentV1.CoveragePanelV1(
+        session()
+            .productLabel("sxb.ui.company.dashboard.coverage_title", "Research coverage", "经营覆盖"),
+        companyCoveragePercentText(state),
+        companyCoverageFraction(state),
+        Arrays.asList(
+            new CompanyResearchContentV1.StatV1(
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.covered_markets_stat", "Covered markets", "覆盖市场"),
+                Integer.toString(covered)),
+            new CompanyResearchContentV1.StatV1(
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.observation_windows_stat",
+                        "Observation windows",
+                        "观察窗口"),
+                Integer.toString(state.validObservationWindows()))),
+        session()
+            .productLabel(
+                "sxb.ui.company.industry_supply", "Industry & primary supply", "行业与主要供给商品"),
+        session().companyIndustrySupplyText(state, instrumentId, 4),
+        session().label("sxb.ui.company.covered_markets", "Covered markets"),
+        marketLabels,
+        session()
+            .productLabel(
+                "sxb.ui.company.dashboard.coverage_evidence", "Coverage evidence", "覆盖来源"),
+        sources);
+  }
+
+  private CompanyResearchContentV1.NewsFeedBlockV1 companyOverviewNewsFeed(
+      FillStagedCommitMarketStateV1 market) {
+    CompanyNewsFeedV1.FeedV1 feed = companyNewsFeed(market);
+    String instrumentId = market.snapshot().instrumentId();
+    String companyName = session().instrumentDisplayName(instrumentId);
+    int companyColor = session().companyNameColor(instrumentId);
+    List<CompanyResearchContentV1.NewsCardV1> cards =
+        new ArrayList<CompanyResearchContentV1.NewsCardV1>();
+    for (CompanyNewsFeedV1.RowV1 row : feed.rows()) {
+      CompanyResearchContentV1.NewsCardV1 card = companyNewsCard(row, companyName, companyColor);
+      if (card != null) {
+        cards.add(card);
+        if (cards.size() >= 3) {
+          break;
         }
       }
     }
-    return companyResearchContent(blocks, null);
+    return CompanyResearchContentV1.newsFeed(
+        session().productLabel("sxb.ui.company.dashboard.recent_news", "Recent news", "近期资讯"),
+        session().productLabel("sxb.ui.company.dashboard.view_all", "View all  >", "查看全部  >"),
+        () -> {
+          session().companyResearchSection = CompanyResearchSectionV1.NEWS;
+          session().companyNewsPage = 0;
+          session().workstationRebuildPending = session().nativeWorkstation;
+        },
+        cards);
   }
 
-  CompanyResearchContentV1 companyOperationsContent(
+  private CompanyResearchContentV1 companyOperationsDashboardContent(
       CompanyLifecycleStateV1 state, String instrumentId, FillStagedCommitMarketStateV1 market) {
-    List<CompanyResearchContentV1.BlockV1> blocks =
-        new ArrayList<CompanyResearchContentV1.BlockV1>();
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.SECTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label(
-                    CompanyResearchSectionV1.OPERATIONS_ASSETS.labelKey(),
-                    CompanyResearchSectionV1.OPERATIONS_ASSETS.fallbackLabel())
-                .toUpperCase(Locale.ROOT)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.BODY,
-            CompanyResearchContentV1.ToneV1.TEXT,
-            companyOperatingMetricsText(state, instrumentId, market)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.SECTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label(
-                    "sxb.ui.company.current_drivers_title", "CURRENT OPERATING & VALUATION SIGNALS")
-                .toUpperCase(Locale.ROOT)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.BODY,
-            CompanyResearchContentV1.ToneV1.INFO,
-            companyFundamentalSummaryLine(instrumentId, market)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.SECTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label("sxb.ui.company.industry_supply", "INDUSTRY & PRIMARY SUPPLY")
-                .toUpperCase(Locale.ROOT)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.BODY,
-            CompanyResearchContentV1.ToneV1.INFO,
-            session().companyIndustrySupplyText(state, instrumentId, 12)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.CAPTION,
-            state.blockers().isEmpty()
-                ? CompanyResearchContentV1.ToneV1.INFO
-                : CompanyResearchContentV1.ToneV1.WARNING,
-            companyObservationText(state)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.SECTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label("sxb.ui.company.covered_markets", "MARKET FOOTPRINT")
-                .toUpperCase(Locale.ROOT)));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.BODY,
-            CompanyResearchContentV1.ToneV1.INFO,
-            companyMarketFootprintText(state, 8)));
-    return companyResearchContent(blocks, null);
-  }
-
-  CompanyResearchContentV1 companyFinancialsContent(
-      String instrumentId, FillStagedCommitMarketStateV1 market) {
-    List<CompanyResearchContentV1.BlockV1> blocks =
-        new ArrayList<CompanyResearchContentV1.BlockV1>();
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.SECTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label(CompanyResearchSectionV1.FINANCIALS.labelKey(), "Financials")
-                .toUpperCase(Locale.ROOT)));
-    Optional<CompanyResearchContentV1.TableBlockV1> table =
-        companyFinancialTable(instrumentId, market);
-    if (table.isPresent()) {
-      blocks.add(table.get());
+    Optional<CompanyFinancialProjectionReadViewV1> financial =
+        session().companyFinancialForDisplay(instrumentId, market);
+    String notAvailable = session().label("sxb.ui.company.not_available", "N/A");
+    String income =
+        financial.isPresent() ? financialMetricText(financial.get().income()) : notAvailable;
+    String upkeep =
+        financial.isPresent() ? financialMetricText(financial.get().upkeep()) : notAvailable;
+    String marketCap =
+        financial.isPresent() && financial.get().marketCapMinorUnits().isPresent()
+            ? session().money(financial.get().marketCapMinorUnits().getAsLong())
+            : session().companyMarketCapText(instrumentId, market);
+    List<CompanyResearchContentV1.ProgressItemV1> primaryRows =
+        new ArrayList<CompanyResearchContentV1.ProgressItemV1>();
+    if (financial.isPresent()) {
+      primaryRows.add(
+          new CompanyResearchContentV1.ProgressItemV1(
+              session()
+                  .productLabel(
+                      "sxb.ui.company.dashboard.income_coverage", "Income coverage", "收入覆盖"),
+              incomeCoverageText(financial.get().income()),
+              sourceCoverageFraction(financial.get().income()),
+              CompanyResearchContentV1.ToneV1.INFO));
+      primaryRows.add(
+          new CompanyResearchContentV1.ProgressItemV1(
+              session()
+                  .productLabel(
+                      "sxb.ui.company.dashboard.upkeep_coverage", "Upkeep coverage", "维护覆盖"),
+              incomeCoverageText(financial.get().upkeep()),
+              sourceCoverageFraction(financial.get().upkeep()),
+              CompanyResearchContentV1.ToneV1.INFO));
     } else {
-      blocks.add(
-          companyText(
-              CompanyResearchContentV1.TextRoleV1.BODY,
-              CompanyResearchContentV1.ToneV1.MUTED,
-              session().label("sxb.ui.company.section_unavailable", "No data is available.")));
+      primaryRows.add(
+          new CompanyResearchContentV1.ProgressItemV1(
+              session()
+                  .productLabel(
+                      "sxb.ui.company.dashboard.income_coverage", "Income coverage", "收入覆盖"),
+              notAvailable,
+              0f,
+              CompanyResearchContentV1.ToneV1.MUTED));
     }
-    return companyResearchContent(blocks, null);
+    primaryRows.add(
+        new CompanyResearchContentV1.ProgressItemV1(
+            session().label("sxb.ui.company.coverage", "Coverage"),
+            companyCoveragePercentText(state),
+            companyCoverageFraction(state),
+            CompanyResearchContentV1.ToneV1.INFO));
+    List<CompanyResearchContentV1.DetailRowV1> details =
+        new ArrayList<CompanyResearchContentV1.DetailRowV1>();
+    for (CompanyMarketObservationV1 observation : state.marketObservations()) {
+      if (details.size() >= 5) {
+        break;
+      }
+      float marketCoverage = clamp01(observation.coverage().ppm() / 1_000_000d);
+      boolean active = observation.activeEconomy() && observation.readable();
+      details.add(
+          new CompanyResearchContentV1.DetailRowV1(
+              economyMarketName(observation.marketId()),
+              String.format(Locale.ROOT, "%.0f%%", marketCoverage * 100f),
+              active
+                  ? session().productLabel("sxb.ui.company.dashboard.market_active", "Active", "活跃")
+                  : observation.readable()
+                      ? session()
+                          .productLabel(
+                              "sxb.ui.company.dashboard.market_readable", "Readable", "可读")
+                      : session()
+                          .productLabel(
+                              "sxb.ui.company.dashboard.market_unobserved", "Unobserved", "未观测"),
+              active
+                  ? CompanyResearchContentV1.ToneV1.INFO
+                  : observation.readable()
+                      ? CompanyResearchContentV1.ToneV1.MUTED
+                      : CompanyResearchContentV1.ToneV1.WARNING));
+    }
+    if (details.isEmpty()) {
+      details.add(
+          new CompanyResearchContentV1.DetailRowV1(
+              session().label("sxb.ui.company.covered_markets", "Covered markets"),
+              notAvailable,
+              companyBlockerSummary(state),
+              state.blockers().isEmpty()
+                  ? CompanyResearchContentV1.ToneV1.MUTED
+                  : CompanyResearchContentV1.ToneV1.WARNING));
+    }
+    return companyResearchContent(
+        Collections.<CompanyResearchContentV1.BlockV1>singletonList(
+            CompanyResearchContentV1.breakdown(
+                session()
+                    .label(
+                        CompanyResearchSectionV1.OPERATIONS_ASSETS.labelKey(),
+                        CompanyResearchSectionV1.OPERATIONS_ASSETS.fallbackLabel()),
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.operations_subtitle",
+                        "Capacity, utilization and supply coverage",
+                        "产能、设施利用率与供给覆盖"),
+                Arrays.asList(
+                    new CompanyResearchContentV1.MetricV1(
+                        session().label("sxb.ui.company.market_cap", "Market cap"),
+                        marketCap,
+                        "",
+                        CompanyResearchContentV1.ToneV1.TEXT),
+                    new CompanyResearchContentV1.MetricV1(
+                        session()
+                            .productLabel(
+                                "sxb.ui.company.dashboard.operating_income",
+                                "Operating income",
+                                "经营收入"),
+                        income,
+                        "",
+                        CompanyResearchContentV1.ToneV1.INFO),
+                    new CompanyResearchContentV1.MetricV1(
+                        session().label("sxb.ui.company.covered_markets", "Covered markets"),
+                        Integer.toString(state.coveredMarketIds().size()),
+                        session().label("sxb.ui.company.observation_windows", "Observation windows")
+                            + " "
+                            + state.validObservationWindows(),
+                        CompanyResearchContentV1.ToneV1.TEXT)),
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.operating_evidence",
+                        "Operating evidence",
+                        "经营证据"),
+                primaryRows,
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.supply_coverage", "Supply & coverage", "供给与覆盖"),
+                Arrays.asList(
+                    session().sectorDisplayName(state.identity().normalizedSector()),
+                    incomeCoverageText(
+                        financial.map(CompanyFinancialProjectionReadViewV1::income).orElse(null)),
+                    incomeCoverageText(
+                        financial.map(CompanyFinancialProjectionReadViewV1::upkeep).orElse(null))),
+                session().companyIndustrySupplyText(state, instrumentId, 4),
+                companyCoverageFraction(state),
+                companyCoveragePercentText(state),
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.market_footprint", "Market footprint", "设施与市场分布"),
+                details,
+                session()
+                    .productLabel("sxb.ui.company.dashboard.key_snapshot", "Key snapshot", "关键摘要"),
+                Arrays.asList(
+                    new CompanyResearchContentV1.KeyValueV1(
+                        session()
+                            .productLabel(
+                                "sxb.ui.company.dashboard.operating_income",
+                                "Operating income",
+                                "经营收入"),
+                        income),
+                    new CompanyResearchContentV1.KeyValueV1(
+                        session().label("sxb.ui.company.upkeep", "Operating upkeep"), upkeep),
+                    new CompanyResearchContentV1.KeyValueV1(
+                        session().label("sxb.ui.company.covered_markets", "Covered markets"),
+                        Integer.toString(state.coveredMarketIds().size())),
+                    new CompanyResearchContentV1.KeyValueV1(
+                        session().label("sxb.ui.company.coverage", "Coverage"),
+                        companyCoveragePercentText(state))))),
+        null);
   }
 
-  CompanyResearchContentV1 companyOwnershipContent(
-      CompanyLifecycleStateV1 state, String instrumentId, FillStagedCommitMarketStateV1 market) {
-    List<CompanyResearchContentV1.BlockV1> blocks =
-        new ArrayList<CompanyResearchContentV1.BlockV1>();
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.SECTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
+  /** 财务页：三张关键指标、可解释的覆盖率条、财务明细与摘要卡都来自同一 Rust 投影。 */
+  CompanyResearchContentV1 companyFinancialsDashboardContent(
+      String instrumentId, FillStagedCommitMarketStateV1 market) {
+    CompanyLifecycleStateV1 state = session().companyForInstrumentPresentation(instrumentId);
+    Optional<CompanyFinancialProjectionReadViewV1> financialOptional =
+        session().companyFinancialForDisplay(instrumentId, market);
+    Optional<CompanyValuationGapReadViewV1> valuationOptional =
+        session().companyValuationGapForDisplay(instrumentId, market);
+    String notAvailable = session().label("sxb.ui.company.not_available", "N/A");
+    CompanyFinancialProjectionReadViewV1 financial = financialOptional.orElse(null);
+    String income = financial == null ? notAvailable : financialMetricText(financial.income());
+    String upkeep = financial == null ? notAvailable : financialMetricText(financial.upkeep());
+    OptionalLong resultOptional =
+        financial == null ? OptionalLong.empty() : financial.operatingResultMinorUnits();
+    String result =
+        resultOptional.isPresent()
+            ? session().signedMoney(resultOptional.getAsLong())
+            : notAvailable;
+    float incomeCoverage = financial == null ? 0f : sourceCoverageFraction(financial.income());
+    float upkeepCoverage = financial == null ? 0f : sourceCoverageFraction(financial.upkeep());
+    List<CompanyResearchContentV1.ProgressItemV1> primaryRows =
+        new ArrayList<CompanyResearchContentV1.ProgressItemV1>();
+    primaryRows.add(
+        new CompanyResearchContentV1.ProgressItemV1(
             session()
-                .label(CompanyResearchSectionV1.OWNERSHIP.labelKey(), "Ownership & equity")
-                .toUpperCase(Locale.ROOT)));
+                .productLabel(
+                    "sxb.ui.company.dashboard.income_coverage", "Income coverage", "收入覆盖"),
+            financial == null ? notAvailable : incomeCoverageText(financial.income()),
+            incomeCoverage,
+            financial == null
+                ? CompanyResearchContentV1.ToneV1.MUTED
+                : CompanyResearchContentV1.ToneV1.INFO));
+    primaryRows.add(
+        new CompanyResearchContentV1.ProgressItemV1(
+            session()
+                .productLabel(
+                    "sxb.ui.company.dashboard.upkeep_coverage", "Upkeep coverage", "维护覆盖"),
+            financial == null ? notAvailable : incomeCoverageText(financial.upkeep()),
+            upkeepCoverage,
+            financial == null
+                ? CompanyResearchContentV1.ToneV1.MUTED
+                : CompanyResearchContentV1.ToneV1.INFO));
+    float margin =
+        financial != null
+                && resultOptional.isPresent()
+                && financial.income().completeSumMinorUnits().isPresent()
+                && financial.income().completeSumMinorUnits().getAsLong() > 0L
+            ? clamp01(
+                (float) resultOptional.getAsLong()
+                    / (float) financial.income().completeSumMinorUnits().getAsLong())
+            : 0f;
+    primaryRows.add(
+        new CompanyResearchContentV1.ProgressItemV1(
+            session()
+                .productLabel(
+                    "sxb.ui.company.dashboard.operating_margin", "Operating margin", "经营利润率"),
+            resultOptional.isPresent() && margin > 0f
+                ? String.format(Locale.ROOT, "%.1f%%", margin * 100f)
+                : notAvailable,
+            margin,
+            resultOptional.isPresent()
+                ? companyDirectionTone(resultOptional.getAsLong())
+                : CompanyResearchContentV1.ToneV1.MUTED));
+    float assetToMarketCap =
+        financial != null
+                && financial.assetBaseMinorUnits().isPresent()
+                && financial.marketCapMinorUnits().isPresent()
+                && financial.marketCapMinorUnits().getAsLong() > 0L
+            ? clamp01(
+                (float) financial.assetBaseMinorUnits().getAsLong()
+                    / (float) financial.marketCapMinorUnits().getAsLong())
+            : 0f;
+    primaryRows.add(
+        new CompanyResearchContentV1.ProgressItemV1(
+            session()
+                .productLabel(
+                    "sxb.ui.company.dashboard.asset_to_market_cap", "Asset / market cap", "资产/市值"),
+            assetToMarketCap > 0f
+                ? String.format(Locale.ROOT, "%.0f%%", assetToMarketCap * 100f)
+                : notAvailable,
+            assetToMarketCap,
+            CompanyResearchContentV1.ToneV1.INFO));
+    List<CompanyResearchContentV1.ProgressItemV1> quarterlyRows =
+        companyQuarterProgressBars(financial);
+    boolean hasQuarterlyRows = !quarterlyRows.isEmpty();
+
+    List<CompanyResearchContentV1.DetailRowV1> details =
+        new ArrayList<CompanyResearchContentV1.DetailRowV1>();
+    details.add(
+        new CompanyResearchContentV1.DetailRowV1(
+            session().label("sxb.ui.company.market_cap", "Market cap"),
+            financial != null && financial.marketCapMinorUnits().isPresent()
+                ? session().money(financial.marketCapMinorUnits().getAsLong())
+                : session().companyMarketCapText(instrumentId, market),
+            session().label("sxb.ui.company.market_cap_coverage", "Current price x frozen shares"),
+            CompanyResearchContentV1.ToneV1.MUTED));
+    details.add(
+        new CompanyResearchContentV1.DetailRowV1(
+            session().label("sxb.ui.company.asset_size_estimate", "Company assets (est.)"),
+            financial != null && financial.assetBaseMinorUnits().isPresent()
+                ? session().money(financial.assetBaseMinorUnits().getAsLong())
+                : notAvailable,
+            session().label("sxb.ui.company.asset_model_coverage", "60% of market cap"),
+            CompanyResearchContentV1.ToneV1.TEXT));
+    if (valuationOptional.isPresent()) {
+      CompanyValuationGapReadViewV1 gap = valuationOptional.get();
+      details.add(
+          new CompanyResearchContentV1.DetailRowV1(
+              session().label("sxb.ui.company.valuation_signal", "Valuation gap"),
+              valuationPercentText(gap.valuationGapPpm()),
+              session().label("sxb.ui.company.fundamental_reference", "Fundamental reference")
+                  + " "
+                  + TradingTerminalSessionController.priceText(gap.fundamentalReferencePrice()),
+              companyDirectionTone(gap.valuationGapPpm())));
+    } else {
+      details.add(
+          new CompanyResearchContentV1.DetailRowV1(
+              session().label("sxb.ui.company.valuation_signal", "Valuation gap"),
+              notAvailable,
+              session()
+                  .label(
+                      "sxb.ui.company.signal_balance_valuation_unavailable",
+                      "Valuation unavailable"),
+              CompanyResearchContentV1.ToneV1.MUTED));
+    }
+    details.add(
+        new CompanyResearchContentV1.DetailRowV1(
+            session().label("sxb.ui.company.operating_result", "Operating result"),
+            result,
+            resultOptional.isPresent()
+                ? companySignalDirectionText(resultOptional.getAsLong())
+                : session().label("sxb.ui.company.news_unavailable_direction", "Unavailable"),
+            resultOptional.isPresent()
+                ? companyDirectionTone(resultOptional.getAsLong())
+                : CompanyResearchContentV1.ToneV1.MUTED));
+    Optional<IndustryDisruptionProjectionV1> disruption =
+        Optional.ofNullable(session().companyDisruptionProjectionByInstrument.get(instrumentId));
+    if (disruption.isPresent() && disruption.get().facilityCount() > 0) {
+      details.add(
+          new CompanyResearchContentV1.DetailRowV1(
+              session().label("sxb.ui.company.disruption_remaining", "Remaining disruption loss"),
+              financial == null
+                  ? notAvailable
+                  : disruptionMetricText(
+                      financial.scaledCurrentRemainingLossMinorUnits(),
+                      disruption.get().allCurrentRemainingLossKnown(),
+                      notAvailable),
+              disruption.get().completeFacilityCount()
+                  + "/"
+                  + disruption.get().facilityCount()
+                  + " "
+                  + session().label("sxb.ui.company.disruption_facilities", "facilities"),
+              CompanyResearchContentV1.ToneV1.NEGATIVE));
+    } else {
+      details.add(
+          new CompanyResearchContentV1.DetailRowV1(
+              session().label("sxb.ui.company.income", "Operating income"),
+              income,
+              financial == null ? notAvailable : incomeCoverageText(financial.income()),
+              CompanyResearchContentV1.ToneV1.INFO));
+    }
+    List<String> coverageChips =
+        Arrays.asList(
+            session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.income_coverage", "Income coverage", "收入覆盖")
+                + " "
+                + (financial == null ? notAvailable : incomeCoverageText(financial.income())),
+            session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.upkeep_coverage", "Upkeep coverage", "维护覆盖")
+                + " "
+                + (financial == null ? notAvailable : incomeCoverageText(financial.upkeep())),
+            financial != null && financial.marketCapScaled()
+                ? session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.market_cap_model", "Market-cap model", "市值模型缩放")
+                : session()
+                    .productLabel("sxb.ui.company.dashboard.direct_scale", "Direct scale", "直接尺度"));
+    float coverageProgress = state == null ? 0f : companyCoverageFraction(state);
+    String coverageValue = state == null ? notAvailable : companyCoveragePercentText(state);
+    return companyResearchContent(
+        Collections.<CompanyResearchContentV1.BlockV1>singletonList(
+            CompanyResearchContentV1.breakdown(
+                session()
+                    .label(
+                        CompanyResearchSectionV1.FINANCIALS.labelKey(),
+                        CompanyResearchSectionV1.FINANCIALS.fallbackLabel()),
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.financials_subtitle",
+                        "Income, cost, margin and valuation evidence",
+                        "收入、成本与利润率趋势"),
+                Arrays.asList(
+                    new CompanyResearchContentV1.MetricV1(
+                        session()
+                            .productLabel(
+                                "sxb.ui.company.dashboard.monthly_operating_income",
+                                "Monthly operating income",
+                                "月经营收入"),
+                        income,
+                        financial == null ? "" : incomeCoverageText(financial.income()),
+                        CompanyResearchContentV1.ToneV1.INFO),
+                    new CompanyResearchContentV1.MetricV1(
+                        session().label("sxb.ui.company.upkeep", "Operating upkeep"),
+                        upkeep,
+                        financial == null ? "" : incomeCoverageText(financial.upkeep()),
+                        CompanyResearchContentV1.ToneV1.TEXT),
+                    new CompanyResearchContentV1.MetricV1(
+                        session().label("sxb.ui.company.operating_result", "Operating result"),
+                        result,
+                        resultOptional.isPresent()
+                            ? companySignalDirectionText(resultOptional.getAsLong())
+                            : "",
+                        resultOptional.isPresent()
+                            ? companyDirectionTone(resultOptional.getAsLong())
+                            : CompanyResearchContentV1.ToneV1.MUTED)),
+                hasQuarterlyRows
+                    ? session()
+                        .productLabel(
+                            "sxb.ui.company.dashboard.quarterly_trend", "Quarterly Trend", "季度趋势")
+                    : session()
+                        .productLabel(
+                            "sxb.ui.company.dashboard.financial_evidence",
+                            "Financial evidence",
+                            "财务证据"),
+                hasQuarterlyRows ? quarterlyRows : primaryRows,
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.coverage_evidence", "Coverage evidence", "覆盖证据"),
+                coverageChips,
+                companyFundamentalSummaryLine(instrumentId, market),
+                coverageProgress,
+                coverageValue,
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.valuation_detail",
+                        "Valuation & financial detail",
+                        "估值与财务明细"),
+                details,
+                session()
+                    .productLabel("sxb.ui.company.dashboard.key_snapshot", "Key snapshot", "关键摘要"),
+                Arrays.asList(
+                    new CompanyResearchContentV1.KeyValueV1(
+                        session().label("sxb.ui.company.income", "Operating income"), income),
+                    new CompanyResearchContentV1.KeyValueV1(
+                        session().label("sxb.ui.company.upkeep", "Operating upkeep"), upkeep),
+                    new CompanyResearchContentV1.KeyValueV1(
+                        session().label("sxb.ui.company.operating_result", "Operating result"),
+                        result),
+                    new CompanyResearchContentV1.KeyValueV1(
+                        session().label("sxb.ui.company.coverage", "Coverage"), coverageValue)))),
+        null);
+  }
+
+  /** 股东股本页：用真实冻结股本、玩家持仓和月度股息估计替代预览中的静态分类条。 */
+  CompanyResearchContentV1 companyOwnershipDashboardContent(
+      CompanyLifecycleStateV1 state, String instrumentId, FillStagedCommitMarketStateV1 market) {
     String notAvailable = session().label("sxb.ui.company.not_available", "N/A");
     OptionalLong shares = session().frozenSharesOutstandingUnits();
-    OptionalLong marketCap = session().companyMarketCapMinorUnits(instrumentId, market);
-    List<CompanyResearchContentV1.RowV1> rows = new ArrayList<CompanyResearchContentV1.RowV1>();
-    rows.add(
-        new CompanyResearchContentV1.RowV1(
-            "total-shares",
-            java.util.Arrays.asList(
-                session().label("sxb.ui.company.total_shares", "Total shares"),
-                shares.isPresent() ? session().sharesText(shares.getAsLong()) : notAvailable,
-                shares.isPresent()
-                    ? session().label("sxb.ui.company.frozen_at_start", "Frozen at start")
-                    : session().label("sxb.ui.company.not_available", "N/A")),
-            shares.isPresent()
-                ? CompanyResearchContentV1.ToneV1.INFO
-                : CompanyResearchContentV1.ToneV1.MUTED));
-    rows.add(
-        new CompanyResearchContentV1.RowV1(
-            "market-cap",
-            java.util.Arrays.asList(
-                session().label("sxb.ui.company.market_cap", "Market cap"),
-                marketCap.isPresent() ? session().money(marketCap.getAsLong()) : notAvailable,
-                session()
-                    .label("sxb.ui.company.market_cap_coverage", "Current price x frozen shares")),
-            marketCap.isPresent()
-                ? CompanyResearchContentV1.ToneV1.TEXT
-                : CompanyResearchContentV1.ToneV1.MUTED));
     OptionalLong heldUnits = session().playerHoldingUnitsForDisplay(instrumentId);
+    OptionalLong marketCap = session().companyMarketCapMinorUnits(instrumentId, market);
     Optional<MonthlyReportDividendClaimV1> dividendEstimate =
         heldUnits.isPresent() && heldUnits.getAsLong() > 0L
             ? session()
                 .previewMonthlyDividendForDisplay(instrumentId, heldUnits.getAsLong(), market)
             : Optional.<MonthlyReportDividendClaimV1>empty();
-    String heldValue =
+    String sharesText =
+        shares.isPresent() ? session().sharesText(shares.getAsLong()) : notAvailable;
+    String heldText =
         heldUnits.isPresent()
             ? String.format(Locale.ROOT, "%,d", heldUnits.getAsLong())
                 + " "
                 + session().label("sxb.ui.position.shares", "shares")
             : notAvailable;
-    rows.add(
-        new CompanyResearchContentV1.RowV1(
-            "player-holding",
-            java.util.Arrays.asList(
-                session().label("sxb.ui.company.player_holding", "My holding"),
-                heldValue,
-                session()
-                    .label(
-                        "sxb.ui.company.player_holding_coverage",
-                        "Current committed account position")),
-            heldUnits.isPresent() && heldUnits.getAsLong() > 0L
-                ? CompanyResearchContentV1.ToneV1.INFO
-                : CompanyResearchContentV1.ToneV1.MUTED));
-    String ratioValue =
+    String ownershipPercent =
         heldUnits.isPresent() && shares.isPresent()
             ? TradingTerminalSessionPresenterV1.holdingPercentText(
                 heldUnits.getAsLong(), shares.getAsLong())
             : notAvailable;
-    rows.add(
-        new CompanyResearchContentV1.RowV1(
-            "player-holding-ratio",
-            java.util.Arrays.asList(
-                session().label("sxb.ui.company.holding_ratio", "My ownership"),
-                ratioValue,
-                session()
-                    .label(
-                        "sxb.ui.company.holding_ratio_coverage",
-                        "Current holding / frozen total shares")),
-            heldUnits.isPresent() && heldUnits.getAsLong() > 0L
-                ? CompanyResearchContentV1.ToneV1.FOCUS
-                : CompanyResearchContentV1.ToneV1.MUTED));
-    String dividendValue;
-    String dividendEvidence;
+    float ownershipFraction =
+        heldUnits.isPresent() && shares.isPresent() && shares.getAsLong() > 0L
+            ? clamp01((float) heldUnits.getAsLong() / (float) shares.getAsLong())
+            : 0f;
+    String dividendText;
     if (!heldUnits.isPresent()) {
-      dividendValue = notAvailable;
-      dividendEvidence =
-          session()
-              .label(
-                  "sxb.ui.company.estimated_monthly_dividend_unavailable",
-                  "Position projection unavailable");
+      dividendText = notAvailable;
     } else if (heldUnits.getAsLong() <= 0L) {
-      dividendValue =
-          session().money(0L) + " / " + session().label("sxb.ui.company.month", "month");
-      dividendEvidence =
-          session()
-              .label(
-                  "sxb.ui.company.estimated_monthly_dividend_estimate",
-                  "Estimate before month-end settlement");
+      dividendText = session().money(0L) + " / " + session().label("sxb.ui.company.month", "month");
     } else if (dividendEstimate.isPresent()) {
-      dividendValue =
+      dividendText =
           session().money(dividendEstimate.get().totalIncome().minorUnits())
               + " / "
               + session().label("sxb.ui.company.month", "month");
-      dividendEvidence =
-          session()
-              .label(
-                  "sxb.ui.company.estimated_monthly_dividend_estimate",
-                  "Estimate before month-end settlement");
     } else {
-      dividendValue = notAvailable;
-      dividendEvidence =
-          session()
-              .label(
-                  "sxb.ui.company.estimated_monthly_dividend_unavailable",
-                  "Position projection unavailable");
+      dividendText = notAvailable;
     }
-    rows.add(
-        new CompanyResearchContentV1.RowV1(
-            "estimated-monthly-dividend",
-            java.util.Arrays.asList(
+    float coverageProgress = companyCoverageFraction(state);
+    String coverageValue = companyCoveragePercentText(state);
+    List<CompanyResearchContentV1.ProgressItemV1> primaryRows =
+        Arrays.asList(
+            new CompanyResearchContentV1.ProgressItemV1(
+                session().label("sxb.ui.company.holding_ratio", "My ownership"),
+                ownershipPercent,
+                ownershipFraction,
+                heldUnits.isPresent() && heldUnits.getAsLong() > 0L
+                    ? CompanyResearchContentV1.ToneV1.FOCUS
+                    : CompanyResearchContentV1.ToneV1.MUTED),
+            new CompanyResearchContentV1.ProgressItemV1(
+                session().label("sxb.ui.company.coverage", "Coverage"),
+                coverageValue,
+                coverageProgress,
+                CompanyResearchContentV1.ToneV1.INFO),
+            new CompanyResearchContentV1.ProgressItemV1(
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.dividend_estimate",
+                        "Dividend estimate",
+                        "月度股息预估"),
+                dividendText,
+                dividendEstimate.isPresent() ? 1f : 0f,
+                dividendEstimate.isPresent()
+                    ? CompanyResearchContentV1.ToneV1.INFO
+                    : CompanyResearchContentV1.ToneV1.MUTED));
+    return companyResearchContent(
+        Collections.<CompanyResearchContentV1.BlockV1>singletonList(
+            CompanyResearchContentV1.breakdown(
                 session()
                     .label(
-                        "sxb.ui.company.estimated_monthly_dividend", "Estimated monthly dividend"),
-                dividendValue,
-                dividendEvidence),
-            dividendEstimate.isPresent()
-                ? CompanyResearchContentV1.ToneV1.POSITIVE
-                : CompanyResearchContentV1.ToneV1.MUTED));
-    blocks.add(
-        companyTable(
-            session().label("sxb.ui.company.equity_evidence", "EQUITY EVIDENCE"),
-            java.util.Arrays.asList(
-                companyColumn(
-                    session().label("sxb.ui.company.financial_metric", "METRIC"),
-                    0.40f,
-                    130,
-                    UiTextAlignment.LEFT),
-                companyColumn(
-                    session().label("sxb.ui.company.financial_value", "VALUE"),
-                    0.24f,
-                    80,
-                    UiTextAlignment.RIGHT),
-                companyColumn(
-                    session().label("sxb.ui.company.financial_coverage", "EVIDENCE"),
-                    0.36f,
-                    140,
-                    UiTextAlignment.LEFT)),
-            rows));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.CAPTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label(
-                    "sxb.ui.company.ownership_model_note",
-                    "Estimated monthly dividends use company income and a 0.25% market-value"
-                        + " cap.")));
-    if (!state.coveredMarketIds().isEmpty()) {
-      blocks.add(
-          companyText(
-              CompanyResearchContentV1.TextRoleV1.BODY,
-              CompanyResearchContentV1.ToneV1.INFO,
-              session().label("sxb.ui.company.covered_markets", "COVERED MARKETS")
-                  + " "
-                  + state.coveredMarketIds().size()
-                  + "   "
-                  + session().label("sxb.ui.company.blockers", "BLOCKERS")
-                  + " "
-                  + companyBlockerSummary(state)));
-    }
-    return companyResearchContent(blocks, null);
+                        CompanyResearchSectionV1.OWNERSHIP.labelKey(),
+                        CompanyResearchSectionV1.OWNERSHIP.fallbackLabel()),
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.ownership_subtitle",
+                        "Frozen shares, player holding and dividend projection",
+                        "股本结构、主要股东与我的持股"),
+                Arrays.asList(
+                    new CompanyResearchContentV1.MetricV1(
+                        session().label("sxb.ui.company.total_shares", "Total shares"),
+                        sharesText,
+                        session().label("sxb.ui.company.frozen_at_start", "Frozen at start"),
+                        CompanyResearchContentV1.ToneV1.INFO),
+                    new CompanyResearchContentV1.MetricV1(
+                        session().label("sxb.ui.company.player_holding", "My holding"),
+                        heldText,
+                        session().label("sxb.ui.company.holding_ratio", "My ownership")
+                            + " "
+                            + ownershipPercent,
+                        heldUnits.isPresent() && heldUnits.getAsLong() > 0L
+                            ? CompanyResearchContentV1.ToneV1.FOCUS
+                            : CompanyResearchContentV1.ToneV1.MUTED),
+                    new CompanyResearchContentV1.MetricV1(
+                        session()
+                            .productLabel(
+                                "sxb.ui.company.dashboard.monthly_dividend",
+                                "Monthly dividend",
+                                "月股息"),
+                        dividendText,
+                        session()
+                            .productLabel(
+                                "sxb.ui.company.dashboard.dividend_estimate",
+                                "Estimate before month-end settlement",
+                                "月末结算前估计"),
+                        dividendEstimate.isPresent()
+                            ? CompanyResearchContentV1.ToneV1.INFO
+                            : CompanyResearchContentV1.ToneV1.MUTED)),
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.equity_evidence", "Equity evidence", "股本证据"),
+                primaryRows,
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.major_holders",
+                        "Holdings & dividend evidence",
+                        "主要股东与股息证据"),
+                Arrays.asList(sharesText, heldText, dividendText),
+                session()
+                    .productLabel(
+                        "sxb.ui.company.ownership_model_note",
+                        "Estimated monthly dividends use company income and a 0.25% market-value cap.",
+                        "月度股息估计使用公司经营收入，并受市值 0.25% 上限约束。"),
+                coverageProgress,
+                coverageValue,
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.holding_detail", "Holding detail", "持股明细"),
+                Arrays.asList(
+                    new CompanyResearchContentV1.DetailRowV1(
+                        session().label("sxb.ui.company.total_shares", "Total shares"),
+                        sharesText,
+                        session().label("sxb.ui.company.frozen_at_start", "Frozen at start"),
+                        CompanyResearchContentV1.ToneV1.INFO),
+                    new CompanyResearchContentV1.DetailRowV1(
+                        session().label("sxb.ui.company.market_cap", "Market cap"),
+                        marketCap.isPresent()
+                            ? session().money(marketCap.getAsLong())
+                            : notAvailable,
+                        session()
+                            .label(
+                                "sxb.ui.company.market_cap_coverage",
+                                "Current price x frozen shares"),
+                        CompanyResearchContentV1.ToneV1.MUTED),
+                    new CompanyResearchContentV1.DetailRowV1(
+                        session().label("sxb.ui.company.player_holding", "My holding"),
+                        heldText,
+                        session().label("sxb.ui.company.holding_ratio", "My ownership"),
+                        heldUnits.isPresent() && heldUnits.getAsLong() > 0L
+                            ? CompanyResearchContentV1.ToneV1.INFO
+                            : CompanyResearchContentV1.ToneV1.MUTED),
+                    new CompanyResearchContentV1.DetailRowV1(
+                        session().label("sxb.ui.company.holding_ratio", "My ownership"),
+                        ownershipPercent,
+                        heldUnits.isPresent()
+                            ? session()
+                                .label(
+                                    "sxb.ui.company.player_holding_coverage",
+                                    "Current committed account position")
+                            : notAvailable,
+                        heldUnits.isPresent() && heldUnits.getAsLong() > 0L
+                            ? CompanyResearchContentV1.ToneV1.FOCUS
+                            : CompanyResearchContentV1.ToneV1.MUTED),
+                    new CompanyResearchContentV1.DetailRowV1(
+                        session()
+                            .productLabel(
+                                "sxb.ui.company.dashboard.monthly_dividend",
+                                "Monthly dividend",
+                                "月股息"),
+                        dividendText,
+                        dividendEstimate.isPresent()
+                            ? session()
+                                .productLabel(
+                                    "sxb.ui.company.dashboard.dividend_estimate",
+                                    "Estimate before month-end settlement",
+                                    "月末结算前估计")
+                            : session()
+                                .productLabel(
+                                    "sxb.ui.company.dashboard.dividend_unavailable",
+                                    "Projection unavailable",
+                                    "暂无预估"),
+                        dividendEstimate.isPresent()
+                            ? CompanyResearchContentV1.ToneV1.INFO
+                            : CompanyResearchContentV1.ToneV1.MUTED)),
+                session()
+                    .productLabel("sxb.ui.company.dashboard.key_snapshot", "Key snapshot", "关键摘要"),
+                Arrays.asList(
+                    new CompanyResearchContentV1.KeyValueV1(
+                        session().label("sxb.ui.company.total_shares", "Total shares"), sharesText),
+                    new CompanyResearchContentV1.KeyValueV1(
+                        session().label("sxb.ui.company.player_holding", "My holding"), heldText),
+                    new CompanyResearchContentV1.KeyValueV1(
+                        session().label("sxb.ui.company.holding_ratio", "My ownership"),
+                        ownershipPercent),
+                    new CompanyResearchContentV1.KeyValueV1(
+                        session()
+                            .productLabel(
+                                "sxb.ui.company.dashboard.monthly_dividend",
+                                "Monthly dividend",
+                                "月股息"),
+                        dividendText)))),
+        null);
   }
 
-  CompanyResearchContentV1 companyNewsContent(
+  /**
+   * 完整资讯页：分类筛选、分页和卡片列表都先作用于同一份已投影新闻流。
+   *
+   * <p>季度/半年/年度报告只注入当前页的“全部/公司行动”视图，不写回新闻档案，也不改变 Rust 排序。分页先按筛选后的真实行计算，再把报告计入首页容量，避免筛选后页数虚高或最后一页空白。
+   */
+  CompanyResearchContentV1 companyNewsBoardContent(
       FillStagedCommitMarketStateV1 market, int viewportHeight) {
-    List<CompanyResearchContentV1.BlockV1> blocks =
-        new ArrayList<CompanyResearchContentV1.BlockV1>();
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.SECTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label(CompanyResearchSectionV1.NEWS.labelKey(), "News")
-                .toUpperCase(Locale.ROOT)));
-    blocks.add(companySignalBalanceBlock(market));
-    blocks.add(companyFundamentalDriversTable(market.snapshot().instrumentId(), market));
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.SECTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session()
-                .label("sxb.ui.company.news_events_title", "PUBLIC EVENTS")
-                .toUpperCase(Locale.ROOT)));
+    CompanyResearchContentV1.NewsCategoryV1 selectedFilter =
+        session().companyNewsFilter == null
+            ? CompanyResearchContentV1.NewsCategoryV1.ALL
+            : session().companyNewsFilter;
     CompanyNewsFeedV1.FeedV1 feed = companyNewsFeed(market);
-    if (feed.rows().isEmpty()) {
-      blocks.add(
-          companyText(
-              CompanyResearchContentV1.TextRoleV1.BODY,
-              CompanyResearchContentV1.ToneV1.MUTED,
-              session().label("sxb.ui.company.news_empty", "No recent public company news.")));
-      return companyResearchContent(blocks, null);
+    List<CompanyNewsFeedV1.RowV1> filteredRows = new ArrayList<CompanyNewsFeedV1.RowV1>();
+    for (CompanyNewsFeedV1.RowV1 row : feed.rows()) {
+      if (selectedFilter == CompanyResearchContentV1.NewsCategoryV1.ALL
+          || companyNewsCategoryForRow(row) == selectedFilter) {
+        filteredRows.add(row);
+      }
     }
     int pageSize = CompanyResearchViewV1.newsPageCapacity(viewportHeight);
-    CompanyNewsFeedV1.PageV1 page = feed.page(session().companyNewsPage, pageSize);
-    session().companyNewsPage = page.pageIndex();
-    blocks.add(
+    boolean reportsAvailable =
+        selectedFilter == CompanyResearchContentV1.NewsCategoryV1.ALL
+            || selectedFilter == CompanyResearchContentV1.NewsCategoryV1.CORPORATE;
+    int reportCount = reportsAvailable ? 3 : 0;
+    int totalItems = filteredRows.size() + reportCount;
+    int pageCount = Math.max(1, (totalItems + pageSize - 1) / pageSize);
+    int pageIndex = Math.max(0, Math.min(session().companyNewsPage, pageCount - 1));
+    session().companyNewsPage = pageIndex;
+    int firstPageFeedCapacity = Math.max(0, pageSize - reportCount);
+    int start;
+    int capacity;
+    if (pageIndex == 0) {
+      start = 0;
+      capacity = firstPageFeedCapacity;
+    } else {
+      start = firstPageFeedCapacity + (pageIndex - 1) * pageSize;
+      capacity = pageSize;
+    }
+    int end = Math.min(filteredRows.size(), Math.max(start, start + capacity));
+    List<CompanyNewsFeedV1.RowV1> pageRows =
+        start >= filteredRows.size()
+            ? Collections.<CompanyNewsFeedV1.RowV1>emptyList()
+            : new ArrayList<CompanyNewsFeedV1.RowV1>(filteredRows.subList(start, end));
+    CompanyResearchContentV1.NewsFeedBlockV1 builtCards =
         companyNewsFeedBlock(
-            page.rows(), market.snapshot().instrumentId(), market, page.pageIndex() == 0));
-    int remaining = page.totalRows() - page.pageIndex() * pageSize - page.rows().size();
-    blocks.add(
-        companyText(
-            CompanyResearchContentV1.TextRoleV1.CAPTION,
-            CompanyResearchContentV1.ToneV1.MUTED,
-            session().label("sxb.ui.company.news_page", "Page")
-                + " "
-                + (page.pageIndex() + 1)
-                + "/"
-                + page.pageCount()
-                + "   "
-                + page.totalRows()
-                + " "
-                + session().label("sxb.ui.company.news_total", "events")
-                + (remaining > 0
-                    ? "   " + remaining + " " + session().label("sxb.ui.company.news_more", "more")
-                    : "")));
+            pageRows, market.snapshot().instrumentId(), market, pageIndex == 0 && reportsAvailable);
+    List<CompanyResearchContentV1.NewsFilterV1> filters =
+        Arrays.asList(
+            companyNewsFilter(
+                CompanyResearchContentV1.NewsCategoryV1.ALL,
+                session().productLabel("sxb.ui.company.news_filter.all", "All", "全部"),
+                selectedFilter),
+            companyNewsFilter(
+                CompanyResearchContentV1.NewsCategoryV1.OPERATIONS,
+                session().productLabel("sxb.ui.company.news_filter.operations", "Operations", "经营"),
+                selectedFilter),
+            companyNewsFilter(
+                CompanyResearchContentV1.NewsCategoryV1.RISK,
+                session().productLabel("sxb.ui.company.news_filter.risk", "Risk", "风险"),
+                selectedFilter),
+            companyNewsFilter(
+                CompanyResearchContentV1.NewsCategoryV1.CORPORATE,
+                session().productLabel("sxb.ui.company.news_filter.corporate", "Corporate", "公司行动"),
+                selectedFilter));
+    CompanyResearchContentV1.NewsBoardBlockV1 board =
+        CompanyResearchContentV1.newsBoard(
+            session().productLabel("sxb.ui.company.news_title", "Company news", "公司资讯"),
+            filters,
+            session().productLabel("sxb.ui.company.news_period_current", "Current period", "本月"),
+            builtCards.cards(),
+            session()
+                .productLabel(
+                    "sxb.ui.company.news_filter.empty",
+                    "No news matches this category.",
+                    "当前分类没有可显示的资讯。"));
     CompanyResearchContentV1.PagerV1 pager =
-        page.pageCount() <= 1
+        pageCount <= 1
             ? null
             : new CompanyResearchContentV1.PagerV1(
                 session().label("sxb.ui.company.news_page", "Page")
                     + " "
-                    + (page.pageIndex() + 1)
+                    + (pageIndex + 1)
                     + "/"
-                    + page.pageCount(),
+                    + pageCount,
                 session().label("sxb.ui.company.news_previous", "Previous"),
                 session().label("sxb.ui.company.news_next", "Next"),
-                page.hasPrevious(),
-                page.hasNext(),
+                pageIndex > 0,
+                pageIndex + 1 < pageCount,
                 () -> {
-                  if (page.hasPrevious()) {
-                    session().companyNewsPage = page.pageIndex() - 1;
-                    session().workstationRebuildPending = session().nativeWorkstation;
-                  }
+                  session().companyNewsPage = Math.max(0, pageIndex - 1);
+                  session().workstationRebuildPending = session().nativeWorkstation;
                 },
                 () -> {
-                  if (page.hasNext()) {
-                    session().companyNewsPage = page.pageIndex() + 1;
-                    session().workstationRebuildPending = session().nativeWorkstation;
-                  }
+                  session().companyNewsPage = Math.min(pageCount - 1, pageIndex + 1);
+                  session().workstationRebuildPending = session().nativeWorkstation;
                 });
-    return companyResearchContent(blocks, pager);
+    return companyResearchContent(
+        Collections.<CompanyResearchContentV1.BlockV1>singletonList(board), pager);
   }
 
-  Optional<CompanyResearchContentV1.TableBlockV1> companyFinancialTable(
-      String instrumentId, FillStagedCommitMarketStateV1 market) {
-    Optional<CompanyFinancialProjectionReadViewV1> financialOptional =
-        session().companyFinancialForDisplay(instrumentId, market);
-    if (!financialOptional.isPresent()) {
-      return Optional.empty();
+  private CompanyResearchContentV1.NewsFilterV1 companyNewsFilter(
+      CompanyResearchContentV1.NewsCategoryV1 kind,
+      String label,
+      CompanyResearchContentV1.NewsCategoryV1 selected) {
+    return new CompanyResearchContentV1.NewsFilterV1(
+        "company-news-filter-" + kind.id(),
+        label,
+        selected == kind,
+        true,
+        () -> {
+          session().companyNewsFilter = kind;
+          session().companyNewsPage = 0;
+          session().companyNewsDetailRowId = "";
+          session().workstationRebuildPending = session().nativeWorkstation;
+        });
+  }
+
+  private CompanyResearchContentV1.NewsCategoryV1 companyNewsCategoryForRow(
+      CompanyNewsFeedV1.RowV1 row) {
+    if (row == null) {
+      return CompanyResearchContentV1.NewsCategoryV1.ALL;
     }
-    CompanyFinancialProjectionReadViewV1 financial = financialOptional.get();
-    Optional<IndustryDisruptionProjectionV1> disruption =
-        Optional.ofNullable(session().companyDisruptionProjectionByInstrument.get(instrumentId));
-    Optional<CompanyValuationGapReadViewV1> valuationGap =
-        session().companyValuationGapForDisplay(instrumentId, market);
-    String notAvailable = session().label("sxb.ui.company.not_available", "N/A");
-    long operatingResult = financial.operatingResultMinorUnits().orElse(Long.MIN_VALUE);
-    CompanyResearchContentV1.ToneV1 resultTone =
-        operatingResult == Long.MIN_VALUE
-            ? CompanyResearchContentV1.ToneV1.MUTED
-            : operatingResult < 0L
-                ? CompanyResearchContentV1.ToneV1.NEGATIVE
-                : CompanyResearchContentV1.ToneV1.POSITIVE;
-    String scaleSuffix =
-        financial.marketCapScaled()
-            ? " · " + session().label("sxb.ui.company.market_cap_scale_short", "Market-cap model")
-            : "";
-    List<CompanyResearchContentV1.RowV1> rows = new ArrayList<CompanyResearchContentV1.RowV1>();
-    rows.add(
-        new CompanyResearchContentV1.RowV1(
-            "market-cap",
-            java.util.Arrays.asList(
-                session().label("sxb.ui.company.market_cap", "Market cap"),
-                financial.marketCapMinorUnits().isPresent()
-                    ? session().money(financial.marketCapMinorUnits().getAsLong())
-                    : notAvailable,
-                session()
-                    .label("sxb.ui.company.market_cap_coverage", "Current price x frozen shares")),
-            financial.marketCapMinorUnits().isPresent()
-                ? CompanyResearchContentV1.ToneV1.INFO
-                : CompanyResearchContentV1.ToneV1.MUTED));
-    rows.add(
-        new CompanyResearchContentV1.RowV1(
-            "asset-base",
-            java.util.Arrays.asList(
-                session().label("sxb.ui.company.asset_size_estimate", "Company assets (est.)"),
-                financial.assetBaseMinorUnits().isPresent()
-                    ? session().money(financial.assetBaseMinorUnits().getAsLong())
-                    : notAvailable,
-                session().label("sxb.ui.company.asset_model_coverage", "60% of market cap")),
-            financial.assetBaseMinorUnits().isPresent()
-                ? CompanyResearchContentV1.ToneV1.TEXT
-                : CompanyResearchContentV1.ToneV1.MUTED));
-    if (valuationGap.isPresent()) {
-      CompanyValuationGapReadViewV1 gap = valuationGap.get();
-      rows.add(
-          new CompanyResearchContentV1.RowV1(
-              "valuation-gap",
-              java.util.Arrays.asList(
-                  session().label("sxb.ui.company.valuation_signal", "Valuation gap"),
-                  valuationPercentText(gap.valuationGapPpm()),
-                  session().label("sxb.ui.company.fundamental_reference", "Fundamental reference")
-                      + " "
-                      + TradingTerminalSessionController.priceText(gap.fundamentalReferencePrice())
-                      + " · "
-                      + session().label("sxb.ui.company.day_convergence", "1-day pull")
-                      + " "
-                      + valuationPercentText(gap.oneDayConvergenceMovePpm())),
-              companyDirectionTone(gap.valuationGapPpm())));
-    } else {
-      rows.add(
-          new CompanyResearchContentV1.RowV1(
-              "valuation-gap",
-              java.util.Arrays.asList(
-                  session().label("sxb.ui.company.valuation_signal", "Valuation gap"),
-                  notAvailable,
-                  session()
-                      .label(
-                          "sxb.ui.company.signal_balance_valuation_unavailable",
-                          "Valuation unavailable")),
-              CompanyResearchContentV1.ToneV1.MUTED));
+    if (row.kind() == CompanyNewsFeedV1.RowV1.KindV1.CURRENT_CONDITION
+        || row.kind() == CompanyNewsFeedV1.RowV1.KindV1.PUBLIC_SIGNAL) {
+      PublicMarketSignalV1 signal = row.signal().orElse(null);
+      return signal == null
+          ? CompanyResearchContentV1.NewsCategoryV1.ALL
+          : companyNewsCategoryKind(companyNewsCategory(signal.kind()));
     }
-    rows.add(
-        new CompanyResearchContentV1.RowV1(
-            "income",
-            java.util.Arrays.asList(
-                session().label("sxb.ui.company.income", "Operating income"),
-                financialMetricText(financial.income()),
-                financialCoverageText(financial.income()) + scaleSuffix),
-            CompanyResearchContentV1.ToneV1.INFO));
-    rows.add(
-        new CompanyResearchContentV1.RowV1(
-            "upkeep",
-            java.util.Arrays.asList(
-                session().label("sxb.ui.company.upkeep", "Operating upkeep"),
-                financialMetricText(financial.upkeep()),
-                financialCoverageText(financial.upkeep())
-                    + (financial.marketCapScaled()
-                        ? " · "
-                            + session()
-                                .label("sxb.ui.company.scaled_with_income", "Scaled with income")
-                        : "")),
-            CompanyResearchContentV1.ToneV1.TEXT));
-    rows.add(
-        new CompanyResearchContentV1.RowV1(
-            "operating-result",
-            java.util.Arrays.asList(
-                session().label("sxb.ui.company.operating_result", "Operating result"),
-                operatingResult == Long.MIN_VALUE
-                    ? notAvailable
-                    : session().signedMoney(operatingResult),
-                session()
-                    .label(
-                        "sxb.ui.company.financial_result_coverage",
-                        "Income and upkeep must both be complete")),
-            resultTone));
-    if (disruption.isPresent() && disruption.get().facilityCount() > 0) {
-      IndustryDisruptionProjectionV1 exposure = disruption.get();
-      String coverage =
-          exposure.completeFacilityCount()
-              + "/"
-              + exposure.facilityCount()
-              + " "
-              + session().label("sxb.ui.company.disruption_facilities", "facilities")
-              + scaleSuffix;
-      rows.add(
-          new CompanyResearchContentV1.RowV1(
-              "disruption-remaining",
-              java.util.Arrays.asList(
-                  session()
-                      .label("sxb.ui.company.disruption_remaining", "Remaining disruption loss"),
-                  disruptionMetricText(
-                      financial.scaledCurrentRemainingLossMinorUnits(),
-                      exposure.allCurrentRemainingLossKnown(),
-                      notAvailable),
-                  coverage),
-              CompanyResearchContentV1.ToneV1.NEGATIVE));
-      rows.add(
-          new CompanyResearchContentV1.RowV1(
-              "disruption-1d",
-              java.util.Arrays.asList(
-                  session().label("sxb.ui.company.disruption_one_day", "1-day disruption exposure"),
-                  disruptionMetricText(
-                      financial.scaledOneDayIncomeLossMinorUnits(),
-                      exposure.allScenariosKnown(),
-                      notAvailable),
-                  coverage),
-              CompanyResearchContentV1.ToneV1.NEGATIVE));
-      rows.add(
-          new CompanyResearchContentV1.RowV1(
-              "disruption-60d",
-              java.util.Arrays.asList(
-                  session()
-                      .label("sxb.ui.company.disruption_sixty_day", "60-day disruption exposure"),
-                  disruptionMetricText(
-                      financial.scaledSixtyDayIncomeLossMinorUnits(),
-                      exposure.allScenariosKnown(),
-                      notAvailable),
-                  coverage),
-              CompanyResearchContentV1.ToneV1.NEGATIVE));
-      rows.add(
-          new CompanyResearchContentV1.RowV1(
-              "disruption-120d",
-              java.util.Arrays.asList(
-                  session()
-                      .label(
-                          "sxb.ui.company.disruption_one_twenty_day",
-                          "120-day disruption exposure"),
-                  disruptionMetricText(
-                      financial.scaledOneHundredTwentyDayIncomeLossMinorUnits(),
-                      exposure.allScenariosKnown(),
-                      notAvailable),
-                  coverage),
-              CompanyResearchContentV1.ToneV1.NEGATIVE));
-      rows.add(
-          new CompanyResearchContentV1.RowV1(
-              "disruption-permanent",
-              java.util.Arrays.asList(
-                  session().label("sxb.ui.company.disruption_permanent_damage", "Permanent damage"),
-                  disruptionMetricText(
-                      financial.scaledPermanentDamageMinorUnits(),
-                      exposure.allPermanentDamageKnown(),
-                      notAvailable),
-                  coverage),
-              CompanyResearchContentV1.ToneV1.NEGATIVE));
-      rows.add(
-          new CompanyResearchContentV1.RowV1(
-              "disruption-restart",
-              java.util.Arrays.asList(
-                  session().label("sxb.ui.company.disruption_restart_cost", "Restart cost"),
-                  disruptionMetricText(
-                      financial.scaledRestartCostMinorUnits(),
-                      exposure.allRestartCostKnown(),
-                      notAvailable),
-                  coverage),
-              CompanyResearchContentV1.ToneV1.NEGATIVE));
+    if (row.kind() == CompanyNewsFeedV1.RowV1.KindV1.ARCHIVED_SIGNAL) {
+      CompanyNewsArchiveEntryV1 entry = row.archiveEntry().orElse(null);
+      return entry == null || !entry.signalKind().isPresent()
+          ? CompanyResearchContentV1.NewsCategoryV1.ALL
+          : companyNewsCategoryKind(companyNewsCategory(entry.signalKind().get()));
     }
-    return Optional.of(
-        companyTable(
-            session()
-                .label("sxb.ui.company.financials_title", "FINANCIALS / MARKET-CAP MODEL ESTIMATE"),
-            java.util.Arrays.asList(
-                companyColumn(
-                    session().label("sxb.ui.company.financial_metric", "METRIC"),
-                    0.34f,
-                    110,
-                    UiTextAlignment.LEFT),
-                companyColumn(
-                    session().label("sxb.ui.company.financial_value", "VALUE"),
-                    0.28f,
-                    90,
-                    UiTextAlignment.RIGHT),
-                companyColumn(
-                    session().label("sxb.ui.company.financial_coverage", "EVIDENCE"),
-                    0.38f,
-                    150,
-                    UiTextAlignment.LEFT)),
-            rows));
+    return CompanyResearchContentV1.NewsCategoryV1.CORPORATE;
+  }
+
+  private static CompanyResearchContentV1.NewsCategoryV1 companyNewsCategoryKind(
+      CompanyNewsCopyV1.CategoryV1 category) {
+    switch (category) {
+      case OPERATIONS:
+        return CompanyResearchContentV1.NewsCategoryV1.OPERATIONS;
+      case RISK:
+        return CompanyResearchContentV1.NewsCategoryV1.RISK;
+      case MARKET:
+      case CORPORATE:
+      case REPORT:
+      default:
+        return CompanyResearchContentV1.NewsCategoryV1.CORPORATE;
+    }
+  }
+
+  private Runnable companyNewsOpenAction(String rowId) {
+    String checked = rowId == null ? "" : rowId.trim();
+    if (checked.isEmpty()) {
+      return () -> {
+        // 无效 rowId 不得打开空详情；保留显式空动作让宿主诊断到内容构造错误。
+      };
+    }
+    return () -> {
+      session().companyNewsDetailRowId = checked;
+      session().workstationRebuildPending = session().nativeWorkstation;
+    };
+  }
+
+  private float companyCoverageFraction(CompanyLifecycleStateV1 state) {
+    return clamp01(state.coverage().ppm() / 1_000_000f);
+  }
+
+  /** 将业务层已计算的比例收敛到进度条接受的 [0,1] 区间，不改变原始权威数值。 */
+  private static float clamp01(double value) {
+    if (!Double.isFinite(value)) {
+      return 0f;
+    }
+    return (float) Math.max(0d, Math.min(1d, value));
+  }
+
+  private String companyCoveragePercentText(CompanyLifecycleStateV1 state) {
+    return BigDecimal.valueOf(state.coverage().ppm(), 4).stripTrailingZeros().toPlainString() + "%";
+  }
+
+  private String incomeCoverageText(CompanyFinancialProjectionReadViewV1.MetricV1 metric) {
+    return metric == null
+        ? session().label("sxb.ui.company.not_available", "N/A")
+        : financialCoverageText(metric);
+  }
+
+  private static float sourceCoverageFraction(
+      CompanyFinancialProjectionReadViewV1.MetricV1 metric) {
+    if (metric == null || metric.sourceCount() <= 0) {
+      return 0f;
+    }
+    return Math.max(0f, Math.min(1f, metric.presentSourceCount() / (float) metric.sourceCount()));
   }
 
   /**
@@ -3772,16 +4583,20 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     addNewsHighlight(highlights, periodLabel, CompanyResearchContentV1.ToneV1.FOCUS);
     addNewsHighlight(highlights, status, tone);
     addNewsHighlight(highlights, coverage, CompanyResearchContentV1.ToneV1.INFO);
+    String rowId = "report-" + periodType.keySegment() + "-" + periodCode;
     return new CompanyResearchContentV1.NewsCardV1(
-        "report-" + periodType.keySegment() + "-" + periodCode,
+        rowId,
         StarsectorCampaignTime.gameDate(gameDay),
         copy.category(),
+        CompanyResearchContentV1.NewsCategoryV1.CORPORATE,
         copy.title(),
+        copy.summary(),
         copy.body(),
         periodLabel,
         status,
         tone,
-        highlights);
+        highlights,
+        companyNewsOpenAction(rowId));
   }
 
   /**
@@ -3887,12 +4702,15 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         rowId,
         dayText,
         copy.category(),
+        companyNewsCategoryKind(category),
         copy.title(),
+        copy.summary(),
         copy.body(),
         marketName,
         biasText + (("-".equals(pressureText)) ? "" : " " + pressureText),
         tone,
-        highlights);
+        highlights,
+        companyNewsOpenAction(rowId));
   }
 
   /** 登记一个精确子串高亮；同一文本重复出现时保留首个语义，避免绘制阶段产生歧义。 */
@@ -4009,39 +4827,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     return CompanyResearchContentV1.text(role, tone, text);
   }
 
-  static CompanyResearchContentV1.ColumnV1 companyColumn(
-      String header, float weight, int minimumWidth, UiTextAlignment alignment) {
-    return new CompanyResearchContentV1.ColumnV1(header, weight, minimumWidth, alignment);
-  }
-
-  static CompanyResearchContentV1.ColumnV1 companyColumn(
-      String header,
-      float weight,
-      int minimumWidth,
-      UiTextAlignment alignment,
-      boolean semanticColor) {
-    return new CompanyResearchContentV1.ColumnV1(
-        header, weight, minimumWidth, alignment, semanticColor);
-  }
-
-  static CompanyResearchContentV1.TableBlockV1 companyTable(
-      String title,
-      List<CompanyResearchContentV1.ColumnV1> columns,
-      List<CompanyResearchContentV1.RowV1> rows) {
-    return CompanyResearchContentV1.table(title, columns, rows);
-  }
-
-  CompanyResearchContentV1.SignalBalanceBlockV1 companySignalBalanceBlock(
-      FillStagedCommitMarketStateV1 market) {
-    Optional<CompanyValuationReadViewV1.SignalBalanceV1> balanceOptional =
-        session().companySignalBalanceForDisplay(market);
-    long bullishWeight =
-        balanceOptional.isPresent() ? balanceOptional.get().bullishWeightRaw() : 0L;
-    long bearishWeight =
-        balanceOptional.isPresent() ? balanceOptional.get().bearishWeightRaw() : 0L;
-    return CompanyResearchContentV1.signalBalance(bullishWeight, bearishWeight);
-  }
-
   TradingFormContentV1.SignalBalanceBlockV1 tradingSignalBalanceBlock(
       FillStagedCommitMarketStateV1 market) {
     Optional<CompanyValuationReadViewV1.SignalBalanceV1> balanceOptional =
@@ -4051,115 +4836,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     long bearishWeight =
         balanceOptional.isPresent() ? balanceOptional.get().bearishWeightRaw() : 0L;
     return TradingFormContentV1.signalBalance(bullishWeight, bearishWeight);
-  }
-
-  CompanyResearchContentV1.TableBlockV1 companyFundamentalDriversTable(
-      String instrumentId, FillStagedCommitMarketStateV1 market) {
-    Optional<CompanyFinancialProjectionReadViewV1> financial =
-        session().companyFinancialForDisplay(instrumentId, market);
-    Optional<CompanyValuationGapReadViewV1> valuation =
-        session().companyValuationGapForDisplay(instrumentId, market);
-    String notAvailable = session().label("sxb.ui.company.not_available", "N/A");
-    List<CompanyResearchContentV1.RowV1> rows = new ArrayList<CompanyResearchContentV1.RowV1>();
-    OptionalLong operatingResult =
-        financial.isPresent() ? financial.get().operatingResultMinorUnits() : OptionalLong.empty();
-    if (operatingResult.isPresent()) {
-      CompanyFinancialProjectionReadViewV1 value = financial.get();
-      long result = operatingResult.getAsLong();
-      String coverage =
-          value.income().presentSourceCount()
-              + "/"
-              + value.income().sourceCount()
-              + " "
-              + session().label("sxb.ui.company.sources", "sources");
-      rows.add(
-          new CompanyResearchContentV1.RowV1(
-              "operating-flash",
-              java.util.Arrays.asList(
-                  session().label("sxb.ui.company.operating_flash", "Operating flash"),
-                  companySignalDirectionText(result),
-                  session().signedMoney(result),
-                  session().label("sxb.ui.company.income", "Operating income")
-                      + " "
-                      + financialMetricText(value.income())
-                      + " · "
-                      + session().label("sxb.ui.company.upkeep", "Operating upkeep")
-                      + " "
-                      + financialMetricText(value.upkeep())
-                      + " · "
-                      + coverage),
-              companyDirectionTone(result)));
-    } else {
-      rows.add(
-          new CompanyResearchContentV1.RowV1(
-              "operating-flash",
-              java.util.Arrays.asList(
-                  session().label("sxb.ui.company.operating_flash", "Operating flash"),
-                  session().label("sxb.ui.company.news_unavailable_direction", "Unavailable"),
-                  notAvailable,
-                  session()
-                      .label(
-                          "sxb.ui.company.operating_incomplete",
-                          "Income or upkeep coverage is incomplete; operating direction is "
-                              + "unavailable.")),
-              CompanyResearchContentV1.ToneV1.MUTED));
-    }
-    if (valuation.isPresent()) {
-      CompanyValuationGapReadViewV1 gap = valuation.get();
-      rows.add(
-          new CompanyResearchContentV1.RowV1(
-              "valuation-gap",
-              java.util.Arrays.asList(
-                  session().label("sxb.ui.company.valuation_signal", "Valuation gap"),
-                  companySignalDirectionText(gap.valuationGapPpm()),
-                  valuationPercentText(gap.valuationGapPpm()),
-                  session().label("sxb.ui.company.fundamental_reference", "Fundamental reference")
-                      + " "
-                      + TradingTerminalSessionController.priceText(gap.fundamentalReferencePrice())
-                      + " · "
-                      + session().label("sxb.ui.company.day_convergence", "1-day pull")
-                      + " "
-                      + valuationPercentText(gap.oneDayConvergenceMovePpm())),
-              companyDirectionTone(gap.valuationGapPpm())));
-    } else {
-      rows.add(
-          new CompanyResearchContentV1.RowV1(
-              "valuation-gap",
-              java.util.Arrays.asList(
-                  session().label("sxb.ui.company.valuation_signal", "Valuation gap"),
-                  session().label("sxb.ui.company.news_unavailable_direction", "Unavailable"),
-                  notAvailable,
-                  session()
-                      .label(
-                          "sxb.ui.company.signal_balance_valuation_unavailable",
-                          "Valuation unavailable")),
-              CompanyResearchContentV1.ToneV1.MUTED));
-    }
-    return companyTable(
-        session()
-            .label("sxb.ui.company.current_drivers_title", "CURRENT OPERATING & VALUATION SIGNALS"),
-        java.util.Arrays.asList(
-            companyColumn(
-                session().label("sxb.ui.company.news_type", "EVENT"),
-                0.16f,
-                72,
-                UiTextAlignment.LEFT),
-            companyColumn(
-                session().label("sxb.ui.company.news_direction", "BIAS"),
-                0.12f,
-                60,
-                UiTextAlignment.LEFT),
-            companyColumn(
-                session().label("sxb.ui.company.financial_value", "VALUE"),
-                0.20f,
-                90,
-                UiTextAlignment.RIGHT),
-            companyColumn(
-                session().label("sxb.ui.company.financial_coverage", "EVIDENCE"),
-                0.52f,
-                200,
-                UiTextAlignment.LEFT)),
-        rows);
   }
 
   String companyFundamentalSummaryLine(String instrumentId, FillStagedCommitMarketStateV1 market) {
@@ -4198,30 +4874,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                     + ")"
                 : session().label("sxb.ui.company.news_unavailable_direction", "Unavailable"));
     return operating + "   " + valuationText;
-  }
-
-  String companyFundamentalCompactLine(String instrumentId, FillStagedCommitMarketStateV1 market) {
-    Optional<CompanyFinancialProjectionReadViewV1> financial =
-        session().companyFinancialForDisplay(instrumentId, market);
-    Optional<CompanyValuationGapReadViewV1> valuation =
-        session().companyValuationGapForDisplay(instrumentId, market);
-    OptionalLong operatingResult =
-        financial.isPresent() ? financial.get().operatingResultMinorUnits() : OptionalLong.empty();
-    return session().label("sxb.ui.company.operating_flash", "Operating flash")
-        + " "
-        + (operatingResult.isPresent()
-            ? companySignalDirectionText(operatingResult.getAsLong())
-                + " "
-                + session().signedMoney(operatingResult.getAsLong())
-            : session().label("sxb.ui.company.news_unavailable_direction", "Unavailable"))
-        + "   "
-        + session().label("sxb.ui.company.valuation_signal", "Valuation gap")
-        + " "
-        + (valuation.isPresent()
-            ? companySignalDirectionText(valuation.get().valuationGapPpm())
-                + " "
-                + valuationPercentText(valuation.get().valuationGapPpm())
-            : session().label("sxb.ui.company.news_unavailable_direction", "Unavailable"));
   }
 
   String companySignalDirectionText(long signedModelValue) {
@@ -4310,17 +4962,1158 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         null);
   }
 
+  /**
+   * 将已提交快照投影为订单仪表盘内容。
+   *
+   * <p>指标与筛选数量始终来自快照中的全量活动/终态订单，卡片列表再叠加当前快速筛选、搜索和 最近/最早排序；所有数值都保留真实口径，缺少分批计划或费用证据时只展示已知字段，不伪造。
+   */
+  OrdersDashboardContentV1 ordersDashboardContent(
+      CommittedSnapshotV1 snapshot, int viewportHeight) {
+    boolean history = session().terminalOrderHistory;
+    List<OrderReadViewV1> filtered = ordersDashboardFiltered(snapshot);
+    session().ensureSelectedOrder(snapshot, filtered);
+    List<OrdersDashboardContentV1.MetricV1> metrics = ordersDashboardMetrics(snapshot, history);
+    List<OrdersDashboardContentV1.ActionV1> tabs =
+        Arrays.asList(
+            ordersDashboardAction(
+                "orders-tab-active",
+                session().productLabel("sxb.ui.orders.tab.active", "Active", "活动"),
+                true,
+                !history,
+                OrdersDashboardContentV1.ToneV1.MUTED,
+                () -> buttonPressed(TradingTerminalSessionController.OPTION_ORDER_HISTORY_TOGGLE)),
+            ordersDashboardAction(
+                "orders-tab-history",
+                session().productLabel("sxb.ui.orders.tab.history", "History", "历史"),
+                true,
+                history,
+                OrdersDashboardContentV1.ToneV1.MUTED,
+                () -> buttonPressed(TradingTerminalSessionController.OPTION_ORDER_HISTORY_TOGGLE)));
+    List<OrdersDashboardContentV1.ActionV1> filters =
+        ordersDashboardFilterActions(snapshot, history);
+    OrdersDashboardContentV1.SearchV1 search =
+        new OrdersDashboardContentV1.SearchV1(
+            "orders-search",
+            session().ordersSearchQuery,
+            session()
+                .productLabel(
+                    "sxb.ui.orders.search_placeholder", "Search company / type", "搜索公司 / 类型"),
+            true,
+            session().ordersSearchFocused,
+            new OrdersDashboardContentV1.SearchListenerV1() {
+              @Override
+              public void changed(String value) {
+                ordersSearchChanged(value);
+              }
+
+              @Override
+              public void submitted(String value) {
+                ordersSearchSubmitted(value);
+              }
+
+              @Override
+              public void cancelled() {
+                ordersSearchCancelled();
+              }
+            });
+    OrdersDashboardContentV1.ActionV1 recent =
+        ordersDashboardAction(
+            "orders-sort-recent",
+            session().ordersSortRecentFirst
+                ? session().productLabel("sxb.ui.orders.sort.recent", "Recent", "最近")
+                : session().productLabel("sxb.ui.orders.sort.oldest", "Oldest", "最早"),
+            true,
+            false,
+            OrdersDashboardContentV1.ToneV1.MUTED,
+            () -> buttonPressed(TradingTerminalSessionController.OPTION_ORDER_SORT_RECENT));
+    List<OrdersDashboardContentV1.OrderCardV1> cards =
+        new ArrayList<OrdersDashboardContentV1.OrderCardV1>(filtered.size());
+    for (OrderReadViewV1 view : filtered) {
+      cards.add(ordersDashboardCard(snapshot, view));
+    }
+    OrdersDashboardContentV1.ExecutionV1 execution =
+        history ? null : ordersExecutionContent(snapshot, filtered);
+    return new OrdersDashboardContentV1(
+        history,
+        metrics,
+        tabs,
+        filters,
+        search,
+        recent,
+        history
+            ? session().productLabel("sxb.ui.orders.history_title", "Order history", "历史委托")
+            : session().productLabel("sxb.ui.orders.section", "Active orders", "活动委托"),
+        Integer.toString(filtered.size()),
+        history
+            ? session().productLabel("sxb.ui.orders.read_only_hint", "Read only", "只读")
+            : session().productLabel("sxb.ui.orders.hover_hint", "Hover to inspect", "悬停查看详情"),
+        cards,
+        execution,
+        history
+            ? session()
+                .productLabel(
+                    "sxb.ui.orders.history_empty",
+                    "No terminal orders are available.",
+                    "没有符合当前筛选的历史委托。")
+            : session()
+                .productLabel(
+                    "sxb.ui.orders.filter_empty",
+                    "No working orders match this filter.",
+                    "没有符合当前筛选的活动委托。"));
+  }
+
+  /** 快照尚未可用时仍渲染完整订单骨架，但所有操作禁用并由空卡说明失败语义。 */
+  OrdersDashboardContentV1 unavailableOrdersDashboardContent() {
+    String unavailable =
+        session()
+            .productLabel(
+                "sxb.ui.runtime.unavailable",
+                "The trading service is temporarily unavailable.",
+                "交易服务暂时不可用。");
+    List<OrdersDashboardContentV1.ActionV1> tabs =
+        Arrays.asList(
+            ordersDashboardAction(
+                "orders-tab-active",
+                session().productLabel("sxb.ui.orders.tab.active", "Active", "活动"),
+                false,
+                true,
+                OrdersDashboardContentV1.ToneV1.MUTED,
+                TradingTerminalWorkstationPresenterV1::disabledNavigationAction),
+            ordersDashboardAction(
+                "orders-tab-history",
+                session().productLabel("sxb.ui.orders.tab.history", "History", "历史"),
+                false,
+                false,
+                OrdersDashboardContentV1.ToneV1.MUTED,
+                TradingTerminalWorkstationPresenterV1::disabledNavigationAction));
+    return new OrdersDashboardContentV1(
+        session().terminalOrderHistory,
+        Arrays.asList(
+            new OrdersDashboardContentV1.MetricV1(
+                session().productLabel("sxb.ui.orders.section", "Active orders", "活动委托"),
+                "-",
+                "",
+                OrdersDashboardContentV1.ToneV1.MUTED),
+            new OrdersDashboardContentV1.MetricV1(
+                session().productLabel("sxb.ui.runtime.reserved", "Reserved", "冻结资金"),
+                "-",
+                "",
+                OrdersDashboardContentV1.ToneV1.MUTED),
+            new OrdersDashboardContentV1.MetricV1(
+                session().productLabel("sxb.ui.orders.metric.today_fills", "Filled today", "今日成交"),
+                "-",
+                "",
+                OrdersDashboardContentV1.ToneV1.MUTED),
+            new OrdersDashboardContentV1.MetricV1(
+                session().productLabel("sxb.ui.orders.metric.attention", "Attention", "需要关注"),
+                "-",
+                "",
+                OrdersDashboardContentV1.ToneV1.MUTED)),
+        tabs,
+        Collections.<OrdersDashboardContentV1.ActionV1>emptyList(),
+        new OrdersDashboardContentV1.SearchV1(
+            "orders-search",
+            "",
+            session()
+                .productLabel(
+                    "sxb.ui.orders.search_placeholder", "Search company / type", "搜索公司 / 类型"),
+            false,
+            false,
+            new OrdersDashboardContentV1.SearchListenerV1() {
+              @Override
+              public void changed(String value) {}
+
+              @Override
+              public void submitted(String value) {}
+
+              @Override
+              public void cancelled() {}
+            }),
+        ordersDashboardAction(
+            "orders-sort-recent",
+            session().productLabel("sxb.ui.orders.sort.recent", "Recent", "最近"),
+            false,
+            false,
+            OrdersDashboardContentV1.ToneV1.MUTED,
+            TradingTerminalWorkstationPresenterV1::disabledNavigationAction),
+        session().productLabel("sxb.ui.orders.section", "Active orders", "活动委托"),
+        "0",
+        "",
+        Collections.<OrdersDashboardContentV1.OrderCardV1>emptyList(),
+        session().terminalOrderHistory
+            ? null
+            : new OrdersDashboardContentV1.ExecutionV1(
+                session().productLabel("sxb.ui.orders.batch_execution", "Batch execution", "分批执行"),
+                "",
+                "",
+                Collections.<OrdersDashboardContentV1.TimelinePointV1>emptyList(),
+                0f,
+                ""),
+        unavailable);
+  }
+
+  /** 构造订单右侧检查器内容；未选中时保留结构完整的空提示与禁用动作。 */
+  OrdersInspectorContentV1 ordersInspectorContent(CommittedSnapshotV1 snapshot) {
+    Optional<OrderReadViewV1> selected = session().selectedOrder(snapshot);
+    if (!selected.isPresent()) {
+      String prompt =
+          session().terminalOrderHistory
+              ? session()
+                  .productLabel(
+                      "sxb.ui.orders.select_history_prompt",
+                      "Select a historical order to inspect its details.",
+                      "选择一笔历史委托查看详情。")
+              : session()
+                  .productLabel(
+                      "sxb.ui.orders.select_prompt",
+                      "Select a working order to inspect its details.",
+                      "选择一笔活动委托查看详情。");
+      return new OrdersInspectorContentV1(
+          session().terminalOrderHistory, null, null, null, null, null, prompt);
+    }
+    OrderReadViewV1 view = selected.get();
+    OrderV2 order = view.order();
+    boolean history = session().terminalOrderHistory || order.status().isTerminal();
+    String companyName = session().instrumentDisplayName(order.instrumentId());
+    int companyColor = session().companyNameColor(order.instrumentId());
+    long requested = Math.max(0L, order.requestedQuantity().units());
+    long remaining = Math.max(0L, Math.min(requested, order.remainingQuantity().units()));
+    long filled = Math.max(0L, requested - remaining);
+    float progress = requested <= 0L ? 0f : Math.max(0f, Math.min(1f, filled / (float) requested));
+    OrdersDashboardContentV1.ToneV1 sideTone = ordersSideTone(order.side());
+    OrdersDashboardContentV1.ToneV1 statusTone = ordersStatusTone(order.status());
+    String price = ordersOrderPriceText(order);
+    long reservedMinor = ordersReservationAmountMinor(view);
+    long feeMinor =
+        view.reservation().isPresent() ? view.reservation().get().feeBuffer().minorUnits() : 0L;
+    List<CashTradingAccountReadViewV1.FillV1> orderFills =
+        ordersFillsFor(snapshot, order.orderId());
+    long filledNotional = ordersFillsNotionalMinor(orderFills);
+
+    List<OrdersInspectorContentV1.KeyValueV1> detailFields =
+        Arrays.asList(
+            ordersField(
+                session().productLabel("sxb.ui.orders.field.price", "Price", "委托价"),
+                price,
+                OrdersDashboardContentV1.ToneV1.TEXT),
+            ordersField(
+                session().productLabel("sxb.ui.orders.field.tif", "TIF", "有效期"),
+                session().orderTimeInForceText(order.timeInForce()),
+                OrdersDashboardContentV1.ToneV1.TEXT),
+            ordersField(
+                session().productLabel("sxb.ui.orders.field.reserved", "Reserved", "冻结"),
+                reservedMinor > 0L ? session().money(reservedMinor) : "-",
+                OrdersDashboardContentV1.ToneV1.TEXT),
+            ordersField(
+                session().productLabel("sxb.ui.orders.field.fee", "Est. fee", "预计费用"),
+                feeMinor > 0L ? session().money(feeMinor) : "-",
+                OrdersDashboardContentV1.ToneV1.TEXT),
+            ordersField(
+                session().productLabel("sxb.ui.orders.field.quantity", "Order qty", "委托数量"),
+                requested + " " + session().label("sxb.ui.orders.share_unit", "sh"),
+                OrdersDashboardContentV1.ToneV1.TEXT),
+            ordersField(
+                session().productLabel("sxb.ui.orders.field.remaining", "Remaining", "剩余数量"),
+                remaining + " " + session().label("sxb.ui.orders.share_unit", "sh"),
+                OrdersDashboardContentV1.ToneV1.TEXT));
+    OrdersInspectorContentV1.DetailsV1 details =
+        new OrdersInspectorContentV1.DetailsV1(
+            session().productLabel("sxb.ui.orders.details", "Order details", "委托详情"),
+            session().orderStatusText(order.status()),
+            statusTone,
+            companyName,
+            companyColor,
+            session().sideText(order.side()),
+            sideTone,
+            session().orderTypeText(order.orderType()),
+            filled
+                + " / "
+                + requested
+                + " "
+                + session().productLabel("sxb.ui.orders.filled_state", "filled", "已成交"),
+            remaining + " " + session().productLabel("sxb.ui.orders.remaining_state", "left", "剩余"),
+            progress,
+            detailFields);
+    OrdersInspectorContentV1.PricePathV1 pricePath = ordersPricePath(snapshot, view, history);
+    OrdersInspectorContentV1.ConstraintsV1 constraints =
+        ordersConstraints(snapshot, view, filled, filledNotional, orderFills, history);
+    OrdersInspectorContentV1.SlicesV1 slices = ordersSlices(view, orderFills, filled, history);
+    final String orderId = order.orderId();
+    OrdersInspectorContentV1.ActionsV1 actions =
+        new OrdersInspectorContentV1.ActionsV1(
+            ordersDashboardAction(
+                "cancel-selected-order",
+                history
+                    ? session().productLabel("sxb.ui.orders.read_only_action", "Read only", "只读")
+                    : session().productLabel("sxb.ui.orders.cancel_action", "Cancel order", "撤单"),
+                !history && !session().isRuntimeViewStale(),
+                false,
+                history
+                    ? OrdersDashboardContentV1.ToneV1.MUTED
+                    : OrdersDashboardContentV1.ToneV1.NEGATIVE,
+                () ->
+                    buttonPressed(TradingTerminalSessionController.OPTION_CANCEL_PREFIX + orderId)),
+            ordersDashboardAction(
+                "view-selected-order-company",
+                session().productLabel("sxb.ui.orders.view_company", "View company", "查看公司"),
+                true,
+                false,
+                OrdersDashboardContentV1.ToneV1.ACCENT,
+                () ->
+                    buttonPressed(
+                        TradingTerminalSessionController.OPTION_ORDER_VIEW_COMPANY_PREFIX
+                            + order.instrumentId())));
+    return new OrdersInspectorContentV1(
+        history,
+        details,
+        pricePath,
+        constraints,
+        slices,
+        actions,
+        session()
+            .productLabel(
+                "sxb.ui.orders.select_prompt",
+                "Select a working order to inspect its details.",
+                "选择一笔活动委托查看详情。"));
+  }
+
+  /** 按当前历史/活动上下文、快速筛选、搜索与排序返回可见订单。 */
+  List<OrderReadViewV1> ordersDashboardFiltered(CommittedSnapshotV1 snapshot) {
+    boolean history = session().terminalOrderHistory;
+    List<OrderReadViewV1> source = history ? snapshot.terminalOrders() : snapshot.activeOrders();
+    String query =
+        session().ordersSearchQuery == null
+            ? ""
+            : session().ordersSearchQuery.trim().toLowerCase(Locale.ROOT);
+    List<OrderReadViewV1> result = new ArrayList<OrderReadViewV1>();
+    for (OrderReadViewV1 view : source) {
+      OrderV2 order = view.order();
+      if (!ordersMatchesFilter(view, history)) {
+        continue;
+      }
+      if (!query.isEmpty()) {
+        String haystack =
+            (session().instrumentDisplayName(order.instrumentId())
+                    + " "
+                    + session().sideText(order.side())
+                    + " "
+                    + session().orderTypeText(order.orderType())
+                    + " "
+                    + session().orderStatusText(order.status())
+                    + " "
+                    + order.orderId())
+                .toLowerCase(Locale.ROOT);
+        if (!haystack.contains(query)) {
+          continue;
+        }
+      }
+      result.add(view);
+    }
+    result.sort(
+        (left, right) -> {
+          long leftSequence = left.order().globalSequenceNo();
+          long rightSequence = right.order().globalSequenceNo();
+          return session().ordersSortRecentFirst
+              ? Long.compare(rightSequence, leftSequence)
+              : Long.compare(leftSequence, rightSequence);
+        });
+    return result;
+  }
+
+  private boolean ordersMatchesFilter(OrderReadViewV1 view, boolean history) {
+    OrderV2 order = view.order();
+    OrdersViewFilterV1 filter = session().ordersViewFilter;
+    if (filter == null || filter == OrdersViewFilterV1.ALL) {
+      return history ? order.status().isTerminal() : !order.status().isTerminal();
+    }
+    if (history) {
+      switch (filter) {
+        case COMPLETED:
+          return order.status() == OrderStatus.COMPLETED;
+        case CANCELLED:
+          return order.status() == OrderStatus.CANCELLED
+              || order.status() == OrderStatus.PARTIALLY_FILLED_CANCELLED;
+        case EXPIRED:
+          return order.status() == OrderStatus.EXPIRED || order.status() == OrderStatus.REJECTED;
+        default:
+          return false;
+      }
+    }
+    switch (filter) {
+      case CANCELLABLE:
+        return !order.status().isTerminal();
+      case BATCHED:
+        return order.fillPolicy() == OrderFillPolicy.REMAINING_ACTIVE;
+      case PENDING_TRIGGER:
+        return order.status() == OrderStatus.PENDING_TRIGGER;
+      case ATTENTION:
+        return order.status() == OrderStatus.PENDING_PROTECTION
+            || order.status() == OrderStatus.SUSPENDED
+            || order.reasonCode().isPresent();
+      default:
+        return false;
+    }
+  }
+
+  private List<OrdersDashboardContentV1.MetricV1> ordersDashboardMetrics(
+      CommittedSnapshotV1 snapshot, boolean history) {
+    if (history) {
+      int completed = 0;
+      int cancelled = 0;
+      int expired = 0;
+      for (OrderReadViewV1 view : snapshot.terminalOrders()) {
+        OrderStatus status = view.order().status();
+        if (status == OrderStatus.COMPLETED) {
+          completed++;
+        } else if (status == OrderStatus.CANCELLED
+            || status == OrderStatus.PARTIALLY_FILLED_CANCELLED) {
+          cancelled++;
+        } else if (status == OrderStatus.EXPIRED || status == OrderStatus.REJECTED) {
+          expired++;
+        }
+      }
+      return Arrays.asList(
+          new OrdersDashboardContentV1.MetricV1(
+              session().productLabel("sxb.ui.orders.metric.history", "Order history", "历史委托"),
+              snapshot.terminalOrders().size()
+                  + " "
+                  + session().productLabel("sxb.ui.orders.count_unit", "orders", "笔"),
+              session().productLabel("sxb.ui.orders.baseline.read_only", "Read only", "只读"),
+              OrdersDashboardContentV1.ToneV1.TEXT),
+          new OrdersDashboardContentV1.MetricV1(
+              session().productLabel("sxb.ui.orders.metric.completed", "Completed", "已完成"),
+              completed + " " + session().productLabel("sxb.ui.orders.count_unit", "orders", "笔"),
+              session().productLabel("sxb.ui.orders.baseline.settled", "Settled", "已结算"),
+              OrdersDashboardContentV1.ToneV1.TEXT),
+          new OrdersDashboardContentV1.MetricV1(
+              session().productLabel("sxb.ui.orders.metric.cancelled", "Cancelled", "已撤销"),
+              cancelled + " " + session().productLabel("sxb.ui.orders.count_unit", "orders", "笔"),
+              session().productLabel("sxb.ui.orders.baseline.released", "Released", "已释放"),
+              OrdersDashboardContentV1.ToneV1.TEXT),
+          new OrdersDashboardContentV1.MetricV1(
+              session().productLabel("sxb.ui.orders.metric.expired", "Expired", "已过期"),
+              expired + " " + session().productLabel("sxb.ui.orders.count_unit", "orders", "笔"),
+              session().productLabel("sxb.ui.orders.baseline.expired", "Expired", "已过期"),
+              OrdersDashboardContentV1.ToneV1.WARNING));
+    }
+    int cancellable = 0;
+    int attention = 0;
+    for (OrderReadViewV1 view : snapshot.activeOrders()) {
+      OrderStatus status = view.order().status();
+      if (!status.isTerminal()) {
+        cancellable++;
+      }
+      if (status == OrderStatus.PENDING_PROTECTION || status == OrderStatus.SUSPENDED) {
+        attention++;
+      }
+    }
+    long today = snapshot.observation().dayId();
+    int todayFillCount = 0;
+    long todayNotional = 0L;
+    for (CashTradingAccountReadViewV1.FillV1 fill : snapshot.account().recentFills()) {
+      if (fill.gameDay() != today) {
+        continue;
+      }
+      todayFillCount++;
+      todayNotional =
+          ordersSaturatingAdd(
+              todayNotional,
+              ordersSaturatingMultiply(fill.quantity().units(), fill.fillPrice().raw()));
+    }
+    return Arrays.asList(
+        new OrdersDashboardContentV1.MetricV1(
+            session().productLabel("sxb.ui.orders.section", "Active orders", "活动委托"),
+            snapshot.activeOrders().size()
+                + " "
+                + session().productLabel("sxb.ui.orders.count_unit", "orders", "笔"),
+            session().productLabel("sxb.ui.orders.baseline.cancellable", "Cancellable", "可撤")
+                + " "
+                + cancellable
+                + " "
+                + session().productLabel("sxb.ui.orders.count_unit", "orders", "笔"),
+            OrdersDashboardContentV1.ToneV1.TEXT),
+        new OrdersDashboardContentV1.MetricV1(
+            session().productLabel("sxb.ui.runtime.reserved", "Reserved", "冻结资金"),
+            session().money(snapshot.account().orderReserved().minorUnits()),
+            session().productLabel("sxb.ui.orders.baseline.reserved", "Order reserve", "订单预占"),
+            OrdersDashboardContentV1.ToneV1.TEXT),
+        new OrdersDashboardContentV1.MetricV1(
+            session().productLabel("sxb.ui.orders.metric.today_fills", "Filled today", "今日成交"),
+            todayFillCount
+                + " "
+                + session().productLabel("sxb.ui.orders.count_unit", "orders", "笔"),
+            session().productLabel("sxb.ui.orders.baseline.notional", "Notional", "成交额")
+                + " "
+                + session().money(todayNotional),
+            OrdersDashboardContentV1.ToneV1.TEXT),
+        new OrdersDashboardContentV1.MetricV1(
+            session().productLabel("sxb.ui.orders.metric.attention", "Attention", "需要关注"),
+            attention + " " + session().productLabel("sxb.ui.orders.count_unit", "orders", "笔"),
+            session().productLabel("sxb.ui.orders.baseline.trigger", "Price trigger", "价格触发"),
+            OrdersDashboardContentV1.ToneV1.WARNING));
+  }
+
+  private List<OrdersDashboardContentV1.ActionV1> ordersDashboardFilterActions(
+      CommittedSnapshotV1 snapshot, boolean history) {
+    List<OrdersDashboardContentV1.ActionV1> actions =
+        new ArrayList<OrdersDashboardContentV1.ActionV1>();
+    if (history) {
+      int completed = 0;
+      int cancelled = 0;
+      int expired = 0;
+      for (OrderReadViewV1 view : snapshot.terminalOrders()) {
+        OrderStatus status = view.order().status();
+        if (status == OrderStatus.COMPLETED) {
+          completed++;
+        } else if (status == OrderStatus.CANCELLED
+            || status == OrderStatus.PARTIALLY_FILLED_CANCELLED) {
+          cancelled++;
+        } else if (status == OrderStatus.EXPIRED || status == OrderStatus.REJECTED) {
+          expired++;
+        }
+      }
+      actions.add(
+          ordersFilterAction(
+              OrdersViewFilterV1.ALL,
+              session().productLabel("sxb.ui.orders.filter.all", "All", "全部"),
+              snapshot.terminalOrders().size()));
+      actions.add(
+          ordersFilterAction(
+              OrdersViewFilterV1.COMPLETED,
+              session().productLabel("sxb.ui.orders.filter.completed", "Filled", "已成交"),
+              completed));
+      actions.add(
+          ordersFilterAction(
+              OrdersViewFilterV1.CANCELLED,
+              session().productLabel("sxb.ui.orders.filter.cancelled", "Cancelled", "已撤销"),
+              cancelled));
+      actions.add(
+          ordersFilterAction(
+              OrdersViewFilterV1.EXPIRED,
+              session().productLabel("sxb.ui.orders.filter.expired", "Expired", "已过期"),
+              expired));
+      return actions;
+    }
+    int cancellable = 0;
+    int batched = 0;
+    int pendingTrigger = 0;
+    int attention = 0;
+    for (OrderReadViewV1 view : snapshot.activeOrders()) {
+      OrderV2 order = view.order();
+      if (!order.status().isTerminal()) {
+        cancellable++;
+      }
+      if (order.fillPolicy() == OrderFillPolicy.REMAINING_ACTIVE) {
+        batched++;
+      }
+      if (order.status() == OrderStatus.PENDING_TRIGGER) {
+        pendingTrigger++;
+      }
+      if (order.status() == OrderStatus.PENDING_PROTECTION
+          || order.status() == OrderStatus.SUSPENDED
+          || order.reasonCode().isPresent()) {
+        attention++;
+      }
+    }
+    actions.add(
+        ordersFilterAction(
+            OrdersViewFilterV1.ALL,
+            session().productLabel("sxb.ui.orders.filter.all", "All", "全部"),
+            snapshot.activeOrders().size()));
+    actions.add(
+        ordersFilterAction(
+            OrdersViewFilterV1.CANCELLABLE,
+            session().productLabel("sxb.ui.orders.filter.cancellable", "Cancellable", "可撤"),
+            cancellable));
+    actions.add(
+        ordersFilterAction(
+            OrdersViewFilterV1.BATCHED,
+            session().productLabel("sxb.ui.orders.filter.batched", "Batched", "分批"),
+            batched));
+    actions.add(
+        ordersFilterAction(
+            OrdersViewFilterV1.PENDING_TRIGGER,
+            session()
+                .productLabel("sxb.ui.orders.filter.pending_trigger", "Pending trigger", "待触发"),
+            pendingTrigger));
+    actions.add(
+        ordersFilterAction(
+            OrdersViewFilterV1.ATTENTION,
+            session().productLabel("sxb.ui.orders.filter.attention", "Attention", "异常"),
+            attention));
+    return actions;
+  }
+
+  private OrdersDashboardContentV1.ActionV1 ordersFilterAction(
+      OrdersViewFilterV1 filter, String label, int count) {
+    return ordersDashboardAction(
+        "orders-filter-" + filter.id(),
+        label + " " + count,
+        true,
+        session().ordersViewFilter == filter,
+        session().ordersViewFilter == filter
+            ? OrdersDashboardContentV1.ToneV1.ACCENT
+            : OrdersDashboardContentV1.ToneV1.MUTED,
+        () ->
+            buttonPressed(
+                TradingTerminalSessionController.OPTION_ORDER_FILTER_PREFIX + filter.id()));
+  }
+
+  private OrdersDashboardContentV1.OrderCardV1 ordersDashboardCard(
+      CommittedSnapshotV1 snapshot, OrderReadViewV1 view) {
+    OrderV2 order = view.order();
+    long requested = Math.max(0L, order.requestedQuantity().units());
+    long remaining = Math.max(0L, Math.min(requested, order.remainingQuantity().units()));
+    long filled = requested - remaining;
+    float progress = requested <= 0L ? 0f : filled / (float) requested;
+    String price = ordersOrderPriceText(order);
+    String company = session().instrumentDisplayName(order.instrumentId());
+    String reservation = ordersCardReservationText(snapshot, view);
+    String footerLeft = ordersOrderFooterLeft(order);
+    OrdersDashboardContentV1.TooltipV1 tooltip =
+        new OrdersDashboardContentV1.TooltipV1(
+            company
+                + " · "
+                + session().orderTypeText(order.orderType())
+                + session().sideText(order.side()),
+            filled + " / " + requested + " " + session().label("sxb.ui.orders.share_unit", "sh"),
+            session().productLabel("sxb.ui.orders.tooltip.price", "Price", "价格")
+                + " "
+                + price
+                + " · "
+                + session().orderTimeInForceText(order.timeInForce()),
+            reservation,
+            session().productLabel("sxb.ui.orders.tooltip.remaining", "Remaining", "剩余")
+                + " "
+                + remaining
+                + " "
+                + session().label("sxb.ui.orders.share_unit", "sh"));
+    final String orderId = order.orderId();
+    return new OrdersDashboardContentV1.OrderCardV1(
+        orderId,
+        session().sideText(order.side()),
+        ordersSideTone(order.side()),
+        company,
+        session().companyNameColor(order.instrumentId()),
+        session().orderTypeText(order.orderType()),
+        filled + " / " + requested,
+        price,
+        session().orderStatusText(order.status()),
+        ordersStatusTone(order.status()),
+        progress,
+        ordersSideTone(order.side()),
+        footerLeft,
+        reservation,
+        orderId.equals(session().selectedOrderId),
+        tooltip,
+        () -> buttonPressed(TradingTerminalSessionController.OPTION_SELECT_ORDER_PREFIX + orderId));
+  }
+
+  private OrdersDashboardContentV1.ExecutionV1 ordersExecutionContent(
+      CommittedSnapshotV1 snapshot, List<OrderReadViewV1> visible) {
+    OrderReadViewV1 selected = null;
+    for (OrderReadViewV1 view : visible) {
+      if (view.order().orderId().equals(session().selectedOrderId)) {
+        selected = view;
+        break;
+      }
+    }
+    if (selected == null && !visible.isEmpty()) {
+      selected = visible.get(0);
+    }
+    if (selected == null) {
+      return new OrdersDashboardContentV1.ExecutionV1(
+          session().productLabel("sxb.ui.orders.batch_execution", "Batch execution", "分批执行"),
+          session()
+              .productLabel(
+                  "sxb.ui.orders.execution_empty",
+                  "Select an active order to inspect execution.",
+                  "选择一笔活动委托查看执行节奏。"),
+          "",
+          Collections.<OrdersDashboardContentV1.TimelinePointV1>emptyList(),
+          0f,
+          "");
+    }
+    OrderV2 order = selected.order();
+    long requested = Math.max(0L, order.requestedQuantity().units());
+    long remaining = Math.max(0L, Math.min(requested, order.remainingQuantity().units()));
+    long filled = requested - remaining;
+    float progress = requested <= 0L ? 0f : filled / (float) requested;
+    List<CashTradingAccountReadViewV1.FillV1> fills = ordersFillsFor(snapshot, order.orderId());
+    fills.sort((left, right) -> Long.compare(left.gameDay(), right.gameDay()));
+    List<OrdersDashboardContentV1.TimelinePointV1> points =
+        new ArrayList<OrdersDashboardContentV1.TimelinePointV1>();
+    int index = 0;
+    while (index < fills.size()) {
+      long day = fills.get(index).gameDay();
+      long units = 0L;
+      while (index < fills.size() && fills.get(index).gameDay() == day) {
+        units += fills.get(index).quantity().units();
+        index++;
+      }
+      points.add(
+          new OrdersDashboardContentV1.TimelinePointV1(
+              ordersCompactGameDay(day),
+              session().productLabel("sxb.ui.orders.timeline.filled", "Filled", "已成交")
+                  + " "
+                  + units,
+              OrdersDashboardContentV1.ToneV1.SUCCESS));
+    }
+    if (remaining > 0L) {
+      points.add(
+          new OrdersDashboardContentV1.TimelinePointV1(
+              ordersCompactGameDay(snapshot.observation().dayId()),
+              session().productLabel("sxb.ui.orders.timeline.pending", "Pending", "待执行")
+                  + " "
+                  + remaining,
+              OrdersDashboardContentV1.ToneV1.WARNING));
+    }
+    String badge =
+        order.fillPolicy() == OrderFillPolicy.REMAINING_ACTIVE
+            ? session().productLabel("sxb.ui.orders.batch_remaining", "Batch remaining", "剩余")
+                + " "
+                + remaining
+                + " "
+                + session().label("sxb.ui.orders.share_unit", "sh")
+            : session().orderTimeInForceText(order.timeInForce());
+    String subtitle =
+        session().instrumentDisplayName(order.instrumentId())
+            + " · "
+            + session().productLabel("sxb.ui.orders.remaining", "Remaining", "剩余")
+            + " "
+            + remaining
+            + " / "
+            + requested
+            + " "
+            + session().label("sxb.ui.orders.share_unit", "sh");
+    return new OrdersDashboardContentV1.ExecutionV1(
+        session().productLabel("sxb.ui.orders.batch_execution", "Batch execution", "分批执行"),
+        subtitle,
+        badge,
+        points,
+        progress,
+        session().productLabel("sxb.ui.orders.progress", "Executed", "已执行")
+            + " "
+            + Math.round(progress * 100f)
+            + "%");
+  }
+
+  private OrdersInspectorContentV1.PricePathV1 ordersPricePath(
+      CommittedSnapshotV1 snapshot, OrderReadViewV1 view, boolean history) {
+    OrderV2 order = view.order();
+    List<CashTradingAccountReadViewV1.FillV1> fills =
+        new ArrayList<CashTradingAccountReadViewV1.FillV1>();
+    for (CashTradingAccountReadViewV1.FillV1 fill : snapshot.account().recentFills()) {
+      if (order.instrumentId().equals(fill.instrumentId())) {
+        fills.add(fill);
+      }
+    }
+    fills.sort(
+        (left, right) -> {
+          int day = Long.compare(left.gameDay(), right.gameDay());
+          return day != 0 ? day : Long.compare(left.transactionTick(), right.transactionTick());
+        });
+    List<Float> points = new ArrayList<Float>();
+    for (CashTradingAccountReadViewV1.FillV1 fill : fills) {
+      points.add(Float.valueOf(fill.fillPrice().raw() / (float) Price.SCALE));
+    }
+    FillStagedCommitMarketStateV1 market = snapshot.markets().get(order.instrumentId());
+    Price current = market == null ? null : market.snapshot().cleanMark();
+    if (points.isEmpty() && current != null) {
+      points.add(Float.valueOf(current.raw() / (float) Price.SCALE));
+    }
+    if (!points.isEmpty()
+        && current != null
+        && Math.abs(
+                points.get(points.size() - 1).floatValue() - current.raw() / (float) Price.SCALE)
+            > 0.0001f) {
+      points.add(Float.valueOf(current.raw() / (float) Price.SCALE));
+    }
+    if (points.isEmpty()) {
+      if (order.limitPrice().isPresent()) {
+        points.add(Float.valueOf(order.limitPrice().get().raw() / (float) Price.SCALE));
+      } else if (order.triggerPrice().isPresent()) {
+        points.add(Float.valueOf(order.triggerPrice().get().raw() / (float) Price.SCALE));
+      } else {
+        points.add(Float.valueOf(1f));
+      }
+    }
+    Optional<Price> markerPrice =
+        order.limitPrice().isPresent() ? order.limitPrice() : order.triggerPrice();
+    String badge = session().orderTypeText(order.orderType()) + " " + ordersOrderPriceText(order);
+    String currentValue =
+        current == null ? "-" : TradingTerminalSessionController.priceText(current);
+    String distance = session().productLabel("sxb.ui.orders.no_distance", "No comparison", "无可比价格");
+    if (markerPrice.isPresent() && current != null) {
+      long delta = markerPrice.get().raw() - current.raw();
+      distance =
+          session().productLabel("sxb.ui.orders.distance_to_order", "Distance", "距委托价")
+              + " "
+              + (delta > 0L ? "+" : delta < 0L ? "-" : "")
+              + TradingTerminalSessionController.priceText(Price.ofRaw(Math.abs(delta)));
+    }
+    return new OrdersInspectorContentV1.PricePathV1(
+        session().productLabel("sxb.ui.orders.price_path", "Price path", "价格路径"),
+        badge,
+        points,
+        markerPrice.isPresent()
+            ? markerPrice.get().raw() / (float) Price.SCALE
+            : points.get(points.size() - 1).floatValue(),
+        markerPrice.isPresent(),
+        session().productLabel("sxb.ui.orders.current_price", "Last", "现价"),
+        currentValue,
+        distance);
+  }
+
+  private OrdersInspectorContentV1.ConstraintsV1 ordersConstraints(
+      CommittedSnapshotV1 snapshot,
+      OrderReadViewV1 view,
+      long filled,
+      long filledNotional,
+      List<CashTradingAccountReadViewV1.FillV1> fills,
+      boolean history) {
+    OrderV2 order = view.order();
+    if (history) {
+      long quantity = 0L;
+      long notional = 0L;
+      long fee = 0L;
+      for (CashTradingAccountReadViewV1.FillV1 fill : fills) {
+        quantity = ordersSaturatingAdd(quantity, fill.quantity().units());
+        notional =
+            ordersSaturatingAdd(
+                notional,
+                ordersSaturatingMultiply(fill.quantity().units(), fill.fillPrice().raw()));
+        if (fill.feeMinorUnits().isPresent()) {
+          fee = ordersSaturatingAdd(fee, Math.max(0L, fill.feeMinorUnits().getAsLong()));
+        }
+      }
+      Price average = ordersAverageFillPrice(fills);
+      return new OrdersInspectorContentV1.ConstraintsV1(
+          session().productLabel("sxb.ui.orders.execution_result", "Execution result", "成交结果"),
+          Arrays.asList(
+              ordersField(
+                  session().productLabel("sxb.ui.orders.field.filled_qty", "Filled qty", "成交数量"),
+                  quantity + " " + session().label("sxb.ui.orders.share_unit", "sh"),
+                  OrdersDashboardContentV1.ToneV1.TEXT),
+              ordersField(
+                  session().productLabel("sxb.ui.orders.field.avg_price", "Avg price", "成交均价"),
+                  average == null ? "-" : TradingTerminalSessionController.priceText(average),
+                  OrdersDashboardContentV1.ToneV1.TEXT),
+              ordersField(
+                  session()
+                      .productLabel("sxb.ui.orders.field.filled_notional", "Filled amount", "成交金额"),
+                  notional > 0L ? session().money(notional) : "-",
+                  OrdersDashboardContentV1.ToneV1.TEXT),
+              ordersField(
+                  session().productLabel("sxb.ui.orders.field.fee", "Est. fee", "预计费用"),
+                  fee > 0L ? session().money(fee) : "-",
+                  OrdersDashboardContentV1.ToneV1.TEXT),
+              ordersField(
+                  session().productLabel("sxb.ui.orders.field.final", "Final status", "终态"),
+                  session().orderStatusText(order.status()),
+                  ordersStatusTone(order.status()))),
+          -1);
+    }
+    SessionWorkstationContextV1 context = session().sessionWorkstationContext(snapshot);
+    long availableMargin =
+        snapshot
+            .riskResult()
+            .flatMap(result -> result.snapshot())
+            .map(risk -> risk.availableMargin().minorUnits())
+            .orElse(0L);
+    long dailyRemaining = 0L;
+    FillStagedCommitMarketStateV1 market = snapshot.markets().get(order.instrumentId());
+    if (market != null) {
+      dailyRemaining =
+          Math.max(
+              0L,
+              market.snapshot().dailyPlayerBudget().units()
+                  - market.snapshot().dailyPlayerConsumed().units());
+    }
+    String riskText = session().riskStateText(snapshot);
+    OrdersDashboardContentV1.ToneV1 riskTone =
+        context != null && "SUCCESS".equals(context.riskTone)
+            ? OrdersDashboardContentV1.ToneV1.SUCCESS
+            : OrdersDashboardContentV1.ToneV1.WARNING;
+    long reserved = ordersReservationAmountMinor(view);
+    long fee =
+        view.reservation().isPresent()
+            ? Math.max(0L, view.reservation().get().feeBuffer().minorUnits())
+            : 0L;
+    return new OrdersInspectorContentV1.ConstraintsV1(
+        session()
+            .productLabel("sxb.ui.orders.execution_constraints", "Execution constraints", "执行约束"),
+        Arrays.asList(
+            ordersField(
+                session()
+                    .productLabel(
+                        "sxb.ui.orders.field.available_margin", "Available margin", "可用保证金"),
+                session().money(availableMargin),
+                OrdersDashboardContentV1.ToneV1.TEXT),
+            ordersField(
+                session()
+                    .productLabel(
+                        "sxb.ui.orders.field.daily_remaining", "Daily remaining", "今日剩余额度"),
+                dailyRemaining + " " + session().label("sxb.ui.orders.share_unit", "sh"),
+                OrdersDashboardContentV1.ToneV1.TEXT),
+            ordersField(
+                session().productLabel("sxb.ui.orders.field.risk_check", "Risk check", "风险检查"),
+                riskText,
+                riskTone),
+            ordersField(
+                session()
+                    .productLabel("sxb.ui.orders.field.reserved_funds", "Reserved funds", "冻结资金"),
+                reserved > 0L ? session().money(reserved) : "-",
+                OrdersDashboardContentV1.ToneV1.TEXT),
+            ordersField(
+                session().productLabel("sxb.ui.orders.field.fee", "Est. fee", "预计费用"),
+                fee > 0L ? session().money(fee) : "-",
+                OrdersDashboardContentV1.ToneV1.TEXT)),
+        3);
+  }
+
+  private OrdersInspectorContentV1.SlicesV1 ordersSlices(
+      OrderReadViewV1 view,
+      List<CashTradingAccountReadViewV1.FillV1> fills,
+      long filled,
+      boolean history) {
+    List<CashTradingAccountReadViewV1.FillV1> ordered =
+        new ArrayList<CashTradingAccountReadViewV1.FillV1>(fills);
+    ordered.sort(
+        (left, right) -> {
+          int day = Long.compare(right.gameDay(), left.gameDay());
+          return day != 0 ? day : Long.compare(right.transactionTick(), left.transactionTick());
+        });
+    List<OrdersInspectorContentV1.SliceRowV1> rows =
+        new ArrayList<OrdersInspectorContentV1.SliceRowV1>();
+    for (CashTradingAccountReadViewV1.FillV1 fill : ordered) {
+      if (rows.size() >= 6) {
+        break;
+      }
+      rows.add(
+          new OrdersInspectorContentV1.SliceRowV1(
+              ordersCompactGameDay(fill.gameDay()),
+              fill.quantity().units() + " " + session().label("sxb.ui.orders.share_unit", "sh"),
+              TradingTerminalSessionController.priceText(fill.fillPrice()),
+              session().productLabel("sxb.ui.orders.slice.filled", "Filled", "已成交"),
+              OrdersDashboardContentV1.ToneV1.SUCCESS));
+    }
+    if (rows.isEmpty()) {
+      OrderV2 order = view.order();
+      rows.add(
+          new OrdersInspectorContentV1.SliceRowV1(
+              "--",
+              (filled > 0L ? filled : order.requestedQuantity().units())
+                  + " "
+                  + session().label("sxb.ui.orders.share_unit", "sh"),
+              ordersOrderPriceText(order),
+              session().orderStatusText(order.status()),
+              ordersStatusTone(order.status())));
+    }
+    return new OrdersInspectorContentV1.SlicesV1(
+        session().productLabel("sxb.ui.orders.slices", "Slice log", "切片记录"), rows);
+  }
+
+  private String ordersCardReservationText(CommittedSnapshotV1 snapshot, OrderReadViewV1 view) {
+    OrderV2 order = view.order();
+    long reserved = ordersReservationAmountMinor(view);
+    StringBuilder text = new StringBuilder();
+    if (reserved > 0L) {
+      text.append(
+              session()
+                  .productLabel(
+                      order.side() == OrderSide.SELL
+                          ? "sxb.ui.orders.expected"
+                          : "sxb.ui.orders.frozen_short",
+                      order.side() == OrderSide.SELL ? "Est." : "Frozen",
+                      order.side() == OrderSide.SELL ? "预计" : "冻结"))
+          .append(' ')
+          .append(session().money(reserved));
+      long fee =
+          view.reservation().isPresent()
+              ? Math.max(0L, view.reservation().get().feeBuffer().minorUnits())
+              : 0L;
+      if (fee > 0L) {
+        text.append(" · ")
+            .append(session().productLabel("sxb.ui.orders.fee_short", "Fee", "费"))
+            .append(' ')
+            .append(session().money(fee));
+      }
+      return text.toString();
+    }
+    long notional = ordersFillsNotionalMinor(ordersFillsFor(snapshot, order.orderId()));
+    if (notional > 0L) {
+      return session().productLabel("sxb.ui.orders.filled_notional_short", "Filled", "成交")
+          + " "
+          + session().money(notional);
+    }
+    return order.status().isTerminal()
+        ? session().productLabel("sxb.ui.orders.unfilled_short", "Unfilled", "未成交")
+        : "";
+  }
+
+  private String ordersOrderFooterLeft(OrderV2 order) {
+    if (order.fillPolicy() == OrderFillPolicy.REMAINING_ACTIVE) {
+      return session().productLabel("sxb.ui.orders.batch_short", "Batch", "分批");
+    }
+    if (order.orderType() == OrderType.BASIC_STOP) {
+      return session().productLabel("sxb.ui.orders.basic_stop_short", "Base stop", "基础止损");
+    }
+    return session().orderTimeInForceText(order.timeInForce());
+  }
+
+  /** 返回订单当前价格：限价优先、其次触发价，否则以市价语义展示。 */
+  private String ordersOrderPriceText(OrderV2 order) {
+    if (order.limitPrice().isPresent()) {
+      return TradingTerminalSessionController.priceText(order.limitPrice().get());
+    }
+    if (order.triggerPrice().isPresent()) {
+      return TradingTerminalSessionController.priceText(order.triggerPrice().get());
+    }
+    return session().productLabel("sxb.ui.orders.market", "MKT", "市价");
+  }
+
+  private long ordersReservationAmountMinor(OrderReadViewV1 view) {
+    if (!view.reservation().isPresent()) {
+      return 0L;
+    }
+    ReservationV1 reservation = view.reservation().get();
+    return reservation.totalCashReservation().minorUnits() > 0L
+        ? reservation.totalCashReservation().minorUnits()
+        : ordersSaturatingMultiply(
+            reservation.reservedQuantity().units(), reservation.referencePrice().raw());
+  }
+
+  private List<CashTradingAccountReadViewV1.FillV1> ordersFillsFor(
+      CommittedSnapshotV1 snapshot, String orderId) {
+    List<CashTradingAccountReadViewV1.FillV1> result =
+        new ArrayList<CashTradingAccountReadViewV1.FillV1>();
+    for (CashTradingAccountReadViewV1.FillV1 fill : snapshot.account().recentFills()) {
+      if (orderId.equals(fill.orderId())) {
+        result.add(fill);
+      }
+    }
+    return result;
+  }
+
+  private static long ordersFillsNotionalMinor(List<CashTradingAccountReadViewV1.FillV1> fills) {
+    long total = 0L;
+    for (CashTradingAccountReadViewV1.FillV1 fill : fills) {
+      total =
+          ordersSaturatingAdd(
+              total, ordersSaturatingMultiply(fill.quantity().units(), fill.fillPrice().raw()));
+    }
+    return total;
+  }
+
+  private Price ordersAverageFillPrice(List<CashTradingAccountReadViewV1.FillV1> fills) {
+    long totalUnits = 0L;
+    double weighted = 0d;
+    for (CashTradingAccountReadViewV1.FillV1 fill : fills) {
+      long units = fill.quantity().units();
+      totalUnits += units;
+      weighted += fill.fillPrice().raw() * (double) units;
+    }
+    return totalUnits <= 0L ? null : Price.ofRaw(Math.round(weighted / totalUnits));
+  }
+
+  private OrdersInspectorContentV1.KeyValueV1 ordersField(
+      String label, String value, OrdersDashboardContentV1.ToneV1 tone) {
+    return new OrdersInspectorContentV1.KeyValueV1(label, value, tone);
+  }
+
+  private OrdersDashboardContentV1.ActionV1 ordersDashboardAction(
+      String id,
+      String label,
+      boolean enabled,
+      boolean selected,
+      OrdersDashboardContentV1.ToneV1 tone,
+      Runnable activation) {
+    return new OrdersDashboardContentV1.ActionV1(id, label, enabled, selected, tone, activation);
+  }
+
+  private OrdersDashboardContentV1.ToneV1 ordersSideTone(OrderSide side) {
+    return side == OrderSide.SELL
+        ? OrdersDashboardContentV1.ToneV1.NEGATIVE
+        : OrdersDashboardContentV1.ToneV1.POSITIVE;
+  }
+
+  private OrdersDashboardContentV1.ToneV1 ordersStatusTone(OrderStatus status) {
+    switch (status) {
+      case COMPLETED:
+        return OrdersDashboardContentV1.ToneV1.SUCCESS;
+      case CANCELLED:
+      case PARTIALLY_FILLED_CANCELLED:
+        return OrdersDashboardContentV1.ToneV1.MUTED;
+      case EXPIRED:
+      case REJECTED:
+        return OrdersDashboardContentV1.ToneV1.WARNING;
+      case PENDING_TRIGGER:
+      case PENDING_PROTECTION:
+      case SUSPENDED:
+        return OrdersDashboardContentV1.ToneV1.WARNING;
+      case PARTIALLY_FILLED:
+        return OrdersDashboardContentV1.ToneV1.INFO;
+      case ACTIVE:
+      default:
+        return OrdersDashboardContentV1.ToneV1.ACCENT;
+    }
+  }
+
+  private static long ordersSaturatingMultiply(long left, long right) {
+    if (left == 0L || right == 0L) {
+      return 0L;
+    }
+    try {
+      return Math.multiplyExact(left, right);
+    } catch (ArithmeticException failure) {
+      return left > 0L == right > 0L ? Long.MAX_VALUE : Long.MIN_VALUE;
+    }
+  }
+
+  private static long ordersSaturatingAdd(long left, long right) {
+    try {
+      return Math.addExact(left, right);
+    } catch (ArithmeticException failure) {
+      return (left > 0L) == (right > 0L) ? (left > 0L ? Long.MAX_VALUE : Long.MIN_VALUE) : left;
+    }
+  }
+
   ReadOnlyDataContentV1 ordersPageContent(CommittedSnapshotV1 snapshot) {
     List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
     List<ReadOnlyDataContentV1.ActionV1> toolbar = new ArrayList<ReadOnlyDataContentV1.ActionV1>();
+    SessionWorkstationContextV1 context = session().sessionWorkstationContext(snapshot);
+    int orderCount =
+        session().terminalOrderHistory
+            ? snapshot.terminalOrders().size()
+            : snapshot.activeOrders().size();
     blocks.add(
-        readOnlyText(
-            ReadOnlyDataContentV1.TextRoleV1.SECTION,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            (session().terminalOrderHistory
-                    ? session().label("sxb.ui.orders.history_title", "ORDER HISTORY")
-                    : session().label("sxb.ui.orders.section", "WORKING ORDERS"))
-                .toUpperCase(Locale.ROOT)));
+        ReadOnlyDataContentV1.metrics(
+            "",
+            Arrays.asList(
+                new ReadOnlyDataContentV1.MetricV1(
+                    session()
+                        .label(
+                            session().terminalOrderHistory
+                                ? "sxb.ui.orders.history_title"
+                                : "sxb.ui.orders.section",
+                            session().terminalOrderHistory ? "ORDER HISTORY" : "WORKING ORDERS"),
+                    Integer.toString(orderCount),
+                    session().terminalOrderHistory
+                        ? ReadOnlyDataContentV1.ToneV1.TEXT
+                        : ReadOnlyDataContentV1.ToneV1.FOCUS),
+                new ReadOnlyDataContentV1.MetricV1(
+                    session().label("sxb.ui.runtime.reserved", "Reserved"),
+                    session().money(snapshot.account().orderReserved().minorUnits()),
+                    ReadOnlyDataContentV1.ToneV1.INFO),
+                new ReadOnlyDataContentV1.MetricV1(
+                    session().label("sxb.ui.orders.fills", "Fills"),
+                    Integer.toString(snapshot.account().recentFills().size()),
+                    ReadOnlyDataContentV1.ToneV1.TEXT),
+                new ReadOnlyDataContentV1.MetricV1(
+                    session().label("sxb.ui.runtime.risk", "Risk"),
+                    session().riskStateText(snapshot),
+                    readOnlyRiskTone(context)))));
     toolbar.add(
         readOnlyAction(
             "order-view",
@@ -4361,34 +6154,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                           "sxb.ui.orders.filter_empty",
                           "No working orders match this status filter.")));
     } else {
-      List<ReadOnlyDataContentV1.ColumnV1> columns =
-          java.util.Arrays.asList(
-              readOnlyColumn(
-                  session().label("sxb.ui.ticket.side", "SIDE"), 0.08f, 52, UiTextAlignment.LEFT),
-              readOnlyColumn(
-                  session().label("sxb.ui.orders.limit", "TYPE"), 0.12f, 66, UiTextAlignment.LEFT),
-              readOnlyColumn(
-                  session().label("sxb.ui.account.company", "COMPANY"),
-                  0.34f,
-                  180,
-                  UiTextAlignment.LEFT),
-              readOnlyColumn(
-                  session().label("sxb.ui.orders.quantity", "QTY"),
-                  0.13f,
-                  80,
-                  UiTextAlignment.RIGHT),
-              readOnlyColumn(
-                  session().label("sxb.ui.orders.trigger", "PRICE"),
-                  0.13f,
-                  80,
-                  UiTextAlignment.RIGHT),
-              readOnlyColumn(
-                  session().label("sxb.ui.company.lifecycle_status", "STATUS"),
-                  0.20f,
-                  110,
-                  UiTextAlignment.LEFT));
-      List<ReadOnlyDataContentV1.RowV1> rows =
-          new ArrayList<ReadOnlyDataContentV1.RowV1>(visible.size());
+      List<UiCardGridViewContentV1.CardV1> cards =
+          new ArrayList<UiCardGridViewContentV1.CardV1>(visible.size());
       for (OrderReadViewV1 view : visible) {
         OrderV2 order = view.order();
         String priceText =
@@ -4404,31 +6171,48 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                     ? ReadOnlyDataContentV1.ToneV1.NEGATIVE
                     : ReadOnlyDataContentV1.ToneV1.POSITIVE;
         String companyName = session().instrumentDisplayName(order.instrumentId());
-        rows.add(
-            new ReadOnlyDataContentV1.RowV1(
-                order.orderId(),
-                java.util.Arrays.asList(
-                    session().sideText(order.side()),
-                    session().orderTypeText(order.orderType())
-                        + session().orderExecutionSuffix(order),
-                    companyName,
-                    order.remainingQuantity().units() + "/" + order.requestedQuantity().units(),
-                    priceText,
-                    session().orderStatusText(order.status())),
-                tone,
-                2,
+        long requested = order.requestedQuantity().units();
+        long remaining = order.remainingQuantity().units();
+        float progress =
+            requested <= 0L
+                ? UiCardGridViewContentV1.NO_PROGRESS
+                : Math.max(0f, Math.min(1f, (float) (requested - remaining) / (float) requested));
+        String footerLeft =
+            session().orderTypeText(order.orderType()) + session().orderExecutionSuffix(order);
+        String footerRight =
+            view.reservation().isPresent()
+                ? session().label("sxb.ui.runtime.reserved", "RESERVED")
+                    + " "
+                    + session().money(view.reservation().get().totalCashReservation().minorUnits())
+                : session().terminalOrderHistory
+                    ? session()
+                        .label(
+                            "sxb.ui.orders.history_read_only",
+                            "Terminal orders cannot be cancelled and reserve no cash")
+                    : "";
+        final String orderId = order.orderId();
+        cards.add(
+            new UiCardGridViewContentV1.CardV1(
+                orderId,
+                session().sideText(order.side()),
                 companyName,
-                session().companyNameColor(order.instrumentId())));
+                session().orderStatusText(order.status()),
+                remaining + "/" + requested,
+                priceText,
+                footerLeft,
+                footerRight,
+                progress,
+                tone.semanticTone(),
+                session().companyNameColor(order.instrumentId()),
+                orderId.equals(session().selectedOrderId),
+                true,
+                () ->
+                    buttonPressed(
+                        TradingTerminalSessionController.OPTION_SELECT_ORDER_PREFIX + orderId)));
       }
       blocks.add(
-          readOnlyTable(
-              "",
-              columns,
-              rows,
-              session().selectedOrderId,
-              (row, index) ->
-                  buttonPressed(
-                      TradingTerminalSessionController.OPTION_SELECT_ORDER_PREFIX + row.rowId())));
+          ReadOnlyDataContentV1.cards(
+              new UiCardGridViewContentV1("", 2, "@order-row-select", cards)));
     }
     return new ReadOnlyDataContentV1(
         Collections.<String>emptyList(), 0, null, toolbar, blocks, null);
@@ -4439,55 +6223,164 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
    *
    * <p>顶部只保留一行真实账户/风险指标和简短状态说明，正文其余空间交给透明舷窗开口。这样观景台 既不是空页面，也不会把业务表格或大段解释性文本重新堆回舷窗上。
    */
-  ReadOnlyDataContentV1 portholePageContent(CommittedSnapshotV1 snapshot) {
+  /**
+   * 构造观景台完整内容：左侧透明大舷窗由布局测量，右侧只放真正改变画面的视觉设置。
+   *
+   * <p>玻璃反光、流光速度、动态光影、窗框高光与玻璃色调都会写入当前会话视觉设置， 壳层绘制器下一帧即可读取；返回按钮只切回交易终端，不改变市场或账务状态。
+   */
+  PortholeDeckContentV1 portholeDeckContent(CommittedSnapshotV1 snapshot) {
+    PortholeVisualSettingsV1 settings = session().portholeVisualSettings;
+    String systemName = portholeLocationName();
+    String marketName = portholeLocalMarketName();
+    String marketStatus = session().label("sxb.ui.porthole.local_market_open", "Local market open");
+    if (snapshot != null) {
+      Optional<FillStagedCommitMarketStateV1> selected = session().selectedMarket(snapshot);
+      if (selected.isPresent() && !"TRADABLE".equals(selected.get().availability().name())) {
+        marketStatus = session().availabilityText(selected.get().availability());
+      }
+    }
+    String ambientTint =
+        session().label(settings.glassTint().labelKey(), settings.glassTint().fallbackLabel());
+    String selectedCaption = session().label("sxb.ui.porthole.tint.selected", "Selected");
+    String presetCaption = session().label("sxb.ui.porthole.tint.preset", "Preset");
+    List<PortholeDeckContentV1.TintV1> tints = new ArrayList<PortholeDeckContentV1.TintV1>();
+    for (PortholeVisualSettingsV1.GlassTintV1 tint :
+        PortholeVisualSettingsV1.GlassTintV1.values()) {
+      final PortholeVisualSettingsV1.GlassTintV1 chosen = tint;
+      tints.add(
+          new PortholeDeckContentV1.TintV1(
+              tint.id(),
+              session().label(tint.labelKey(), tint.fallbackLabel()),
+              selectedCaption,
+              presetCaption,
+              tint.rgb(),
+              settings.glassTint() == tint,
+              () -> {
+                session().portholeVisualSettings =
+                    session().portholeVisualSettings.withGlassTint(chosen);
+                refreshPortholeContextHeader();
+              }));
+    }
+    return new PortholeDeckContentV1(
+        settings,
+        session().label("sxb.ui.porthole.controls.title", "Observation controls"),
+        session().label("sxb.ui.porthole.controls.mode", "Porthole mode"),
+        Arrays.asList(
+            new PortholeDeckContentV1.SliderV1(
+                "glass-reflection",
+                session().label("sxb.ui.porthole.controls.glass_reflection", "Glass reflection"),
+                settings.glassReflectionPercent(),
+                (value, committed) -> {
+                  session().portholeVisualSettings =
+                      session().portholeVisualSettings.withGlassReflectionPercent(value);
+                  refreshPortholeContextHeader();
+                }),
+            new PortholeDeckContentV1.SliderV1(
+                "flow-speed",
+                session().label("sxb.ui.porthole.controls.flow_speed", "Flow speed"),
+                settings.flowSpeedPercent(),
+                (value, committed) -> {
+                  session().portholeVisualSettings =
+                      session().portholeVisualSettings.withFlowSpeedPercent(value);
+                  refreshPortholeContextHeader();
+                })),
+        Arrays.asList(
+            new PortholeDeckContentV1.ToggleV1(
+                "dynamic-light",
+                session().label("sxb.ui.porthole.controls.dynamic_light", "Dynamic light"),
+                settings.dynamicLight(),
+                () -> {
+                  session().portholeVisualSettings =
+                      session()
+                          .portholeVisualSettings
+                          .withDynamicLight(!session().portholeVisualSettings.dynamicLight());
+                  refreshPortholeContextHeader();
+                }),
+            new PortholeDeckContentV1.ToggleV1(
+                "frame-highlight",
+                session().label("sxb.ui.porthole.controls.frame_highlight", "Frame highlight"),
+                settings.frameHighlight(),
+                () -> {
+                  session().portholeVisualSettings =
+                      session()
+                          .portholeVisualSettings
+                          .withFrameHighlight(!session().portholeVisualSettings.frameHighlight());
+                  refreshPortholeContextHeader();
+                })),
+        session().label("sxb.ui.porthole.environment.title", "Environment"),
+        Arrays.asList(
+            new PortholeDeckContentV1.InfoRowV1(
+                session().label("sxb.ui.porthole.environment.system", "System"), systemName),
+            new PortholeDeckContentV1.InfoRowV1(
+                session().label("sxb.ui.porthole.environment.dock", "Docking point"), marketName),
+            new PortholeDeckContentV1.InfoRowV1(
+                session().label("sxb.ui.porthole.environment.market_status", "Market status"),
+                marketStatus),
+            new PortholeDeckContentV1.InfoRowV1(
+                session().label("sxb.ui.porthole.environment.ambient", "Ambient tint"),
+                ambientTint)),
+        session().label("sxb.ui.porthole.tint.title", "Glass tint"),
+        tints,
+        Arrays.asList(
+            new PortholeDeckContentV1.StatusItemV1(
+                session().label("sxb.ui.porthole.status.system", "Current system"), systemName),
+            new PortholeDeckContentV1.StatusItemV1(
+                session().label("sxb.ui.porthole.status.market", "Local market"), marketName),
+            new PortholeDeckContentV1.StatusItemV1(
+                session().label("sxb.ui.porthole.status.time", "Game time"), portholeClockStamp())),
+        session().label("sxb.ui.porthole.return", "Back to terminal"),
+        () ->
+            buttonPressed(
+                TradingTerminalSessionController.OPTION_WORKSPACE_PREFIX
+                    + WorkspaceId.INSTRUMENT.id()));
+  }
+
+  ReadOnlyDataContentV1 accountPageContent(CommittedSnapshotV1 snapshot, int viewportHeight) {
+    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
+    AccountUnrealizedPnlReadViewV1 pnlSummary = accountUnrealizedPnlSummary(snapshot);
+    SessionPresenterProjectionV1 presenter = session().sessionPresenterProjection(snapshot);
     SessionWorkstationContextV1 context = session().sessionWorkstationContext(snapshot);
     String netAssets =
         context != null && context.hasNetAssets
             ? session().money(context.netAssetsMinorUnits)
             : "-";
-    List<ReadOnlyDataContentV1.MetricV1> metrics =
-        Arrays.asList(
-            new ReadOnlyDataContentV1.MetricV1(
-                session().label("sxb.ui.account.net_assets", "Net assets"),
-                netAssets,
-                ReadOnlyDataContentV1.ToneV1.FOCUS),
-            new ReadOnlyDataContentV1.MetricV1(
-                session().label("sxb.ui.runtime.cash_balance", "Cash balance"),
-                session().money(snapshot.account().cashFree().minorUnits()),
-                ReadOnlyDataContentV1.ToneV1.INFO),
-            new ReadOnlyDataContentV1.MetricV1(
-                session().label("sxb.ui.runtime.positions", "Positions"),
-                Integer.toString(snapshot.positionLots().size()),
-                ReadOnlyDataContentV1.ToneV1.TEXT),
-            new ReadOnlyDataContentV1.MetricV1(
-                session().label("sxb.ui.runtime.risk", "Risk"),
-                session().riskStateText(snapshot),
-                readOnlyRiskTone(context)));
-    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
-    blocks.add(ReadOnlyDataContentV1.metrics("", metrics));
+    String unrealizedPnl =
+        pnlSummary.totalUnrealizedPnlMinorUnits().isPresent()
+            ? session().signedMoney(pnlSummary.totalUnrealizedPnlMinorUnits().getAsLong())
+            : "-";
     blocks.add(
-        readOnlyText(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            session().label("sxb.ui.porthole.caption", "Live view from the current system")));
-    return new ReadOnlyDataContentV1(
-        Collections.<String>emptyList(),
-        0,
-        null,
-        Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(),
-        blocks,
-        null);
-  }
-
-  ReadOnlyDataContentV1 accountPageContent(CommittedSnapshotV1 snapshot, int viewportHeight) {
-    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
+        ReadOnlyDataContentV1.metrics(
+            "",
+            Arrays.asList(
+                new ReadOnlyDataContentV1.MetricV1(
+                    session().label("sxb.ui.account.net_assets", "Net assets"),
+                    netAssets,
+                    "",
+                    ReadOnlyDataContentV1.ToneV1.FOCUS),
+                new ReadOnlyDataContentV1.MetricV1(
+                    session().label("sxb.ui.runtime.cash_balance", "Cash balance"),
+                    session().money(snapshot.account().cash().minorUnits()),
+                    session().label("sxb.ui.runtime.cash_free", "Available")
+                        + " "
+                        + session().money(snapshot.account().cashFree().minorUnits()),
+                    ReadOnlyDataContentV1.ToneV1.INFO),
+                new ReadOnlyDataContentV1.MetricV1(
+                    session().label("sxb.ui.runtime.position_value", "Position value"),
+                    session().money(snapshot.positionValueMinorUnits()),
+                    Integer.toString(snapshot.positionLots().size())
+                        + " "
+                        + session().label("sxb.ui.runtime.positions", "Positions"),
+                    ReadOnlyDataContentV1.ToneV1.TEXT),
+                new ReadOnlyDataContentV1.MetricV1(
+                    session().label("sxb.ui.account.unrealized_pl", "Unrealized P&L"),
+                    unrealizedPnl,
+                    pnlSummary.returnPercentText(),
+                    accountUnrealizedPnlTone(pnlSummary)))));
     blocks.add(
         readOnlyText(
             ReadOnlyDataContentV1.TextRoleV1.SECTION,
             ReadOnlyDataContentV1.ToneV1.MUTED,
             session().label("sxb.ui.account.positions", "POSITIONS").toUpperCase(Locale.ROOT)));
-    AccountUnrealizedPnlReadViewV1 pnlSummary = accountUnrealizedPnlSummary(snapshot);
-    SessionPresenterProjectionV1 presenter = session().sessionPresenterProjection(snapshot);
     blocks.add(
         readOnlyText(
             ReadOnlyDataContentV1.TextRoleV1.BODY,
@@ -4513,6 +6406,1592 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         activity.toolbarActions(),
         blocks,
         activity.pager());
+  }
+
+  /**
+   * 构造账户专用仪表盘内容：四项资金指标、风险条、持仓、资产/保证金与活动区。
+   *
+   * <p>所有数值仍来自同一 committed 快照和风险投影；Java 侧只把已格式化字符串和可视化比例装入
+   * AccountDashboardContentV1，不重新判断风险状态、成交或可用保证金。
+   */
+  AccountDashboardContentV1 accountDashboardContent(
+      CommittedSnapshotV1 snapshot, int viewportHeight) {
+    AccountUnrealizedPnlReadViewV1 pnlSummary = accountUnrealizedPnlSummary(snapshot);
+    SessionPresenterProjectionV1 presenter = session().sessionPresenterProjection(snapshot);
+    SessionWorkstationContextV1 context = session().sessionWorkstationContext(snapshot);
+    String netAssets =
+        context != null && context.hasNetAssets
+            ? session().money(context.netAssetsMinorUnits)
+            : "-";
+    long netAssetsMinor =
+        context != null && context.hasNetAssets ? context.netAssetsMinorUnits : 0L;
+    List<Float> assetCurve = new ArrayList<Float>();
+    List<AccountDailyHistoryEntryV1> history = snapshot.account().dailyHistory();
+    int curveStart = Math.max(0, history.size() - 8);
+    double cumulative = 0d;
+    for (int index = curveStart; index < history.size(); index++) {
+      cumulative += history.get(index).netPnlMinorDelta() / 10_000d;
+      assetCurve.add(Float.valueOf((float) cumulative));
+    }
+    if (assetCurve.size() < 2) {
+      assetCurve.clear();
+    }
+    List<Float> todayCurve = new ArrayList<Float>();
+    cumulative = 0d;
+    for (int index = curveStart; index < history.size(); index++) {
+      cumulative += history.get(index).netPnlMinorDelta() / 10_000d;
+      todayCurve.add(Float.valueOf((float) cumulative));
+    }
+    if (todayCurve.size() < 2) {
+      todayCurve.clear();
+    }
+    long cash = snapshot.account().cash().minorUnits();
+    long cashFree = snapshot.account().cashFree().minorUnits();
+    float cashAvailability =
+        cash <= 0L ? 0f : (float) Math.max(0d, Math.min(1d, cashFree / (double) cash));
+    long today = session().accountCalendarToday();
+    AccountDailyHistoryEntryV1 todayEntry =
+        today < 0L ? null : accountDailyHistoryEntry(snapshot, today);
+    long todayNet = todayEntry == null ? 0L : todayEntry.netPnlMinorDelta();
+    UiSemanticToneV1 todayTone = toneForSignedMinorDelta(todayNet);
+    String todayReturn = accountReturnPercentText(todayNet, netAssetsMinor);
+
+    Optional<RiskAccountProjectionReadViewV1> projectionOptional =
+        session().riskAccountProjection(snapshot);
+    StockRiskSnapshotV1 risk =
+        projectionOptional.isPresent() && projectionOptional.get().riskSnapshot().isPresent()
+            ? projectionOptional.get().riskSnapshot().get()
+            : null;
+    long equity = risk == null ? 0L : risk.marginEquity().minorUnits();
+    String riskState = session().riskStateText(snapshot);
+    String marginRatio = session().marginRatioText(presenter);
+    float scaleProgress =
+        risk == null || !risk.marginRatioPpm().isPresent()
+            ? 0f
+            : (float) Math.max(0d, Math.min(1d, risk.marginRatioPpm().getAsLong() / 2_000_000d));
+    String availableMargin =
+        risk == null ? "-" : session().money(risk.availableMargin().minorUnits());
+    String riskBuffer = risk == null ? "-" : session().money(risk.riskBuffer().minorUnits());
+    UiSemanticToneV1 riskStatusTone = uiRiskTone(context);
+    UiSemanticToneV1 riskBufferTone =
+        risk != null && risk.riskBuffer().isPositive()
+            ? UiSemanticToneV1.POSITIVE
+            : UiSemanticToneV1.CRITICAL;
+    String liquidationThreshold =
+        risk == null
+            ? "-"
+            : session().label("sxb.ui.risk.liquidation_short", "Liq")
+                + " "
+                + ratePercentText(risk.policy().liquidationMarginRate().ppm());
+    String maintenanceThreshold =
+        risk == null
+            ? "-"
+            : session().label("sxb.ui.risk.maintenance_short", "Maint")
+                + " "
+                + ratePercentText(risk.policy().maintenanceMarginRate().ppm());
+    String warningThreshold =
+        risk == null
+            ? "-"
+            : session().label("sxb.ui.risk.warning_short", "Warn")
+                + " "
+                + ratePercentText(risk.policy().warningMarginRate().ppm());
+    long maxBuyUnits = Math.max(0L, presenter.ticketMarginPreviewBoundedMaxBuyUnits);
+    AccountDashboardContentV1.RiskV1 riskContent =
+        new AccountDashboardContentV1.RiskV1(
+            session().label("sxb.ui.risk.status", "Risk status"),
+            riskState,
+            riskStatusTone,
+            session().label("sxb.ui.runtime.margin_ratio", "Margin ratio"),
+            marginRatio,
+            session().label("sxb.ui.risk.scale", "Risk scale"),
+            liquidationThreshold,
+            maintenanceThreshold,
+            warningThreshold,
+            scaleProgress,
+            "200%",
+            session().label("sxb.ui.risk.max_buy", "Max buy"),
+            session().sharesText(maxBuyUnits),
+            session().label("sxb.ui.risk.risk_buffer", "Risk buffer"),
+            riskBuffer,
+            riskBufferTone);
+
+    List<AccountDashboardContentV1.PositionRowV1> allPositionRows =
+        accountDashboardPositionRows(pnlSummary, presenter, snapshot, viewportHeight);
+    AccountPositionFilterV1 filter = session().accountPositionFilter;
+    List<AccountDashboardContentV1.PositionRowV1> filteredPositionRows =
+        new ArrayList<AccountDashboardContentV1.PositionRowV1>();
+    for (AccountDashboardContentV1.PositionRowV1 row : allPositionRows) {
+      String id = row.rowId();
+      boolean isLong = positionSignedUnits(snapshot, presenter, id) > 0L;
+      if (filter == AccountPositionFilterV1.ALL
+          || (filter == AccountPositionFilterV1.LONG && isLong)
+          || (filter == AccountPositionFilterV1.SHORT && !isLong)) {
+        filteredPositionRows.add(row);
+      }
+    }
+    String selectedPositionId = session().selectedAccountPositionRowId;
+    if (selectedPositionId == null || selectedPositionId.isEmpty()) {
+      selectedPositionId =
+          filteredPositionRows.isEmpty() ? "" : filteredPositionRows.get(0).rowId();
+    }
+    List<String> positionHeaders =
+        Arrays.asList(
+            session().label("sxb.ui.account.company", "Company"),
+            session().label("sxb.ui.positions.side", "Side"),
+            session().label("sxb.ui.orders.quantity", "Qty"),
+            session().label("sxb.ui.position.entry", "Avg"),
+            session().label("sxb.ui.workstation.last", "Last"),
+            session().label("sxb.ui.runtime.position_value", "Value"),
+            session().label("sxb.ui.position.pnl", "P&L"),
+            session().label("sxb.ui.account.weight", "Weight"));
+    List<AccountPositionFilterV1> filters = AccountPositionFilterV1.tabSet().tabs();
+    List<String> filterLabels = AccountPositionFilterV1.tabSet().labels(session()::label);
+    int selectedFilter = AccountPositionFilterV1.tabSet().selectedIndex(filter);
+    AccountDashboardContentV1.PositionsV1 positionContent =
+        new AccountDashboardContentV1.PositionsV1(
+            session().label("sxb.ui.account.positions", "Positions"),
+            allPositionRows.size()
+                + " "
+                + session().label("sxb.ui.account.position_count_unit", "items"),
+            positionHeaders,
+            filterLabels,
+            selectedFilter,
+            index ->
+                buttonPressed(
+                    TradingTerminalSessionController.OPTION_ACCOUNT_POSITION_FILTER_PREFIX
+                        + filters.get(index).id()),
+            filteredPositionRows,
+            selectedPositionId,
+            filteredPositionRows.size() + " / " + allPositionRows.size(),
+            session().label("sxb.ui.account.positions.view_all", "View all →"),
+            () ->
+                buttonPressed(
+                    TradingTerminalSessionController.OPTION_ACCOUNT_POSITION_FILTER_PREFIX
+                        + AccountPositionFilterV1.ALL.id()));
+
+    long availableCashPart = Math.max(0L, cashFree);
+    long frozenPart = Math.max(0L, cash - cashFree);
+    long positionPart = Math.max(0L, snapshot.positionValueMinorUnits());
+    if (netAssetsMinor > 0L) {
+      long unexplained = netAssetsMinor - availableCashPart - frozenPart - positionPart;
+      if (unexplained > 0L) {
+        frozenPart += unexplained;
+      }
+    }
+    double allocationBase =
+        (double) availableCashPart + (double) frozenPart + (double) positionPart;
+    float cashShare =
+        allocationBase <= 0d ? 0f : (float) Math.min(1d, availableCashPart / allocationBase);
+    float reservedShare =
+        allocationBase <= 0d ? 0f : (float) Math.min(1d, frozenPart / allocationBase);
+    float positionShare =
+        allocationBase <= 0d ? 0f : (float) Math.min(1d, positionPart / allocationBase);
+    UiTheme.Colors colors = UiTheme.defaults().colors();
+    List<AccountDashboardContentV1.AllocationSliceV1> allocationRows =
+        Arrays.asList(
+            new AccountDashboardContentV1.AllocationSliceV1(
+                session().label("sxb.ui.account.allocation.cash", "Available cash"),
+                session().money(availableCashPart),
+                cashShare,
+                colors.focus()),
+            new AccountDashboardContentV1.AllocationSliceV1(
+                session().label("sxb.ui.account.allocation.frozen", "Frozen / payable"),
+                session().money(frozenPart),
+                reservedShare,
+                colors.categorySecondary()),
+            new AccountDashboardContentV1.AllocationSliceV1(
+                session().label("sxb.ui.account.positions", "Positions"),
+                session().money(positionPart),
+                positionShare,
+                colors.categoryTertiary()));
+    String compactNetAssets = stripCurrencySuffix(netAssets);
+    AccountDashboardContentV1.AllocationV1 allocationContent =
+        new AccountDashboardContentV1.AllocationV1(
+            session().label("sxb.ui.account.asset_mix", "Asset mix"),
+            compactNetAssets,
+            compactNetAssets,
+            session().label("sxb.ui.account.net_assets", "Net assets"),
+            allocationRows);
+
+    List<AccountDashboardContentV1.MarginRowV1> marginRows;
+    if (risk == null) {
+      marginRows =
+          Collections.singletonList(
+              new AccountDashboardContentV1.MarginRowV1(
+                  session().label("sxb.ui.risk.unavailable", "Risk projection unavailable"),
+                  "-",
+                  0f,
+                  UiSemanticToneV1.WARNING));
+    } else {
+      marginRows =
+          Arrays.asList(
+              new AccountDashboardContentV1.MarginRowV1(
+                  session().label("sxb.ui.risk.initial_margin_short", "Initial"),
+                  session().money(risk.initialMargin().minorUnits()),
+                  normalizedRiskRatio(risk.initialMargin().minorUnits(), equity),
+                  UiSemanticToneV1.ACCENT),
+              new AccountDashboardContentV1.MarginRowV1(
+                  session().label("sxb.ui.risk.maintenance_margin_short", "Maintenance"),
+                  session().money(risk.maintenanceMargin().minorUnits()),
+                  normalizedRiskRatio(risk.maintenanceMargin().minorUnits(), equity),
+                  UiSemanticToneV1.POSITIVE),
+              new AccountDashboardContentV1.MarginRowV1(
+                  session().label("sxb.ui.runtime.cash_free", "Available"),
+                  availableMargin,
+                  normalizedRiskRatio(risk.availableMargin().minorUnits(), equity),
+                  risk.availableMargin().isPositive()
+                      ? UiSemanticToneV1.INFO
+                      : UiSemanticToneV1.CRITICAL),
+              new AccountDashboardContentV1.MarginRowV1(
+                  session().label("sxb.ui.risk.risk_buffer", "Risk buffer"),
+                  riskBuffer,
+                  normalizedRiskRatio(risk.riskBuffer().minorUnits(), equity),
+                  risk.riskBuffer().isPositive()
+                      ? UiSemanticToneV1.INFO
+                      : UiSemanticToneV1.CRITICAL));
+    }
+    AccountDashboardContentV1.MarginV1 marginContent =
+        new AccountDashboardContentV1.MarginV1(
+            session().label("sxb.ui.account.margin", "Margin"),
+            session().label("sxb.ui.runtime.cash_free", "Available"),
+            availableMargin,
+            marginRows);
+
+    long longExposure = risk == null ? 0L : Math.max(0L, risk.longRiskValue().minorUnits());
+    long shortExposure = risk == null ? 0L : Math.max(0L, risk.shortRiskValue().minorUnits());
+    double exposureTotal = (double) longExposure + (double) shortExposure;
+    float longShare = exposureTotal <= 0d ? 0f : (float) Math.min(1d, longExposure / exposureTotal);
+    float shortShare =
+        exposureTotal <= 0d ? 0f : (float) Math.min(1d, shortExposure / exposureTotal);
+    List<AccountDashboardContentV1.ProgressSegmentV1> exposureSegments =
+        exposureTotal <= 0d
+            ? Collections.<AccountDashboardContentV1.ProgressSegmentV1>emptyList()
+            : Arrays.asList(
+                new AccountDashboardContentV1.ProgressSegmentV1(
+                    longShare, UiSemanticToneV1.POSITIVE),
+                new AccountDashboardContentV1.ProgressSegmentV1(
+                    shortShare, UiSemanticToneV1.NEGATIVE));
+    boolean netLong = longExposure >= shortExposure;
+    String exposureSide =
+        netLong
+            ? session().label("sxb.ui.position.long_short", "Long")
+            : session().label("sxb.ui.position.short_short", "Short");
+    int exposurePercent = Math.round((netLong ? longShare : shortShare) * 100f);
+    String cashAvailabilityNote =
+        Math.round(cashAvailability * 100f)
+            + "% "
+            + session().label("sxb.ui.runtime.cash_free", "Available");
+    List<AccountDashboardContentV1.ProgressSegmentV1> cashSegments =
+        cashAvailability <= 0f
+            ? Collections.<AccountDashboardContentV1.ProgressSegmentV1>emptyList()
+            : Collections.singletonList(
+                new AccountDashboardContentV1.ProgressSegmentV1(
+                    cashAvailability, UiSemanticToneV1.ACCENT));
+    return new AccountDashboardContentV1(
+        Arrays.asList(
+            new AccountDashboardContentV1.MetricV1(
+                session().label("sxb.ui.account.net_assets", "Net assets"),
+                netAssets,
+                assetCurve.isEmpty() ? "" : session().label("sxb.ui.account.month_to_date", "MTD"),
+                UiSemanticToneV1.TEXT,
+                assetCurve.isEmpty() ? UiSemanticToneV1.MUTED : UiSemanticToneV1.POSITIVE,
+                assetCurve.isEmpty()
+                    ? AccountDashboardContentV1.MetricVisualV1.NONE
+                    : AccountDashboardContentV1.MetricVisualV1.SPARKLINE,
+                Collections.<AccountDashboardContentV1.ProgressSegmentV1>emptyList(),
+                "",
+                assetCurve),
+            new AccountDashboardContentV1.MetricV1(
+                session().label("sxb.ui.runtime.cash_balance", "Cash balance"),
+                session().money(cash),
+                session().label("sxb.ui.runtime.cash_free", "Available")
+                    + " "
+                    + session().money(cashFree),
+                UiSemanticToneV1.TEXT,
+                UiSemanticToneV1.MUTED,
+                cashSegments.isEmpty()
+                    ? AccountDashboardContentV1.MetricVisualV1.NONE
+                    : AccountDashboardContentV1.MetricVisualV1.SEGMENTS,
+                cashSegments,
+                cashAvailabilityNote,
+                Collections.<Float>emptyList()),
+            new AccountDashboardContentV1.MetricV1(
+                session().label("sxb.ui.runtime.position_value", "Position value"),
+                session().money(snapshot.positionValueMinorUnits()),
+                session().label("sxb.ui.account.net_exposure", "Net exposure")
+                    + " "
+                    + (risk == null ? "-" : session().signedMoney(risk.netExposure().minorUnits())),
+                UiSemanticToneV1.TEXT,
+                UiSemanticToneV1.MUTED,
+                exposureSegments.isEmpty()
+                    ? AccountDashboardContentV1.MetricVisualV1.NONE
+                    : AccountDashboardContentV1.MetricVisualV1.SEGMENTS,
+                exposureSegments,
+                exposureSide + " " + exposurePercent + "%",
+                Collections.<Float>emptyList()),
+            new AccountDashboardContentV1.MetricV1(
+                session().label("sxb.ui.account.today_pl", "Today's P&L"),
+                session().signedMoney(todayNet),
+                todayReturn + " " + session().label("sxb.ui.account.today", "Today"),
+                todayTone,
+                todayTone,
+                todayCurve.isEmpty()
+                    ? AccountDashboardContentV1.MetricVisualV1.NONE
+                    : AccountDashboardContentV1.MetricVisualV1.SPARKLINE,
+                Collections.<AccountDashboardContentV1.ProgressSegmentV1>emptyList(),
+                "",
+                todayCurve)),
+        riskContent,
+        positionContent,
+        allocationContent,
+        marginContent,
+        accountDashboardActivityContent(snapshot, viewportHeight));
+  }
+
+  /**
+   * 把当前未实现盈亏投影转换为账户页可点击的持仓行。
+   *
+   * <p>市值为空或估值不完整的行继续显示占位符，不把未实现收益当成现金；占比以全部持仓的 绝对市值之和为分母，筛选只过滤呈现集合，不改变快照顺序或真实仓位。
+   */
+  List<AccountDashboardContentV1.PositionRowV1> accountDashboardPositionRows(
+      AccountUnrealizedPnlReadViewV1 summary,
+      SessionPresenterProjectionV1 presenter,
+      CommittedSnapshotV1 snapshot,
+      int viewportHeight) {
+    double totalAbsoluteValue = 0d;
+    for (AccountUnrealizedPnlReadViewV1.PositionV1 position : summary.positions()) {
+      if (position.marketValueMinorUnits().isPresent()) {
+        totalAbsoluteValue += Math.abs((double) position.marketValueMinorUnits().getAsLong());
+      }
+    }
+    List<AccountDashboardContentV1.PositionRowV1> rows =
+        new ArrayList<AccountDashboardContentV1.PositionRowV1>();
+    for (AccountUnrealizedPnlReadViewV1.PositionV1 position : summary.positions()) {
+      long signedUnits = position.signedUnits().orElse(0L);
+      if (signedUnits == 0L) {
+        continue;
+      }
+      boolean valued = position.isComplete();
+      long pnl = position.unrealizedPnlMinorUnits().orElse(0L);
+      long absoluteValue =
+          position.marketValueMinorUnits().isPresent()
+              ? Math.abs(position.marketValueMinorUnits().getAsLong())
+              : 0L;
+      float share =
+          totalAbsoluteValue <= 0d
+              ? 0f
+              : (float) Math.max(0d, Math.min(1d, absoluteValue / totalAbsoluteValue));
+      PositionAggregateV1 aggregate =
+          presenter == null ? null : presenter.positionAggregatesById.get(position.instrumentId());
+      String averageCost = aggregate == null ? "-" : aggregate.averageCostText;
+      String companyName = session().instrumentDisplayName(position.instrumentId());
+      String lastPrice =
+          position.lastMarkRaw().isPresent()
+              ? TradingTerminalSessionController.priceText(
+                  Price.ofRaw(position.lastMarkRaw().getAsLong()))
+              : "-";
+      String marketValue =
+          position.marketValueMinorUnits().isPresent() ? session().money(absoluteValue) : "-";
+      String pnlText = valued ? session().signedMoney(pnl) : "-";
+      UiSemanticToneV1 directionTone =
+          signedUnits > 0L ? UiSemanticToneV1.POSITIVE : UiSemanticToneV1.NEGATIVE;
+      UiSemanticToneV1 pnlTone = !valued ? UiSemanticToneV1.MUTED : toneForSignedMinorDelta(pnl);
+      final String instrumentId = position.instrumentId();
+      rows.add(
+          new AccountDashboardContentV1.PositionRowV1(
+              instrumentId,
+              companyName,
+              signedUnits > 0L
+                  ? session().label("sxb.ui.position.long_short", "Long")
+                  : session().label("sxb.ui.position.short_short", "Short"),
+              directionTone,
+              Long.toString(signedUnits),
+              averageCost,
+              lastPrice,
+              marketValue,
+              pnlText,
+              pnlTone,
+              String.format(Locale.ROOT, "%.1f%%", share * 100f),
+              share,
+              session().companyNameColor(instrumentId),
+              () -> {
+                // 点击只改变检查器选择，不改变真实仓位或账本；立即重绘才能让高亮轮廓和右侧
+                // 持仓详情在同一输入帧更新，而不是拖到下一次行情刷新才生效。
+                session().selectedAccountPositionRowId = instrumentId;
+                renderLocal();
+              }));
+    }
+    return rows;
+  }
+
+  long positionSignedUnits(
+      CommittedSnapshotV1 snapshot, SessionPresenterProjectionV1 presenter, String instrumentId) {
+    AccountUnrealizedPnlReadViewV1 summary = accountUnrealizedPnlSummary(snapshot);
+    for (AccountUnrealizedPnlReadViewV1.PositionV1 position : summary.positions()) {
+      if (instrumentId.equals(position.instrumentId())) {
+        return position.signedUnits().orElse(0L);
+      }
+    }
+    return 0L;
+  }
+
+  static UiSemanticToneV1 toneForSignedMinorDelta(long delta) {
+    if (delta > 0L) {
+      return UiSemanticToneV1.POSITIVE;
+    }
+    if (delta < 0L) {
+      return UiSemanticToneV1.NEGATIVE;
+    }
+    return UiSemanticToneV1.TEXT;
+  }
+
+  String accountReturnPercentText(long deltaMinorUnits, long basisMinorUnits) {
+    if (basisMinorUnits <= 0L) {
+      return "-";
+    }
+    return String.format(Locale.ROOT, "%+.2f%%", deltaMinorUnits / (double) basisMinorUnits * 100d);
+  }
+
+  static String ratePercentText(long ppm) {
+    return BigDecimal.valueOf(ppm, 4).stripTrailingZeros().toPlainString() + "%";
+  }
+
+  static String stripCurrencySuffix(String value) {
+    if (value == null) {
+      return "-";
+    }
+    String checked = value.trim();
+    if (checked.endsWith(" cr")) {
+      return checked.substring(0, checked.length() - 3);
+    }
+    return checked;
+  }
+
+  UiSemanticToneV1 uiRiskTone(SessionWorkstationContextV1 context) {
+    return uiTone(readOnlyRiskTone(context));
+  }
+
+  static UiSemanticToneV1 uiTone(ReadOnlyDataContentV1.ToneV1 tone) {
+    switch (tone) {
+      case POSITIVE:
+        return UiSemanticToneV1.POSITIVE;
+      case NEGATIVE:
+        return UiSemanticToneV1.NEGATIVE;
+        // 成功/危急是与涨跌方向无关的状态语义。中文涨跌配色会交换 positive/negative，
+        // 这里若继续折叠到 POSITIVE/NEGATIVE，正常上市或可交易状态会在中文界面变成“跌色”。
+      case SUCCESS:
+        return UiSemanticToneV1.SUCCESS;
+      case CRITICAL:
+        return UiSemanticToneV1.CRITICAL;
+      case WARNING:
+        return UiSemanticToneV1.WARNING;
+      case FOCUS:
+        return UiSemanticToneV1.ACCENT;
+      case INFO:
+        return UiSemanticToneV1.INFO;
+      case MUTED:
+        return UiSemanticToneV1.MUTED;
+      case TEXT:
+      default:
+        return UiSemanticToneV1.TEXT;
+    }
+  }
+
+  /** 构造底部三页签账户动态；日历已独立为全屏页，不再占用活动页签。 */
+  AccountDashboardContentV1.ActivityV1 accountDashboardActivityContent(
+      CommittedSnapshotV1 snapshot, int viewportHeight) {
+    AccountActivityModeV1 mode = session().accountActivityMode;
+    if (mode == null || mode == AccountActivityModeV1.CALENDAR) {
+      mode = AccountActivityModeV1.LEDGER;
+    }
+    boolean monthOnly = session().accountActivityCurrentMonthOnly;
+    long today = session().accountCalendarToday();
+    long monthStart = today < 0L ? -1L : (today / 30L) * 30L;
+    long monthEnd = monthStart < 0L ? -1L : monthStart + 30L;
+    List<AccountDashboardContentV1.ActivityTabV1> tabs =
+        Arrays.asList(
+            activityTab(
+                "sxb.ui.account.activity.ledger",
+                "Ledger",
+                AccountDashboardContentV1.ActivityKindV1.LEDGER,
+                mode == AccountActivityModeV1.LEDGER),
+            activityTab(
+                "sxb.ui.account.activity.fills",
+                "Fills",
+                AccountDashboardContentV1.ActivityKindV1.FILLS,
+                mode == AccountActivityModeV1.FILLS),
+            activityTab(
+                "sxb.ui.account.activity.risk",
+                "Risk events",
+                AccountDashboardContentV1.ActivityKindV1.RISK,
+                mode == AccountActivityModeV1.RISK));
+    AccountDashboardContentV1.ActivityKindV1 selectedKind =
+        mode == AccountActivityModeV1.FILLS
+            ? AccountDashboardContentV1.ActivityKindV1.FILLS
+            : mode == AccountActivityModeV1.RISK
+                ? AccountDashboardContentV1.ActivityKindV1.RISK
+                : AccountDashboardContentV1.ActivityKindV1.LEDGER;
+    List<AccountDashboardContentV1.LedgerRowV1> ledgerRows =
+        selectedKind == AccountDashboardContentV1.ActivityKindV1.LEDGER
+            ? accountDashboardLedgerRows(snapshot, monthOnly, monthStart, monthEnd)
+            : Collections.<AccountDashboardContentV1.LedgerRowV1>emptyList();
+    List<AccountDashboardContentV1.FillRowV1> fillRows =
+        selectedKind == AccountDashboardContentV1.ActivityKindV1.FILLS
+            ? accountDashboardFillRows(snapshot, monthOnly, monthStart, monthEnd)
+            : Collections.<AccountDashboardContentV1.FillRowV1>emptyList();
+    List<AccountDashboardContentV1.RiskEventRowV1> riskRows =
+        selectedKind == AccountDashboardContentV1.ActivityKindV1.RISK
+            ? accountDashboardRiskRows(snapshot)
+            : Collections.<AccountDashboardContentV1.RiskEventRowV1>emptyList();
+    String countCaption =
+        selectedKind == AccountDashboardContentV1.ActivityKindV1.FILLS
+            ? String.format(
+                Locale.ROOT,
+                session().label("sxb.ui.account.fill_count", "%d fills"),
+                fillRows.size())
+            : "";
+    return new AccountDashboardContentV1.ActivityV1(
+        session().label("sxb.ui.account.activity", "Account activity"),
+        tabs,
+        selectedKind,
+        ledgerRows,
+        fillRows,
+        riskRows,
+        Arrays.asList(
+            session().label("sxb.ui.orders.time", "Time"),
+            session().label("sxb.ui.orders.type", "Type"),
+            session().label("sxb.ui.orders.description", "Description"),
+            session().label("sxb.ui.account.ledger.cash", "Cash impact"),
+            session().label("sxb.ui.orders.status", "Status")),
+        Arrays.asList(
+            session().label("sxb.ui.orders.time", "Time"),
+            session().label("sxb.ui.positions.side", "Side"),
+            session().label("sxb.ui.account.company", "Company"),
+            session().label("sxb.ui.orders.quantity", "Qty"),
+            session().label("sxb.ui.orders.price", "Price"),
+            session().label("sxb.ui.orders.realized", "Realized P&L")),
+        session().label("sxb.ui.account.activity.ledger", "Ledger"),
+        session().label("sxb.ui.account.activity.fills", "Fills"),
+        session().label("sxb.ui.account.activity.risk", "Risk events"),
+        countCaption,
+        session().label("sxb.ui.account.activity.empty", "No recent activity."),
+        monthOnly
+            ? session().label("sxb.ui.account.period.month", "This month")
+            : session().label("sxb.ui.account.period.all", "All"),
+        () ->
+            buttonPressed(TradingTerminalSessionController.OPTION_ACCOUNT_ACTIVITY_PERIOD_TOGGLE));
+  }
+
+  AccountDashboardContentV1.ActivityTabV1 activityTab(
+      String key,
+      String fallback,
+      AccountDashboardContentV1.ActivityKindV1 kind,
+      boolean selected) {
+    String label = session().label(key, fallback);
+    return new AccountDashboardContentV1.ActivityTabV1(
+        label,
+        kind,
+        selected,
+        () ->
+            buttonPressed(
+                TradingTerminalSessionController.OPTION_ACCOUNT_ACTIVITY_PREFIX
+                    + activityKindId(kind)));
+  }
+
+  static String activityKindId(AccountDashboardContentV1.ActivityKindV1 kind) {
+    switch (kind) {
+      case FILLS:
+        return AccountActivityModeV1.FILLS.id();
+      case RISK:
+        return AccountActivityModeV1.RISK.id();
+      case LEDGER:
+      default:
+        return AccountActivityModeV1.LEDGER.id();
+    }
+  }
+
+  List<AccountDashboardContentV1.LedgerRowV1> accountDashboardLedgerRows(
+      CommittedSnapshotV1 snapshot, boolean monthOnly, long monthStart, long monthEnd) {
+    List<AccountDashboardContentV1.LedgerRowV1> rows = new ArrayList<>();
+    for (AccountLedgerEventV1 event : snapshot.account().recentLedgerEvents()) {
+      if (monthOnly
+          && monthStart >= 0L
+          && (event.gameDay() < monthStart || event.gameDay() >= monthEnd)) {
+        continue;
+      }
+      long cashDelta =
+          event.cashFreeMinorDelta() != 0L ? event.cashFreeMinorDelta() : event.cashMinorDelta();
+      rows.add(
+          new AccountDashboardContentV1.LedgerRowV1(
+              accountActivityTime(event.gameDay(), event.transactionTick(), monthOnly),
+              ledgerShortType(event.kind()),
+              ledgerTypeTone(event.kind()),
+              ledgerShortDescription(event),
+              session().signedMoney(cashDelta),
+              toneForSignedMinorDelta(cashDelta),
+              ledgerStatusText(event.kind(), cashDelta)));
+    }
+    return rows;
+  }
+
+  List<AccountDashboardContentV1.FillRowV1> accountDashboardFillRows(
+      CommittedSnapshotV1 snapshot, boolean monthOnly, long monthStart, long monthEnd) {
+    List<CashTradingAccountReadViewV1.FillV1> fills =
+        new ArrayList<>(snapshot.account().recentFills());
+    Collections.reverse(fills);
+    List<AccountDashboardContentV1.FillRowV1> rows = new ArrayList<>();
+    for (CashTradingAccountReadViewV1.FillV1 fill : fills) {
+      if (monthOnly
+          && monthStart >= 0L
+          && (fill.gameDay() < monthStart || fill.gameDay() >= monthEnd)) {
+        continue;
+      }
+      OptionalLong realized = fill.realizedPnlMinorUnits();
+      long realizedValue = realized.isPresent() ? realized.getAsLong() : 0L;
+      rows.add(
+          new AccountDashboardContentV1.FillRowV1(
+              accountActivityTime(fill.gameDay(), fill.transactionTick(), monthOnly),
+              session().sideText(fill.side()),
+              fill.side() == OrderSide.BUY ? UiSemanticToneV1.POSITIVE : UiSemanticToneV1.NEGATIVE,
+              session().instrumentDisplayName(fill.instrumentId()),
+              Long.toString(fill.quantity().units()),
+              TradingTerminalSessionController.priceText(fill.fillPrice()),
+              realized.isPresent() ? session().signedMoney(realizedValue) : "-",
+              !realized.isPresent()
+                  ? UiSemanticToneV1.TEXT
+                  : toneForSignedMinorDelta(realizedValue)));
+    }
+    return rows;
+  }
+
+  List<AccountDashboardContentV1.RiskEventRowV1> accountDashboardRiskRows(
+      CommittedSnapshotV1 snapshot) {
+    RiskEventTimelineViewV1 timeline = session().riskTimeline(snapshot);
+    List<AccountDashboardContentV1.RiskEventRowV1> rows = new ArrayList<>();
+    for (RiskEventTimelineViewV1.EventV1 event : timeline.events()) {
+      String description =
+          event.kind() == RiskEventTimelineViewV1.EventKindV1.MARKET && !event.detail().isEmpty()
+              ? session().instrumentDisplayName(event.detail())
+                  + " · "
+                  + session().riskEventKindText(event.kind())
+              : session().riskEventKindText(event.kind()) + " · " + event.detail();
+      rows.add(
+          new AccountDashboardContentV1.RiskEventRowV1(
+              "T" + String.format(Locale.ROOT, "%02d", event.tick()),
+              session().riskEventSeverityText(event.severity()),
+              riskSeverityTone(event.severity()),
+              description,
+              session().riskEventKindText(event.kind())));
+    }
+    return rows;
+  }
+
+  static UiSemanticToneV1 riskSeverityTone(RiskEventTimelineViewV1.SeverityV1 severity) {
+    switch (severity) {
+      case WARNING:
+        return UiSemanticToneV1.WARNING;
+      case CRITICAL:
+        return UiSemanticToneV1.CRITICAL;
+      case INFO:
+      default:
+        return UiSemanticToneV1.ACCENT;
+    }
+  }
+
+  static String accountEventTime(long gameDay, long tick) {
+    return accountShortGameDate(gameDay)
+        + "  T"
+        + String.format(Locale.ROOT, "%02d", Math.max(0L, tick));
+  }
+
+  /**
+   * 返回只含月日的游戏历短日期，供已知上下文已经足够明确的紧凑面板使用。
+   *
+   * <p>周期号长度并不固定，不能按固定索引裁切年份；这里始终以第一个连字符为分界。 负时间仍按适配边界规范化为第 0 天，避免日历展示出现非法负日期。
+   */
+  static String accountShortGameDate(long gameDay) {
+    String date = StarsectorCampaignTime.gameDate(Math.max(0L, gameDay));
+    int firstSeparator = date.indexOf('-');
+    return firstSeparator >= 0 ? date.substring(firstSeparator + 1) : date;
+  }
+
+  /**
+   * 按当前时间筛选范围格式化账户活动时间。
+   *
+   * <p>“本月”视图只需要月日与 tick，控制列宽；“全部”视图会包含多个游戏周期，直接显示完整游戏历日期 才能避免 206-12-30 与 207-12-30
+   * 被误认成同一天。时间列本身已有省略号保护，因此这里优先保留 可判定日期的周期信息，而不是继续截断到月日。
+   */
+  static String accountActivityTime(long gameDay, long tick, boolean monthOnly) {
+    if (monthOnly) {
+      return accountEventTime(Math.max(0L, gameDay), tick);
+    }
+    return StarsectorCampaignTime.gameDate(Math.max(0L, gameDay));
+  }
+
+  /**
+   * 把订单时间线、切片记录和待执行节点统一格式化为完整游戏历日期。
+   *
+   * <p>订单生命周期可能跨周期，原先仅输出 MM-DD 会在跨年后产生重复标签，并让时间线排序看似回绕。 完整 {@code cycle-MM-dd}
+   * 仍能放入现有时间列，故保留方法名以兼容已有调用点，但不再丢弃周期号。
+   */
+  static String ordersCompactGameDay(long gameDay) {
+    return StarsectorCampaignTime.gameDate(Math.max(0L, gameDay));
+  }
+
+  String ledgerShortType(LedgerTransactionKind kind) {
+    switch (kind) {
+      case TRADE_SETTLEMENT:
+        return session().label("sxb.ui.account.ledger.type.trade", "Trade");
+      case DIVIDEND_ACCRUAL:
+      case DIVIDEND_PAYMENT:
+        return session().label("sxb.ui.account.ledger.type.dividend", "Dividend");
+      case INTEREST_ACCRUAL:
+      case FINANCING_FEE_ACCRUAL:
+        return session().label("sxb.ui.account.ledger.type.interest", "Interest");
+      case BORROW_FEE_ACCRUAL:
+        return session().label("sxb.ui.account.ledger.type.borrow", "Borrow");
+      default:
+        return ledgerEventKindText(kind);
+    }
+  }
+
+  static UiSemanticToneV1 ledgerTypeTone(LedgerTransactionKind kind) {
+    switch (kind) {
+      case TRADE_SETTLEMENT:
+        return UiSemanticToneV1.ACCENT;
+      case DIVIDEND_ACCRUAL:
+      case DIVIDEND_PAYMENT:
+        return UiSemanticToneV1.POSITIVE;
+      case FEE:
+      case INTEREST_ACCRUAL:
+      case BORROW_FEE_ACCRUAL:
+      case FINANCING_FEE_ACCRUAL:
+        return UiSemanticToneV1.WARNING;
+      default:
+        return UiSemanticToneV1.MUTED;
+    }
+  }
+
+  String ledgerShortDescription(AccountLedgerEventV1 event) {
+    String kind = ledgerEventKindText(event.kind());
+    if (event.instrumentId() == null || event.instrumentId().trim().isEmpty()) {
+      return kind;
+    }
+    String company = session().instrumentDisplayName(event.instrumentId());
+    String quantity =
+        event.quantityUnits() == null
+            ? ""
+            : " "
+                + Math.abs(event.quantityUnits().longValue())
+                + " "
+                + session().label("sxb.ui.account.shares_short", "sh");
+    return kind + " · " + company + quantity;
+  }
+
+  String ledgerStatusText(LedgerTransactionKind kind, long cashDelta) {
+    switch (kind) {
+      case TRADE_SETTLEMENT:
+        return session().label("sxb.ui.account.status.settled", "Settled");
+      case DIVIDEND_ACCRUAL:
+      case DIVIDEND_PAYMENT:
+        return session().label("sxb.ui.account.status.posted", "Posted");
+      case FEE:
+      case INTEREST_ACCRUAL:
+      case BORROW_FEE_ACCRUAL:
+      case FINANCING_FEE_ACCRUAL:
+        return session().label("sxb.ui.account.status.charged", "Charged");
+      default:
+        return cashDelta < 0L
+            ? session().label("sxb.ui.account.status.debited", "Debited")
+            : session().label("sxb.ui.account.status.recorded", "Recorded");
+    }
+  }
+
+  /**
+   * 构造独立全屏交易日历内容。
+   *
+   * <p>日期窗口严格使用 Starsector 每年 12 月、每月 30 日历法；金额/百分比共享同一个已提交 每日净额集合。百分比分母取“期初资产基准”，避免把当日盈亏并入收益基数。
+   */
+  AccountCalendarContentV1 accountCalendarContent(
+      CommittedSnapshotV1 snapshot, int viewportHeight) {
+    long today = session().accountCalendarToday();
+    normalizeAccountCalendarWindow(today);
+    AccountCalendarScopeV1 scope = session().accountCalendarScope;
+    boolean yearScope = scope == AccountCalendarScopeV1.YEAR;
+    boolean percent = session().accountCalendarMetric == AccountCalendarMetricV1.PERCENT;
+    SessionWorkstationContextV1 context = session().sessionWorkstationContext(snapshot);
+    long netAssetsMinor =
+        context != null && context.hasNetAssets ? context.netAssetsMinorUnits : 0L;
+    long cycle = Math.max(0L, session().accountCalendarCycle);
+    int month = Math.max(1, Math.min(12, session().accountCalendarMonth));
+    long selectedDay = session().accountCalendarSelectedDay;
+    long monthStart = cycle * 360L + (month - 1L) * 30L;
+    if (selectedDay == Long.MIN_VALUE) {
+      selectedDay = monthStart;
+    }
+
+    AccountCalendarWindowV1 monthWindow =
+        AccountCalendarWindowV1.normalize(
+            cycle, month, session().accountCalendarSelectedDay, today);
+    boolean previousEnabled = yearScope ? cycle > 0L : monthWindow.canShiftPrevious();
+    long currentYear = today < 0L ? cycle : today / 360L;
+    boolean nextEnabled = yearScope ? cycle < currentYear : monthWindow.canShiftNext(today);
+    String periodLabel =
+        yearScope
+            ? String.format(
+                Locale.ROOT,
+                session().label("sxb.ui.account.calendar.year_title", "%s Year"),
+                cycle)
+            : String.format(
+                Locale.ROOT,
+                session().label("sxb.ui.account.calendar.month_title", "%s-%s"),
+                cycle,
+                month);
+    AccountCalendarContentV1.ToolbarV1 toolbar =
+        new AccountCalendarContentV1.ToolbarV1(
+            Arrays.asList(
+                session().label("sxb.ui.account.calendar.month", "Month"),
+                session().label("sxb.ui.account.calendar.year", "Year")),
+            yearScope ? 1 : 0,
+            index ->
+                buttonPressed(
+                    TradingTerminalSessionController.OPTION_ACCOUNT_CALENDAR_SCOPE_PREFIX
+                        + (index == 1 ? "year" : "month")),
+            "<",
+            previousEnabled,
+            () -> buttonPressed(TradingTerminalSessionController.OPTION_ACCOUNT_CALENDAR_PREVIOUS),
+            periodLabel,
+            ">",
+            nextEnabled,
+            () -> buttonPressed(TradingTerminalSessionController.OPTION_ACCOUNT_CALENDAR_NEXT),
+            Arrays.asList(
+                session().label("sxb.ui.account.calendar.amount", "Amount"),
+                session().label("sxb.ui.account.calendar.percent", "Percent")),
+            percent ? 1 : 0,
+            index ->
+                buttonPressed(
+                    TradingTerminalSessionController.OPTION_ACCOUNT_CALENDAR_METRIC_PREFIX
+                        + (index == 1 ? "percent" : "amount")));
+    if (yearScope) {
+      return accountCalendarYearContent(
+          snapshot, toolbar, percent, cycle, selectedDay, today, netAssetsMinor);
+    }
+    return accountCalendarMonthContent(
+        snapshot, toolbar, percent, cycle, month, monthStart, selectedDay, today, netAssetsMinor);
+  }
+
+  AccountCalendarContentV1.MonthV1 accountCalendarMonthContent(
+      CommittedSnapshotV1 snapshot,
+      AccountCalendarContentV1.ToolbarV1 toolbar,
+      boolean percent,
+      long cycle,
+      int month,
+      long monthStart,
+      long selectedDay,
+      long today,
+      long netAssetsMinor) {
+    long monthNet = accountPeriodNetMinor(snapshot, monthStart, monthStart + 30L);
+    long returnBase = accountReturnBaseMinor(netAssetsMinor, monthNet);
+    List<AccountCalendarContentV1.CellV1> cells = new ArrayList<>();
+    for (int day = 1; day <= 30; day++) {
+      long gameDay = monthStart + day - 1L;
+      AccountDailyHistoryEntryV1 entry = accountDailyHistoryEntry(snapshot, gameDay);
+      boolean observed = entry != null;
+      long net = observed ? entry.netPnlMinorDelta() : 0L;
+      String value = !observed ? "" : formatAccountSignedMinor(net, percent, returnBase, false);
+      final long activatedDay = gameDay;
+      cells.add(
+          new AccountCalendarContentV1.CellV1(
+              day,
+              gameDay == today
+                  ? session().label("sxb.ui.account.calendar.today_short", "Now")
+                  : String.format(Locale.ROOT, "%02d", day),
+              value,
+              observed ? toneForSignedMinorDelta(net) : UiSemanticToneV1.MUTED,
+              observed,
+              gameDay == selectedDay,
+              today >= 0L && gameDay <= today,
+              () ->
+                  buttonPressed(
+                      TradingTerminalSessionController.OPTION_ACCOUNT_CALENDAR_DAY_PREFIX
+                          + activatedDay)));
+    }
+    List<AccountCalendarContentV1.DayBlockV1> blocks = new ArrayList<>();
+    double maxBlock = 1d;
+    long[] blockTotals = new long[6];
+    int[] blockUp = new int[6];
+    int[] blockDown = new int[6];
+    for (int day = 1; day <= 30; day++) {
+      long gameDay = monthStart + day - 1L;
+      AccountDailyHistoryEntryV1 entry = accountDailyHistoryEntry(snapshot, gameDay);
+      if (entry == null) {
+        continue;
+      }
+      int block = (day - 1) / 5;
+      blockTotals[block] = Math.addExact(blockTotals[block], entry.netPnlMinorDelta());
+      if (entry.netPnlMinorDelta() > 0L) {
+        blockUp[block]++;
+      } else if (entry.netPnlMinorDelta() < 0L) {
+        blockDown[block]++;
+      }
+    }
+    for (long total : blockTotals) {
+      maxBlock = Math.max(maxBlock, Math.abs((double) total));
+    }
+    for (int block = 0; block < 6; block++) {
+      int first = block * 5 + 1;
+      int last = first + 4;
+      long total = blockTotals[block];
+      blocks.add(
+          new AccountCalendarContentV1.DayBlockV1(
+              String.format(Locale.ROOT, "%02d-%02d", first, last),
+              String.format(
+                  Locale.ROOT,
+                  "%d %s / %d %s",
+                  blockUp[block],
+                  session().label("sxb.ui.account.calendar.up_short", "Up"),
+                  blockDown[block],
+                  session().label("sxb.ui.account.calendar.down_short", "Down")),
+              formatAccountSignedMinor(total, percent, returnBase, false),
+              (float) Math.min(1d, Math.abs((double) total) / maxBlock),
+              toneForSignedMinorDelta(total)));
+    }
+    List<Float> cumulative = new ArrayList<>();
+    long running = 0L;
+    for (int day = 1; day <= 30; day++) {
+      AccountDailyHistoryEntryV1 entry = accountDailyHistoryEntry(snapshot, monthStart + day - 1L);
+      if (entry != null) {
+        running = Math.addExact(running, entry.netPnlMinorDelta());
+        cumulative.add(Float.valueOf((float) (running / 10_000d)));
+      }
+    }
+    if (cumulative.isEmpty()) {
+      cumulative.add(Float.valueOf(0f));
+    }
+    AccountCalendarContentV1.CumulativeChartV1 chart =
+        new AccountCalendarContentV1.CumulativeChartV1(
+            session().label("sxb.ui.account.calendar.cumulative", "Monthly cumulative P&L"),
+            formatAccountSignedMinor(monthNet, percent, returnBase, false),
+            toneForSignedMinorDelta(monthNet),
+            cumulative,
+            "01",
+            String.format(Locale.ROOT, "%02d", Math.max(1, cumulative.size() / 2)),
+            String.format(Locale.ROOT, "%02d", Math.max(1, cumulative.size())));
+    return new AccountCalendarContentV1.MonthV1(
+        toolbar,
+        percent,
+        cells,
+        Arrays.asList("01-05", "06-10", "11-15", "16-20", "21-25", "26-30"),
+        blocks,
+        chart,
+        accountDistribution(monthStart, snapshot));
+  }
+
+  AccountCalendarContentV1.DistributionV1 accountDistribution(
+      long monthStart, CommittedSnapshotV1 snapshot) {
+    List<Long> values = new ArrayList<>();
+    double maxAbsolute = 1d;
+    for (int day = 0; day < 30; day++) {
+      AccountDailyHistoryEntryV1 entry = accountDailyHistoryEntry(snapshot, monthStart + day);
+      if (entry != null && entry.netPnlMinorDelta() != 0L) {
+        values.add(Long.valueOf(entry.netPnlMinorDelta()));
+        maxAbsolute = Math.max(maxAbsolute, Math.abs((double) entry.netPnlMinorDelta()));
+      }
+    }
+    int[] bins = new int[8];
+    for (Long value : values) {
+      double normalized = (value.longValue() + maxAbsolute) / (2d * maxAbsolute);
+      int bin = Math.max(0, Math.min(7, (int) Math.floor(normalized * 8d)));
+      bins[bin]++;
+    }
+    List<AccountCalendarContentV1.DistributionBarV1> bars = new ArrayList<>();
+    for (int index = 0; index < 8; index++) {
+      double edge = (-maxAbsolute + 2d * maxAbsolute * index / 7d) / 10_000d;
+      String label =
+          Math.abs(edge) < 0.5d
+              ? "0"
+              : Math.abs(edge) >= 1000d
+                  ? String.format(Locale.ROOT, "%+.1fK", edge / 1000d)
+                  : String.format(Locale.ROOT, "%+.0f", edge);
+      bars.add(
+          new AccountCalendarContentV1.DistributionBarV1(
+              label,
+              bins[index],
+              index < 4 ? UiSemanticToneV1.NEGATIVE : UiSemanticToneV1.POSITIVE));
+    }
+    return new AccountCalendarContentV1.DistributionV1(
+        session().label("sxb.ui.account.calendar.distribution", "Daily P&L distribution"), bars);
+  }
+
+  AccountCalendarContentV1.YearV1 accountCalendarYearContent(
+      CommittedSnapshotV1 snapshot,
+      AccountCalendarContentV1.ToolbarV1 toolbar,
+      boolean percent,
+      long cycle,
+      long selectedDay,
+      long today,
+      long netAssetsMinor) {
+    long yearStart = cycle * 360L;
+    long yearNet = accountPeriodNetMinor(snapshot, yearStart, yearStart + 360L);
+    long returnBase = accountReturnBaseMinor(netAssetsMinor, yearNet);
+    int upDays = 0;
+    int downDays = 0;
+    for (int day = 0; day < 360; day++) {
+      AccountDailyHistoryEntryV1 entry = accountDailyHistoryEntry(snapshot, yearStart + day);
+      if (entry != null) {
+        if (entry.netPnlMinorDelta() > 0L) {
+          upDays++;
+        } else if (entry.netPnlMinorDelta() < 0L) {
+          downDays++;
+        }
+      }
+    }
+    int profitableMonths = 0;
+    int losingMonths = 0;
+    List<AccountCalendarContentV1.YearMonthV1> months = new ArrayList<>();
+    for (int month = 1; month <= 12; month++) {
+      long monthStart = yearStart + (month - 1L) * 30L;
+      long monthNet = accountPeriodNetMinor(snapshot, monthStart, monthStart + 30L);
+      long monthBase = accountReturnBaseMinor(netAssetsMinor, monthNet);
+      if (monthNet > 0L) {
+        profitableMonths++;
+      } else if (monthNet < 0L) {
+        losingMonths++;
+      }
+      List<AccountCalendarContentV1.CellV1> days = new ArrayList<>();
+      boolean hasData = false;
+      for (int day = 1; day <= 30; day++) {
+        long gameDay = monthStart + day - 1L;
+        AccountDailyHistoryEntryV1 entry = accountDailyHistoryEntry(snapshot, gameDay);
+        boolean observed = entry != null;
+        hasData |= observed;
+        long net = observed ? entry.netPnlMinorDelta() : 0L;
+        final long activatedDay = gameDay;
+        days.add(
+            new AccountCalendarContentV1.CellV1(
+                day,
+                Integer.toString(day),
+                observed ? formatAccountSignedMinor(net, percent, monthBase, true) : "",
+                observed ? toneForSignedMinorDelta(net) : UiSemanticToneV1.MUTED,
+                observed,
+                gameDay == selectedDay,
+                today >= 0L && gameDay <= today,
+                () ->
+                    buttonPressed(
+                        TradingTerminalSessionController.OPTION_ACCOUNT_CALENDAR_DAY_PREFIX
+                            + activatedDay)));
+      }
+      months.add(
+          new AccountCalendarContentV1.YearMonthV1(
+              month,
+              String.format(
+                  Locale.ROOT,
+                  session().label("sxb.ui.account.calendar.month_short", "%sM"),
+                  month),
+              hasData ? formatAccountSignedMinor(monthNet, percent, monthBase, true) : "--",
+              hasData ? toneForSignedMinorDelta(monthNet) : UiSemanticToneV1.MUTED,
+              selectedDay >= monthStart && selectedDay < monthStart + 30L,
+              days));
+    }
+    int activeMonths = profitableMonths + losingMonths;
+    float winRate = activeMonths <= 0 ? 0f : profitableMonths / (float) activeMonths;
+    List<AccountCalendarContentV1.YearMetricV1> metrics =
+        Arrays.asList(
+            new AccountCalendarContentV1.YearMetricV1(
+                session().label("sxb.ui.account.calendar.year_pl", "Year P&L"),
+                formatAccountSignedMinor(yearNet, percent, returnBase, false),
+                toneForSignedMinorDelta(yearNet)),
+            new AccountCalendarContentV1.YearMetricV1(
+                session().label("sxb.ui.account.calendar.up_days", "Up sessions"),
+                Integer.toString(upDays),
+                UiSemanticToneV1.POSITIVE),
+            new AccountCalendarContentV1.YearMetricV1(
+                session().label("sxb.ui.account.calendar.down_days", "Down sessions"),
+                Integer.toString(downDays),
+                UiSemanticToneV1.NEGATIVE),
+            new AccountCalendarContentV1.YearMetricV1(
+                session().label("sxb.ui.account.calendar.month_win_rate", "Month win rate"),
+                String.format(Locale.ROOT, "%.1f%%", winRate * 100f),
+                UiSemanticToneV1.ACCENT));
+    return new AccountCalendarContentV1.YearV1(toolbar, percent, metrics, months);
+  }
+
+  long accountPeriodNetMinor(CommittedSnapshotV1 snapshot, long startInclusive, long endExclusive) {
+    long total = 0L;
+    for (AccountDailyHistoryEntryV1 entry : snapshot.account().dailyHistory()) {
+      if (entry.gameDay() >= startInclusive && entry.gameDay() < endExclusive) {
+        total = Math.addExact(total, entry.netPnlMinorDelta());
+      }
+    }
+    return total;
+  }
+
+  static long accountReturnBaseMinor(long currentNetAssetsMinor, long periodDeltaMinor) {
+    if (currentNetAssetsMinor <= 0L) {
+      return 0L;
+    }
+    long base;
+    try {
+      base = Math.subtractExact(currentNetAssetsMinor, periodDeltaMinor);
+    } catch (ArithmeticException overflow) {
+      base = currentNetAssetsMinor;
+    }
+    return base > 0L ? base : currentNetAssetsMinor;
+  }
+
+  String formatAccountSignedMinor(
+      long minorUnits, boolean percent, long baseMinorUnits, boolean yearCell) {
+    if (minorUnits == 0L) {
+      return percent ? "0%" : "0";
+    }
+    if (percent) {
+      if (baseMinorUnits <= 0L) {
+        return "-";
+      }
+      return String.format(
+          Locale.ROOT,
+          yearCell ? "%+.1f%%" : "%+.2f%%",
+          minorUnits / (double) baseMinorUnits * 100d);
+    }
+    double credits = minorUnits / 10_000d;
+    if (Math.abs(credits) >= 1_000_000d) {
+      return String.format(Locale.ROOT, "%+.2fM", credits / 1_000_000d);
+    }
+    if (Math.abs(credits) >= 1_000d) {
+      return String.format(Locale.ROOT, "%+.1fK", credits / 1_000d);
+    }
+    return String.format(Locale.ROOT, "%+.0f", credits);
+  }
+
+  String formatAccountHeadlineMinor(long minorUnits) {
+    double credits = minorUnits / 10_000d;
+    if (Math.abs(credits) >= 1_000_000d) {
+      return String.format(Locale.ROOT, "%+.2fM", credits / 1_000_000d);
+    }
+    if (Math.abs(credits) >= 1_000d) {
+      return String.format(Locale.ROOT, "%+.2fK", credits / 1_000d);
+    }
+    return String.format(Locale.ROOT, "%+.2f", credits);
+  }
+
+  /** 构造全屏日历右侧“选中日期 / 月度摘要 / 当日动态”三卡内容。 */
+  AccountCalendarInspectorContentV1 accountCalendarInspectorContent(CommittedSnapshotV1 snapshot) {
+    long today = session().accountCalendarToday();
+    normalizeAccountCalendarWindow(today);
+    long cycle = Math.max(0L, session().accountCalendarCycle);
+    int month = Math.max(1, Math.min(12, session().accountCalendarMonth));
+    long monthStart = cycle * 360L + (month - 1L) * 30L;
+    long monthEnd = monthStart + 30L;
+    long selectedDay = session().accountCalendarSelectedDay;
+    if (selectedDay == Long.MIN_VALUE || selectedDay < monthStart || selectedDay >= monthEnd) {
+      selectedDay = monthStart;
+    }
+    AccountDailyHistoryEntryV1 selectedEntry = accountDailyHistoryEntry(snapshot, selectedDay);
+    long selectedNet = selectedEntry == null ? 0L : selectedEntry.netPnlMinorDelta();
+    long monthNet = accountPeriodNetMinor(snapshot, monthStart, monthEnd);
+    SessionWorkstationContextV1 context = session().sessionWorkstationContext(snapshot);
+    long netAssetsMinor =
+        context != null && context.hasNetAssets ? context.netAssetsMinorUnits : 0L;
+    long returnBase = accountReturnBaseMinor(netAssetsMinor, monthNet);
+    boolean percent = session().accountCalendarMetric == AccountCalendarMetricV1.PERCENT;
+    UiSemanticToneV1 selectedTone =
+        selectedEntry == null ? UiSemanticToneV1.MUTED : toneForSignedMinorDelta(selectedNet);
+    String statusLabel =
+        selectedEntry == null
+            ? session().label("sxb.ui.account.calendar.no_activity_short", "No activity")
+            : selectedNet > 0L
+                ? session().label("sxb.ui.account.calendar.profit", "Gain")
+                : selectedNet < 0L
+                    ? session().label("sxb.ui.account.calendar.loss", "Loss")
+                    : session().label("sxb.ui.account.calendar.flat", "Flat");
+    String amountHeadline = formatAccountHeadlineMinor(selectedNet) + " cr";
+    String percentHeadline = formatAccountSignedMinor(selectedNet, true, returnBase, false);
+    String headline = percent ? percentHeadline : amountHeadline;
+    String subline =
+        percent
+            ? session().label("sxb.ui.account.calendar.equals", "Equals") + " " + amountHeadline
+            : session().label("sxb.ui.account.calendar.daily_return", "Daily return")
+                + " "
+                + percentHeadline;
+    int fillsCount = 0;
+    for (CashTradingAccountReadViewV1.FillV1 fill : snapshot.account().recentFills()) {
+      if (fill.gameDay() == selectedDay) {
+        fillsCount++;
+      }
+    }
+    List<AccountCalendarInspectorContentV1.KeyValueV1> selectedRows =
+        Arrays.asList(
+            new AccountCalendarInspectorContentV1.KeyValueV1(
+                session().label("sxb.ui.account.calendar.realized_pl", "Realized P&L"),
+                selectedEntry == null
+                    ? "-"
+                    : session().signedMoney(selectedEntry.realizedPnlMinorDelta()),
+                selectedEntry == null
+                    ? UiSemanticToneV1.MUTED
+                    : toneForSignedMinorDelta(selectedEntry.realizedPnlMinorDelta())),
+            new AccountCalendarInspectorContentV1.KeyValueV1(
+                session().label("sxb.ui.account.calendar.dividend_income", "Dividend income"),
+                selectedEntry == null
+                    ? "-"
+                    : session().signedMoney(selectedEntry.dividendIncomeMinorDelta()),
+                selectedEntry == null
+                    ? UiSemanticToneV1.MUTED
+                    : toneForSignedMinorDelta(selectedEntry.dividendIncomeMinorDelta())),
+            new AccountCalendarInspectorContentV1.KeyValueV1(
+                session().label("sxb.ui.account.calendar.fees_borrow", "Fees & borrow"),
+                selectedEntry == null
+                    ? "-"
+                    : session().signedMoney(selectedEntry.expenseMinorDelta()),
+                selectedEntry == null
+                    ? UiSemanticToneV1.MUTED
+                    : toneForSignedMinorDelta(selectedEntry.expenseMinorDelta())),
+            new AccountCalendarInspectorContentV1.KeyValueV1(
+                session().label("sxb.ui.account.calendar.fills", "Fills"),
+                String.format(
+                    Locale.ROOT,
+                    session().label("sxb.ui.account.fill_count", "%d fills"),
+                    fillsCount),
+                UiSemanticToneV1.TEXT));
+    AccountCalendarInspectorContentV1.SelectedDayV1 selected =
+        new AccountCalendarInspectorContentV1.SelectedDayV1(
+            session().label("sxb.ui.account.calendar.selected_day", "Selected day"),
+            statusLabel,
+            selectedTone,
+            StarsectorCampaignTime.gameDate(selectedDay)
+                + " · "
+                + String.format(
+                    Locale.ROOT,
+                    session().label("sxb.ui.account.calendar.day_number", "Day %d"),
+                    selectedDay % 30L + 1L),
+            headline,
+            selectedTone,
+            subline,
+            selectedRows);
+    int upDays = 0;
+    int downDays = 0;
+    long bestDay = 0L;
+    long worstDay = 0L;
+    for (int day = 0; day < 30; day++) {
+      AccountDailyHistoryEntryV1 entry = accountDailyHistoryEntry(snapshot, monthStart + day);
+      if (entry == null) {
+        continue;
+      }
+      long net = entry.netPnlMinorDelta();
+      if (net > 0L) {
+        upDays++;
+      } else if (net < 0L) {
+        downDays++;
+      }
+      bestDay = Math.max(bestDay, net);
+      worstDay = Math.min(worstDay, net);
+    }
+    int activeDays = upDays + downDays;
+    float winRate = activeDays <= 0 ? 0f : upDays / (float) activeDays;
+    List<AccountCalendarInspectorContentV1.KeyValueV1> summaryRows =
+        Arrays.asList(
+            new AccountCalendarInspectorContentV1.KeyValueV1(
+                session().label("sxb.ui.account.calendar.up_days_short", "Up days"),
+                upDays + " " + session().label("sxb.ui.account.calendar.days_unit", "days"),
+                UiSemanticToneV1.POSITIVE),
+            new AccountCalendarInspectorContentV1.KeyValueV1(
+                session().label("sxb.ui.account.calendar.down_days_short", "Down days"),
+                downDays + " " + session().label("sxb.ui.account.calendar.days_unit", "days"),
+                UiSemanticToneV1.NEGATIVE),
+            new AccountCalendarInspectorContentV1.KeyValueV1(
+                session().label("sxb.ui.account.calendar.best_day", "Best day"),
+                formatAccountHeadlineMinor(bestDay) + " cr",
+                toneForSignedMinorDelta(bestDay)),
+            new AccountCalendarInspectorContentV1.KeyValueV1(
+                session().label("sxb.ui.account.calendar.worst_day", "Worst day"),
+                formatAccountHeadlineMinor(worstDay) + " cr",
+                toneForSignedMinorDelta(worstDay)));
+    AccountCalendarInspectorContentV1.MonthSummaryV1 summary =
+        new AccountCalendarInspectorContentV1.MonthSummaryV1(
+            session().label("sxb.ui.account.calendar.month_summary", "Month summary"),
+            formatAccountSignedMinor(monthNet, percent, returnBase, true),
+            toneForSignedMinorDelta(monthNet),
+            session().label("sxb.ui.account.calendar.month_win_rate", "Win rate"),
+            String.format(Locale.ROOT, "%.1f%%", winRate * 100f),
+            winRate,
+            summaryRows);
+    List<AccountCalendarInspectorContentV1.EventV1> dayEvents = new ArrayList<>();
+    List<AccountLedgerEventV1> events = new ArrayList<>(snapshot.account().recentLedgerEvents());
+    Collections.reverse(events);
+    for (AccountLedgerEventV1 event : events) {
+      if (event.gameDay() != selectedDay) {
+        continue;
+      }
+      long cashDelta =
+          event.cashFreeMinorDelta() != 0L ? event.cashFreeMinorDelta() : event.cashMinorDelta();
+      dayEvents.add(
+          new AccountCalendarInspectorContentV1.EventV1(
+              accountEventTime(event.gameDay(), event.transactionTick()),
+              ledgerShortDescription(event),
+              session().signedMoney(cashDelta),
+              toneForSignedMinorDelta(cashDelta)));
+      if (dayEvents.size() == 4) {
+        break;
+      }
+    }
+    if (dayEvents.isEmpty()) {
+      dayEvents.add(
+          new AccountCalendarInspectorContentV1.EventV1(
+              "--",
+              session().label("sxb.ui.account.calendar.no_activity_short", "No activity"),
+              "-",
+              UiSemanticToneV1.TEXT));
+    }
+    AccountCalendarInspectorContentV1.DayEventsV1 eventsContent =
+        new AccountCalendarInspectorContentV1.DayEventsV1(
+            session().label("sxb.ui.account.calendar.day_events", "Day activity"),
+            dayEvents,
+            session().label("sxb.ui.account.calendar.profit", "Gain"),
+            session().label("sxb.ui.account.calendar.loss", "Loss"));
+    return new AccountCalendarInspectorContentV1(selected, summary, eventsContent);
+  }
+
+  /**
+   * 构造账户右侧检查器内容：单金额输入资金划转、紧凑月历与真实负债动作。
+   *
+   * <p>金额输入同时写入存取草稿，使同一输入框对两个动作都生效；“全部”读取当前可提额度， 偿还按钮只在恢复状态正常且确有未清义务时启用。
+   */
+  AccountInspectorContentV1 accountInspectorContent(CommittedSnapshotV1 current) {
+    WalletRecoverySnapshotV1 recovery = session().walletRecoverySnapshot();
+    boolean walletAllowed = recovery.normalWalletOperationsAllowed();
+    final String depositBeforeEdit = session().walletDepositDraft;
+    final String withdrawBeforeEdit = session().walletWithdrawalDraft;
+    TradingFormContentV1.TextInputSpecV1 amountInput =
+        new TradingFormContentV1.TextInputSpecV1(
+            "wallet-amount-input",
+            depositBeforeEdit == null ? "" : depositBeforeEdit,
+            "0",
+            TextInputStateV1.ModeV1.POSITIVE_INTEGER,
+            walletAllowed,
+            new TradingFormContentV1.TextInputListenerV1() {
+              @Override
+              public void changed(String value) {
+                String checked = value == null ? "" : value;
+                session().walletDepositDraft = checked;
+                session().walletWithdrawalDraft = checked;
+              }
+
+              @Override
+              public void submitted(String value) {
+                String checked = value == null ? "" : value.trim();
+                session().walletDepositDraft = checked;
+                session().walletWithdrawalDraft = checked;
+              }
+
+              @Override
+              public void cancelled() {
+                session().walletDepositDraft = depositBeforeEdit;
+                session().walletWithdrawalDraft = withdrawBeforeEdit;
+                renderLocal();
+              }
+            },
+            StarsectorUiClipboardV1.INSTANCE);
+    List<AccountInspectorContentV1.ActionV1> presets =
+        Arrays.asList(
+            accountInspectorAction(
+                "account-wallet-preset-1k",
+                "1K",
+                walletAllowed,
+                ReadOnlyDataContentV1.ToneV1.MUTED,
+                () ->
+                    buttonPressed(
+                        TradingTerminalSessionController.OPTION_ACCOUNT_WALLET_PRESET_PREFIX
+                            + "1k")),
+            accountInspectorAction(
+                "account-wallet-preset-10k",
+                "10K",
+                walletAllowed,
+                ReadOnlyDataContentV1.ToneV1.MUTED,
+                () ->
+                    buttonPressed(
+                        TradingTerminalSessionController.OPTION_ACCOUNT_WALLET_PRESET_PREFIX
+                            + "10k")),
+            accountInspectorAction(
+                "account-wallet-preset-all",
+                session().label("sxb.ui.accounts.all", "All"),
+                walletAllowed,
+                ReadOnlyDataContentV1.ToneV1.MUTED,
+                () ->
+                    buttonPressed(
+                        TradingTerminalSessionController.OPTION_ACCOUNT_WALLET_PRESET_PREFIX
+                            + "all")));
+    AccountInspectorContentV1.TransferV1 transfer =
+        new AccountInspectorContentV1.TransferV1(
+            session().label("sxb.ui.ticket.cash_transfer", "Cash transfer"),
+            session().label("sxb.ui.wallet.available_to_withdraw_short", "Available"),
+            session().money(current.availableToWithdrawMinorUnits()),
+            session().label("sxb.ui.unit.credit_short", "cr"),
+            amountInput,
+            presets,
+            accountInspectorAction(
+                "wallet-deposit-submit",
+                session().label("sxb.ui.wallet.mode.deposit", "Deposit"),
+                walletAllowed,
+                ReadOnlyDataContentV1.ToneV1.FOCUS,
+                () -> buttonPressed(TradingTerminalSessionController.OPTION_INLINE_DEPOSIT)),
+            accountInspectorAction(
+                "wallet-withdraw-submit",
+                session().label("sxb.ui.wallet.mode.withdraw", "Withdraw"),
+                walletAllowed,
+                ReadOnlyDataContentV1.ToneV1.FOCUS,
+                () -> buttonPressed(TradingTerminalSessionController.OPTION_INLINE_WITHDRAW)));
+
+    long today = session().accountCalendarToday();
+    normalizeAccountCalendarWindow(today);
+    long cycle = Math.max(0L, session().accountCalendarCycle);
+    int month = Math.max(1, Math.min(12, session().accountCalendarMonth));
+    long monthStart = cycle * 360L + (month - 1L) * 30L;
+    long selectedDay = session().accountCalendarSelectedDay;
+    if (selectedDay == Long.MIN_VALUE
+        || selectedDay < monthStart
+        || selectedDay >= monthStart + 30L) {
+      selectedDay = monthStart;
+    }
+    SessionWorkstationContextV1 context = session().sessionWorkstationContext(current);
+    long netAssetsMinor =
+        context != null && context.hasNetAssets ? context.netAssetsMinorUnits : 0L;
+    long monthNet = accountPeriodNetMinor(snapshotOf(current), monthStart, monthStart + 30L);
+    long returnBase = accountReturnBaseMinor(netAssetsMinor, monthNet);
+    List<ReadOnlyDataContentV1.CalendarDayV1> compactDays = new ArrayList<>();
+    for (int day = 1; day <= 30; day++) {
+      long gameDay = monthStart + day - 1L;
+      AccountDailyHistoryEntryV1 entry = accountDailyHistoryEntry(snapshotOf(current), gameDay);
+      boolean observed = entry != null;
+      long net = observed ? entry.netPnlMinorDelta() : 0L;
+      String value =
+          !observed
+              ? "--"
+              : formatAccountSignedMinor(
+                  net,
+                  session().accountCalendarMetric == AccountCalendarMetricV1.PERCENT,
+                  returnBase,
+                  false);
+      String label = day + "\n" + value;
+      ReadOnlyDataContentV1.ToneV1 tone =
+          !observed
+              ? ReadOnlyDataContentV1.ToneV1.MUTED
+              : net > 0L
+                  ? ReadOnlyDataContentV1.ToneV1.POSITIVE
+                  : net < 0L
+                      ? ReadOnlyDataContentV1.ToneV1.NEGATIVE
+                      : ReadOnlyDataContentV1.ToneV1.TEXT;
+      final long activatedDay = gameDay;
+      compactDays.add(
+          new ReadOnlyDataContentV1.CalendarDayV1(
+              day,
+              label,
+              tone,
+              today >= 0L && gameDay <= today,
+              gameDay == selectedDay,
+              () ->
+                  buttonPressed(
+                      TradingTerminalSessionController.OPTION_ACCOUNT_CALENDAR_DAY_PREFIX
+                          + activatedDay)));
+    }
+    long nextMonthStart = month < 12 ? monthStart + 30L : cycle * 360L + 360L;
+    // 下次股息固定在下一游戏月最后一天；跨 12→1 月时也必须按完整游戏日换算后再取月日，
+    // 不能依赖“年份恰好三位”的固定字符串偏移，否则多周期存档会截出错误日期。
+    String nextDividendDate = accountShortGameDate(nextMonthStart + 29L);
+    AccountInspectorContentV1.CalendarV1 calendar =
+        new AccountInspectorContentV1.CalendarV1(
+            session().label("sxb.ui.account.calendar.title_short", "Trading calendar"),
+            String.format(Locale.ROOT, "%d-%02d", cycle, month),
+            monthNet > 0L
+                ? UiSemanticToneV1.POSITIVE
+                : monthNet < 0L ? UiSemanticToneV1.NEGATIVE : UiSemanticToneV1.MUTED,
+            compactDays,
+            Arrays.asList(
+                new AccountInspectorContentV1.NoticeV1(
+                    session().label("sxb.ui.account.calendar.today", "Today"),
+                    session().label("sxb.ui.account.calendar.close_settlement", "Close settlement"),
+                    "16:00",
+                    UiSemanticToneV1.ACCENT),
+                new AccountInspectorContentV1.NoticeV1(
+                    nextDividendDate,
+                    session().label("sxb.ui.account.calendar.monthly_dividend", "Monthly dividend"),
+                    session().label("sxb.ui.account.calendar.estimated", "Est.") + " --",
+                    UiSemanticToneV1.POSITIVE)),
+            accountInspectorAction(
+                "open-trading-calendar",
+                session().label("sxb.ui.account.calendar.open_full", "Open calendar"),
+                true,
+                ReadOnlyDataContentV1.ToneV1.FOCUS,
+                () ->
+                    buttonPressed(TradingTerminalSessionController.OPTION_ACCOUNT_CALENDAR_OPEN)));
+
+    Optional<RiskAccountProjectionReadViewV1> projection = session().riskAccountProjection(current);
+    StockRiskSnapshotV1 risk =
+        projection.isPresent() && projection.get().riskSnapshot().isPresent()
+            ? projection.get().riskSnapshot().get()
+            : null;
+    long outstanding = 0L;
+    if (risk != null) {
+      outstanding =
+          safeAdd(
+              safeAdd(risk.loan().minorUnits(), risk.debt().minorUnits()),
+              risk.payable().minorUnits());
+    }
+    long payable =
+        risk == null ? 0L : safeAdd(risk.debt().minorUnits(), risk.payable().minorUnits());
+    List<UiProgressPanelContentV1.RowV1> obligations =
+        Arrays.asList(
+            new UiProgressPanelContentV1.RowV1(
+                session().label("sxb.ui.account.obligation.order_reserve", "Order reserve"),
+                session().money(current.account().orderReserved().minorUnits()),
+                0f,
+                UiSemanticToneV1.INFO),
+            new UiProgressPanelContentV1.RowV1(
+                session().label("sxb.ui.account.obligation.margin_loan", "Margin loan"),
+                risk == null ? "-" : session().money(risk.loan().minorUnits()),
+                0f,
+                UiSemanticToneV1.WARNING),
+            new UiProgressPanelContentV1.RowV1(
+                session().label("sxb.ui.account.obligation.payable", "Payables"),
+                session().money(payable),
+                0f,
+                UiSemanticToneV1.WARNING),
+            new UiProgressPanelContentV1.RowV1(
+                session().label("sxb.ui.account.obligation.next_charge", "Next charge"),
+                session().label("sxb.ui.account.calendar.tomorrow", "Tomorrow"),
+                0f,
+                UiSemanticToneV1.TEXT));
+    boolean repayEnabled = walletAllowed && outstanding > 0L;
+    AccountInspectorContentV1.ObligationsV1 obligationsContent =
+        new AccountInspectorContentV1.ObligationsV1(
+            session().label("sxb.ui.account.obligations", "Settlement tasks"),
+            obligations,
+            accountInspectorAction(
+                "account-repay-debt",
+                session().label("sxb.ui.wallet.mode.repay", "Repay debt"),
+                repayEnabled,
+                ReadOnlyDataContentV1.ToneV1.FOCUS,
+                () -> buttonPressed(TradingTerminalSessionController.OPTION_ACCOUNT_REPAY_DEBT)));
+    return new AccountInspectorContentV1(transfer, calendar, obligationsContent);
+  }
+
+  AccountInspectorContentV1.ActionV1 accountInspectorAction(
+      String id,
+      String label,
+      boolean enabled,
+      ReadOnlyDataContentV1.ToneV1 tone,
+      Runnable activation) {
+    return new AccountInspectorContentV1.ActionV1(id, label, enabled, false, tone, activation);
+  }
+
+  static long safeAdd(long first, long second) {
+    try {
+      return Math.addExact(first, second);
+    } catch (ArithmeticException overflow) {
+      return first < 0L || second < 0L ? Long.MIN_VALUE : Long.MAX_VALUE;
+    }
+  }
+
+  static CommittedSnapshotV1 snapshotOf(CommittedSnapshotV1 snapshot) {
+    return snapshot;
   }
 
   ReadOnlyDataContentV1 accountActivityContent(CommittedSnapshotV1 snapshot, int viewportHeight) {
@@ -5099,8 +8578,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             0.18f,
             100,
             UiTextAlignment.RIGHT),
-        readOnlyColumn(
-            session().label("sxb.ui.position.pnl", "PNL"), 0.26f, 130, UiTextAlignment.RIGHT));
+        new ReadOnlyDataContentV1.ColumnV1(
+            session().label("sxb.ui.position.pnl", "PNL"),
+            0.26f,
+            130,
+            UiTextAlignment.RIGHT,
+            true));
   }
 
   static AccountUnrealizedPnlReadViewV1 accountUnrealizedPnlSummary(CommittedSnapshotV1 snapshot) {
@@ -5208,6 +8691,38 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       return;
     }
     StockRiskSnapshotV1 risk = projection.riskSnapshot().get();
+    long equity = risk.marginEquity().minorUnits();
+    blocks.add(
+        ReadOnlyDataContentV1.progress(
+            new UiProgressPanelContentV1(
+                session().label("sxb.ui.risk.dashboard", "RISK & MARGIN"),
+                Arrays.asList(
+                    new UiProgressPanelContentV1.RowV1(
+                        session().label("sxb.ui.runtime.available_margin", "Available margin"),
+                        session().money(risk.availableMargin().minorUnits())
+                            + " / "
+                            + session().money(equity),
+                        normalizedRiskRatio(risk.availableMargin().minorUnits(), equity),
+                        risk.availableMargin().isPositive()
+                            ? UiSemanticToneV1.POSITIVE
+                            : UiSemanticToneV1.CRITICAL),
+                    new UiProgressPanelContentV1.RowV1(
+                        session().label("sxb.ui.risk.initial_margin", "Initial margin"),
+                        session().money(risk.initialMargin().minorUnits()),
+                        normalizedRiskRatio(risk.initialMargin().minorUnits(), equity),
+                        UiSemanticToneV1.INFO),
+                    new UiProgressPanelContentV1.RowV1(
+                        session().label("sxb.ui.risk.maintenance_margin", "Maintenance margin"),
+                        session().money(risk.maintenanceMargin().minorUnits()),
+                        normalizedRiskRatio(risk.maintenanceMargin().minorUnits(), equity),
+                        UiSemanticToneV1.WARNING),
+                    new UiProgressPanelContentV1.RowV1(
+                        session().label("sxb.ui.risk.risk_buffer", "Risk buffer"),
+                        session().money(risk.riskBuffer().minorUnits()),
+                        normalizedRiskRatio(risk.riskBuffer().minorUnits(), equity),
+                        risk.riskBuffer().isPositive()
+                            ? UiSemanticToneV1.POSITIVE
+                            : UiSemanticToneV1.NEGATIVE)))));
     blocks.add(
         readOnlyText(
             ReadOnlyDataContentV1.TextRoleV1.BODY,
@@ -5286,6 +8801,19 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 + session().label("sxb.ui.risk.breaker.title", "CIRCUIT BREAKERS")
                 + " "
                 + snapshot.circuitBreakerEvidence().size()));
+  }
+
+  /**
+   * 把风险面板的已投影金额换算成 [0,1] 进度条长度。
+   *
+   * <p>风险状态与可开仓资格仍由 Rust 快照决定；这里仅把同一金额映射为视觉比例， 权益缺失或金额为负时返回 0，不制造满格或负数进度。
+   */
+  private static float normalizedRiskRatio(long amountMinorUnits, long equityMinorUnits) {
+    if (equityMinorUnits <= 0L || amountMinorUnits <= 0L) {
+      return 0f;
+    }
+    double ratio = amountMinorUnits / (double) equityMinorUnits;
+    return (float) Math.max(0d, Math.min(1d, ratio));
   }
 
   List<ReadOnlyDataContentV1.ColumnV1> fillColumns() {
@@ -5733,10 +9261,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 + session().label("sxb.ui.runtime.margin_ratio", "Margin ratio")
                 + " "
                 + marginRatio));
+    List<TradingFormContentV1.BlockV1> summaryBlocks =
+        new ArrayList<TradingFormContentV1.BlockV1>(blocks);
+    blocks.clear();
     Optional<OrderReadViewV1> selected = session().selectedOrder(snapshot);
     if (!selected.isPresent()) {
-      blocks.add(TradingFormContentV1.divider());
-      blocks.add(
+      TradingFormContentV1.TextBlockV1 prompt =
           TradingFormContentV1.text(
               TradingFormContentV1.TextRoleV1.BODY,
               TradingFormContentV1.ToneV1.MUTED,
@@ -5748,11 +9278,21 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                   : session()
                       .label(
                           "sxb.ui.orders.select_prompt",
-                          "Select a working order to inspect its details.")));
-      return new TradingFormContentV1(blocks);
+                          "Select a working order to inspect its details."));
+      return new TradingFormContentV1(
+          Arrays.asList(
+              TradingFormContentV1.group(
+                  "orders-control", TradingFormContentV1.ToneV1.INFO, summaryBlocks),
+              TradingFormContentV1.group(
+                  "orders-selected",
+                  TradingFormContentV1.ToneV1.MUTED,
+                  Collections.<TradingFormContentV1.BlockV1>singletonList(prompt))));
     }
     OrderV2 order = selected.get().order();
-    blocks.add(TradingFormContentV1.divider());
+    TradingFormContentV1.ToneV1 selectedTone =
+        order.side() == OrderSide.SELL
+            ? TradingFormContentV1.ToneV1.NEGATIVE
+            : TradingFormContentV1.ToneV1.POSITIVE;
     blocks.add(
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.SECTION,
@@ -5855,7 +9395,11 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                   1f,
                   120)));
     }
-    return new TradingFormContentV1(blocks);
+    return new TradingFormContentV1(
+        Arrays.asList(
+            TradingFormContentV1.group(
+                "orders-control", TradingFormContentV1.ToneV1.INFO, summaryBlocks),
+            TradingFormContentV1.group("orders-selected", selectedTone, blocks)));
   }
 
   TradingFormContentV1.ToneV1 riskTone(SessionWorkstationContextV1 context) {
@@ -5876,133 +9420,399 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     }
   }
 
-  TradingFormContentV1 companySidePanelContent(CommittedSnapshotV1 snapshot) {
-    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
-    blocks.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.SECTION,
-            TradingFormContentV1.ToneV1.MUTED,
-            session()
-                .productLabel("sxb.ui.company.actions", "CORPORATE ACTIONS", "公司行动")
-                .toUpperCase(Locale.ROOT)));
-    Optional<CompanyCatalogEntryV1> catalogCompany = session().selectedCatalogCompanyEntry();
-    if (catalogCompany.isPresent()) {
-      blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.BODY,
-              TradingFormContentV1.ToneV1.INFO,
-              session().productLabel("sxb.ui.company.lifecycle_status", "LISTING STATUS", "上市状态")
-                  + " "
-                  + session().catalogCompanyStatusText(catalogCompany.get())));
-      blocks.add(
-          TradingFormContentV1.text(
-              TradingFormContentV1.TextRoleV1.BODY,
-              TradingFormContentV1.ToneV1.MUTED,
-              session()
-                  .productLabel(
-                      "sxb.ui.company.catalog_trade_unavailable",
-                      "This company is not listed yet.",
-                      "该公司尚未上市。")));
-      return new TradingFormContentV1(blocks).withDataChainSurface("company");
+  /**
+   * 构造公司页右侧检查器：交易快照、我的持仓、公司状态三张卡共享同一已选公司。
+   *
+   * <p>玩家在公司页已经选定标的时，“进入交易”只切换工作区，不重复选择市场；不可交易、 目录候选或缺少快照时按钮禁用并给出原因。持仓卡只读当前 committed 未实现盈亏投影；
+   * 所有金额和比例都来自 Rust 已投影字段，不在绘制层重算账务。
+   */
+  CompanyInspectorContentV1 companyInspectorContent(CommittedSnapshotV1 snapshot) {
+    Optional<CompanyCatalogEntryV1> catalog = session().selectedCatalogCompanyEntry();
+    if (catalog.isPresent()) {
+      return catalogCompanyInspectorContent(catalog.get());
     }
-    appendSelectedCompanySideSummary(blocks, snapshot);
-    blocks.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.BODY,
-            TradingFormContentV1.ToneV1.MUTED,
-            session()
-                .productLabel(
-                    "sxb.ui.dividend.auto.note", "Paid automatically each month.", "每月自动发放。")));
-    blocks.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.INFO,
-            session().label("sxb.ui.company.lifecycle_status", "LISTING STATUS")
-                + " "
-                + companyLifecycleForSelected(snapshot)));
-    return new TradingFormContentV1(blocks).withDataChainSurface("company");
-  }
-
-  void appendSelectedCompanySideSummary(
-      List<TradingFormContentV1.BlockV1> blocks, CommittedSnapshotV1 snapshot) {
+    String notAvailable = session().label("sxb.ui.company.not_available", "N/A");
+    if (snapshot == null) {
+      return unavailableCompanyInspectorContent(
+          session()
+              .label(
+                  "sxb.ui.runtime.unavailable", "The trading service is temporarily unavailable."));
+    }
     Optional<FillStagedCommitMarketStateV1> selected = session().selectedMarket(snapshot);
     if (!selected.isPresent()) {
-      return;
+      return unavailableCompanyInspectorContent(
+          session().label("sxb.ui.company.not_available", "No company is available."));
     }
-    String instrumentId = selected.get().snapshot().instrumentId();
+    FillStagedCommitMarketStateV1 market = selected.get();
+    String instrumentId = market.snapshot().instrumentId();
     CompanyLifecycleStateV1 company = session().companyForInstrumentPresentation(instrumentId);
     if (company == null) {
-      return;
+      return unavailableCompanyInspectorContent(
+          session().label("sxb.ui.company.not_available", "Company identity is unavailable."));
     }
-    blocks.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.BODY,
-            TradingFormContentV1.ToneV1.INFO,
-            session().label("sxb.ui.company.faction", "FACTION")
-                + " "
-                + session().factionDisplayName(company.identity().factionId())
-                + "   "
-                + session().label("sxb.ui.company.industry", "INDUSTRY")
-                + " "
-                + session().sectorDisplayName(company.identity().normalizedSector())));
-    blocks.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.BODY,
-            company.listed() ? TradingFormContentV1.ToneV1.TEXT : TradingFormContentV1.ToneV1.MUTED,
-            session().label("sxb.ui.company.lifecycle_status", "STATUS")
-                + " "
-                + session().companyLifecycleText(company.instrumentLifecycle())
-                + "   "
-                + session().label("sxb.ui.company.listed", "LISTING")
-                + " "
-                + (company.listed()
-                    ? session().label("sxb.ui.company.listed_active", "ACTIVE")
-                    : session().label("sxb.ui.company.listed_inactive", "NOT LISTED"))
-                + "   "
-                + session().label("sxb.ui.company.covered_markets", "MARKETS")
-                + " "
-                + company.coveredMarketIds().size()));
-    blocks.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.BODY,
-            TradingFormContentV1.ToneV1.TEXT,
-            session().label("sxb.ui.company.market_cap", "MARKET CAP")
-                + " "
-                + session().companyMarketCapText(instrumentId, selected.get())
-                + "   "
-                + session().label("sxb.ui.company.asset_proxy", "COMPANY ASSETS (EST.)")
-                + " "
-                + session()
-                    .companyFinancialForDisplay(instrumentId, selected.get())
-                    .filter(value -> value.assetBaseMinorUnits().isPresent())
-                    .map(value -> session().money(value.assetBaseMinorUnits().getAsLong()))
-                    .orElse(session().label("sxb.ui.company.not_available", "N/A"))));
-    blocks.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.BODY,
-            TradingFormContentV1.ToneV1.INFO,
-            companyFundamentalCompactLine(instrumentId, selected.get())));
-    blocks.add(
-        TradingFormContentV1.text(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            company.blockers().isEmpty()
-                ? TradingFormContentV1.ToneV1.MUTED
-                : TradingFormContentV1.ToneV1.WARNING,
-            session().label("sxb.ui.company.blockers", "BLOCKERS")
-                + " "
-                + companyBlockerSummary(company)));
+    String unavailableStatus = companyAvailabilityText(market);
+    CompanyResearchContentV1.ToneV1 availabilityTone = companyAvailabilityTone(market);
+    ViewV1 sessionReturn = session().currentSessionReturnSummary(snapshot, instrumentId, market);
+    CompanyResearchContentV1.ToneV1 returnTone =
+        sessionReturn.available()
+            ? companyDirectionTone(sessionReturn.changePpm())
+            : CompanyResearchContentV1.ToneV1.MUTED;
+    long bidRaw = market.snapshot().bid().raw();
+    long askRaw = market.snapshot().ask().raw();
+    String spreadText =
+        askRaw >= bidRaw
+            ? TradingTerminalSessionController.priceDeltaText(askRaw - bidRaw)
+            : notAvailable;
+    CompanyInspectorContentV1.QuoteV1 quote =
+        new CompanyInspectorContentV1.QuoteV1(
+            session()
+                .productLabel("sxb.ui.company.inspector.quote_title", "Trade snapshot", "交易快照"),
+            unavailableStatus,
+            availabilityTone,
+            TradingTerminalSessionController.priceText(market.snapshot().cleanMark()),
+            session().marketReturnText(sessionReturn),
+            returnTone,
+            Arrays.asList(
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session().label("sxb.ui.market.bid", "Bid"),
+                    TradingTerminalSessionController.priceText(market.snapshot().bid())),
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session().label("sxb.ui.market.ask", "Ask"),
+                    TradingTerminalSessionController.priceText(market.snapshot().ask())),
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session().label("sxb.ui.market.spread", "Spread"), spreadText),
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session().productLabel("sxb.ui.company.inspector.tick", "Tick", "市场时点"),
+                    Long.toString(market.snapshot().tick()))),
+            session().label("sxb.ui.market.enter_trade", "Enter trade"),
+            true,
+            () ->
+                buttonPressed(
+                    TradingTerminalSessionController.OPTION_WORKSPACE_PREFIX
+                        + WorkspaceId.INSTRUMENT.id()));
+
+    Optional<AccountUnrealizedPnlReadViewV1.PositionV1> positionOptional = Optional.empty();
+    for (AccountUnrealizedPnlReadViewV1.PositionV1 position :
+        accountUnrealizedPnlSummary(snapshot).positions()) {
+      if (position.instrumentId().equals(instrumentId)) {
+        positionOptional = Optional.of(position);
+        break;
+      }
+    }
+    long heldUnits = positionOptional.map(value -> value.signedUnits().orElse(0L)).orElse(0L);
+    OptionalLong shares = session().frozenSharesOutstandingUnits();
+    float ownershipFraction =
+        shares.isPresent() && shares.getAsLong() > 0L && heldUnits > 0L
+            ? clamp01((float) heldUnits / (float) shares.getAsLong())
+            : 0f;
+    String averageCost = "-";
+    PositionAggregateV1 aggregate =
+        session().sessionPresenterProjection(snapshot).positionAggregatesById.get(instrumentId);
+    if (aggregate != null) {
+      averageCost = aggregate.averageCostText;
+    }
+    String marketValue =
+        positionOptional.isPresent() && positionOptional.get().marketValueMinorUnits().isPresent()
+            ? session().money(positionOptional.get().marketValueMinorUnits().getAsLong())
+            : "-";
+    String pnl =
+        positionOptional.isPresent() && positionOptional.get().isComplete()
+            ? session().signedMoney(positionOptional.get().unrealizedPnlMinorUnits().orElse(0L))
+            : "-";
+    Optional<MonthlyReportDividendClaimV1> dividend =
+        heldUnits > 0L
+            ? session().previewMonthlyDividendForDisplay(instrumentId, heldUnits, market)
+            : Optional.<MonthlyReportDividendClaimV1>empty();
+    String dividendText =
+        heldUnits <= 0L
+            ? session().money(0L)
+            : dividend.isPresent()
+                ? session().money(dividend.get().totalIncome().minorUnits())
+                : notAvailable;
+    CompanyInspectorContentV1.HoldingV1 holding =
+        new CompanyInspectorContentV1.HoldingV1(
+            session().productLabel("sxb.ui.company.inspector.holding_title", "My position", "我的持仓"),
+            heldUnits > 0L
+                ? String.format(Locale.ROOT, "%,d", heldUnits)
+                    + " "
+                    + session().label("sxb.ui.position.shares", "shares")
+                : session()
+                    .productLabel("sxb.ui.company.inspector.no_position", "No position", "未持有"),
+            ownershipFraction,
+            Arrays.asList(
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session()
+                        .productLabel("sxb.ui.company.inspector.average_cost", "Avg cost", "成本"),
+                    averageCost),
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session()
+                        .productLabel(
+                            "sxb.ui.company.inspector.market_value", "Market value", "市值"),
+                    marketValue),
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session()
+                        .productLabel(
+                            "sxb.ui.company.inspector.unrealized_pnl", "Unrealized P&L", "浮盈"),
+                    pnl),
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session()
+                        .productLabel(
+                            "sxb.ui.company.dashboard.monthly_dividend", "Monthly dividend", "月股息"),
+                    dividendText)),
+            shares.isPresent()
+                ? session().label("sxb.ui.company.holding_ratio", "My ownership")
+                    + " "
+                    + TradingTerminalSessionPresenterV1.holdingPercentText(
+                        Math.max(0L, heldUnits), shares.getAsLong())
+                : session().label("sxb.ui.company.not_available", "N/A"));
+
+    List<CompanyInspectorContentV1.CoverageRowV1> coverageRows =
+        new ArrayList<CompanyInspectorContentV1.CoverageRowV1>();
+    coverageRows.add(
+        new CompanyInspectorContentV1.CoverageRowV1(
+            session().label("sxb.ui.company.coverage", "Coverage"),
+            companyCoveragePercentText(company),
+            companyCoverageFraction(company),
+            CompanyResearchContentV1.ToneV1.INFO));
+    Optional<CompanyFinancialProjectionReadViewV1> financial =
+        session().companyFinancialForDisplay(instrumentId, market);
+    if (financial.isPresent()) {
+      coverageRows.add(
+          new CompanyInspectorContentV1.CoverageRowV1(
+              session().label("sxb.ui.company.income", "Operating income"),
+              incomeCoverageText(financial.get().income()),
+              sourceCoverageFraction(financial.get().income()),
+              CompanyResearchContentV1.ToneV1.INFO));
+      coverageRows.add(
+          new CompanyInspectorContentV1.CoverageRowV1(
+              session().label("sxb.ui.company.upkeep", "Operating upkeep"),
+              incomeCoverageText(financial.get().upkeep()),
+              sourceCoverageFraction(financial.get().upkeep()),
+              CompanyResearchContentV1.ToneV1.INFO));
+    }
+    coverageRows.add(
+        new CompanyInspectorContentV1.CoverageRowV1(
+            session()
+                .productLabel(
+                    "sxb.ui.company.dashboard.market_coverage", "Market coverage", "市场覆盖"),
+            Integer.toString(company.coveredMarketIds().size()),
+            company.coveredMarketIds().size() + company.missingMarketIds().size() <= 0
+                ? 0f
+                : clamp01(
+                    (float) company.coveredMarketIds().size()
+                        / (company.coveredMarketIds().size() + company.missingMarketIds().size())),
+            company.missingMarketIds().isEmpty()
+                ? CompanyResearchContentV1.ToneV1.SUCCESS
+                : CompanyResearchContentV1.ToneV1.WARNING));
+    String instrumentKey = "instrument:" + instrumentId;
+    // 已经在资讯页时不再显示一个点了没反应的“查看全部公告”按钮；只有位于其他公司页签时
+    // 才提供跳转到资讯页的动作，避免可见控件处于无声明的空操作状态。
+    boolean newsSectionActive = session().companyResearchSection == CompanyResearchSectionV1.NEWS;
+    CompanyInspectorContentV1.StatusV1 status =
+        new CompanyInspectorContentV1.StatusV1(
+            session()
+                .productLabel("sxb.ui.company.inspector.status_title", "Company status", "公司状态"),
+            session().companySelectionStatusText(instrumentKey),
+            companyRailToneAsDashboardTone(companySelectionStatusTone(instrumentKey)),
+            Arrays.asList(
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session()
+                        .productLabel("sxb.ui.company.inspector.lifecycle", "Lifecycle", "生命周期"),
+                    session().companyLifecycleText(company.instrumentLifecycle())),
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session().label("sxb.ui.company.total_shares", "Total shares"),
+                    shares.isPresent() ? session().sharesText(shares.getAsLong()) : notAvailable),
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session().label("sxb.ui.company.observation_windows", "Valid windows"),
+                    Integer.toString(company.validObservationWindows())),
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session().label("sxb.ui.company.covered_markets", "Covered markets"),
+                    Integer.toString(company.coveredMarketIds().size())),
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session().label("sxb.ui.company.blockers", "Blockers"),
+                    companyBlockerSummary(company))),
+            session().label("sxb.ui.company.coverage", "Coverage"),
+            companyCoveragePercentText(company),
+            companyCoverageFraction(company),
+            coverageRows,
+            session()
+                .productLabel(
+                    "sxb.ui.company.inspector.coverage_breakdown", "Coverage breakdown", "覆盖明细"),
+            newsSectionActive
+                ? ""
+                : session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.view_all_news", "View all news", "查看全部公告"),
+            !newsSectionActive,
+            newsSectionActive
+                ? null
+                : () -> {
+                  session().companyResearchSection = CompanyResearchSectionV1.NEWS;
+                  session().companyNewsPage = 0;
+                  session().companyNewsDetailRowId = "";
+                  session().workstationRebuildPending = session().nativeWorkstation;
+                });
+    return new CompanyInspectorContentV1(quote, holding, status);
   }
 
-  String companyLifecycleForSelected(CommittedSnapshotV1 snapshot) {
-    Optional<FillStagedCommitMarketStateV1> selected = session().selectedMarket(snapshot);
-    if (!selected.isPresent()) {
-      return session().label("sxb.ui.company.not_available", "N/A");
+  private CompanyInspectorContentV1 catalogCompanyInspectorContent(CompanyCatalogEntryV1 entry) {
+    String notAvailable = session().label("sxb.ui.company.not_available", "N/A");
+    String companyName =
+        session().catalogCompanyDisplayName(entry, session().localization.requestedLocale());
+    CompanyInspectorContentV1.QuoteV1 quote =
+        new CompanyInspectorContentV1.QuoteV1(
+            session()
+                .productLabel("sxb.ui.company.inspector.quote_title", "Trade snapshot", "交易快照"),
+            session().catalogCompanyShortStatusText(entry),
+            CompanyResearchContentV1.ToneV1.INFO,
+            notAvailable,
+            "",
+            CompanyResearchContentV1.ToneV1.MUTED,
+            Arrays.asList(
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session().label("sxb.ui.company.faction", "Faction"),
+                    session().factionDisplayName(entry.factionId())),
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session().label("sxb.ui.company.industry", "Industry"),
+                    session().companyCategoryDisplayName(entry.categoryId())),
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session().productLabel("sxb.ui.company.inspector.ticker", "Ticker", "代码"),
+                    entry.ticker()),
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session().label("sxb.ui.company.catalog_state", "Catalog state"),
+                    session().catalogCompanyStatusText(entry))),
+            session().label("sxb.ui.market.enter_trade", "Enter trade"),
+            false,
+            null);
+    CompanyInspectorContentV1.HoldingV1 holding =
+        new CompanyInspectorContentV1.HoldingV1(
+            session().productLabel("sxb.ui.company.inspector.holding_title", "My position", "我的持仓"),
+            session().productLabel("sxb.ui.company.inspector.no_position", "No position", "未持有"),
+            0f,
+            Collections.<CompanyInspectorContentV1.KeyValueV1>emptyList(),
+            session()
+                .productLabel(
+                    "sxb.ui.company.catalog_unavailable",
+                    "This company is not listed yet.",
+                    "该公司尚未上市。"));
+    CompanyInspectorContentV1.StatusV1 status =
+        new CompanyInspectorContentV1.StatusV1(
+            session()
+                .productLabel("sxb.ui.company.inspector.status_title", "Company status", "公司状态"),
+            session().catalogCompanyShortStatusText(entry),
+            CompanyResearchContentV1.ToneV1.INFO,
+            Arrays.asList(
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session().label("sxb.ui.company.faction", "Faction"),
+                    session().factionDisplayName(entry.factionId())),
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session().label("sxb.ui.company.industry", "Industry"),
+                    session().companyCategoryDisplayName(entry.categoryId())),
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session().productLabel("sxb.ui.company.inspector.company_id", "Company", "公司"),
+                    companyName),
+                new CompanyInspectorContentV1.KeyValueV1(
+                    session().label("sxb.ui.company.listed", "Listing"),
+                    session().catalogCompanyShortStatusText(entry))),
+            session().label("sxb.ui.company.coverage", "Coverage"),
+            notAvailable,
+            0f,
+            Collections.<CompanyInspectorContentV1.CoverageRowV1>emptyList(),
+            session()
+                .productLabel("sxb.ui.company.dashboard.view_all_news", "View all news", "查看全部公告"),
+            false,
+            null);
+    return new CompanyInspectorContentV1(quote, holding, status);
+  }
+
+  private CompanyInspectorContentV1 unavailableCompanyInspectorContent(String message) {
+    String notAvailable = session().label("sxb.ui.company.not_available", "N/A");
+    return new CompanyInspectorContentV1(
+        new CompanyInspectorContentV1.QuoteV1(
+            session()
+                .productLabel("sxb.ui.company.inspector.quote_title", "Trade snapshot", "交易快照"),
+            session().label("sxb.ui.company.not_available", "N/A"),
+            CompanyResearchContentV1.ToneV1.MUTED,
+            notAvailable,
+            "",
+            CompanyResearchContentV1.ToneV1.MUTED,
+            Collections.<CompanyInspectorContentV1.KeyValueV1>emptyList(),
+            "",
+            false,
+            null),
+        new CompanyInspectorContentV1.HoldingV1(
+            session().productLabel("sxb.ui.company.inspector.holding_title", "My position", "我的持仓"),
+            session().productLabel("sxb.ui.company.inspector.no_position", "No position", "未持有"),
+            0f,
+            Collections.<CompanyInspectorContentV1.KeyValueV1>emptyList(),
+            message),
+        new CompanyInspectorContentV1.StatusV1(
+            session()
+                .productLabel("sxb.ui.company.inspector.status_title", "Company status", "公司状态"),
+            session().label("sxb.ui.company.not_available", "N/A"),
+            CompanyResearchContentV1.ToneV1.MUTED,
+            Collections.<CompanyInspectorContentV1.KeyValueV1>emptyList(),
+            session().label("sxb.ui.company.coverage", "Coverage"),
+            notAvailable,
+            0f,
+            Collections.<CompanyInspectorContentV1.CoverageRowV1>emptyList(),
+            "",
+            false,
+            null));
+  }
+
+  private String companyAvailabilityText(FillStagedCommitMarketStateV1 market) {
+    switch (market.availability()) {
+      case RISK_REDUCTION_ONLY:
+        return session().label("sxb.ui.availability.reduce_only", "Reduce only");
+      case HALTED:
+        return session().label("sxb.ui.availability.halted", "Trading paused");
+      case CLOSED:
+        return session().label("sxb.ui.availability.closed", "Closed");
+      case TRADABLE:
+      default:
+        return session().label("sxb.ui.availability.tradable", "Tradable");
     }
-    CompanyLifecycleStateV1 company =
-        session().companyForInstrumentPresentation(selected.get().snapshot().instrumentId());
-    return company == null
-        ? session().label("sxb.ui.company.not_available", "N/A")
-        : session().companyLifecycleText(company.instrumentLifecycle());
+  }
+
+  private CompanyResearchContentV1.ToneV1 companyAvailabilityTone(
+      FillStagedCommitMarketStateV1 market) {
+    switch (market.availability()) {
+      case TRADABLE:
+        return CompanyResearchContentV1.ToneV1.SUCCESS;
+      case RISK_REDUCTION_ONLY:
+        return CompanyResearchContentV1.ToneV1.WARNING;
+      case HALTED:
+        return CompanyResearchContentV1.ToneV1.CRITICAL;
+      case CLOSED:
+      default:
+        return CompanyResearchContentV1.ToneV1.MUTED;
+    }
+  }
+
+  private static CompanyResearchContentV1.ToneV1 companyRailToneAsDashboardTone(
+      CompanyRailContentV1.ToneV1 tone) {
+    switch (tone) {
+      case ACCENT:
+        return CompanyResearchContentV1.ToneV1.FOCUS;
+      case INFO:
+        return CompanyResearchContentV1.ToneV1.INFO;
+      case POSITIVE:
+        return CompanyResearchContentV1.ToneV1.POSITIVE;
+      case NEGATIVE:
+        return CompanyResearchContentV1.ToneV1.NEGATIVE;
+      case SUCCESS:
+        return CompanyResearchContentV1.ToneV1.SUCCESS;
+      case CRITICAL:
+        return CompanyResearchContentV1.ToneV1.CRITICAL;
+      case WARNING:
+        return CompanyResearchContentV1.ToneV1.WARNING;
+      case TEXT:
+        return CompanyResearchContentV1.ToneV1.TEXT;
+      case MUTED:
+      default:
+        return CompanyResearchContentV1.ToneV1.MUTED;
+    }
   }
 
   TradingFormContentV1 diagnosticsSidePanelContent() {
@@ -7707,6 +11517,16 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   abstract void companyRailSearchSubmitted(String value);
 
   abstract void companyRailSearchCancelled();
+
+  /** 搜索框字符变化：更新会话查询并优先原地刷新订单页面，保留输入焦点。 */
+  abstract void ordersSearchChanged(String value);
+
+  abstract void ordersSearchSubmitted(String value);
+
+  abstract void ordersSearchCancelled();
+
+  /** 尝试只更新订单主视图与检查器内容；结构切换失败时返回 false。 */
+  abstract boolean refreshOrdersContentInPlace();
 
   /** 按有符号行数移动公司左栏的可见窗口；调用方负责夹紧与原地刷新。 */
   abstract void scrollCompanyListRows(int deltaRows);

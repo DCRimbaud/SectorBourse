@@ -29,12 +29,20 @@ import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 final class PreviewRedesignPrimitivesV1 {
   private static final Set<String> REPORTED_TRUNCATIONS = new HashSet<String>();
 
-  // 不承载文字的外层遮罩保留约 65% 不透明度，让战术地图仍能透出。
-  static final Color PAGE = new Color(0xa6e8f2f8, true);
-  // 白色轨道工作站采用冷白复合装甲；层级来自明度与阴影，不靠旧化污渍。
-  static final Color CARD = new Color(0xfff4f8fc);
-  static final Color CARD_ALT = new Color(0xffeaf2f8);
-  static final Color CARD_SOFT = new Color(0xffdce8f2);
+  // 不承载文字的外层遮罩使用当前面板色并保留少量透明度，让战术地图仍能透出；深色模式下不再发白。
+  static final Color PAGE =
+      new Color(
+          TradingWorkstationPaletteV1.withAlpha(TradingWorkstationPaletteV1.PANEL, 0xe8), true);
+  // 黑白模式共享同一层级规则：卡片、交替卡与嵌入槽都由当前激活色板派生。
+  static final Color CARD = new Color(TradingWorkstationPaletteV1.PANEL, true);
+  static final Color CARD_ALT = new Color(TradingWorkstationPaletteV1.PANEL_ALTERNATE, true);
+  static final Color CARD_SOFT =
+      new Color(
+          TradingWorkstationPaletteV1.mixRgb(
+              TradingWorkstationPaletteV1.PANEL_ALTERNATE,
+              TradingWorkstationPaletteV1.ACCENT,
+              0.14f),
+          true);
   static final Color CARD_SELECTED = new Color(0xffffffff);
   static final Color CHASSIS_DARK = new Color(TradingWorkstationPaletteV1.SHELL_CHASSIS, true);
   static final Color CHASSIS_EDGE =
@@ -48,25 +56,53 @@ final class PreviewRedesignPrimitivesV1 {
   static final Color CARD_BLUE = CARD;
   static final Color CARD_LAVENDER = CARD;
   static final Color CARD_ROSE = CARD;
-  static final Color LINE = new Color(0xff68859d);
-  static final Color LINE_SOFT = new Color(0xffa3b8ca);
-  static final Color GRID = new Color(0xffc6d7e5);
-  static final Color TEXT = new Color(0xff0e1c2a);
-  static final Color MUTED = new Color(0xff31485d);
-  static final Color SUBTLE = new Color(0xff496279);
-  static final Color ACCENT = new Color(0xff125d86);
-  static final Color ACCENT_SOFT = new Color(0xffe1f1f9);
-  static final Color INFO = new Color(0xff0f617e);
+  static final Color LINE = new Color(TradingWorkstationPaletteV1.EDGE, true);
+  static final Color LINE_SOFT =
+      new Color(
+          TradingWorkstationPaletteV1.mixRgb(
+              TradingWorkstationPaletteV1.EDGE, TradingWorkstationPaletteV1.PANEL, 0.26f),
+          true);
+  static final Color GRID = new Color(TradingWorkstationPaletteV1.GRID, true);
+  static final Color TEXT = new Color(TradingWorkstationPaletteV1.TEXT, true);
+  static final Color MUTED = new Color(TradingWorkstationPaletteV1.MUTED_TEXT, true);
+  static final Color SUBTLE =
+      new Color(
+          TradingWorkstationPaletteV1.mixRgb(
+              TradingWorkstationPaletteV1.MUTED_TEXT, TradingWorkstationPaletteV1.PANEL, 0.18f),
+          true);
+  static final Color ACCENT = new Color(TradingWorkstationPaletteV1.ACCENT, true);
+  static final Color ACCENT_SOFT =
+      new Color(
+          TradingWorkstationPaletteV1.mixRgb(
+              TradingWorkstationPaletteV1.PANEL, TradingWorkstationPaletteV1.ACCENT, 0.20f),
+          true);
+  static final Color INFO = new Color(TradingWorkstationPaletteV1.INFO, true);
   // 固定红绿仅表示成功/危险等非行情状态；涨跌方向必须调用下方 positive/negative 主题方法。
-  static final Color GREEN = new Color(0xff146b46);
-  static final Color GREEN_SOFT = new Color(0xffe2f5f2);
-  static final Color RED = new Color(0xffa63735);
-  static final Color RED_SOFT = new Color(0xfffbe8ec);
-  static final Color AMBER = new Color(0xff7d4304);
-  static final Color AMBER_SOFT = new Color(0xfffff4e3);
-  static final Color PURPLE = new Color(0xff7150c9);
-  static final Color TEAL = new Color(0xff0f7f83);
-  static final Color CHIP_GREY = new Color(0xffdfe9f2);
+  static final Color GREEN = new Color(TradingWorkstationPaletteV1.POSITIVE, true);
+  static final Color GREEN_SOFT =
+      new Color(
+          TradingWorkstationPaletteV1.mixRgb(
+              TradingWorkstationPaletteV1.PANEL, TradingWorkstationPaletteV1.POSITIVE, 0.18f),
+          true);
+  static final Color RED = new Color(TradingWorkstationPaletteV1.NEGATIVE, true);
+  static final Color RED_SOFT =
+      new Color(
+          TradingWorkstationPaletteV1.mixRgb(
+              TradingWorkstationPaletteV1.PANEL, TradingWorkstationPaletteV1.NEGATIVE, 0.18f),
+          true);
+  static final Color AMBER = new Color(TradingWorkstationPaletteV1.WARNING, true);
+  static final Color AMBER_SOFT =
+      new Color(
+          TradingWorkstationPaletteV1.mixRgb(
+              TradingWorkstationPaletteV1.PANEL, TradingWorkstationPaletteV1.WARNING, 0.18f),
+          true);
+  static final Color PURPLE = new Color(TradingWorkstationPaletteV1.CHART_MA20, true);
+  static final Color TEAL = new Color(TradingWorkstationPaletteV1.INFO, true);
+  static final Color CHIP_GREY =
+      new Color(
+          TradingWorkstationPaletteV1.mixRgb(
+              TradingWorkstationPaletteV1.PANEL_ALTERNATE, TradingWorkstationPaletteV1.EDGE, 0.28f),
+          true);
 
   private PreviewRedesignPrimitivesV1() {}
 

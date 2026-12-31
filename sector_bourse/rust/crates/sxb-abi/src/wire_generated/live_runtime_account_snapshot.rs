@@ -25,11 +25,16 @@ mod _wire_generated_bindings {
         let field_expected_sequence = source.expected_sequence;
         let field_account_id_wire = source.account_id.as_ref().ok_or_else(|| "missing required field account_id".to_owned())?;
         let field_account_id = field_account_id_wire.clone();
-        let field_lifecycle_markets_wire = source.lifecycle_markets.as_ref().ok_or_else(|| "missing required field lifecycle_markets".to_owned())?;
-        let mut field_lifecycle_markets = Vec::with_capacity(field_lifecycle_markets_wire.len());
-        for field_lifecycle_markets_item in field_lifecycle_markets_wire {
-            let field_lifecycle_markets_value = decode_sxb_account_snapshot_lifecycle_market_request(field_lifecycle_markets_item)?;
-            field_lifecycle_markets.push(field_lifecycle_markets_value);
+        let field_lifecycle_markets;
+        if let Some(field_lifecycle_markets_wire) = source.lifecycle_markets.as_ref() {
+            let mut field_lifecycle_markets_decoded = Vec::with_capacity(field_lifecycle_markets_wire.len());
+            for field_lifecycle_markets_decoded_item in field_lifecycle_markets_wire {
+                let field_lifecycle_markets_decoded_value = decode_sxb_account_snapshot_lifecycle_market_request(field_lifecycle_markets_decoded_item)?;
+                field_lifecycle_markets_decoded.push(field_lifecycle_markets_decoded_value);
+            }
+            field_lifecycle_markets = field_lifecycle_markets_decoded;
+        } else {
+            field_lifecycle_markets = Default::default();
         }
         Ok(AccountSnapshotRequest {
             expected_generation: field_expected_generation,
@@ -376,11 +381,16 @@ mod _wire_generated_bindings {
         let field_expected_sequence = source.expected_sequence;
         let field_account_id_wire = source.account_id.as_ref().ok_or_else(|| "missing required field account_id".to_owned())?;
         let field_account_id = field_account_id_wire.clone();
-        let field_lifecycle_markets_wire = source.lifecycle_markets.as_ref().ok_or_else(|| "missing required field lifecycle_markets".to_owned())?;
-        let mut field_lifecycle_markets = Vec::with_capacity(field_lifecycle_markets_wire.len());
-        for field_lifecycle_markets_item in field_lifecycle_markets_wire {
-            let field_lifecycle_markets_value = decode_sxb_account_snapshot_lifecycle_market_request(field_lifecycle_markets_item)?;
-            field_lifecycle_markets.push(field_lifecycle_markets_value);
+        let field_lifecycle_markets;
+        if let Some(field_lifecycle_markets_wire) = source.lifecycle_markets.as_ref() {
+            let mut field_lifecycle_markets_decoded = Vec::with_capacity(field_lifecycle_markets_wire.len());
+            for field_lifecycle_markets_decoded_item in field_lifecycle_markets_wire {
+                let field_lifecycle_markets_decoded_value = decode_sxb_account_snapshot_lifecycle_market_request(field_lifecycle_markets_decoded_item)?;
+                field_lifecycle_markets_decoded.push(field_lifecycle_markets_decoded_value);
+            }
+            field_lifecycle_markets = field_lifecycle_markets_decoded;
+        } else {
+            field_lifecycle_markets = Default::default();
         }
         Ok(AccountSnapshotRequest {
             expected_generation: field_expected_generation,

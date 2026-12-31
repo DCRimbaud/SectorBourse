@@ -15,6 +15,30 @@ import org.junit.jupiter.api.Test;
 
 class TradingWorkstationPortholeV1Test {
   @Test
+  void glassReflectionBandsStayInsideTheOpeningAndClampTheirOpacity() {
+    float[] target = new float[TradingWorkstationPortholeV1.GLASS_REFLECTION_FLOAT_COUNT];
+    float x = 20f;
+    float y = 30f;
+    float width = 720f;
+    float height = 420f;
+    int count =
+        TradingWorkstationPortholeV1.writeGlassReflectionBands(
+            x, y, width, height, TradingWorkstationPortholeV1.GLASS_FLOW_PERIOD_NANOS / 4L, target);
+    assertEquals(TradingWorkstationPortholeV1.MAX_GLASS_REFLECTION_BANDS, count);
+    for (int index = 0; index < count; index++) {
+      int offset = index * TradingWorkstationPortholeV1.GLASS_REFLECTION_STRIDE;
+      float halfWidth = target[offset + 4] * 0.5f;
+      float alpha = target[offset + 5];
+      assertTrue(alpha > 0f && alpha <= TradingWorkstationPortholeV1.GLASS_REFLECTION_MAX_ALPHA);
+      assertTrue(target[offset] - halfWidth >= x);
+      assertTrue(target[offset + 2] + halfWidth <= x + width);
+      assertTrue(target[offset + 1] - halfWidth >= y);
+      assertTrue(target[offset + 3] + halfWidth <= y + height);
+    }
+    assertEquals(0, TradingWorkstationPortholeV1.writeGlassReflectionBands(x, y, 60f, 40f, target));
+  }
+
+  @Test
   void openingUsesLargeSpaceshipWindowCornerRadius() {
     assertEquals(64f, TradingWorkstationPortholeV1.OPENING_RADIUS, 0.001f);
     assertEquals(6f, TradingWorkstationPortholeV1.FRAME_BAND, 0.001f);
@@ -99,10 +123,15 @@ class TradingWorkstationPortholeV1Test {
     TradingWorkstationLayoutV1.Bounds porthole =
         TradingWorkstationPortholeV1.remainingBelow(0f, 0f, 800f, 600f, 200f);
     assertNotNull(porthole);
-    assertEquals(TradingWorkstationPortholeV1.SIDE_MARGIN, porthole.x(), 0.001f);
+    float availableWidth = 800f - TradingWorkstationPortholeV1.SIDE_MARGIN * 2f;
+    assertEquals(TradingWorkstationPortholeV1.MAX_INLINE_WIDTH, porthole.width(), 0.001f);
+    assertEquals(
+        TradingWorkstationPortholeV1.SIDE_MARGIN
+            + (availableWidth - TradingWorkstationPortholeV1.MAX_INLINE_WIDTH),
+        porthole.x(),
+        0.001f);
     assertEquals(200f + TradingWorkstationPortholeV1.CONTENT_GAP, porthole.y(), 0.001f);
-    assertEquals(800f - TradingWorkstationPortholeV1.SIDE_MARGIN * 2f, porthole.width(), 0.001f);
-    assertEquals(600f - TradingWorkstationPortholeV1.BOTTOM_MARGIN, porthole.bottom(), 0.001f);
+    assertEquals(TradingWorkstationPortholeV1.MAX_INLINE_HEIGHT, porthole.height(), 0.001f);
   }
 
   @Test
@@ -122,9 +151,10 @@ class TradingWorkstationPortholeV1Test {
     TradingWorkstationLayoutV1.Bounds sparse =
         TradingWorkstationPortholeV1.remainingInViewport(10f, 20f, 500f, 360f, 100f, 5f);
     assertNotNull(sparse);
-    // 内容底 = 20 + (100 - 2*5) = 110；舷窗顶 = 122，底 = 20 + 360 - 36 = 344。
+    // 内容底 = 20 + (100 - 2*5) = 110；舷窗顶 = 122；高度受共享上限约束为 190。
     assertEquals(122f, sparse.y(), 0.001f);
-    assertEquals(344f, sparse.bottom(), 0.001f);
+    assertEquals(TradingWorkstationPortholeV1.MAX_INLINE_HEIGHT, sparse.height(), 0.001f);
+    assertEquals(312f, sparse.bottom(), 0.001f);
     TradingWorkstationLayoutV1.Bounds dense =
         TradingWorkstationPortholeV1.remainingInViewport(10f, 20f, 500f, 360f, 340f, 5f);
     // 内容底 = 20 + 330 = 350，剩余高度为负 → 隐藏。

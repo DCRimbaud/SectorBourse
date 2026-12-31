@@ -40,17 +40,27 @@ mod _wire_generated_bindings {
                 let field_multi_instrument_enabled = source.multi_instrument_enabled;
                 let field_maximum_instrument_count = source.maximum_instrument_count;
                 let field_lot_size_units = source.lot_size_units;
-                let field_mobile_income_adjustments_wire = source.mobile_income_adjustments.as_ref().ok_or_else(|| "missing required field mobile_income_adjustments".to_owned())?;
-                let mut field_mobile_income_adjustments = Vec::with_capacity(field_mobile_income_adjustments_wire.len());
-                for field_mobile_income_adjustments_item in field_mobile_income_adjustments_wire {
-                    let field_mobile_income_adjustments_value = crate::live_runtime_handle::economy_company_projection::decode_sxb_economy_company_projection_mobile_income_adjustment_request(field_mobile_income_adjustments_item)?;
-                    field_mobile_income_adjustments.push(field_mobile_income_adjustments_value);
+                let field_mobile_income_adjustments;
+                if let Some(field_mobile_income_adjustments_wire) = source.mobile_income_adjustments.as_ref() {
+                    let mut field_mobile_income_adjustments_decoded = Vec::with_capacity(field_mobile_income_adjustments_wire.len());
+                    for field_mobile_income_adjustments_decoded_item in field_mobile_income_adjustments_wire {
+                        let field_mobile_income_adjustments_decoded_value = crate::live_runtime_handle::economy_company_projection::decode_sxb_economy_company_projection_mobile_income_adjustment_request(field_mobile_income_adjustments_decoded_item)?;
+                        field_mobile_income_adjustments_decoded.push(field_mobile_income_adjustments_decoded_value);
+                    }
+                    field_mobile_income_adjustments = field_mobile_income_adjustments_decoded;
+                } else {
+                    field_mobile_income_adjustments = Default::default();
                 }
-                let field_mobile_market_ids_wire = source.mobile_market_ids.as_ref().ok_or_else(|| "missing required field mobile_market_ids".to_owned())?;
-                let mut field_mobile_market_ids = Vec::with_capacity(field_mobile_market_ids_wire.len());
-                for field_mobile_market_ids_item in field_mobile_market_ids_wire {
-                    let field_mobile_market_ids_value = field_mobile_market_ids_item.clone();
-                    field_mobile_market_ids.push(field_mobile_market_ids_value);
+                let field_mobile_market_ids;
+                if let Some(field_mobile_market_ids_wire) = source.mobile_market_ids.as_ref() {
+                    let mut field_mobile_market_ids_decoded = Vec::with_capacity(field_mobile_market_ids_wire.len());
+                    for field_mobile_market_ids_decoded_item in field_mobile_market_ids_wire {
+                        let field_mobile_market_ids_decoded_value = field_mobile_market_ids_decoded_item.clone();
+                        field_mobile_market_ids_decoded.push(field_mobile_market_ids_decoded_value);
+                    }
+                    field_mobile_market_ids = field_mobile_market_ids_decoded;
+                } else {
+                    field_mobile_market_ids = Default::default();
                 }
                 Ok(Request::Plan { classifications: field_classifications, policy: field_policy, catalog: field_catalog, listing_game_day: field_listing_game_day, minimum_market_cap_credits: field_minimum_market_cap_credits, maximum_market_cap_credits: field_maximum_market_cap_credits, fallback_price_raw: field_fallback_price_raw, shares_outstanding_units: field_shares_outstanding_units, multi_instrument_enabled: field_multi_instrument_enabled, maximum_instrument_count: field_maximum_instrument_count, lot_size_units: field_lot_size_units, mobile_income_adjustments: field_mobile_income_adjustments, mobile_market_ids: field_mobile_market_ids })
             }
@@ -71,11 +81,16 @@ mod _wire_generated_bindings {
                 let field_fallback_price_raw = source.fallback_price_raw;
                 let field_shares_outstanding_units = source.shares_outstanding_units;
                 let field_lot_size_units = source.lot_size_units;
-                let field_mobile_market_ids_wire = source.mobile_market_ids.as_ref().ok_or_else(|| "missing required field mobile_market_ids".to_owned())?;
-                let mut field_mobile_market_ids = Vec::with_capacity(field_mobile_market_ids_wire.len());
-                for field_mobile_market_ids_item in field_mobile_market_ids_wire {
-                    let field_mobile_market_ids_value = field_mobile_market_ids_item.clone();
-                    field_mobile_market_ids.push(field_mobile_market_ids_value);
+                let field_mobile_market_ids;
+                if let Some(field_mobile_market_ids_wire) = source.mobile_market_ids.as_ref() {
+                    let mut field_mobile_market_ids_decoded = Vec::with_capacity(field_mobile_market_ids_wire.len());
+                    for field_mobile_market_ids_decoded_item in field_mobile_market_ids_wire {
+                        let field_mobile_market_ids_decoded_value = field_mobile_market_ids_decoded_item.clone();
+                        field_mobile_market_ids_decoded.push(field_mobile_market_ids_decoded_value);
+                    }
+                    field_mobile_market_ids = field_mobile_market_ids_decoded;
+                } else {
+                    field_mobile_market_ids = Default::default();
                 }
                 Ok(Request::Fallback { catalog: field_catalog, markets: field_markets, listing_game_day: field_listing_game_day, fallback_price_raw: field_fallback_price_raw, shares_outstanding_units: field_shares_outstanding_units, lot_size_units: field_lot_size_units, mobile_market_ids: field_mobile_market_ids })
             }
@@ -321,17 +336,27 @@ mod _wire_generated_bindings {
                 let field_multi_instrument_enabled = source.multi_instrument_enabled;
                 let field_maximum_instrument_count = source.maximum_instrument_count;
                 let field_lot_size_units = source.lot_size_units;
-                let field_mobile_income_adjustments_wire = source.mobile_income_adjustments.as_ref().ok_or_else(|| "missing required field mobile_income_adjustments".to_owned())?;
-                let mut field_mobile_income_adjustments = Vec::with_capacity(field_mobile_income_adjustments_wire.len());
-                for field_mobile_income_adjustments_item in field_mobile_income_adjustments_wire {
-                    let field_mobile_income_adjustments_value = crate::live_runtime_handle::economy_company_projection::decode_sxb_economy_company_projection_mobile_income_adjustment_request(field_mobile_income_adjustments_item)?;
-                    field_mobile_income_adjustments.push(field_mobile_income_adjustments_value);
+                let field_mobile_income_adjustments;
+                if let Some(field_mobile_income_adjustments_wire) = source.mobile_income_adjustments.as_ref() {
+                    let mut field_mobile_income_adjustments_decoded = Vec::with_capacity(field_mobile_income_adjustments_wire.len());
+                    for field_mobile_income_adjustments_decoded_item in field_mobile_income_adjustments_wire {
+                        let field_mobile_income_adjustments_decoded_value = crate::live_runtime_handle::economy_company_projection::decode_sxb_economy_company_projection_mobile_income_adjustment_request(field_mobile_income_adjustments_decoded_item)?;
+                        field_mobile_income_adjustments_decoded.push(field_mobile_income_adjustments_decoded_value);
+                    }
+                    field_mobile_income_adjustments = field_mobile_income_adjustments_decoded;
+                } else {
+                    field_mobile_income_adjustments = Default::default();
                 }
-                let field_mobile_market_ids_wire = source.mobile_market_ids.as_ref().ok_or_else(|| "missing required field mobile_market_ids".to_owned())?;
-                let mut field_mobile_market_ids = Vec::with_capacity(field_mobile_market_ids_wire.len());
-                for field_mobile_market_ids_item in field_mobile_market_ids_wire {
-                    let field_mobile_market_ids_value = field_mobile_market_ids_item.clone();
-                    field_mobile_market_ids.push(field_mobile_market_ids_value);
+                let field_mobile_market_ids;
+                if let Some(field_mobile_market_ids_wire) = source.mobile_market_ids.as_ref() {
+                    let mut field_mobile_market_ids_decoded = Vec::with_capacity(field_mobile_market_ids_wire.len());
+                    for field_mobile_market_ids_decoded_item in field_mobile_market_ids_wire {
+                        let field_mobile_market_ids_decoded_value = field_mobile_market_ids_decoded_item.clone();
+                        field_mobile_market_ids_decoded.push(field_mobile_market_ids_decoded_value);
+                    }
+                    field_mobile_market_ids = field_mobile_market_ids_decoded;
+                } else {
+                    field_mobile_market_ids = Default::default();
                 }
                 Ok(Request::Plan { classifications: field_classifications, policy: field_policy, catalog: field_catalog, listing_game_day: field_listing_game_day, minimum_market_cap_credits: field_minimum_market_cap_credits, maximum_market_cap_credits: field_maximum_market_cap_credits, fallback_price_raw: field_fallback_price_raw, shares_outstanding_units: field_shares_outstanding_units, multi_instrument_enabled: field_multi_instrument_enabled, maximum_instrument_count: field_maximum_instrument_count, lot_size_units: field_lot_size_units, mobile_income_adjustments: field_mobile_income_adjustments, mobile_market_ids: field_mobile_market_ids })
             }
@@ -352,11 +377,16 @@ mod _wire_generated_bindings {
                 let field_fallback_price_raw = source.fallback_price_raw;
                 let field_shares_outstanding_units = source.shares_outstanding_units;
                 let field_lot_size_units = source.lot_size_units;
-                let field_mobile_market_ids_wire = source.mobile_market_ids.as_ref().ok_or_else(|| "missing required field mobile_market_ids".to_owned())?;
-                let mut field_mobile_market_ids = Vec::with_capacity(field_mobile_market_ids_wire.len());
-                for field_mobile_market_ids_item in field_mobile_market_ids_wire {
-                    let field_mobile_market_ids_value = field_mobile_market_ids_item.clone();
-                    field_mobile_market_ids.push(field_mobile_market_ids_value);
+                let field_mobile_market_ids;
+                if let Some(field_mobile_market_ids_wire) = source.mobile_market_ids.as_ref() {
+                    let mut field_mobile_market_ids_decoded = Vec::with_capacity(field_mobile_market_ids_wire.len());
+                    for field_mobile_market_ids_decoded_item in field_mobile_market_ids_wire {
+                        let field_mobile_market_ids_decoded_value = field_mobile_market_ids_decoded_item.clone();
+                        field_mobile_market_ids_decoded.push(field_mobile_market_ids_decoded_value);
+                    }
+                    field_mobile_market_ids = field_mobile_market_ids_decoded;
+                } else {
+                    field_mobile_market_ids = Default::default();
                 }
                 Ok(Request::Fallback { catalog: field_catalog, markets: field_markets, listing_game_day: field_listing_game_day, fallback_price_raw: field_fallback_price_raw, shares_outstanding_units: field_shares_outstanding_units, lot_size_units: field_lot_size_units, mobile_market_ids: field_mobile_market_ids })
             }

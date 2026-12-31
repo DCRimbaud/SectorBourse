@@ -23,6 +23,7 @@ import sxb.protocol.SxbPriceChartCalculationsRequestV1KindV1;
 import sxb.protocol.SxbPriceChartCalculationsResultViewV1KindV1;
 import sxb.protocol.SxbPriceChartCalculationsResultViewV1T;
 
+/** 价格图表协议测试使用的 ABI135/136 typed 桩与响应夹具。 */
 public final class PriceChartTestSupportV1 {
   private PriceChartTestSupportV1() {}
 

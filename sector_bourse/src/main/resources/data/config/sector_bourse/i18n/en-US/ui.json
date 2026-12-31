@@ -1893,7 +1893,7 @@
       "maxLength": 32
     },
     "sxb.ui.nav.company_short": {
-      "text": "Company",
+      "text": "Firms",
       "maxLength": 16
     },
     "sxb.ui.nav.porthole": {
@@ -1907,6 +1907,22 @@
     "sxb.ui.nav.index": {
       "text": "Indices",
       "maxLength": 12
+    },
+    "sxb.ui.header.net_assets": {
+      "text": "Net assets",
+      "maxLength": 18
+    },
+    "sxb.ui.header.cash": {
+      "text": "Cash",
+      "maxLength": 12
+    },
+    "sxb.ui.header.debt": {
+      "text": "Debt",
+      "maxLength": 12
+    },
+    "sxb.ui.header.available_margin": {
+      "text": "Avail. margin",
+      "maxLength": 18
     },
     "sxb.ui.sector.agriculture": {
       "text": "Agriculture",
@@ -2025,7 +2041,7 @@
       "maxLength": 24
     },
     "sxb.ui.context.porthole": {
-      "text": "Viewing deck",
+      "text": "Observation Deck",
       "maxLength": 24
     },
     "sxb.ui.context.diagnostics": {
@@ -2091,6 +2107,114 @@
     "sxb.ui.porthole.caption": {
       "text": "Live view from the current system",
       "maxLength": 48
+    },
+    "sxb.ui.porthole.book": {
+      "text": "Book",
+      "maxLength": 16
+    },
+    "sxb.ui.porthole.unknown_location": {
+      "text": "Unknown location",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.local_market_open": {
+      "text": "Local market open",
+      "maxLength": 48
+    },
+    "sxb.ui.porthole.dynamic_light": {
+      "text": "Dynamic light on",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.glass_reflection": {
+      "text": "Glare",
+      "maxLength": 16
+    },
+    "sxb.ui.porthole.dynamic_light_off": {
+      "text": "Dynamic light off",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.controls.title": {
+      "text": "Observation controls",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.controls.mode": {
+      "text": "Porthole mode",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.controls.glass_reflection": {
+      "text": "Glass reflection",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.controls.flow_speed": {
+      "text": "Flow speed",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.controls.dynamic_light": {
+      "text": "Dynamic light",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.controls.frame_highlight": {
+      "text": "Frame highlight",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.environment.title": {
+      "text": "Environment",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.environment.system": {
+      "text": "System",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.environment.dock": {
+      "text": "Docking point",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.environment.market_status": {
+      "text": "Market status",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.environment.ambient": {
+      "text": "Ambient tint",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.tint.title": {
+      "text": "Glass tint",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.tint.cool": {
+      "text": "Cool white",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.tint.warm": {
+      "text": "Warm gold",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.tint.indigo": {
+      "text": "Indigo",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.tint.selected": {
+      "text": "Selected",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.tint.preset": {
+      "text": "Preset",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.status.system": {
+      "text": "Current system",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.status.market": {
+      "text": "Local market",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.status.time": {
+      "text": "Game time",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.return": {
+      "text": "Back to terminal",
+      "maxLength": 32
     },
     "sxb.ui.command.preview.accessibility": {
       "text": "Preview the current order ticket",
@@ -2613,7 +2737,7 @@
       "maxLength": 12
     },
     "sxb.ui.workstation.market_watch": {
-      "text": "Market Watch",
+      "text": "Watchlist",
       "maxLength": 24
     },
     "sxb.ui.workstation.week_change": {
@@ -2717,7 +2841,7 @@
       "maxLength": 72
     },
     "sxb.ui.action.failed": {
-      "text": "Action failed. No order was submitted.",
+      "text": "Action did not complete. Nothing was submitted. Please try again.",
       "maxLength": 80
     },
     "sxb.ui.action.unhandled": {
@@ -2819,6 +2943,18 @@
     "sxb.ui.account.unrealized_pl": {
       "text": "Unrealized P&L",
       "maxLength": 28
+    },
+    "sxb.ui.account.today_pl": {
+      "text": "Today's P&L",
+      "maxLength": 28
+    },
+    "sxb.ui.account.asset_mix": {
+      "text": "Asset mix",
+      "maxLength": 24
+    },
+    "sxb.ui.account.margin": {
+      "text": "Margin",
+      "maxLength": 24
     },
     "sxb.ui.account.activity": {
       "text": "Account activity",
@@ -3663,6 +3799,250 @@
     "sxb.ui.company.market_name_unavailable": {
       "text": "Market details unavailable",
       "maxLength": 32
+    },
+    "sxb.ui.company.dashboard.asset_to_market_cap": {
+      "text": "Asset / market cap",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.bearish_share": {
+      "text": "Bearish",
+      "maxLength": 12
+    },
+    "sxb.ui.company.dashboard.bullish_share": {
+      "text": "Bullish",
+      "maxLength": 12
+    },
+    "sxb.ui.company.dashboard.catalog_evidence": {
+      "text": "Market evidence",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.catalog_status": {
+      "text": "Listing status",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.coverage_evidence": {
+      "text": "Coverage evidence",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.coverage_title": {
+      "text": "Research coverage",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.covered_markets_stat": {
+      "text": "Covered markets",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.direct_scale": {
+      "text": "Direct scale",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.dividend_estimate": {
+      "text": "Dividend estimate",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.dividend_unavailable": {
+      "text": "Projection unavailable",
+      "maxLength": 32
+    },
+    "sxb.ui.company.dashboard.equity_evidence": {
+      "text": "Equity evidence",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.financial_evidence": {
+      "text": "Financial evidence",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.financials_subtitle": {
+      "text": "Income, cost, margin and valuation evidence",
+      "maxLength": 64
+    },
+    "sxb.ui.company.dashboard.holding_detail": {
+      "text": "Holding detail",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.income_coverage": {
+      "text": "Income coverage",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.key_snapshot": {
+      "text": "Key snapshot",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.major_holders": {
+      "text": "Holdings & dividend evidence",
+      "maxLength": 40
+    },
+    "sxb.ui.company.dashboard.market_active": {
+      "text": "Active",
+      "maxLength": 16
+    },
+    "sxb.ui.company.dashboard.market_cap_model": {
+      "text": "Market-cap model",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.market_coverage": {
+      "text": "Market coverage",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.market_evidence": {
+      "text": "Listed market evidence",
+      "maxLength": 32
+    },
+    "sxb.ui.company.dashboard.market_footprint": {
+      "text": "Market footprint",
+      "maxLength": 32
+    },
+    "sxb.ui.company.dashboard.market_readable": {
+      "text": "Readable",
+      "maxLength": 16
+    },
+    "sxb.ui.company.dashboard.market_unobserved": {
+      "text": "Unobserved",
+      "maxLength": 16
+    },
+    "sxb.ui.company.dashboard.monthly_dividend": {
+      "text": "Dividend",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.monthly_operating_income": {
+      "text": "Monthly operating income",
+      "maxLength": 32
+    },
+    "sxb.ui.company.dashboard.observation_windows_stat": {
+      "text": "Observation windows",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.operating_evidence": {
+      "text": "Operating evidence",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.operating_income": {
+      "text": "Operating income",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.operating_margin": {
+      "text": "Operating margin",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.quarterly_operating_profit": {
+      "text": "Quarterly operating profit",
+      "maxLength": 32
+    },
+    "sxb.ui.company.dashboard.quarterly_trend": {
+      "text": "Quarterly Trend",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.operations_subtitle": {
+      "text": "Capacity, utilization and supply coverage",
+      "maxLength": 64
+    },
+    "sxb.ui.company.dashboard.ownership_subtitle": {
+      "text": "Frozen shares, player holding and dividend projection",
+      "maxLength": 72
+    },
+    "sxb.ui.company.dashboard.recent_news": {
+      "text": "Recent news",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.signal_title": {
+      "text": "Operating & valuation signal",
+      "maxLength": 40
+    },
+    "sxb.ui.company.dashboard.supply_coverage": {
+      "text": "Supply & coverage",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.upkeep_coverage": {
+      "text": "Upkeep coverage",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.valuation_detail": {
+      "text": "Valuation & financial detail",
+      "maxLength": 32
+    },
+    "sxb.ui.company.dashboard.view_all": {
+      "text": "View all  >",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.view_all_news": {
+      "text": "View all news",
+      "maxLength": 24
+    },
+    "sxb.ui.company.inspector.average_cost": {
+      "text": "Avg cost",
+      "maxLength": 16
+    },
+    "sxb.ui.company.inspector.catalog_source": {
+      "text": "Catalog source",
+      "maxLength": 24
+    },
+    "sxb.ui.company.inspector.company_id": {
+      "text": "Company",
+      "maxLength": 16
+    },
+    "sxb.ui.company.inspector.coverage_breakdown": {
+      "text": "Coverage breakdown",
+      "maxLength": 24
+    },
+    "sxb.ui.company.inspector.holding_title": {
+      "text": "My position",
+      "maxLength": 24
+    },
+    "sxb.ui.company.inspector.lifecycle": {
+      "text": "Lifecycle",
+      "maxLength": 24
+    },
+    "sxb.ui.company.inspector.market_value": {
+      "text": "Market value",
+      "maxLength": 16
+    },
+    "sxb.ui.company.inspector.no_position": {
+      "text": "No position",
+      "maxLength": 16
+    },
+    "sxb.ui.company.inspector.quote_title": {
+      "text": "Trade snapshot",
+      "maxLength": 24
+    },
+    "sxb.ui.company.inspector.status_title": {
+      "text": "Company status",
+      "maxLength": 24
+    },
+    "sxb.ui.company.inspector.tick": {
+      "text": "Tick",
+      "maxLength": 16
+    },
+    "sxb.ui.company.inspector.ticker": {
+      "text": "Ticker",
+      "maxLength": 16
+    },
+    "sxb.ui.company.inspector.unrealized_pnl": {
+      "text": "P&L",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_filter.all": {
+      "text": "All",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_filter.corporate": {
+      "text": "Corporate",
+      "maxLength": 24
+    },
+    "sxb.ui.company.news_filter.empty": {
+      "text": "No news matches this category.",
+      "maxLength": 64
+    },
+    "sxb.ui.company.news_filter.operations": {
+      "text": "Operations",
+      "maxLength": 24
+    },
+    "sxb.ui.company.news_filter.risk": {
+      "text": "Risk",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_period_current": {
+      "text": "Current period",
+      "maxLength": 24
     },
     "sxb.ui.company.news_title": {
       "text": "Public news",
@@ -4556,8 +4936,81 @@
       "text": "No fills in this session.",
       "maxLength": 48
     },
+    "sxb.ui.orders.baseline.cancellable": {"text": "Cancellable", "maxLength": 40},
+    "sxb.ui.orders.baseline.expired": {"text": "Expired", "maxLength": 40},
+    "sxb.ui.orders.baseline.notional": {"text": "Notional", "maxLength": 40},
+    "sxb.ui.orders.baseline.read_only": {"text": "Read only", "maxLength": 40},
+    "sxb.ui.orders.baseline.released": {"text": "Released", "maxLength": 40},
+    "sxb.ui.orders.baseline.reserved": {"text": "Order reserve", "maxLength": 48},
+    "sxb.ui.orders.baseline.settled": {"text": "Settled", "maxLength": 40},
+    "sxb.ui.orders.baseline.trigger": {"text": "Price trigger", "maxLength": 40},
+    "sxb.ui.orders.basic_stop_short": {"text": "Base stop", "maxLength": 48},
+    "sxb.ui.orders.batch_execution": {"text": "Batch execution", "maxLength": 48},
+    "sxb.ui.orders.batch_remaining": {"text": "Remaining", "maxLength": 40},
+    "sxb.ui.orders.count_unit": {"text": "orders", "maxLength": 24},
+    "sxb.ui.orders.current_price": {"text": "Last", "maxLength": 40},
+    "sxb.ui.orders.details": {"text": "Order details", "maxLength": 48},
+    "sxb.ui.orders.distance_to_order": {"text": "vs order", "maxLength": 48},
+    "sxb.ui.orders.execution_constraints": {"text": "Execution constraints", "maxLength": 64},
+    "sxb.ui.orders.execution_empty": {"text": "Select an active order to inspect execution.", "maxLength": 96},
+    "sxb.ui.orders.execution_result": {"text": "Execution result", "maxLength": 48},
+    "sxb.ui.orders.expected": {"text": "Est.", "maxLength": 40},
+    "sxb.ui.orders.fee_short": {"text": "Fee", "maxLength": 24},
+    "sxb.ui.orders.field.available_margin": {"text": "Available margin", "maxLength": 64},
+    "sxb.ui.orders.field.avg_price": {"text": "Avg price", "maxLength": 48},
+    "sxb.ui.orders.field.daily_remaining": {"text": "Daily remaining", "maxLength": 64},
+    "sxb.ui.orders.field.fee": {"text": "Est. fee", "maxLength": 48},
+    "sxb.ui.orders.field.filled_notional": {"text": "Filled amount", "maxLength": 64},
+    "sxb.ui.orders.field.filled_qty": {"text": "Filled qty", "maxLength": 48},
+    "sxb.ui.orders.field.final": {"text": "Final status", "maxLength": 40},
+    "sxb.ui.orders.field.price": {"text": "Price", "maxLength": 40},
+    "sxb.ui.orders.field.quantity": {"text": "Order qty", "maxLength": 48},
+    "sxb.ui.orders.field.remaining": {"text": "Remaining", "maxLength": 48},
+    "sxb.ui.orders.field.reserved": {"text": "Reserved", "maxLength": 40},
+    "sxb.ui.orders.field.reserved_funds": {"text": "Reserved funds", "maxLength": 64},
+    "sxb.ui.orders.field.risk_check": {"text": "Risk check", "maxLength": 48},
+    "sxb.ui.orders.field.tif": {"text": "TIF", "maxLength": 40},
+    "sxb.ui.orders.filled_notional_short": {"text": "Filled", "maxLength": 32},
+    "sxb.ui.orders.filled_state": {"text": "filled", "maxLength": 32},
+    "sxb.ui.orders.filter.all": {"text": "All", "maxLength": 40},
+    "sxb.ui.orders.filter.attention": {"text": "Attention", "maxLength": 40},
+    "sxb.ui.orders.filter.batched": {"text": "Batched", "maxLength": 40},
+    "sxb.ui.orders.filter.cancellable": {"text": "Cancellable", "maxLength": 48},
+    "sxb.ui.orders.filter.cancelled": {"text": "Cancelled", "maxLength": 48},
+    "sxb.ui.orders.filter.completed": {"text": "Filled", "maxLength": 48},
+    "sxb.ui.orders.filter.expired": {"text": "Expired", "maxLength": 48},
+    "sxb.ui.orders.filter.pending_trigger": {"text": "Pending", "maxLength": 64},
+    "sxb.ui.orders.frozen_short": {"text": "Frozen", "maxLength": 32},
+    "sxb.ui.orders.hover_hint": {"text": "Hover to inspect", "maxLength": 64},
+    "sxb.ui.orders.metric.attention": {"text": "Attention", "maxLength": 48},
+    "sxb.ui.orders.metric.cancelled": {"text": "Cancelled", "maxLength": 48},
+    "sxb.ui.orders.metric.completed": {"text": "Completed", "maxLength": 48},
+    "sxb.ui.orders.metric.expired": {"text": "Expired", "maxLength": 48},
+    "sxb.ui.orders.metric.history": {"text": "Order history", "maxLength": 48},
+    "sxb.ui.orders.metric.today_fills": {"text": "Filled today", "maxLength": 48},
+    "sxb.ui.orders.no_distance": {"text": "No comparison", "maxLength": 64},
+    "sxb.ui.orders.price_path": {"text": "Price path", "maxLength": 48},
+    "sxb.ui.orders.progress": {"text": "Executed", "maxLength": 40},
+    "sxb.ui.orders.read_only_action": {"text": "Read only", "maxLength": 40},
+    "sxb.ui.orders.read_only_hint": {"text": "Read only", "maxLength": 40},
+    "sxb.ui.orders.remaining": {"text": "Remaining", "maxLength": 40},
+    "sxb.ui.orders.remaining_state": {"text": "left", "maxLength": 40},
+    "sxb.ui.orders.search_placeholder": {"text": "Search company / type", "maxLength": 64},
+    "sxb.ui.orders.share_unit": {"text": "sh", "maxLength": 24},
+    "sxb.ui.orders.slice.filled": {"text": "Filled", "maxLength": 40},
+    "sxb.ui.orders.slices": {"text": "Slice log", "maxLength": 48},
+    "sxb.ui.orders.sort.oldest": {"text": "Oldest", "maxLength": 40},
+    "sxb.ui.orders.sort.recent": {"text": "Recent", "maxLength": 40},
+    "sxb.ui.orders.tab.active": {"text": "Active", "maxLength": 40},
+    "sxb.ui.orders.tab.history": {"text": "History", "maxLength": 40},
+    "sxb.ui.orders.timeline.filled": {"text": "Filled", "maxLength": 40},
+    "sxb.ui.orders.timeline.pending": {"text": "Pending", "maxLength": 40},
+    "sxb.ui.orders.tooltip.price": {"text": "Price", "maxLength": 40},
+    "sxb.ui.orders.tooltip.remaining": {"text": "Remaining", "maxLength": 40},
+    "sxb.ui.orders.unfilled_short": {"text": "Unfilled", "maxLength": 32},
+    "sxb.ui.orders.view_company": {"text": "View company", "maxLength": 48},
     "sxb.ui.order.status.pending_trigger": {
-      "text": "Pending trigger",
+      "text": "Pending",
       "maxLength": 24
     },
     "sxb.ui.order.status.active": {
@@ -5607,6 +6060,112 @@
     "sxb.ui.risk.timeline.title": {
       "text": "RISK & ORDER EVENTS",
       "maxLength": 40
-    }
+    },
+    "sxb.ui.positions.side": {"text": "Side", "maxLength": 16},
+    "sxb.ui.account.weight": {"text": "Weight", "maxLength": 16},
+    "sxb.ui.account.position_count_unit": {"text": "items", "maxLength": 12},
+    "sxb.ui.account.positions.view_all": {"text": "View all →", "maxLength": 24},
+    "sxb.ui.risk.liquidation_short": {"text": "Liq", "maxLength": 12},
+    "sxb.ui.risk.maintenance_short": {"text": "Maint", "maxLength": 12},
+    "sxb.ui.risk.warning_short": {"text": "Warn", "maxLength": 12},
+    "sxb.ui.risk.status": {"text": "Risk status", "maxLength": 24},
+    "sxb.ui.risk.scale": {"text": "Risk scale", "maxLength": 24},
+    "sxb.ui.risk.max_buy": {"text": "Max buy", "maxLength": 20},
+    "sxb.ui.account.allocation.cash": {"text": "Available cash", "maxLength": 24},
+    "sxb.ui.account.allocation.frozen": {"text": "Frozen / due", "maxLength": 24},
+    "sxb.ui.account.month_to_date": {"text": "MTD", "maxLength": 16},
+    "sxb.ui.account.net_exposure": {"text": "Net exposure", "maxLength": 20},
+    "sxb.ui.account.today": {"text": "Today", "maxLength": 16},
+    "sxb.ui.account.period.month": {"text": "This month", "maxLength": 20},
+    "sxb.ui.account.period.all": {"text": "All", "maxLength": 16},
+    "sxb.ui.account.fill_count": {"text": "%d fills", "maxLength": 24},
+    "sxb.ui.orders.time": {"text": "Time", "maxLength": 16},
+    "sxb.ui.orders.type": {"text": "Type", "maxLength": 16},
+    "sxb.ui.orders.description": {"text": "Description", "maxLength": 20},
+    "sxb.ui.orders.status": {"text": "Status", "maxLength": 16},
+    "sxb.ui.orders.price": {"text": "Price", "maxLength": 16},
+    "sxb.ui.orders.realized": {"text": "Realized P&L", "maxLength": 24},
+    "sxb.ui.account.activity.empty": {"text": "No recent activity", "maxLength": 32},
+    "sxb.ui.account.ledger.type.trade": {"text": "Trade", "maxLength": 16},
+    "sxb.ui.account.ledger.type.dividend": {"text": "Dividend", "maxLength": 16},
+    "sxb.ui.account.ledger.type.interest": {"text": "Interest", "maxLength": 16},
+    "sxb.ui.account.ledger.type.borrow": {"text": "Borrow", "maxLength": 16},
+    "sxb.ui.account.status.settled": {"text": "Settled", "maxLength": 16},
+    "sxb.ui.account.status.posted": {"text": "Posted", "maxLength": 16},
+    "sxb.ui.account.status.charged": {"text": "Charged", "maxLength": 16},
+    "sxb.ui.account.status.debited": {"text": "Debited", "maxLength": 16},
+    "sxb.ui.account.status.recorded": {"text": "Recorded", "maxLength": 16},
+    "sxb.ui.account.shares_short": {"text": "sh", "maxLength": 8},
+    "sxb.ui.account.calendar.year_title": {"text": "Year %s", "maxLength": 24},
+    "sxb.ui.account.calendar.month": {"text": "Month", "maxLength": 16},
+    "sxb.ui.account.calendar.year": {"text": "Year", "maxLength": 16},
+    "sxb.ui.account.calendar.amount": {"text": "Amount", "maxLength": 16},
+    "sxb.ui.account.calendar.percent": {"text": "Percent", "maxLength": 20},
+    "sxb.ui.account.calendar.today_short": {"text": "Now", "maxLength": 8},
+    "sxb.ui.account.calendar.up_short": {"text": "Up", "maxLength": 8},
+    "sxb.ui.account.calendar.down_short": {"text": "Down", "maxLength": 8},
+    "sxb.ui.account.calendar.cumulative": {"text": "Monthly cumulative P&L", "maxLength": 32},
+    "sxb.ui.account.calendar.distribution": {"text": "Daily P&L distribution", "maxLength": 32},
+    "sxb.ui.account.calendar.month_short": {"text": "M%s", "maxLength": 16},
+    "sxb.ui.account.calendar.year_pl": {"text": "Year P&L", "maxLength": 20},
+    "sxb.ui.account.calendar.up_days": {"text": "Up sessions", "maxLength": 20},
+    "sxb.ui.account.calendar.down_days": {"text": "Down sessions", "maxLength": 20},
+    "sxb.ui.account.calendar.month_win_rate": {"text": "Month win rate", "maxLength": 20},
+    "sxb.ui.account.calendar.no_activity_short": {"text": "No activity", "maxLength": 16},
+    "sxb.ui.account.calendar.profit": {"text": "Gain", "maxLength": 16},
+    "sxb.ui.account.calendar.loss": {"text": "Loss", "maxLength": 16},
+    "sxb.ui.account.calendar.flat": {"text": "Flat", "maxLength": 16},
+    "sxb.ui.account.calendar.equals": {"text": "Equals", "maxLength": 16},
+    "sxb.ui.account.calendar.daily_return": {"text": "Daily return", "maxLength": 20},
+    "sxb.ui.account.calendar.realized_pl": {"text": "Realized P&L", "maxLength": 24},
+    "sxb.ui.account.calendar.dividend_income": {"text": "Dividend income", "maxLength": 24},
+    "sxb.ui.account.calendar.fees_borrow": {"text": "Fees & borrow", "maxLength": 24},
+    "sxb.ui.account.calendar.fills": {"text": "Fills", "maxLength": 20},
+    "sxb.ui.account.calendar.selected_day": {"text": "Selected day", "maxLength": 20},
+    "sxb.ui.account.calendar.day_number": {"text": "Day %d", "maxLength": 28},
+    "sxb.ui.account.calendar.up_days_short": {"text": "Up days", "maxLength": 16},
+    "sxb.ui.account.calendar.down_days_short": {"text": "Down days", "maxLength": 16},
+    "sxb.ui.account.calendar.days_unit": {"text": "days", "maxLength": 8},
+    "sxb.ui.account.calendar.best_day": {"text": "Best day", "maxLength": 20},
+    "sxb.ui.account.calendar.worst_day": {"text": "Worst day", "maxLength": 20},
+    "sxb.ui.account.calendar.month_summary": {"text": "Month summary", "maxLength": 20},
+    "sxb.ui.account.calendar.day_events": {"text": "Day activity", "maxLength": 20},
+    "sxb.ui.account.calendar.title_short": {"text": "Trading calendar", "maxLength": 28},
+    "sxb.ui.account.calendar.today": {"text": "Today", "maxLength": 12},
+    "sxb.ui.account.calendar.close_settlement": {"text": "Close settlement", "maxLength": 24},
+    "sxb.ui.account.calendar.monthly_dividend": {"text": "Monthly dividend", "maxLength": 24},
+    "sxb.ui.account.calendar.estimated": {"text": "Est.", "maxLength": 12},
+    "sxb.ui.account.calendar.open_full": {"text": "Open calendar", "maxLength": 24},
+    "sxb.ui.account.calendar.tomorrow": {"text": "Tomorrow", "maxLength": 12},
+    "sxb.ui.account.calendar.title": {"text": "Trading calendar", "maxLength": 28},
+    "sxb.ui.account.calendar.year_total": {"text": "Year to date", "maxLength": 20},
+    "sxb.ui.account.calendar.month_total": {"text": "Month to date", "maxLength": 20},
+    "sxb.ui.account.calendar.year_scope_detail": {"text": "12 months", "maxLength": 16},
+    "sxb.ui.account.calendar.month_scope_detail": {"text": "30 days", "maxLength": 16},
+    "sxb.ui.account.calendar.win_rate_short": {"text": "Win", "maxLength": 12},
+    "sxb.ui.account.obligation.order_reserve": {"text": "Order reserve", "maxLength": 24},
+    "sxb.ui.account.obligation.margin_loan": {"text": "Margin loan", "maxLength": 20},
+    "sxb.ui.account.obligation.payable": {"text": "Payables", "maxLength": 20},
+    "sxb.ui.account.obligation.next_charge": {"text": "Next charge", "maxLength": 20},
+    "sxb.ui.account.obligations": {"text": "Settlement tasks", "maxLength": 24},
+    "sxb.ui.weekday.short.0": {"text": "Su", "maxLength": 4},
+    "sxb.ui.weekday.short.1": {"text": "Mo", "maxLength": 4},
+    "sxb.ui.weekday.short.2": {"text": "Tu", "maxLength": 4},
+    "sxb.ui.weekday.short.3": {"text": "We", "maxLength": 4},
+    "sxb.ui.weekday.short.4": {"text": "Th", "maxLength": 4},
+    "sxb.ui.weekday.short.5": {"text": "Fr", "maxLength": 4},
+    "sxb.ui.weekday.short.6": {"text": "Sa", "maxLength": 4},
+    "sxb.ui.wallet.available_to_withdraw_short": {"text": "Available", "maxLength": 16},
+    "sxb.ui.unit.credit_short": {"text": "cr", "maxLength": 8},
+    "sxb.ui.accounts.all": {"text": "All", "maxLength": 12},
+    "sxb.ui.risk.initial_margin_short": {"text": "Initial", "maxLength": 12},
+    "sxb.ui.risk.maintenance_margin_short": {"text": "Maint", "maxLength": 12},
+    "sxb.ui.wallet.repay_overflow": {"text": "Outstanding debt exceeds the supported range.", "maxLength": 56},
+    "sxb.ui.position.long_short": {"text": "Long", "maxLength": 8},
+    "sxb.ui.position.short_short": {"text": "Short", "maxLength": 8},
+    "sxb.ui.risk.margin_ratio_short": {"text": "Margin", "maxLength": 16},
+    "sxb.ui.account.positions.filter.all": {"text": "All", "maxLength": 16},
+    "sxb.ui.account.positions.filter.long": {"text": "Long", "maxLength": 16},
+    "sxb.ui.account.positions.filter.short": {"text": "Short", "maxLength": 16}
   }
 }

@@ -24,6 +24,7 @@ import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
 import org.sectorbourse.ui.PlayerFactionColorPresetV1;
+import org.sectorbourse.ui.TerminalThemeModeV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
@@ -43,6 +44,7 @@ public final class LunaSettingsBridge {
           Arrays.asList(
               bool("display", "abbreviateLargeCreditAmounts", "sxb_abbreviateLargeAmounts"),
               text("display", "directionColorConvention", "sxb_directionColorConvention"),
+              text("display", "themeMode", "sxb_themeMode"),
               text("display", "playerFactionColorPreset", "sxb_playerFactionColorPreset"),
               text("display", "initialWorkspace", "sxb_initialWorkspace"),
               bool("display", "showEconomyPreview", "sxb_showEconomyPreview"),
@@ -232,6 +234,8 @@ public final class LunaSettingsBridge {
       if ("Auto".equals(value) || "auto".equals(value) || "自动".equals(value)) {
         return "auto";
       }
+    } else if ("sxb_themeMode".equals(fieldId)) {
+      return TerminalThemeModeV1.fromValue(value).map(TerminalThemeModeV1::id).orElse(value);
     } else if ("sxb_initialWorkspace".equals(fieldId)) {
       return canonicalWorkspace(value);
     } else if ("sxb_playerFactionColorPreset".equals(fieldId)) {

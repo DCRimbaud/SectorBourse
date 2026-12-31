@@ -208,14 +208,51 @@ public final class ReadOnlyDataContentV1 {
     }
   }
 
+  /** 共享卡片网格块；订单卡片等对象型列表不再被迫压平成表格行。 */
+  public static final class CardGridV1 extends BlockV1 {
+    private final UiCardGridViewContentV1 content;
+
+    private CardGridV1(UiCardGridViewContentV1 content) {
+      this.content = Objects.requireNonNull(content, "card grid content");
+    }
+
+    public UiCardGridViewContentV1 content() {
+      return content;
+    }
+  }
+
+  /** 共享进度面板块；调用方负责把业务比例换算为 [0,1] 后再传入。 */
+  public static final class ProgressV1 extends BlockV1 {
+    private final UiProgressPanelContentV1 content;
+
+    private ProgressV1(UiProgressPanelContentV1 content) {
+      this.content = Objects.requireNonNull(content, "progress content");
+    }
+
+    public UiProgressPanelContentV1 content() {
+      return content;
+    }
+  }
+
   /** 单个表格列规格。 */
   public static final class ColumnV1 {
     private final String header;
     private final float weight;
     private final int minimumWidth;
     private final UiTextAlignment alignment;
+    private final boolean semanticColor;
 
     public ColumnV1(String header, float weight, int minimumWidth, UiTextAlignment alignment) {
+      this(header, weight, minimumWidth, alignment, false);
+    }
+
+    /** 允许指定该列使用整行语义色；其余列继续使用主文字色，避免盈亏行整行染色。 */
+    public ColumnV1(
+        String header,
+        float weight,
+        int minimumWidth,
+        UiTextAlignment alignment,
+        boolean semanticColor) {
       this.header = Objects.requireNonNull(header, "header");
       if (!Float.isFinite(weight) || weight < 0f || minimumWidth <= 0) {
         throw new IllegalArgumentException("table column weight/width is invalid");
@@ -223,6 +260,7 @@ public final class ReadOnlyDataContentV1 {
       this.weight = weight;
       this.minimumWidth = minimumWidth;
       this.alignment = Objects.requireNonNull(alignment, "alignment");
+      this.semanticColor = semanticColor;
     }
 
     public String header() {
@@ -239,6 +277,10 @@ public final class ReadOnlyDataContentV1 {
 
     public UiTextAlignment alignment() {
       return alignment;
+    }
+
+    public boolean semanticColor() {
+      return semanticColor;
     }
   }
 
@@ -606,6 +648,16 @@ public final class ReadOnlyDataContentV1 {
   /** 创建共享指标卡条块；标题为空时只渲染指标行。 */
   public static MetricsV1 metrics(String title, List<MetricV1> metrics) {
     return new MetricsV1(title, metrics);
+  }
+
+  /** 创建声明式卡片网格块。 */
+  public static CardGridV1 cards(UiCardGridViewContentV1 content) {
+    return new CardGridV1(content);
+  }
+
+  /** 创建声明式进度面板块。 */
+  public static ProgressV1 progress(UiProgressPanelContentV1 content) {
+    return new ProgressV1(content);
   }
 
   public static TableV1 table(

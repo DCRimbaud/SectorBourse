@@ -52,7 +52,10 @@ class CompanyCatalogResourceContractTest {
         new LinkedHashMap<String, List<CompanyCatalogEntryV1>>();
     bySource.put("vanilla", vanilla);
     for (Path path : fragmentFiles) {
-      String token = path.getFileName().toString().replaceFirst("\\.csv$", "");
+      String token =
+          java.util.Objects.requireNonNull(path.getFileName(), "catalog file name")
+              .toString()
+              .replaceFirst("\\.csv$", "");
       assertTrue(isSafeToken(token), "unsafe catalog file token: " + token);
       List<CompanyCatalogEntryV1> entries = readCatalogFile(path);
       assertFalse(entries.isEmpty(), "empty catalog fragment: " + path);

@@ -60,6 +60,18 @@ public final class TradingNavigationViewV1 extends UiContainer {
     public String label() {
       return label;
     }
+
+    boolean enabled() {
+      return enabled;
+    }
+
+    boolean selected() {
+      return selected;
+    }
+
+    void activate() {
+      activation.activate();
+    }
   }
 
   private final int width;
@@ -74,8 +86,18 @@ public final class TradingNavigationViewV1 extends UiContainer {
   private final Map<String, Button> byId;
   private final List<Button> trailingButtons;
   private final UiSlidingSelectionV1 primarySelectionHighlight = new UiSlidingSelectionV1();
+  private final boolean headerGroup;
   private int pendingFromIndex = -1;
   private long pendingStartNanos = Long.MIN_VALUE;
+
+  /**
+   * 创建 0.10.0 命令栏专用的胶囊导航组。
+   *
+   * <p>该模式只承担五项一级工作区入口：外框是高度贴合的共享凹槽，按钮使用固定节奏宽度， 选中滑块由父级统一绘制。它仍复用同一 Button、焦点、指针捕获与滑动高亮节点。
+   */
+  public TradingNavigationViewV1(int width, int height, List<Item> primaryItems) {
+    this(width, height, primaryItems, null, null, null, "", null, true);
+  }
 
   public TradingNavigationViewV1(
       int width,
@@ -84,7 +106,7 @@ public final class TradingNavigationViewV1 extends UiContainer {
       Item diagnosticsItem,
       Item inspectorItem,
       String status) {
-    this(width, height, primaryItems, diagnosticsItem, inspectorItem, null, status, null);
+    this(width, height, primaryItems, diagnosticsItem, inspectorItem, null, status, null, false);
   }
 
   public TradingNavigationViewV1(
@@ -102,7 +124,8 @@ public final class TradingNavigationViewV1 extends UiContainer {
         inspectorItem,
         null,
         "",
-        sectorBreadthEntries);
+        sectorBreadthEntries,
+        false);
   }
 
   /** 创建带可选暂停/继续按钮的单行导航；暂停按钮位于详情与诊断之前。 */
@@ -114,7 +137,16 @@ public final class TradingNavigationViewV1 extends UiContainer {
       Item inspectorItem,
       Item pauseItem,
       String status) {
-    this(width, height, primaryItems, diagnosticsItem, inspectorItem, pauseItem, status, null);
+    this(
+        width,
+        height,
+        primaryItems,
+        diagnosticsItem,
+        inspectorItem,
+        pauseItem,
+        status,
+        null,
+        false);
   }
 
   /** 创建带可选暂停/继续按钮和结构化行业行情表的单行导航。 */
@@ -134,7 +166,8 @@ public final class TradingNavigationViewV1 extends UiContainer {
         inspectorItem,
         pauseItem,
         "",
-        sectorBreadthEntries);
+        sectorBreadthEntries,
+        false);
   }
 
   private TradingNavigationViewV1(
@@ -145,20 +178,25 @@ public final class TradingNavigationViewV1 extends UiContainer {
       Item inspectorItem,
       Item pauseItem,
       String status,
-      List<SectorBreadthTableViewV1.EntryV1> sectorBreadthEntries) {
+      List<SectorBreadthTableViewV1.EntryV1> sectorBreadthEntries,
+      boolean headerGroup) {
     super(UiStyle.fixed(width, height));
     if (width <= 0 || height <= 0 || primaryItems == null || primaryItems.isEmpty()) {
       throw new IllegalArgumentException("navigation requires positive size and primary items");
     }
     this.width = width;
     this.height = height;
+    this.headerGroup = headerGroup;
     UiProductionDataChainV1.bindField(this, "workspace.navigation");
-    int buttonHeight = Math.max(1, Math.min(MAX_BUTTON_HEIGHT, height - VERTICAL_INSET * 2));
+    int buttonHeight =
+        headerGroup
+            ? Math.max(1, height - 8)
+            : Math.max(1, Math.min(MAX_BUTTON_HEIGHT, height - VERTICAL_INSET * 2));
     UiStyle buttonStyle = UiStyle.of().height(buttonHeight).padding(4);
     List<Button> created = new ArrayList<Button>(primaryItems.size());
     Map<String, Button> createdById = new HashMap<String, Button>();
     for (Item item : primaryItems) {
-      Button button = createButton(item, buttonStyle, buttonHeight, createdById);
+      Button button = createButton(item, buttonStyle, buttonHeight, createdById, headerGroup);
       button.setSelectionFillSuppressed(true);
       created.add(button);
       addChild(button);
@@ -166,19 +204,21 @@ public final class TradingNavigationViewV1 extends UiContainer {
     diagnosticsButton =
         diagnosticsItem == null
             ? null
-            : createButton(diagnosticsItem, buttonStyle, buttonHeight, createdById);
+            : createButton(diagnosticsItem, buttonStyle, buttonHeight, createdById, headerGroup);
     if (diagnosticsButton != null) {
       addChild(diagnosticsButton);
     }
     inspectorButton =
         inspectorItem == null
             ? null
-            : createButton(inspectorItem, buttonStyle, buttonHeight, createdById);
+            : createButton(inspectorItem, buttonStyle, buttonHeight, createdById, headerGroup);
     if (inspectorButton != null) {
       addChild(inspectorButton);
     }
     pauseButton =
-        pauseItem == null ? null : createButton(pauseItem, buttonStyle, buttonHeight, createdById);
+        pauseItem == null
+            ? null
+            : createButton(pauseItem, buttonStyle, buttonHeight, createdById, headerGroup);
     if (pauseButton != null) {
       addChild(pauseButton);
     }
@@ -313,12 +353,27 @@ public final class TradingNavigationViewV1 extends UiContainer {
 
   @Override
   public void paint(UiRenderContext context) {
-    UiButtonGroupTrackV1.paint(context, primaryButtons, 2f);
-    UiButtonGroupTrackV1.paint(context, trailingButtons, 2f);
+    if (headerGroup) {
+      float radius = Math.max(1f, bounds().height() * 0.5f);
+      // 目标 0.10.0 的导航凹槽比装甲面略深：先铺浅冷面，再叠一层 10% 边框色形成内陷感，
+      // 不再沿用通用 rail 色，后者在浅色主题里过白，会把五个标签和背景融在一起。
+      UiRoundedGlassPaintV1.fill(
+          context, bounds(), context.theme().colors().surfaceAlternate(), 1f, radius);
+      UiRoundedGlassPaintV1.fill(
+          context, bounds(), context.theme().colors().border(), 0.10f, radius);
+      UiRoundedGlassPaintV1.outline(
+          context, bounds(), context.theme().colors().border(), 0.42f, 1.15f, radius);
+    } else {
+      UiButtonGroupTrackV1.paint(context, primaryButtons, 2f);
+      UiButtonGroupTrackV1.paint(context, trailingButtons, 2f);
+    }
     Button selectedPrimary = selectedPrimary();
     if (selectedPrimary != null) {
-      float radius = Math.max(1f, UiRoundedGlassPaintV1.controlRadius(context));
-      int fill = context.theme().colors().focus();
+      float radius =
+          headerGroup
+              ? Math.max(1f, groupedSurface(selectedPrimary.bounds()).height() * 0.5f)
+              : Math.max(1f, UiRoundedGlassPaintV1.controlRadius(context));
+      int fill = context.theme().colors().primaryAction();
       UiRect target = groupedSurface(selectedPrimary.bounds());
       boolean animating;
       if (pendingFromIndex >= 0
@@ -345,6 +400,21 @@ public final class TradingNavigationViewV1 extends UiContainer {
       primarySelectionHighlight.reset();
       pendingFromIndex = -1;
       pendingStartNanos = Long.MIN_VALUE;
+    }
+    if (headerGroup) {
+      super.paint(context);
+      return;
+    }
+    for (Button trailing : trailingButtons) {
+      if (!trailing.isSelected() || !trailing.isEnabled() || !trailing.bounds().isPositive()) {
+        continue;
+      }
+      UiRoundedGlassPaintV1.fillPanel(
+          context,
+          groupedSurface(trailing.bounds()),
+          context.theme().colors().primaryAction(),
+          0.94f,
+          Math.max(1f, UiRoundedGlassPaintV1.controlRadius(context)));
     }
     UiRect contentBounds =
         sectorBreadthTable.entries().isEmpty() ? statusText.bounds() : sectorBreadthTable.bounds();
@@ -381,6 +451,27 @@ public final class TradingNavigationViewV1 extends UiContainer {
     int originY = Math.round(assignedBounds.y());
     int viewWidth = Math.max(1, Math.round(assignedBounds.width()));
     int viewHeight = Math.max(1, Math.round(assignedBounds.height()));
+    if (headerGroup) {
+      float padding = 4f;
+      float gap = org.sectorbourse.ui.TradingWorkstationHeaderLayoutV1.NAVIGATION_ITEM_GAP;
+      int count = primaryButtons.size();
+      float available = Math.max(1f, viewWidth - padding * 2f - gap * Math.max(0, count - 1));
+      float each = available / count;
+      int buttonHeight = Math.max(1, viewHeight - 8);
+      int buttonY = originY + 4;
+      for (int index = 0; index < count; index++) {
+        layoutButton(
+            primaryButtons.get(index),
+            originX + padding + index * (each + gap),
+            each,
+            buttonY,
+            buttonHeight,
+            context);
+      }
+      UiLayoutPass.layoutChild(statusText, UiRect.EMPTY, context);
+      UiLayoutPass.layoutChild(sectorBreadthTable, UiRect.EMPTY, context);
+      return;
+    }
     int buttonHeight = Math.max(1, Math.min(MAX_BUTTON_HEIGHT, viewHeight - VERTICAL_INSET * 2));
     int buttonY = originY + Math.max(VERTICAL_INSET, (viewHeight - buttonHeight) / 2);
     float right = originX + Math.max(START_X, viewWidth - START_X);
@@ -469,18 +560,26 @@ public final class TradingNavigationViewV1 extends UiContainer {
   }
 
   private Button createButton(
-      Item item, UiStyle style, int buttonHeight, Map<String, Button> createdById) {
+      Item item,
+      UiStyle style,
+      int buttonHeight,
+      Map<String, Button> createdById,
+      boolean headerGroup) {
     Button button =
         new Button(
             style,
             item.label,
-            UiTextStyle.singleLine("default", Math.max(14, Math.min(18, buttonHeight - 12)))
+            UiTextStyle.singleLine(
+                    headerGroup ? "default12" : "insignia15LTaa",
+                    headerGroup ? 16 : Math.max(14, Math.min(16, buttonHeight - 12)))
                 .alignment(UiTextAlignment.CENTER),
             UiTheme.defaults().colors().mutedText(),
+            UiTheme.defaults().colors().inkFor(UiTheme.defaults().colors().primaryAction()),
             ignored -> {
               item.activation.activate();
               return true;
-            });
+            },
+            false);
     button.setEnabled(item.enabled);
     button.setSelected(item.selected);
     button.setGrouped(true);

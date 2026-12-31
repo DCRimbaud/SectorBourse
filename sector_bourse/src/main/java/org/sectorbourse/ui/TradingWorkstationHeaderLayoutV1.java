@@ -1,102 +1,217 @@
 /*
- * 职责：把单行全局命令栏解析为导航、时间、账户/风险和关闭四个独立圆角玻璃槽。
- * 边界：只计算 header 本地坐标和命中槽位，不读取游戏状态、不绘制、不执行动作。
- * 不变量：四段互不重叠；导航独占左侧，账户段吸收剩余宽度，常驻品牌不再占用任何槽位。
- * 失败语义：非有限尺寸、过低高度或无法保留可读账户宽度时拒绝解析。
- * 最近修改：2026-12-15。
+ * 职责：把 0.10.0 单行交易命令栏解析为互不重叠的导航、行业、预留入口和右侧账户动作几何。
+ * 输入/输出：逻辑宽高与导航项宽度输出 header 本地坐标，不读取游戏状态、本地化或业务数据。
+ * 不变量：导航槽、行业条与预留入口从左向右排列；时间、资金、舷窗和关闭固定在右侧；
+ *         每个子节点都落在自身命中区。标准 1920 母版保持目标截图尺寸，较窄视口只收缩行业条。
+ * 失败语义：非有限尺寸、过低高度或无法保留最小行业/账户可读宽度时立即拒绝解析。
  */
 package org.sectorbourse.ui;
 
-/** 单行交易工作台命令栏的四段式布局。 */
+/** 交易工作台单行命令栏的不可变几何。 */
 public final class TradingWorkstationHeaderLayoutV1 {
-  public static final float OUTER_INSET = 4f;
-  public static final float VERTICAL_INSET = 2f;
-  public static final float SEGMENT_GAP = 6f;
+  public static final float NAVIGATION_MARGIN = 6f;
+  public static final float NAVIGATION_ITEM_WIDTH_ZH = 55f;
+  public static final float NAVIGATION_ITEM_WIDTH_EN = 62f;
+  public static final float NAVIGATION_ITEM_GAP = 4f;
+  public static final float NAVIGATION_HORIZONTAL_PADDING = 4f;
+  public static final float NAVIGATION_VERTICAL_INSET = 5f;
+  public static final float NAVIGATION_BUTTON_VERTICAL_INSET = 4f;
 
-  /** 槽位相对视口外缘的水平安全边距；运行时与预览共享。 */
-  public static final float HORIZONTAL_MARGIN = 10f;
+  public static final float SECTOR_WIDTH = 430f;
+  public static final float MIN_SECTOR_WIDTH = 128f;
+  public static final float SECTOR_GAP = 8f;
+  public static final float TRADE_DIRECTOR_WIDTH = 68f;
+  public static final float INDEX_WIDTH = 54f;
+  public static final float FUTURE_GAP = 4f;
+  public static final float FUTURE_TO_RIGHT_GAP = 6f;
 
-  /** 槽位内容避让圆角的内缩量。 */
-  public static final float CONTENT_SIDE_INSET = 10f;
+  public static final float RIGHT_MARGIN = 8f;
+  public static final float TIME_WIDTH = 128f;
+  public static final float ACCOUNT_WIDTH = 330f;
+  public static final float PORTHOLE_WIDTH = 60f;
+  public static final float CLOSE_WIDTH = 82f;
+  public static final float CARD_GAP = 8f;
+  public static final float ACTION_GAP = 6f;
 
-  public static final float NAVIGATION_WIDTH_RATIO = 0.62f;
-  public static final float NAVIGATION_MIN_WIDTH = 590f;
-  public static final float NAVIGATION_MAX_WIDTH = 1180f;
-  public static final float TIME_WIDTH = 132f;
-  public static final float CLOSE_WIDTH = 108f;
-  public static final float MIN_ACCOUNT_WIDTH = 280f;
-  public static final float SEGMENT_HEIGHT = 44f;
+  public static final float COMPACT_TIME_WIDTH = 116f;
+  public static final float COMPACT_ACCOUNT_WIDTH = 280f;
+  public static final float COMPACT_PORTHOLE_WIDTH = 54f;
+  public static final float COMPACT_CLOSE_WIDTH = 74f;
+  public static final float COMPACT_GAP = 6f;
 
-  /** 顶栏内的独立 hover 和命中槽位。 */
+  public static final float CARD_VERTICAL_INSET = 4f;
+  public static final float ACTION_VERTICAL_INSET = 7f;
+  public static final float CONTENT_SIDE_INSET = 4f;
+
+  /** 顶栏内独立 hover 与命中槽位；NONE 表示装甲面板的空隙。 */
   public enum SlotV1 {
     NAVIGATION,
+    TICKER,
+    TRADE_DIRECTOR,
+    INDEX,
     TIME,
     ACCOUNT,
+    PORTHOLE,
     CLOSE,
     NONE
   }
 
   private final TradingWorkstationLayoutV1.Bounds navigation;
+  private final TradingWorkstationLayoutV1.Bounds ticker;
+  private final TradingWorkstationLayoutV1.Bounds tradeDirector;
+  private final TradingWorkstationLayoutV1.Bounds index;
   private final TradingWorkstationLayoutV1.Bounds time;
   private final TradingWorkstationLayoutV1.Bounds account;
+  private final TradingWorkstationLayoutV1.Bounds porthole;
   private final TradingWorkstationLayoutV1.Bounds close;
 
   private TradingWorkstationHeaderLayoutV1(
       TradingWorkstationLayoutV1.Bounds navigation,
+      TradingWorkstationLayoutV1.Bounds ticker,
+      TradingWorkstationLayoutV1.Bounds tradeDirector,
+      TradingWorkstationLayoutV1.Bounds index,
       TradingWorkstationLayoutV1.Bounds time,
       TradingWorkstationLayoutV1.Bounds account,
+      TradingWorkstationLayoutV1.Bounds porthole,
       TradingWorkstationLayoutV1.Bounds close) {
     this.navigation = navigation;
+    this.ticker = ticker;
+    this.tradeDirector = tradeDirector;
+    this.index = index;
     this.time = time;
     this.account = account;
+    this.porthole = porthole;
     this.close = close;
   }
 
   /**
-   * 解析一段式命令栏中的四个独立圆角槽。
+   * 解析五个中文宽度导航项的标准命令栏。
    *
-   * @param width 正有限 header 宽度
-   * @param height 正有限 header 高度
-   * @return 不重叠的四个槽位
+   * <p>保留该重载供壳层布局与测试使用；retained Header 知道真实标签时改用显式项宽重载。
    */
   public static TradingWorkstationHeaderLayoutV1 resolve(float width, float height) {
-    if (!Float.isFinite(width) || !Float.isFinite(height)) {
-      throw new IllegalArgumentException("header width and height must be finite");
-    }
-    float segmentHeight = Math.min(SEGMENT_HEIGHT, height - VERTICAL_INSET * 2f);
-    if (segmentHeight <= 0f) {
-      throw new IllegalArgumentException("header is too short for segmented controls");
-    }
-    float segmentY = Math.max(VERTICAL_INSET, (height - segmentHeight) * 0.5f);
-    float timeWidth = TIME_WIDTH;
-    float closeWidth = CLOSE_WIDTH;
-    float nonNavigationMinimumWidth =
-        HORIZONTAL_MARGIN * 2f + TIME_WIDTH + CLOSE_WIDTH + SEGMENT_GAP * 3f + MIN_ACCOUNT_WIDTH;
-    float navigationWidth =
-        Math.min(
-            clamp(width * NAVIGATION_WIDTH_RATIO, NAVIGATION_MIN_WIDTH, NAVIGATION_MAX_WIDTH),
-            Math.max(0f, width - nonNavigationMinimumWidth));
-
-    float navigationX = HORIZONTAL_MARGIN;
-    float timeX = navigationX + navigationWidth + SEGMENT_GAP;
-    float accountX = timeX + timeWidth + SEGMENT_GAP;
-    float closeX = width - HORIZONTAL_MARGIN - closeWidth;
-    float accountWidth = closeX - SEGMENT_GAP - accountX;
-    if (accountWidth < MIN_ACCOUNT_WIDTH) {
-      throw new IllegalArgumentException(
-          "header cannot keep a readable account segment: " + accountWidth);
-    }
-
-    return new TradingWorkstationHeaderLayoutV1(
-        slot(navigationX, segmentY, navigationWidth, segmentHeight),
-        slot(timeX, segmentY, timeWidth, segmentHeight),
-        slot(accountX, segmentY, accountWidth, segmentHeight),
-        slot(closeX, segmentY, closeWidth, segmentHeight));
+    return resolve(width, height, NAVIGATION_ITEM_WIDTH_ZH, 5);
   }
 
-  /** 返回嵌入命令栏内部的导航槽，不再对应独立第二块面板。 */
+  /** 按中文/英文推荐导航项宽度解析五项命令栏。 */
+  public static TradingWorkstationHeaderLayoutV1 resolve(
+      float width, float height, boolean wideNavigationLabels) {
+    return resolve(
+        width,
+        height,
+        wideNavigationLabels ? NAVIGATION_ITEM_WIDTH_EN : NAVIGATION_ITEM_WIDTH_ZH,
+        5);
+  }
+
+  /**
+   * 根据真实导航项数量和首选宽度解析单行命令栏。
+   *
+   * <p>1920 母版严格保留目标几何：导航槽、430 行业条、68/54 预留入口，以及右侧 128/330/60/82
+   * 四段。宽度不足时固定右侧卡片的紧凑尺寸并压缩行业条，避免返回重叠矩形。
+   */
+  public static TradingWorkstationHeaderLayoutV1 resolve(
+      float width, float height, float navigationItemWidth, int navigationItemCount) {
+    if (!Float.isFinite(width)
+        || !Float.isFinite(height)
+        || !Float.isFinite(navigationItemWidth)
+        || width <= 0f
+        || height <= 0f
+        || navigationItemWidth < 40f
+        || navigationItemCount < 1) {
+      throw new IllegalArgumentException("header dimensions and navigation geometry must be valid");
+    }
+    float cardHeight = height - CARD_VERTICAL_INSET * 2f;
+    float actionHeight = height - ACTION_VERTICAL_INSET * 2f;
+    float navigationHeight = height - NAVIGATION_VERTICAL_INSET * 2f;
+    if (actionHeight < 20f || navigationHeight < 24f) {
+      throw new IllegalArgumentException("header is too short for command controls");
+    }
+
+    float navigationWidth =
+        navigationItemCount * navigationItemWidth
+            + (navigationItemCount - 1) * NAVIGATION_ITEM_GAP
+            + NAVIGATION_HORIZONTAL_PADDING * 2f;
+    float navigationX = NAVIGATION_MARGIN;
+    float tickerX = navigationX + navigationWidth + SECTOR_GAP;
+
+    float timeWidth = TIME_WIDTH;
+    float accountWidth = ACCOUNT_WIDTH;
+    float portholeWidth = PORTHOLE_WIDTH;
+    float closeWidth = CLOSE_WIDTH;
+    float cardGap = CARD_GAP;
+    float actionGap = ACTION_GAP;
+    float rightSpan =
+        timeWidth + cardGap + accountWidth + cardGap + portholeWidth + actionGap + closeWidth;
+    float fullRightStart = width - RIGHT_MARGIN - rightSpan;
+    float fullTickerWidth =
+        fullRightStart
+            - tickerX
+            - SECTOR_GAP
+            - TRADE_DIRECTOR_WIDTH
+            - FUTURE_GAP
+            - INDEX_WIDTH
+            - FUTURE_TO_RIGHT_GAP;
+    if (fullTickerWidth < 360f) {
+      timeWidth = COMPACT_TIME_WIDTH;
+      accountWidth = COMPACT_ACCOUNT_WIDTH;
+      portholeWidth = COMPACT_PORTHOLE_WIDTH;
+      closeWidth = COMPACT_CLOSE_WIDTH;
+      cardGap = COMPACT_GAP;
+      actionGap = COMPACT_GAP;
+      rightSpan =
+          timeWidth + cardGap + accountWidth + cardGap + portholeWidth + actionGap + closeWidth;
+    }
+
+    float rightStart = width - RIGHT_MARGIN - rightSpan;
+    float tickerAvailable =
+        rightStart
+            - tickerX
+            - SECTOR_GAP
+            - TRADE_DIRECTOR_WIDTH
+            - FUTURE_GAP
+            - INDEX_WIDTH
+            - FUTURE_TO_RIGHT_GAP;
+    float tickerWidth = Math.min(SECTOR_WIDTH, tickerAvailable);
+    if (tickerWidth < MIN_SECTOR_WIDTH) {
+      throw new IllegalArgumentException(
+          "header cannot keep readable navigation, sector and account regions: " + tickerWidth);
+    }
+
+    float cardY = CARD_VERTICAL_INSET;
+    float actionY = ACTION_VERTICAL_INSET;
+    float navigationY = NAVIGATION_VERTICAL_INSET;
+    float tradeDirectorX = tickerX + tickerWidth + SECTOR_GAP;
+    float indexX = tradeDirectorX + TRADE_DIRECTOR_WIDTH + FUTURE_GAP;
+    float timeX = rightStart;
+    float accountX = timeX + timeWidth + cardGap;
+    float portholeX = accountX + accountWidth + cardGap;
+    float closeX = portholeX + portholeWidth + actionGap;
+
+    return new TradingWorkstationHeaderLayoutV1(
+        bounds(navigationX, navigationY, navigationWidth, navigationHeight),
+        bounds(tickerX, cardY, tickerWidth, cardHeight),
+        bounds(tradeDirectorX, actionY, TRADE_DIRECTOR_WIDTH, actionHeight),
+        bounds(indexX, actionY, INDEX_WIDTH, actionHeight),
+        bounds(timeX, cardY, timeWidth, cardHeight),
+        bounds(accountX, cardY, accountWidth, cardHeight),
+        bounds(portholeX, actionY, portholeWidth, actionHeight),
+        bounds(closeX, actionY, closeWidth, actionHeight));
+  }
+
   public TradingWorkstationLayoutV1.Bounds navigation() {
     return navigation;
+  }
+
+  public TradingWorkstationLayoutV1.Bounds ticker() {
+    return ticker;
+  }
+
+  public TradingWorkstationLayoutV1.Bounds tradeDirector() {
+    return tradeDirector;
+  }
+
+  public TradingWorkstationLayoutV1.Bounds index() {
+    return index;
   }
 
   public TradingWorkstationLayoutV1.Bounds time() {
@@ -107,20 +222,27 @@ public final class TradingWorkstationHeaderLayoutV1 {
     return account;
   }
 
+  public TradingWorkstationLayoutV1.Bounds porthole() {
+    return porthole;
+  }
+
   public TradingWorkstationLayoutV1.Bounds close() {
     return close;
   }
 
-  /**
-   * 返回指定点所在槽位；gutter 和槽位外区域返回 {@link SlotV1#NONE}。
-   *
-   * @param x header 本地横坐标
-   * @param y header 本地纵坐标
-   * @return 最上层槽位
-   */
+  /** 返回指定点所在的命令栏槽；槽间缝隙和装甲空白返回 {@link SlotV1#NONE}。 */
   public SlotV1 slotAt(float x, float y) {
     if (contains(navigation, x, y)) {
       return SlotV1.NAVIGATION;
+    }
+    if (contains(ticker, x, y)) {
+      return SlotV1.TICKER;
+    }
+    if (contains(tradeDirector, x, y)) {
+      return SlotV1.TRADE_DIRECTOR;
+    }
+    if (contains(index, x, y)) {
+      return SlotV1.INDEX;
     }
     if (contains(time, x, y)) {
       return SlotV1.TIME;
@@ -128,22 +250,21 @@ public final class TradingWorkstationHeaderLayoutV1 {
     if (contains(account, x, y)) {
       return SlotV1.ACCOUNT;
     }
+    if (contains(porthole, x, y)) {
+      return SlotV1.PORTHOLE;
+    }
     if (contains(close, x, y)) {
       return SlotV1.CLOSE;
     }
     return SlotV1.NONE;
   }
 
-  private static TradingWorkstationLayoutV1.Bounds slot(
+  private static TradingWorkstationLayoutV1.Bounds bounds(
       float x, float y, float width, float height) {
     return TradingWorkstationLayoutV1.Bounds.overlay(x, y, width, height);
   }
 
   private static boolean contains(TradingWorkstationLayoutV1.Bounds bounds, float x, float y) {
     return x >= bounds.x() && x <= bounds.right() && y >= bounds.y() && y <= bounds.bottom();
-  }
-
-  private static float clamp(float value, float minimum, float maximum) {
-    return Math.max(minimum, Math.min(maximum, value));
   }
 }

@@ -73,4 +73,34 @@ class CompanyValuationQueryV1Test {
         3_750_000_000_000L, combined.financial().income().completeSumMinorUnits().getAsLong());
     assertTrue(combined.financial().assetBaseMinorUnits().isPresent());
   }
+
+  @Test
+  void quarterlyBarLabelsWrapAtEveryFourQuartersIncludingYearBoundary() {
+    CompanyFinancialProjectionReadViewV1.QuarterBarV1 q1 =
+        new CompanyFinancialProjectionReadViewV1.QuarterBarV1(0L, 89L, 300L, 200L, 100L);
+    CompanyFinancialProjectionReadViewV1.QuarterBarV1 q4 =
+        new CompanyFinancialProjectionReadViewV1.QuarterBarV1(3L, 359L, 400L, 250L, 150L);
+    CompanyFinancialProjectionReadViewV1.QuarterBarV1 nextYearQ1 =
+        new CompanyFinancialProjectionReadViewV1.QuarterBarV1(4L, 449L, 450L, 260L, 190L);
+
+    assertEquals(1, q1.calendarQuarterNumber());
+    assertEquals(4, q4.calendarQuarterNumber());
+    assertEquals(1, nextYearQ1.calendarQuarterNumber());
+    assertEquals(0L, q1.calendarCycleNumber());
+    assertEquals(0L, q4.calendarCycleNumber());
+    assertEquals(1L, nextYearQ1.calendarCycleNumber());
+    assertEquals(4, (int) Math.floorMod(47L, 4L) + 1);
+    assertEquals(1, (int) Math.floorMod(48L, 4L) + 1);
+
+    CompanyFinancialProjectionReadViewV1.QuarterBarV1 cycle206Q4 =
+        new CompanyFinancialProjectionReadViewV1.QuarterBarV1(
+            206L * 4L + 3L, 206L * 360L + 359L, 300L, 200L, 100L);
+    CompanyFinancialProjectionReadViewV1.QuarterBarV1 cycle207Q1 =
+        new CompanyFinancialProjectionReadViewV1.QuarterBarV1(
+            207L * 4L, 207L * 360L, 310L, 210L, 100L);
+    assertEquals(206L, cycle206Q4.calendarCycleNumber());
+    assertEquals(4, cycle206Q4.calendarQuarterNumber());
+    assertEquals(207L, cycle207Q1.calendarCycleNumber());
+    assertEquals(1, cycle207Q1.calendarQuarterNumber());
+  }
 }

@@ -5,6 +5,7 @@
  */
 package org.sectorbourse.adapters.starsector.settings;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -496,6 +497,9 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
     }
   }
 
+  @SuppressFBWarnings(
+      value = "DCN_NULLPOINTER_EXCEPTION",
+      justification = "生成 typed DTO 的缺失字段以净空引用传播，这里统一转译为稳定设置校验诊断。")
   private static <T> T construct(String label, Factory<T> factory) {
     try {
       return factory.create();

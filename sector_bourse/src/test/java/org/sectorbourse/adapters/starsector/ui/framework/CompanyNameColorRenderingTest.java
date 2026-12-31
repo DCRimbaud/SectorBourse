@@ -146,15 +146,16 @@ class CompanyNameColorRenderingTest {
     UiFrameworkTestSupport.RecordingRenderContext context =
         paint(new MarketScreenerViewV1(880, 500, content), 880, 500);
 
-    String focus =
-        UiTheme.defaults().colors().focus() == 0 ? "" : hex(UiTheme.defaults().colors().focus());
+    int primaryFill = UiTheme.defaults().colors().primaryAction();
+    String primary = primaryFill == 0 ? "" : hex(primaryFill);
+    int selectedInk = UiTheme.defaults().colors().inkFor(primaryFill);
     assertTrue(
         context.roundedFills().stream()
-            .anyMatch(value -> value.contains(":r=12.0:" + focus + ":0.94")));
-    assertDrawColor(context.texts(), "晶格材料集团", 0xffffffff);
-    assertDrawColor(context.texts(), "采矿", 0xffffffff);
-    assertDrawColor(context.texts(), "+1.20%", 0xffffffff);
-    assertDrawColor(context.texts(), "上市", 0xffffffff);
+            .anyMatch(value -> value.contains(":r=12.0:" + primary + ":0.96")));
+    assertDrawColor(context.texts(), "晶格材料集团", selectedInk);
+    assertDrawColor(context.texts(), "采矿", selectedInk);
+    assertDrawColor(context.texts(), "+1.20%", selectedInk);
+    assertDrawColor(context.texts(), "上市", selectedInk);
     assertFalse(
         context.texts().stream().anyMatch(value -> value.contains(":" + hex(NAME_COLOR) + ":")));
   }
@@ -183,9 +184,7 @@ class CompanyNameColorRenderingTest {
         context.texts().stream().anyMatch(value -> value.contains(":" + hex(NAME_COLOR) + ":")));
     UiTheme.Colors colors = UiTheme.defaults().colors();
     String expectedInk =
-        hex(
-            colors.directionalInk(
-                colors.directionalFill(UiSemanticToneV1.POSITIVE, 0.4f, false)));
+        hex(colors.directionalInk(colors.directionalFill(UiSemanticToneV1.POSITIVE, 0.4f, false)));
     assertTrue(draw(context.texts(), "采矿").contains(":" + expectedInk + ":"));
     assertTrue(draw(context.texts(), "+0.70%").contains(":" + expectedInk + ":"));
     assertFalse(context.texts().stream().anyMatch(value -> value.startsWith("领涨 ")));

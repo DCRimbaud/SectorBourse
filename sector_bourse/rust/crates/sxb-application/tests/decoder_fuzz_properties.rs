@@ -213,10 +213,10 @@ fn verify_corruption_properties<T, E>(
     config: &CodecConfig<'_>,
     decode: fn(&str) -> Result<T, E>,
 ) -> TestResult<()> {
-    verify_targeted_corruption(&config, decode)?;
-    verify_random_truncations(&config, decode)?;
-    verify_random_bit_flips(&config, decode)?;
-    verify_random_byte_mutations(&config, decode)?;
+    verify_targeted_corruption(config, decode)?;
+    verify_random_truncations(config, decode)?;
+    verify_random_bit_flips(config, decode)?;
+    verify_random_byte_mutations(config, decode)?;
     Ok(())
 }
 

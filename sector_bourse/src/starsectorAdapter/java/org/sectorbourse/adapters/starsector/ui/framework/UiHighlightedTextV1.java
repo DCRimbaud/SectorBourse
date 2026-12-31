@@ -27,8 +27,7 @@ final class UiHighlightedTextV1 {
     }
     // 语言切换时整段文本和命中词都必须先取后端最终显示文本，再查找和着色。
     String source = context.displayText(text);
-    String resolvedHighlight =
-        highlightText == null ? "" : context.displayText(highlightText);
+    String resolvedHighlight = highlightText == null ? "" : context.displayText(highlightText);
     if (highlightText == null
         || resolvedHighlight.isEmpty()
         || (highlightColorArgb >>> 24) == 0
@@ -108,16 +107,19 @@ final class UiHighlightedTextV1 {
         }
       }
       if (match == null) {
-        x =
-            drawSegment(
-                context, source, cursor, source.length(), x, bounds, font, baseColorArgb, opacity);
+        drawSegment(
+            context, source, cursor, source.length(), x, bounds, font, baseColorArgb, opacity);
         break;
       }
       if (matchIndex > cursor) {
-        x = drawSegment(context, source, cursor, matchIndex, x, bounds, font, baseColorArgb, opacity);
+        x =
+            drawSegment(
+                context, source, cursor, matchIndex, x, bounds, font, baseColorArgb, opacity);
       }
       int end = matchIndex + match.text().length();
-      x = drawSegment(context, source, matchIndex, end, x, bounds, font, match.colorArgb(), opacity);
+      x =
+          drawSegment(
+              context, source, matchIndex, end, x, bounds, font, match.colorArgb(), opacity);
       cursor = end;
     }
   }

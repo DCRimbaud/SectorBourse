@@ -2085,15 +2085,25 @@ fn verify_refresh_quotes(
             .ok_or_else(|| oracle_error("quote_missing", "refreshed simulated quote is missing"))?;
         let mark_changed = before_lane.snapshot().clean_mark().raw() != expected_marks[index];
         if mark_changed {
-            if !refresh_day_state_preserves_business_projection(
+            let day_projection_preserved = refresh_day_state_preserves_business_projection(
                 before_lane.day_state(),
                 after_lane.day_state(),
-            ) || before_lane.snapshot().state_version().checked_add(1)
-                != Some(after_lane.snapshot().state_version())
-            {
+            );
+            let snapshot_version_advanced = before_lane.snapshot().state_version().checked_add(1)
+                == Some(after_lane.snapshot().state_version());
+            if !day_projection_preserved || !snapshot_version_advanced {
                 return Err(oracle_error(
                     "refresh_market_lane_version_mismatch",
-                    "changed quote refresh did not advance only the lane state versions",
+                    format!(
+                        "changed quote refresh violated lane version closure: instrument={instrument_id} \
+                         dayProjectionPreserved={day_projection_preserved} \
+                         beforeDayVersion={} afterDayVersion={} \
+                         beforeSnapshotVersion={} afterSnapshotVersion={}",
+                        before_lane.day_state().state_version(),
+                        after_lane.day_state().state_version(),
+                        before_lane.snapshot().state_version(),
+                        after_lane.snapshot().state_version(),
+                    ),
                 ));
             }
         } else if before_lane != after_lane {
@@ -2119,7 +2129,14 @@ fn verify_refresh_quotes(
         {
             return Err(oracle_error(
                 "quote_fields_mismatch",
-                "committed quote differs from refresh command or market clock",
+                format!(
+                    "committed quote differs from refresh command or market clock: \
+                     instrument={instrument_id} expectedMark={mark} actualMark={} \
+                     expectedDay={day_id} actualDay={} expectedTick={local_tick} actualTick={}",
+                    quote.clean_mark().raw(),
+                    quote.day_id(),
+                    quote.tick(),
+                ),
             ));
         }
     }

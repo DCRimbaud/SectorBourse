@@ -43,6 +43,43 @@ final class AccountCalendarWindowV1Test {
   }
 
   @Test
+  void decemberToJanuaryShiftFollowsRealCampaignYearBoundary() {
+    long today = 207L * 360L + 10L;
+    AccountCalendarWindowV1 december =
+        AccountCalendarWindowV1.normalize(206L, 12, 206L * 360L + 359L, today);
+    AccountCalendarWindowV1 january = december.shift(1, today);
+
+    assertEquals(207L, january.cycle());
+    assertEquals(1, january.month());
+    assertEquals(AccountCalendarWindowV1.UNINITIALIZED_DAY, january.selectedDay());
+    assertEquals(207L * 360L, january.monthStartDay());
+    assertEquals(AccountCalendarWindowV1.UNINITIALIZED_DAY, january.shift(1, today).selectedDay());
+  }
+
+  @Test
+  void yearBoundaryNormalizesToTheNewCampaignMonth() {
+    AccountCalendarWindowV1 lastDayOf206 =
+        AccountCalendarWindowV1.normalize(
+            AccountCalendarWindowV1.UNINITIALIZED_DAY,
+            1,
+            AccountCalendarWindowV1.UNINITIALIZED_DAY,
+            206L * 360L + 359L);
+    AccountCalendarWindowV1 firstDayOf207 =
+        AccountCalendarWindowV1.normalize(
+            AccountCalendarWindowV1.UNINITIALIZED_DAY,
+            1,
+            AccountCalendarWindowV1.UNINITIALIZED_DAY,
+            207L * 360L);
+
+    assertEquals(206L, lastDayOf206.cycle());
+    assertEquals(12, lastDayOf206.month());
+    assertEquals(206L * 360L + 359L, lastDayOf206.selectedDay());
+    assertEquals(207L, firstDayOf207.cycle());
+    assertEquals(1, firstDayOf207.month());
+    assertEquals(207L * 360L, firstDayOf207.selectedDay());
+  }
+
+  @Test
   void futureMonthIsClampedAndSelectionMustStayInsideWindow() {
     AccountCalendarWindowV1 future = AccountCalendarWindowV1.normalize(207L, 1, 207L * 360L, TODAY);
     assertEquals(206L, future.cycle());
@@ -56,5 +93,29 @@ final class AccountCalendarWindowV1Test {
     assertEquals(selected, selected.select(TODAY, TODAY));
     assertEquals(selected, selected.select(window.monthStartDay() - 1L, TODAY));
     assertTrue(selected.canShiftNext(TODAY));
+  }
+
+  @Test
+  void selectAcrossMonthsRebasesWindowToClickedGameDay() {
+    long today = 206L * 360L + 45L;
+    AccountCalendarWindowV1 current =
+        AccountCalendarWindowV1.normalize(206L, 2, Long.MIN_VALUE, today);
+
+    AccountCalendarWindowV1 previousYearMonth =
+        current.selectAcrossMonths(205L * 360L + 9L * 30L + 17L, today);
+    assertEquals(205L, previousYearMonth.cycle());
+    assertEquals(10, previousYearMonth.month());
+    assertEquals(205L * 360L + 9L * 30L + 17L, previousYearMonth.selectedDay());
+
+    AccountCalendarWindowV1 sameYearEarlierMonth =
+        current.selectAcrossMonths(206L * 360L + 8L, today);
+    assertEquals(206L, sameYearEarlierMonth.cycle());
+    assertEquals(1, sameYearEarlierMonth.month());
+    assertEquals(206L * 360L + 8L, sameYearEarlierMonth.selectedDay());
+
+    AccountCalendarWindowV1 future = current.selectAcrossMonths(today + 1L, today);
+    assertEquals(206L, future.cycle());
+    assertEquals(2, future.month());
+    assertEquals(AccountCalendarWindowV1.UNINITIALIZED_DAY, future.selectedDay());
   }
 }

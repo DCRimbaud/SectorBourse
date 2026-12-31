@@ -58,7 +58,11 @@ final class TradingTerminalSourceTestSupportV1 {
                 .replace("session()::", "session::");
         content =
             content.replaceAll(
-                "(?m)^  (?!public |protected |private |class |interface |enum |final class |static final class |new |return |throw |if |for |while |switch |case |catch |try |else )([A-Za-z_][A-Za-z0-9_<>, ?.\\[\\]]*\\s+[A-Za-z_][A-Za-z0-9_]*\\s*\\()",
+                "(?m)^  (?!public |protected |private |class |interface |enum |final class "
+                    + "|static final class |new |return |throw |if |for |while |switch "
+                    + "|case |catch |try |else )"
+                    + "([A-Za-z_][A-Za-z0-9_<>, ?.\\[\\]]*\\s+"
+                    + "[A-Za-z_][A-Za-z0-9_]*\\s*\\()",
                 "  private $1");
         output.append('\n').append(content);
       }

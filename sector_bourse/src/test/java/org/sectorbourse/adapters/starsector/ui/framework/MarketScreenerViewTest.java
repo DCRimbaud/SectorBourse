@@ -210,16 +210,12 @@ class MarketScreenerViewTest {
             .build();
 
     MarketScreenerViewV1 view = new MarketScreenerViewV1(1000, 600, initial);
-    Table retainedTable = view.table();
     SectorHeatmapV1 retainedHeatmap = view.heatmap();
     ScrollView retainedScroll = view.scrollView();
 
     assertTrue(view.updateContent(updated));
-    assertSame(retainedTable, view.table());
     assertSame(retainedHeatmap, view.heatmap());
     assertSame(retainedScroll, view.scrollView());
-    assertEquals("row-c", view.table().selectedRowId());
-    assertEquals("row-c", view.table().rows().get(1).rowId());
     assertEquals("+9.99%", view.heatmap().tiles().get(0).returnText());
     assertTrue(view.action("sort-cap").isSelected());
 
@@ -230,9 +226,6 @@ class MarketScreenerViewTest {
     root.paint(context);
     assertTrue(
         context.texts().stream().anyMatch(text -> text.contains("新摘要")),
-        context.texts().toString());
-    assertTrue(
-        context.texts().stream().anyMatch(text -> text.contains("新公司")),
         context.texts().toString());
 
     MarketScreenerContentV1 structuralChange =
@@ -258,6 +251,106 @@ class MarketScreenerViewTest {
                 })
             .build();
     assertFalse(view.updateContent(structuralChange));
+  }
+
+  /**
+   * 列表模式原地刷新必须复用同一张真实表格。
+   *
+   * <p>热力图模式不再创建隐藏排行表后，列表模式仍是唯一挂载 Table 的路径；这里保护区切换、 选中行和行数据刷新不会误删该节点，避免回归成整棵树每 tick 重建。
+   */
+  @Test
+  void listSnapshotUpdateReusesRetainedTableAndSelectedRow() {
+    List<MarketScreenerContentV1.ColumnV1> columns =
+        Arrays.asList(
+            new MarketScreenerContentV1.ColumnV1("公司", 0.6f, 120, UiTextAlignment.LEFT),
+            new MarketScreenerContentV1.ColumnV1("涨跌", 0.4f, 80, UiTextAlignment.RIGHT));
+    MarketScreenerContentV1 first =
+        MarketScreenerContentV1.builder("列表", "板块热度")
+            .selectedView(MarketScreenerContentV1.ViewV1.LIST, index -> {})
+            .list(
+                "行情列表",
+                columns,
+                Arrays.asList(
+                    new MarketScreenerContentV1.RowV1(
+                        "row-a",
+                        Arrays.asList("深锚资源", "+1.00%"),
+                        MarketScreenerContentV1.ToneV1.POSITIVE),
+                    new MarketScreenerContentV1.RowV1(
+                        "row-b",
+                        Arrays.asList("晶格材料", "-1.00%"),
+                        MarketScreenerContentV1.ToneV1.NEGATIVE)),
+                "row-b",
+                (row, index) -> {})
+            .build();
+    MarketScreenerContentV1 second =
+        MarketScreenerContentV1.builder("列表", "板块热度")
+            .selectedView(MarketScreenerContentV1.ViewV1.LIST, index -> {})
+            .list(
+                "行情列表",
+                columns,
+                Arrays.asList(
+                    new MarketScreenerContentV1.RowV1(
+                        "row-a",
+                        Arrays.asList("深锚资源", "+9.99%"),
+                        MarketScreenerContentV1.ToneV1.POSITIVE),
+                    new MarketScreenerContentV1.RowV1(
+                        "row-b",
+                        Arrays.asList("晶格材料", "-2.00%"),
+                        MarketScreenerContentV1.ToneV1.NEGATIVE)),
+                "row-a",
+                (row, index) -> {})
+            .build();
+    MarketScreenerViewV1 view = new MarketScreenerViewV1(900, 520, first);
+    Table table = view.table();
+    assertNotNull(table);
+
+    assertTrue(view.updateContent(second));
+    assertSame(table, view.table());
+    assertEquals("row-a", view.table().selectedRowId());
+    assertEquals("row-b", view.table().rows().get(1).rowId());
+  }
+
+  @Test
+  void marketBreadthUpdateReusesSummaryTreeWithoutChangingStructure() {
+    List<MarketScreenerContentV1.ColumnV1> columns =
+        Collections.singletonList(
+            new MarketScreenerContentV1.ColumnV1("公司", 1f, 120, UiTextAlignment.LEFT));
+    MarketScreenerContentV1 first =
+        MarketScreenerContentV1.builder("列表", "热力图")
+            .selectedView(MarketScreenerContentV1.ViewV1.LIST, index -> {})
+            .summary("3 家公司", "板块表现")
+            .breadth(2, 1, 0)
+            .list(
+                "行情列表",
+                columns,
+                Collections.singletonList(
+                    new MarketScreenerContentV1.RowV1(
+                        "row-a",
+                        Collections.singletonList("深锚资源"),
+                        MarketScreenerContentV1.ToneV1.TEXT)),
+                "",
+                (row, index) -> {})
+            .build();
+    MarketScreenerContentV1 second =
+        MarketScreenerContentV1.builder("列表", "热力图")
+            .selectedView(MarketScreenerContentV1.ViewV1.LIST, index -> {})
+            .summary("3 家公司", "板块表现")
+            .breadth(1, 2, 0)
+            .list(
+                "行情列表",
+                columns,
+                Collections.singletonList(
+                    new MarketScreenerContentV1.RowV1(
+                        "row-a",
+                        Collections.singletonList("深锚资源"),
+                        MarketScreenerContentV1.ToneV1.TEXT)),
+                "",
+                (row, index) -> {})
+            .build();
+    MarketScreenerViewV1 view = new MarketScreenerViewV1(900, 520, first);
+    ScrollView retainedScroll = view.scrollView();
+    assertTrue(view.updateContent(second));
+    assertSame(retainedScroll, view.scrollView());
   }
 
   @Test
@@ -440,6 +533,64 @@ class MarketScreenerViewTest {
     assertTrue(area(heatmap.tileBounds(0)) > area(heatmap.tileBounds(119)));
   }
 
+  /**
+   * 几百家公司必须能通过外层 ScrollView 滚动到底并命中最后一块。
+   *
+   * <p>SectorHeatmapV1 的矩形几何是派生缓存，不随 UiNode 子树自动平移；本测试专门覆盖滚动后的
+   * 几何同步，防止出现“内容高度足够但滚动后色块仍画在旧位置、最后一家公司点不到”的假可达性。
+   */
+  @Test
+  void hundredsOfCompanyTilesRemainReachableAfterOuterScroll() {
+    List<MarketScreenerContentV1.HeatmapTileV1> tiles =
+        new ArrayList<MarketScreenerContentV1.HeatmapTileV1>();
+    for (int index = 0; index < 320; index++) {
+      tiles.add(
+          weightedTile(
+              "company-" + index,
+              (index % 2 == 0 ? "+" : "-")
+                  + String.format(java.util.Locale.ROOT, "%.2f%%", (index + 1) * 0.02d),
+              320d - index * 0.5d));
+    }
+    List<String> selected = new ArrayList<String>();
+    MarketScreenerContentV1 content =
+        MarketScreenerContentV1.builder("列表", "热力图")
+            .selectedView(MarketScreenerContentV1.ViewV1.HEATMAP, index -> {})
+            .summary("320 家公司", "按市值权重显示全部公司")
+            .heatmap("公司热力图", tiles, selected::add)
+            .build();
+    MarketScreenerViewV1 view = new MarketScreenerViewV1(1000, 560, content);
+    UiRoot root = new UiRoot(view);
+    for (UiNode target : view.focusTargets()) {
+      root.registerFocusTarget(target);
+    }
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(1000f, 560f), context);
+    root.paint(context);
+
+    SectorHeatmapV1 heatmap = view.heatmap();
+    assertNotNull(heatmap);
+    assertEquals(320, heatmap.tileCount());
+    ScrollView scroll = view.scrollView();
+    assertTrue(
+        scroll.contentHeight() > scroll.contentViewport().height() * 5f,
+        "320 companies must create a genuinely scrollable treemap");
+
+    UiRect lastBefore = heatmap.tileBounds(319);
+    scroll.scrollTo(Integer.MAX_VALUE);
+    UiRect lastAfter = heatmap.tileBounds(319);
+    int scrollY = scroll.scrollY();
+    assertTrue(scrollY > 0, "outer scroll must move");
+    assertEquals(
+        lastBefore.y() - scrollY, lastAfter.y(), "cached tile geometry must translate with scroll");
+    UiRect viewport = scroll.contentViewport();
+    assertTrue(lastAfter.y() >= viewport.y() - 0.5f);
+    assertTrue(lastAfter.bottom() <= viewport.bottom() + 0.5f);
+
+    click(root, center(lastAfter));
+    assertEquals(Collections.singletonList("company-319"), selected);
+  }
+
   @Test
   void heatmapWrapsCompleteEnglishNameInsteadOfEllipsis() {
     MarketScreenerContentV1.HeatmapTileV1 tile =
@@ -578,6 +729,26 @@ class MarketScreenerViewTest {
                     "",
                     null)
                 .build());
+  }
+
+  @Test
+  void heatmapToneNormalizesNonDirectionalSemanticColorsWithoutOpeningTileValidation() {
+    assertEquals(
+        MarketScreenerContentV1.ToneV1.MUTED,
+        MarketScreenerContentV1.heatmapTone(MarketScreenerContentV1.ToneV1.TEXT));
+    for (MarketScreenerContentV1.ToneV1 tone : MarketScreenerContentV1.ToneV1.values()) {
+      MarketScreenerContentV1.ToneV1 expected =
+          tone == MarketScreenerContentV1.ToneV1.POSITIVE
+                  || tone == MarketScreenerContentV1.ToneV1.NEGATIVE
+              ? tone
+              : MarketScreenerContentV1.ToneV1.MUTED;
+      assertEquals(expected, MarketScreenerContentV1.heatmapTone(tone));
+    }
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            new MarketScreenerContentV1.HeatmapTileV1(
+                "zero", "零涨跌", "0.00%", "", "", MarketScreenerContentV1.ToneV1.TEXT, 0.2f, false));
   }
 
   private static MarketScreenerContentV1.HeatmapTileV1 tile(

@@ -42,6 +42,16 @@ public final class StarsectorCampaignTime {
   }
 
   /**
+   * 从活动战役时钟直接返回统一的 {@code cycle-MM-dd} 展示日期。
+   *
+   * <p>原版 {@code getDateString()} 会输出随月份变化的缩写和周期前缀，跨日或换语言后格式不
+   * 稳定；终端顶部栏、日期详情和舷窗必须共用同一条规范化历法，避免同一时刻在不同面板显示 出无法互相核对的日期。该方法只读取时钟字段，不缓存、不修改时钟。
+   */
+  public static String gameDate(CampaignClockAPI clock) {
+    return gameDate(gameDay(clock));
+  }
+
+  /**
    * 把内部绝对游戏日还原为玩家可读的战役日期。
    *
    * <p>Starsector 战役历法每年 12 个月、每月 30 日；内部日索引从周期 0 第 1 月第 1 日起算。

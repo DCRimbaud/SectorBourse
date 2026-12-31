@@ -19,6 +19,9 @@ class StarsectorCampaignTimeTest {
     assertEquals(74_229L, StarsectorCampaignTime.gameDay(first));
     assertEquals(74_230L, StarsectorCampaignTime.gameDay(next));
     assertEquals("206-03-10", StarsectorCampaignTime.gameDate(74_229L));
+    assertEquals("206-03-10", StarsectorCampaignTime.gameDate(first));
+    assertEquals("206-03-11", StarsectorCampaignTime.gameDate(next));
+    assertEquals("207-01-01", StarsectorCampaignTime.gameDate(clock(207, 1, 1, 0)));
     assertEquals("206-01-01", StarsectorCampaignTime.gameDate(74_160L));
     assertEquals("206-03-14", StarsectorCampaignTime.gameDate(74_233L));
     assertEquals(30, StarsectorCampaignTime.tickForCalendar(first, 60));

@@ -1,0 +1,1048 @@
+/*
+ * 职责：把 AccountDashboardContentV1 排成 v0.10.0 账户仪表盘，并提供真实筛选、行选择、滚动与页签输入。
+ * 数据流：固定视口 + 已格式化内容输出指标、风险、持仓、资产构成、保证金与账户动态 retained 子树。
+ * 不变量：各卡区域互不重叠；持仓与活动区各只有一个滚动 owner；每个可见控件都接入真实动作。
+ * 边界：不读取账户/市场模型，不计算业务结果；只消费内容并在当前主题下绘制。
+ */
+package org.sectorbourse.adapters.starsector.ui.framework;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+
+/** 账户主工作区的生产 retained 仪表盘。 */
+public final class AccountDashboardViewV1 extends UiContainer implements RetainedPageViewV1 {
+  private static final int PADDING = 8;
+  private static final int GAP = 10;
+  private static final int CARD_RADIUS = 12;
+  private final int width;
+  private final int height;
+  private final MetricStripView metricStrip;
+  private final RiskStripView riskStrip;
+  private final PositionsPanelView positionsPanel;
+  private final AllocationPanelView allocationPanel;
+  private final MarginPanelView marginPanel;
+  private final AccountActivityPanelViewV1 activityPanel;
+  private final List<UiNode> focusTargets;
+
+  public AccountDashboardViewV1(int width, int height, AccountDashboardContentV1 content) {
+    super(UiStyle.fixed(width, height));
+    if (width <= 0 || height <= 0) {
+      throw new IllegalArgumentException("account dashboard requires positive size");
+    }
+    AccountDashboardContentV1 checked = Objects.requireNonNull(content, "content");
+    this.width = width;
+    this.height = height;
+    UiProductionDataChainV1.bindField(this, "account.summary");
+    UiProductionDataChainV1.bindField(this, "account.positions");
+    UiProductionDataChainV1.bindField(this, "account.ledger");
+    UiProductionDataChainV1.bindField(this, "account.fills");
+    UiProductionDataChainV1.bindField(this, "account.calendar");
+    UiProductionDataChainV1.bindField(this, "account.activity.rows");
+    UiProductionDataChainV1.bindField(this, "account.activity.mode");
+    UiProductionDataChainV1.bindField(this, "risk.summary");
+
+    metricStrip = new MetricStripView(Math.max(1, width - PADDING * 2), checked.metrics());
+    riskStrip = new RiskStripView(Math.max(1, width - PADDING * 2), checked.risk());
+    positionsPanel = new PositionsPanelView(checked.positions());
+    allocationPanel = new AllocationPanelView(Math.max(1, width / 3), checked.allocation());
+    marginPanel = new MarginPanelView(Math.max(1, width / 3), checked.margin());
+    activityPanel = new AccountActivityPanelViewV1(checked.activity());
+    addChild(metricStrip);
+    addChild(riskStrip);
+    addChild(positionsPanel);
+    addChild(allocationPanel);
+    addChild(marginPanel);
+    addChild(activityPanel);
+
+    List<UiNode> targets = new ArrayList<UiNode>();
+    targets.addAll(positionsPanel.focusTargets());
+    targets.addAll(activityPanel.focusTargets());
+    focusTargets = Collections.unmodifiableList(targets);
+  }
+
+  @Override
+  public List<UiNode> focusTargets() {
+    return focusTargets;
+  }
+
+  @Override
+  public UiRect portholeBounds() {
+    return UiRect.EMPTY;
+  }
+
+  @Override
+  public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
+    return UiSizing.resolve(style(), widthSpec, heightSpec, width, height);
+  }
+
+  @Override
+  protected void onLayout(UiRect assignedBounds) {
+    onLayout(assignedBounds, UiTextMeasureContext.FALLBACK);
+  }
+
+  @Override
+  protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
+    int viewWidth = Math.max(1, Math.round(assignedBounds.width()));
+    int viewHeight = Math.max(1, Math.round(assignedBounds.height()));
+    int innerWidth = Math.max(1, viewWidth - PADDING * 2);
+    int innerHeight = Math.max(1, viewHeight - PADDING * 2);
+
+    int metricHeight =
+        Math.round(AccountDashboardUiSupportV1.clamp(innerHeight * 0.125f, 78f, 104f));
+    int riskHeight = Math.round(AccountDashboardUiSupportV1.clamp(innerHeight * 0.105f, 74f, 90f));
+    int activityHeight =
+        Math.round(AccountDashboardUiSupportV1.clamp(innerHeight * 0.25f, 150f, 218f));
+    int middleMinimum = viewHeight < 720 ? 150 : 210;
+    int middleHeight =
+        Math.max(middleMinimum, innerHeight - metricHeight - riskHeight - activityHeight - GAP * 3);
+    if (middleMinimum + metricHeight + riskHeight + activityHeight + GAP * 3 > innerHeight) {
+      // 小视口下先压缩非核心卡片高度，保留标题、输入行和滚动区，不用重叠掩盖溢出。
+      int deficit =
+          middleMinimum + metricHeight + riskHeight + activityHeight + GAP * 3 - innerHeight;
+      int takeActivity = Math.min(deficit, Math.max(0, activityHeight - 130));
+      activityHeight -= takeActivity;
+      deficit -= takeActivity;
+      int takeRisk = Math.min(deficit, Math.max(0, riskHeight - 64));
+      riskHeight -= takeRisk;
+      deficit -= takeRisk;
+      metricHeight = Math.max(66, metricHeight - deficit);
+      middleHeight =
+          Math.max(70, innerHeight - metricHeight - riskHeight - activityHeight - GAP * 3);
+    }
+
+    int metricY = PADDING;
+    int riskY = metricY + metricHeight + GAP;
+    int middleY = riskY + riskHeight + GAP;
+    int activityY = middleY + middleHeight + GAP;
+
+    int leftWidth =
+        Math.max(
+            Math.min(480, Math.max(280, innerWidth - GAP - 190)),
+            Math.round((innerWidth - GAP) * 0.68f));
+    leftWidth = Math.min(leftWidth, Math.max(240, innerWidth - GAP - 180));
+    int rightWidth = Math.max(1, innerWidth - GAP - leftWidth);
+    int sideHeight = Math.max(80, (middleHeight - GAP) / 2);
+    int rightX = PADDING + leftWidth + GAP;
+
+    UiLayoutPass.layoutChild(
+        metricStrip, UiRect.of(PADDING, metricY, innerWidth, metricHeight), context);
+    UiLayoutPass.layoutChild(riskStrip, UiRect.of(PADDING, riskY, innerWidth, riskHeight), context);
+    UiLayoutPass.layoutChild(
+        positionsPanel, UiRect.of(PADDING, middleY, leftWidth, middleHeight), context);
+    UiLayoutPass.layoutChild(
+        allocationPanel, UiRect.of(rightX, middleY, rightWidth, sideHeight), context);
+    UiLayoutPass.layoutChild(
+        marginPanel,
+        UiRect.of(
+            rightX,
+            middleY + sideHeight + GAP,
+            rightWidth,
+            Math.max(1, middleHeight - sideHeight - GAP)),
+        context);
+    UiLayoutPass.layoutChild(
+        activityPanel,
+        UiRect.of(PADDING, activityY, innerWidth, Math.max(110, viewHeight - PADDING - activityY)),
+        context);
+  }
+
+  private static final class MetricStripView extends UiNode {
+    private static final int INNER_GAP = 8;
+    private final int preferredWidth;
+    private final List<AccountDashboardContentV1.MetricV1> metrics;
+    private final AccountDashboardUiSupportV1.PreparedText[] labels =
+        new AccountDashboardUiSupportV1.PreparedText[4];
+    private final AccountDashboardUiSupportV1.PreparedText[] values =
+        new AccountDashboardUiSupportV1.PreparedText[4];
+    private final AccountDashboardUiSupportV1.PreparedText[] captions =
+        new AccountDashboardUiSupportV1.PreparedText[4];
+    private final AccountDashboardUiSupportV1.PreparedText[] notes =
+        new AccountDashboardUiSupportV1.PreparedText[4];
+
+    MetricStripView(int preferredWidth, List<AccountDashboardContentV1.MetricV1> metrics) {
+      super(UiStyle.of().fillWidth(true));
+      this.preferredWidth = preferredWidth;
+      this.metrics = metrics;
+      for (int index = 0; index < 4; index++) {
+        AccountDashboardContentV1.MetricV1 metric = metrics.get(index);
+        labels[index] = AccountDashboardUiSupportV1.left(metric.label(), "default", 14);
+        values[index] = AccountDashboardUiSupportV1.left(metric.value(), "insignia15LTaa", 28);
+        captions[index] = AccountDashboardUiSupportV1.left(metric.caption(), "default", 14);
+        notes[index] = AccountDashboardUiSupportV1.right(metric.visualNote(), "default", 12);
+      }
+    }
+
+    @Override
+    public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
+      return UiSizing.resolve(style(), widthSpec, heightSpec, preferredWidth, 94);
+    }
+
+    @Override
+    protected void onLayout(UiRect assignedBounds) {
+      onLayout(assignedBounds, UiTextMeasureContext.FALLBACK);
+    }
+
+    @Override
+    protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
+      float tileWidth = tileWidth(assignedBounds.width());
+      int textWidth = Math.max(24, Math.round(tileWidth - 116f));
+      for (int index = 0; index < 4; index++) {
+        labels[index].layout(textWidth, context);
+        values[index].layout(textWidth, context);
+        captions[index].layout(textWidth, context);
+        notes[index].layout(72, context);
+      }
+    }
+
+    @Override
+    public void paint(UiRenderContext context) {
+      if (!bounds().isPositive()) {
+        return;
+      }
+      UiTheme.Colors colors = context.theme().colors();
+      float tileWidth = tileWidth(bounds().width());
+      int textWidth = Math.max(24, Math.round(tileWidth - 116f));
+      for (int index = 0; index < 4; index++) {
+        AccountDashboardContentV1.MetricV1 metric = metrics.get(index);
+        UiRect card =
+            UiRect.of(
+                bounds().x() + index * (tileWidth + INNER_GAP),
+                bounds().y(),
+                tileWidth,
+                bounds().height());
+        AccountDashboardUiSupportV1.paintPanel(context, card, CARD_RADIUS, index == 0);
+        labels[index].draw(
+            context, card.x() + 14f, card.y() + 8f, textWidth, 18f, colors.mutedText(), 1f);
+        values[index].draw(
+            context,
+            card.x() + 14f,
+            card.y() + 25f,
+            textWidth,
+            32f,
+            metric.valueTone().argb(colors),
+            1f);
+        captions[index].draw(
+            context,
+            card.x() + 14f,
+            card.bottom() - 23f,
+            textWidth,
+            18f,
+            metric.captionTone().argb(colors),
+            1f);
+        paintVisual(context, metric, card, colors);
+      }
+    }
+
+    private void paintVisual(
+        UiRenderContext context,
+        AccountDashboardContentV1.MetricV1 metric,
+        UiRect card,
+        UiTheme.Colors colors) {
+      float visualX = card.right() - 14f - 72f;
+      switch (metric.visual()) {
+        case SPARKLINE:
+          AccountDashboardUiSupportV1.sparkline(
+              context,
+              metric.sparkline(),
+              UiRect.of(visualX, card.y() + 24f, 72f, 30f),
+              metric.valueTone().argb(colors));
+          break;
+        case SEGMENTS:
+          UiRect track = UiRect.of(visualX, card.y() + 32f, 72f, 9f);
+          AccountDashboardUiSupportV1.paintSegmentedProgress(context, track, metric.segments());
+          int noteIndex =
+              metric == metrics.get(0)
+                  ? 0
+                  : metric == metrics.get(1) ? 1 : metric == metrics.get(2) ? 2 : 3;
+          notes[noteIndex].draw(context, visualX, card.y() + 44f, 72f, 16f, colors.mutedText(), 1f);
+          break;
+        case NONE:
+        default:
+          break;
+      }
+    }
+
+    private static float tileWidth(float totalWidth) {
+      return Math.max(1f, (totalWidth - INNER_GAP * 3f) / 4f);
+    }
+  }
+
+  private static final class RiskStripView extends UiNode {
+    private static final int INNER_GAP = 8;
+    private final int preferredWidth;
+    private final AccountDashboardContentV1.RiskV1 risk;
+    private final AccountDashboardUiSupportV1.PreparedText statusLabel;
+    private final AccountDashboardUiSupportV1.PreparedText statusValue;
+    private final AccountDashboardUiSupportV1.PreparedText marginLabel;
+    private final AccountDashboardUiSupportV1.PreparedText marginValue;
+    private final AccountDashboardUiSupportV1.PreparedText gaugeLabel;
+    private final AccountDashboardUiSupportV1.PreparedText liquidationLabel;
+    private final AccountDashboardUiSupportV1.PreparedText maintenanceLabel;
+    private final AccountDashboardUiSupportV1.PreparedText warningLabel;
+    private final AccountDashboardUiSupportV1.PreparedText maximumLabel;
+    private final AccountDashboardUiSupportV1.PreparedText maxBuyLabel;
+    private final AccountDashboardUiSupportV1.PreparedText maxBuyValue;
+    private final AccountDashboardUiSupportV1.PreparedText bufferLabel;
+    private final AccountDashboardUiSupportV1.PreparedText bufferValue;
+    private UiRect leftCard = UiRect.EMPTY;
+    private UiRect gaugeCard = UiRect.EMPTY;
+    private UiRect rightCard = UiRect.EMPTY;
+    private UiRect gaugeBar = UiRect.EMPTY;
+
+    RiskStripView(int preferredWidth, AccountDashboardContentV1.RiskV1 risk) {
+      super(UiStyle.of().fillWidth(true));
+      this.preferredWidth = preferredWidth;
+      this.risk = risk;
+      statusLabel = textLeft(risk.statusLabel());
+      statusValue = textCenter(risk.statusValue());
+      marginLabel = textLeft(risk.marginLabel());
+      marginValue = AccountDashboardUiSupportV1.left(risk.marginValue(), "insignia15LTaa", 26);
+      gaugeLabel = textLeft(risk.gaugeLabel());
+      liquidationLabel = textLeft(risk.liquidationLabel());
+      maintenanceLabel = textLeft(risk.maintenanceLabel());
+      warningLabel = textLeft(risk.warningLabel());
+      maximumLabel = textRight(risk.gaugeMaximumLabel());
+      maxBuyLabel = textLeft(risk.maxBuyLabel());
+      maxBuyValue = AccountDashboardUiSupportV1.right(risk.maxBuyValue(), "insignia15LTaa", 15);
+      bufferLabel = textLeft(risk.bufferLabel());
+      bufferValue = AccountDashboardUiSupportV1.right(risk.bufferValue(), "insignia15LTaa", 15);
+    }
+
+    private static AccountDashboardUiSupportV1.PreparedText textLeft(String value) {
+      return AccountDashboardUiSupportV1.left(value, "default", 13);
+    }
+
+    private static AccountDashboardUiSupportV1.PreparedText textRight(String value) {
+      return AccountDashboardUiSupportV1.right(value, "default", 13);
+    }
+
+    private static AccountDashboardUiSupportV1.PreparedText textCenter(String value) {
+      return AccountDashboardUiSupportV1.center(value, "insignia15LTaa", 14);
+    }
+
+    @Override
+    public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
+      return UiSizing.resolve(style(), widthSpec, heightSpec, preferredWidth, 84);
+    }
+
+    @Override
+    protected void onLayout(UiRect assignedBounds) {
+      onLayout(assignedBounds, UiTextMeasureContext.FALLBACK);
+    }
+
+    @Override
+    protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
+      float width = assignedBounds.width();
+      float leftWidth = AccountDashboardUiSupportV1.clamp(width * 0.19f, 170f, 260f);
+      float rightWidth = AccountDashboardUiSupportV1.clamp(width * 0.178f, 160f, 244f);
+      float remaining = Math.max(1f, width - leftWidth - rightWidth - INNER_GAP * 2f);
+      if (remaining < 180f && width > 360f) {
+        float reduction = (180f - remaining) * 0.5f;
+        leftWidth = Math.max(142f, leftWidth - reduction);
+        rightWidth = Math.max(136f, rightWidth - reduction);
+        remaining = Math.max(1f, width - leftWidth - rightWidth - INNER_GAP * 2f);
+      }
+      leftCard =
+          UiRect.of(assignedBounds.x(), assignedBounds.y(), leftWidth, assignedBounds.height());
+      gaugeCard =
+          UiRect.of(
+              leftCard.right() + INNER_GAP, assignedBounds.y(), remaining, assignedBounds.height());
+      rightCard =
+          UiRect.of(
+              gaugeCard.right() + INNER_GAP,
+              assignedBounds.y(),
+              Math.max(1f, assignedBounds.right() - gaugeCard.right() - INNER_GAP),
+              assignedBounds.height());
+      gaugeBar =
+          UiRect.of(
+              gaugeCard.x() + 14f, gaugeCard.y() + 15f, Math.max(1f, gaugeCard.width() - 28f), 12f);
+      statusLabel.layout(Math.max(1, Math.round(leftWidth - 28)), context);
+      statusValue.layout(64, context);
+      marginLabel.layout(Math.max(1, Math.round(leftWidth - 106)), context);
+      marginValue.layout(Math.max(1, Math.round(leftWidth - 106)), context);
+      int gaugeTextWidth = Math.max(1, Math.round(gaugeCard.width() - 28));
+      gaugeLabel.layout(gaugeTextWidth, context);
+      liquidationLabel.layout(90, context);
+      maintenanceLabel.layout(78, context);
+      warningLabel.layout(78, context);
+      maximumLabel.layout(48, context);
+      int rightText = Math.max(1, Math.round(rightCard.width() - 108));
+      maxBuyLabel.layout(rightText, context);
+      maxBuyValue.layout(Math.max(1, rightText - 8), context);
+      bufferLabel.layout(rightText, context);
+      bufferValue.layout(Math.max(1, rightText - 8), context);
+    }
+
+    @Override
+    public void paint(UiRenderContext context) {
+      if (!bounds().isPositive()) {
+        return;
+      }
+      UiTheme.Colors colors = context.theme().colors();
+      AccountDashboardUiSupportV1.paintPanel(context, leftCard, CARD_RADIUS, true);
+      AccountDashboardUiSupportV1.paintPanel(context, gaugeCard, CARD_RADIUS, false);
+      AccountDashboardUiSupportV1.paintPanel(context, rightCard, CARD_RADIUS, true);
+      paintLeft(context, colors);
+      paintGauge(context, colors);
+      paintRight(context, colors);
+    }
+
+    private void paintLeft(UiRenderContext context, UiTheme.Colors colors) {
+      statusLabel.draw(
+          context,
+          leftCard.x() + 14f,
+          leftCard.y() + 8f,
+          Math.max(1f, leftCard.width() - 28f),
+          18f,
+          colors.mutedText(),
+          1f);
+      UiRect chip = UiRect.of(leftCard.x() + 14f, leftCard.y() + 29f, 64f, 26f);
+      AccountDashboardUiSupportV1.paintSoftChip(context, chip, risk.statusTone(), 8f);
+      statusValue.draw(
+          context,
+          chip.x() + 4f,
+          chip.y(),
+          chip.width() - 8f,
+          chip.height(),
+          risk.statusTone().argb(colors),
+          1f);
+      float marginX = leftCard.x() + 90f;
+      float marginWidth = Math.max(1f, leftCard.right() - marginX - 12f);
+      marginLabel.draw(
+          context, marginX, leftCard.y() + 8f, marginWidth, 18f, colors.mutedText(), 1f);
+      marginValue.draw(context, marginX, leftCard.y() + 28f, marginWidth, 30f, colors.text(), 1f);
+    }
+
+    private void paintGauge(UiRenderContext context, UiTheme.Colors colors) {
+      float radius = gaugeBar.height() * 0.5f;
+      UiRoundedGlassPaintV1.fill(context, gaugeBar, colors.rail(), 1f, radius);
+      float total = Math.max(1f, gaugeBar.width());
+      paintZone(context, 0f, 0.23f, UiSemanticToneV1.NEGATIVE, total);
+      paintZone(context, 0.23f, 0.30f, UiSemanticToneV1.WARNING, total);
+      paintZone(context, 0.30f, 0.35f, UiSemanticToneV1.WARNING, total);
+      paintZone(context, 0.35f, 1f, UiSemanticToneV1.POSITIVE, total);
+      float markerX =
+          gaugeBar.x()
+              + gaugeBar.width() * AccountDashboardUiSupportV1.clamp(risk.gaugeProgress(), 0f, 1f);
+      UiRoundedGlassPaintV1.fill(
+          context, UiRect.of(markerX - 8f, gaugeBar.y() - 7f, 16f, 16f), colors.focus(), 0.12f, 8f);
+      context.drawLine(
+          markerX, gaugeBar.y() - 5f, markerX, gaugeBar.bottom() + 5f, colors.focus(), 1.2f, 0.42f);
+      UiRoundedGlassPaintV1.fill(
+          context, UiRect.of(markerX - 3f, gaugeBar.y() - 6f, 6f, 6f), colors.focus(), 1f, 3f);
+      gaugeLabel.draw(
+          context,
+          gaugeCard.x() + 14f,
+          gaugeCard.y() + 43f,
+          Math.max(1f, gaugeCard.width() - 28f),
+          16f,
+          colors.mutedText(),
+          1f);
+      float labelY = gaugeCard.y() + 62f;
+      float contentX = gaugeCard.x() + 14f;
+      float contentWidth = Math.max(1f, gaugeCard.width() - 28f);
+      liquidationLabel.draw(context, contentX, labelY, 90f, 16f, colors.mutedText(), 1f);
+      maintenanceLabel.draw(
+          context, contentX + contentWidth * 0.32f, labelY, 78f, 16f, colors.mutedText(), 1f);
+      warningLabel.draw(
+          context, contentX + contentWidth * 0.56f, labelY, 78f, 16f, colors.mutedText(), 1f);
+      maximumLabel.draw(
+          context, gaugeCard.right() - 14f - 48f, labelY, 48f, 16f, colors.mutedText(), 1f);
+    }
+
+    private void paintZone(
+        UiRenderContext context, float from, float to, UiSemanticToneV1 tone, float totalWidth) {
+      float x = gaugeBar.x() + totalWidth * from;
+      float width = Math.max(1f, totalWidth * (to - from));
+      UiRect zone = UiRect.of(x, gaugeBar.y(), width, gaugeBar.height());
+      AccountDashboardUiSupportV1.paintSoftChip(context, zone, tone, gaugeBar.height() * 0.5f);
+    }
+
+    private void paintRight(UiRenderContext context, UiTheme.Colors colors) {
+      float labelX = rightCard.x() + 14f;
+      float labelWidth = Math.min(88f, Math.max(54f, rightCard.width() * 0.36f));
+      float valueX = labelX + labelWidth + 6f;
+      float valueWidth = Math.max(1f, rightCard.right() - 14f - valueX);
+      maxBuyLabel.draw(
+          context, labelX, rightCard.y() + 10f, labelWidth, 24f, colors.mutedText(), 1f);
+      maxBuyValue.draw(context, valueX, rightCard.y() + 10f, valueWidth, 24f, colors.text(), 1f);
+      bufferLabel.draw(
+          context, labelX, rightCard.y() + 40f, labelWidth, 24f, colors.mutedText(), 1f);
+      bufferValue.draw(
+          context,
+          valueX,
+          rightCard.y() + 40f,
+          valueWidth,
+          24f,
+          risk.bufferTone().argb(colors),
+          1f);
+    }
+  }
+
+  private static final class PositionsPanelView extends UiContainer {
+    private static final float[] FRACTIONS = {
+      0.25f, 0.08f, 0.10f, 0.11f, 0.11f, 0.13f, 0.12f, 0.10f
+    };
+    private final AccountDashboardContentV1.PositionsV1 content;
+    private final AccountDashboardUiSupportV1.PreparedText title;
+    private final AccountDashboardUiSupportV1.PreparedText countChip;
+    private final Tabs filters;
+    private final PositionRowsNode rowsNode;
+    private final ScrollView scrollView;
+    private final Button footerLink;
+    private final AccountDashboardUiSupportV1.PreparedText footerStatus;
+    private final AccountDashboardUiSupportV1.PreparedText[] headers =
+        new AccountDashboardUiSupportV1.PreparedText[8];
+    private final List<UiNode> focusTargets;
+
+    PositionsPanelView(AccountDashboardContentV1.PositionsV1 content) {
+      super(UiStyle.of().fillWidth(true).fillHeight(true));
+      this.content = Objects.requireNonNull(content, "positions content");
+      UiTheme.Colors colors = UiTheme.defaults().colors();
+      title = AccountDashboardUiSupportV1.left(content.title(), "insignia15LTaa", 20);
+      countChip = AccountDashboardUiSupportV1.center(content.countChip(), "default", 12);
+      for (int column = 0; column < 8; column++) {
+        headers[column] =
+            column == 0 || column == 1
+                ? AccountDashboardUiSupportV1.left(
+                    content.columnHeaders().get(column), "default", 13)
+                : AccountDashboardUiSupportV1.right(
+                    content.columnHeaders().get(column), "default", 13);
+      }
+      filters =
+          new Tabs(
+              UiStyle.of().height(27).padding(2),
+              content.filterLabels(),
+              UiTextStyle.singleLine("insignia15LTaa", 12)
+                  .alignment(UiTextAlignment.CENTER)
+                  .ellipsize(true),
+              colors.text(),
+              colors.mutedText(),
+              content.selectedFilter(),
+              content.filterListener());
+      UiProductionDataChainV1.bindControl(filters, "@account-positions-filter");
+      rowsNode = new PositionRowsNode(content.rows(), content.selectedRowId());
+      scrollView =
+          new ScrollView(UiStyle.of().fillWidth(true).fillHeight(true).padding(2), rowsNode);
+      footerStatus = AccountDashboardUiSupportV1.left(content.footerStatus(), "default", 12);
+      footerLink =
+          new Button(
+              UiStyle.fixed(104, 24).padding(2),
+              content.footerActionLabel(),
+              UiTextStyle.singleLine("insignia15LTaa", 12)
+                  .alignment(UiTextAlignment.CENTER)
+                  .ellipsize(true),
+              colors.focus(),
+              colors.focus(),
+              ignored -> {
+                content.footerAction().run();
+                return true;
+              },
+              false);
+      footerLink.setEnabled(!content.footerActionLabel().isEmpty());
+      if (!content.footerActionLabel().isEmpty()) {
+        UiProductionDataChainV1.bindControl(footerLink, "@account-positions-all");
+      }
+      addChild(filters);
+      addChild(scrollView);
+      addChild(footerLink);
+      List<UiNode> targets = new ArrayList<UiNode>();
+      targets.add(filters);
+      targets.add(scrollView);
+      if (!content.footerActionLabel().isEmpty()) {
+        targets.add(footerLink);
+      }
+      focusTargets = Collections.unmodifiableList(targets);
+    }
+
+    List<UiNode> focusTargets() {
+      return focusTargets;
+    }
+
+    @Override
+    public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
+      return UiSizing.resolve(style(), widthSpec, heightSpec, 800, 420);
+    }
+
+    @Override
+    protected void onLayout(UiRect assignedBounds) {
+      onLayout(assignedBounds, UiTextMeasureContext.FALLBACK);
+    }
+
+    @Override
+    protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
+      int x = Math.round(assignedBounds.x());
+      int y = Math.round(assignedBounds.y());
+      int width = Math.max(1, Math.round(assignedBounds.width()));
+      int height = Math.max(1, Math.round(assignedBounds.height()));
+      title.layout(Math.max(32, width / 5), context);
+      countChip.layout(48, context);
+      int filterWidth = Math.min(168, Math.max(126, width / 5));
+      UiLayoutPass.layoutChild(
+          filters, UiRect.of(x + width - 12 - filterWidth, y + 8, filterWidth, 27), context);
+      int rowWidth = Math.max(1, width - 36);
+      for (int column = 0; column < 8; column++) {
+        headers[column].layout(
+            Math.max(1, Math.round(rowWidth * FRACTIONS[column]) - (column == 0 ? 8 : 6)), context);
+      }
+      int footerHeight = 30;
+      UiLayoutPass.layoutChild(
+          scrollView,
+          UiRect.of(
+              x + 7, y + 72, Math.max(1, width - 14), Math.max(1, height - 72 - footerHeight)),
+          context);
+      footerStatus.layout(100, context);
+      UiLayoutPass.layoutChild(
+          footerLink, UiRect.of(x + width - 16 - 104, y + height - 28, 104, 24), context);
+    }
+
+    @Override
+    public void paint(UiRenderContext context) {
+      Objects.requireNonNull(context, "context");
+      if (!bounds().isPositive()) {
+        return;
+      }
+      UiTheme.Colors colors = context.theme().colors();
+      AccountDashboardUiSupportV1.paintPanel(context, bounds(), CARD_RADIUS, false);
+      title.draw(
+          context,
+          bounds().x() + 16f,
+          bounds().y() + 8f,
+          Math.max(32f, bounds().width() / 5f),
+          26f,
+          colors.text(),
+          1f);
+      if (!content.countChip().isEmpty()) {
+        float chipX = bounds().x() + 16f + Math.max(34f, title.measuredWidth()) + 8f;
+        UiRect chip = UiRect.of(chipX, bounds().y() + 10f, 44f, 23f);
+        UiRoundedGlassPaintV1.fill(context, chip, colors.rail(), 0.96f, 8f);
+        countChip.draw(
+            context,
+            chip.x() + 3f,
+            chip.y(),
+            chip.width() - 6f,
+            chip.height(),
+            colors.mutedText(),
+            1f);
+      }
+      float innerX = bounds().x() + 14f;
+      float rowWidth = Math.max(1f, bounds().width() - 28f);
+      float cursor = innerX;
+      for (int column = 0; column < 8; column++) {
+        float columnWidth = rowWidth * FRACTIONS[column];
+        headers[column].draw(
+            context,
+            cursor,
+            bounds().y() + 45f,
+            Math.max(1f, columnWidth - 6f),
+            23f,
+            colors.mutedText(),
+            1f);
+        cursor += columnWidth;
+      }
+      UiRect footer =
+          UiRect.of(
+              bounds().x() + 8f,
+              bounds().bottom() - 29f,
+              Math.max(1f, bounds().width() - 16f),
+              23f);
+      UiRoundedGlassPaintV1.fill(context, footer, colors.rail(), 0.72f, 8f);
+      footerStatus.draw(
+          context, bounds().x() + 18f, footer.y(), 100f, footer.height(), colors.mutedText(), 1f);
+      super.paint(context);
+    }
+  }
+
+  private static final class PositionRowsNode extends UiNode {
+    private static final int ROW_HEIGHT = 52;
+    private final List<AccountDashboardContentV1.PositionRowV1> rows;
+    private final AccountDashboardUiSupportV1.PreparedText[][] cells;
+    private int selectedIndex = -1;
+    private int hoveredIndex = -1;
+
+    PositionRowsNode(List<AccountDashboardContentV1.PositionRowV1> rows, String selectedRowId) {
+      super(UiStyle.of().fillWidth(true));
+      this.rows = rows;
+      cells = new AccountDashboardUiSupportV1.PreparedText[rows.size()][8];
+      for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
+        AccountDashboardContentV1.PositionRowV1 row = rows.get(rowIndex);
+        if (row.rowId().equals(selectedRowId)) {
+          selectedIndex = rowIndex;
+        }
+        cells[rowIndex][0] =
+            AccountDashboardUiSupportV1.left(row.companyName(), "insignia15LTaa", 15);
+        cells[rowIndex][1] =
+            AccountDashboardUiSupportV1.center(row.directionLabel(), "insignia15LTaa", 13);
+        cells[rowIndex][2] = AccountDashboardUiSupportV1.right(row.quantity(), "default", 14);
+        cells[rowIndex][3] = AccountDashboardUiSupportV1.right(row.averageCost(), "default", 14);
+        cells[rowIndex][4] = AccountDashboardUiSupportV1.right(row.lastPrice(), "default", 14);
+        cells[rowIndex][5] =
+            AccountDashboardUiSupportV1.right(row.marketValue(), "insignia15LTaa", 14);
+        cells[rowIndex][6] = AccountDashboardUiSupportV1.right(row.pnl(), "insignia15LTaa", 14);
+        cells[rowIndex][7] = AccountDashboardUiSupportV1.right(row.shareLabel(), "default", 13);
+      }
+    }
+
+    @Override
+    public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
+      return UiSizing.resolve(
+          style(), widthSpec, heightSpec, 400, Math.max(1, rows.size() * ROW_HEIGHT));
+    }
+
+    @Override
+    protected void onLayout(UiRect assignedBounds) {
+      onLayout(assignedBounds, UiTextMeasureContext.FALLBACK);
+    }
+
+    @Override
+    protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
+      int width = Math.max(1, Math.round(assignedBounds.width()));
+      for (int rowIndex = 0; rowIndex < cells.length; rowIndex++) {
+        for (int column = 0; column < 8; column++) {
+          int columnWidth =
+              Math.max(
+                  1,
+                  Math.round(width * PositionsPanelView.FRACTIONS[column])
+                      - (column == 0 ? 8 : column == 1 ? 12 : 6));
+          cells[rowIndex][column].layout(columnWidth, context);
+        }
+      }
+    }
+
+    @Override
+    public void paint(UiRenderContext context) {
+      if (!bounds().isPositive() || rows.isEmpty()) {
+        return;
+      }
+      UiTheme.Colors colors = context.theme().colors();
+      for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
+        AccountDashboardContentV1.PositionRowV1 row = rows.get(rowIndex);
+        float rowY = bounds().y() + rowIndex * ROW_HEIGHT;
+        UiRect rowBounds = UiRect.of(bounds().x(), rowY, bounds().width(), ROW_HEIGHT - 1f);
+        if (rowIndex == selectedIndex) {
+          UiRoundedGlassPaintV1.fill(context, rowBounds.inset(1f), colors.surface(), 1f, 10f);
+          UiRoundedGlassPaintV1.outline(
+              context, rowBounds.inset(1f), colors.focus(), 0.30f, 1.1f, 10f);
+        } else if (rowIndex == hoveredIndex) {
+          UiRoundedGlassPaintV1.fill(context, rowBounds.inset(1f), colors.surface(), 0.56f, 10f);
+        } else {
+          AccountDashboardUiSupportV1.hairline(
+              context, bounds().x() + 2f, rowY, bounds().right() - 2f, false);
+        }
+        float cursor = bounds().x();
+        for (int column = 0; column < 8; column++) {
+          float columnWidth = bounds().width() * PositionsPanelView.FRACTIONS[column];
+          if (column == 1) {
+            float chipWidth = Math.min(44f, Math.max(32f, columnWidth - 4f));
+            UiRect chip = UiRect.of(cursor, rowY + (ROW_HEIGHT - 24f) * 0.5f, chipWidth, 24f);
+            AccountDashboardUiSupportV1.paintSoftChip(context, chip, row.directionTone(), 8f);
+            cells[rowIndex][column].draw(
+                context,
+                chip.x() + 3f,
+                chip.y(),
+                Math.max(1f, chip.width() - 6f),
+                chip.height(),
+                row.directionTone().argb(colors),
+                1f);
+          } else if (column == 7) {
+            cells[rowIndex][column].draw(
+                context,
+                cursor,
+                rowY + 4f,
+                Math.max(1f, columnWidth - 6f),
+                22f,
+                colors.mutedText(),
+                1f);
+            UiRect track =
+                UiRect.of(cursor, rowY + ROW_HEIGHT - 12f, Math.max(1f, columnWidth - 10f), 8f);
+            AccountDashboardUiSupportV1.paintProgressTrack(
+                context, track, Math.min(1f, row.shareFraction() / 0.45f), row.companyColorArgb());
+          } else {
+            int color =
+                column == 0
+                    ? (row.companyColorArgb() != 0 ? row.companyColorArgb() : colors.text())
+                    : column == 6 ? row.pnlTone().argb(colors) : colors.text();
+            cells[rowIndex][column].draw(
+                context,
+                cursor,
+                rowY,
+                Math.max(1f, columnWidth - (column == 0 ? 8f : 6f)),
+                rowBounds.height(),
+                color,
+                1f);
+          }
+          cursor += columnWidth;
+        }
+      }
+    }
+
+    @Override
+    public boolean handleInput(UiInputEventV1 event) {
+      Objects.requireNonNull(event, "event");
+      if (event.kind() == UiInputEventV1.Kind.POINTER_MOVE) {
+        int next = rowAt(event.x(), event.y());
+        if (hoveredIndex != next) {
+          hoveredIndex = next;
+          invalidate(bounds());
+        }
+        return false;
+      }
+      if (event.kind() != UiInputEventV1.Kind.POINTER_DOWN) {
+        return false;
+      }
+      int index = rowAt(event.x(), event.y());
+      if (index < 0) {
+        return false;
+      }
+      selectedIndex = index;
+      rows.get(index).selectionAction().run();
+      invalidate(bounds());
+      return true;
+    }
+
+    @Override
+    protected void onPointerExit() {
+      if (hoveredIndex == -1) {
+        return;
+      }
+      hoveredIndex = -1;
+      invalidate(bounds());
+    }
+
+    private int rowAt(float x, float y) {
+      if (bounds() == null || !bounds().contains(x, y) || rows.isEmpty()) {
+        return -1;
+      }
+      int index = (int) ((y - bounds().y()) / ROW_HEIGHT);
+      return index >= 0 && index < rows.size() ? index : -1;
+    }
+  }
+
+  private static final class AllocationPanelView extends UiNode {
+    private final int preferredWidth;
+    private final AccountDashboardContentV1.AllocationV1 content;
+    private final AccountDashboardUiSupportV1.PreparedText title;
+    private final AccountDashboardUiSupportV1.PreparedText total;
+    private final AccountDashboardUiSupportV1.PreparedText centerValue;
+    private final AccountDashboardUiSupportV1.PreparedText centerLabel;
+    private final List<AccountDashboardUiSupportV1.PreparedText> labels =
+        new ArrayList<AccountDashboardUiSupportV1.PreparedText>();
+    private final List<AccountDashboardUiSupportV1.PreparedText> values =
+        new ArrayList<AccountDashboardUiSupportV1.PreparedText>();
+    private float radius = 42f;
+    private float centerX;
+    private float centerY;
+    private float legendX;
+    private float legendWidth;
+    private float legendY;
+
+    AllocationPanelView(int preferredWidth, AccountDashboardContentV1.AllocationV1 content) {
+      super(UiStyle.of().fillWidth(true).fillHeight(true));
+      this.preferredWidth = preferredWidth;
+      this.content = Objects.requireNonNull(content, "allocation content");
+      title = AccountDashboardUiSupportV1.left(content.title(), "insignia15LTaa", 20);
+      total = AccountDashboardUiSupportV1.right(content.totalValue(), "default", 14);
+      centerValue = AccountDashboardUiSupportV1.center(content.centerValue(), "insignia15LTaa", 18);
+      centerLabel = AccountDashboardUiSupportV1.center(content.centerLabel(), "default", 13);
+      for (AccountDashboardContentV1.AllocationSliceV1 slice : content.slices()) {
+        labels.add(AccountDashboardUiSupportV1.left(slice.label(), "default", 14));
+        values.add(AccountDashboardUiSupportV1.right(slice.value(), "insignia15LTaa", 14));
+      }
+    }
+
+    @Override
+    public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
+      return UiSizing.resolve(style(), widthSpec, heightSpec, preferredWidth, 180);
+    }
+
+    @Override
+    protected void onLayout(UiRect assignedBounds) {
+      onLayout(assignedBounds, UiTextMeasureContext.FALLBACK);
+    }
+
+    @Override
+    protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
+      radius = AccountDashboardUiSupportV1.clamp((assignedBounds.height() - 66f) * 0.42f, 36f, 52f);
+      float leftVisual = radius * 2f + 28f;
+      centerX = assignedBounds.x() + Math.max(44f, Math.min(74f, leftVisual * 0.5f));
+      centerY = assignedBounds.y() + assignedBounds.height() * 0.59f;
+      legendX = assignedBounds.x() + Math.max(leftVisual, 122f);
+      legendX = Math.min(legendX, assignedBounds.right() - 110f);
+      legendWidth = Math.max(80f, assignedBounds.right() - 16f - legendX);
+      legendY = assignedBounds.y() + 70f;
+      title.layout(Math.max(1, Math.round(legendX - assignedBounds.x() - 24f)), context);
+      total.layout(92, context);
+      float centerWidth = Math.max(56f, radius * 1.35f);
+      centerValue.layout(Math.round(centerWidth), context);
+      centerLabel.layout(Math.round(centerWidth), context);
+      for (int index = 0; index < labels.size(); index++) {
+        labels.get(index).layout(Math.max(24, Math.round(legendWidth - 88f)), context);
+        values.get(index).layout(82, context);
+      }
+    }
+
+    @Override
+    public void paint(UiRenderContext context) {
+      if (!bounds().isPositive()) {
+        return;
+      }
+      UiTheme.Colors colors = context.theme().colors();
+      AccountDashboardUiSupportV1.paintPanel(context, bounds(), CARD_RADIUS, false);
+      title.draw(
+          context,
+          bounds().x() + 16f,
+          bounds().y() + 8f,
+          Math.max(1f, legendX - bounds().x() - 24f),
+          24f,
+          colors.text(),
+          1f);
+      total.draw(
+          context, bounds().right() - 108f, bounds().y() + 8f, 92f, 24f, colors.mutedText(), 1f);
+      float innerRadius = radius * 0.59f;
+      context.fillRingArc(centerX, centerY, innerRadius, radius, 0f, 360f, colors.rail(), 1f);
+      float cursor = 0f;
+      for (AccountDashboardContentV1.AllocationSliceV1 slice : content.slices()) {
+        float sweep = slice.fraction() * 360f;
+        if (sweep > 0.01f) {
+          context.fillRingArc(
+              centerX, centerY, innerRadius, radius, cursor, sweep, slice.colorArgb(), 1f);
+          cursor += sweep;
+        }
+      }
+      float centerWidth = Math.max(56f, radius * 1.35f);
+      centerValue.draw(
+          context,
+          centerX - centerWidth * 0.5f,
+          centerY - 13f,
+          centerWidth,
+          19f,
+          colors.text(),
+          1f);
+      centerLabel.draw(
+          context,
+          centerX - centerWidth * 0.5f,
+          centerY + 4f,
+          centerWidth,
+          16f,
+          colors.mutedText(),
+          1f);
+      for (int index = 0; index < content.slices().size(); index++) {
+        AccountDashboardContentV1.AllocationSliceV1 slice = content.slices().get(index);
+        float rowY = legendY + index * 35f;
+        UiRoundedGlassPaintV1.fill(
+            context, UiRect.of(legendX, rowY - 7f, 8f, 8f), slice.colorArgb(), 1f, 4f);
+        labels
+            .get(index)
+            .draw(
+                context,
+                legendX + 16f,
+                rowY - 9f,
+                Math.max(24f, legendWidth - 88f),
+                24f,
+                colors.mutedText(),
+                1f);
+        values
+            .get(index)
+            .draw(context, legendX + legendWidth - 82f, rowY - 9f, 82f, 24f, colors.text(), 1f);
+      }
+    }
+  }
+
+  private static final class MarginPanelView extends UiNode {
+    private final int preferredWidth;
+    private final AccountDashboardContentV1.MarginV1 content;
+    private final AccountDashboardUiSupportV1.PreparedText title;
+    private final AccountDashboardUiSupportV1.PreparedText available;
+    private final List<AccountDashboardUiSupportV1.PreparedText> labels =
+        new ArrayList<AccountDashboardUiSupportV1.PreparedText>();
+    private final List<AccountDashboardUiSupportV1.PreparedText> values =
+        new ArrayList<AccountDashboardUiSupportV1.PreparedText>();
+
+    MarginPanelView(int preferredWidth, AccountDashboardContentV1.MarginV1 content) {
+      super(UiStyle.of().fillWidth(true).fillHeight(true));
+      this.preferredWidth = preferredWidth;
+      this.content = Objects.requireNonNull(content, "margin content");
+      title = AccountDashboardUiSupportV1.left(content.title(), "insignia15LTaa", 20);
+      available =
+          AccountDashboardUiSupportV1.right(
+              content.availableLabel() + " " + content.availableValue(), "insignia15LTaa", 14);
+      for (AccountDashboardContentV1.MarginRowV1 row : content.rows()) {
+        labels.add(AccountDashboardUiSupportV1.left(row.label(), "default", 14));
+        values.add(AccountDashboardUiSupportV1.right(row.value(), "insignia15LTaa", 14));
+      }
+    }
+
+    @Override
+    public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
+      return UiSizing.resolve(style(), widthSpec, heightSpec, preferredWidth, 160);
+    }
+
+    @Override
+    protected void onLayout(UiRect assignedBounds) {
+      onLayout(assignedBounds, UiTextMeasureContext.FALLBACK);
+    }
+
+    @Override
+    protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
+      int width = Math.max(1, Math.round(assignedBounds.width() - 32f));
+      title.layout(Math.max(30, width / 3), context);
+      available.layout(Math.min(170, Math.max(90, width / 2)), context);
+      for (int index = 0; index < labels.size(); index++) {
+        labels.get(index).layout(Math.max(24, width - 94), context);
+        values.get(index).layout(90, context);
+      }
+    }
+
+    @Override
+    public void paint(UiRenderContext context) {
+      if (!bounds().isPositive()) {
+        return;
+      }
+      UiTheme.Colors colors = context.theme().colors();
+      AccountDashboardUiSupportV1.paintPanel(context, bounds(), CARD_RADIUS, false);
+      title.draw(
+          context,
+          bounds().x() + 16f,
+          bounds().y() + 8f,
+          Math.max(30f, (bounds().width() - 32f) / 3f),
+          24f,
+          colors.text(),
+          1f);
+      float availableWidth = Math.min(170f, Math.max(90f, (bounds().width() - 32f) / 2f));
+      available.draw(
+          context,
+          bounds().right() - 16f - availableWidth,
+          bounds().y() + 8f,
+          availableWidth,
+          24f,
+          colors.focus(),
+          1f);
+      float innerX = bounds().x() + 16f;
+      float innerWidth = Math.max(1f, bounds().width() - 32f);
+      float top = bounds().y() + 41f;
+      for (int index = 0; index < content.rows().size(); index++) {
+        AccountDashboardContentV1.MarginRowV1 row = content.rows().get(index);
+        float rowY = top + index * 32f + (index >= 3 ? 3f : 0f);
+        labels
+            .get(index)
+            .draw(
+                context,
+                innerX,
+                rowY,
+                Math.max(24f, innerWidth - 94f),
+                17f,
+                colors.mutedText(),
+                1f);
+        values
+            .get(index)
+            .draw(context, innerX + innerWidth - 90f, rowY, 90f, 17f, colors.text(), 1f);
+        AccountDashboardUiSupportV1.paintProgressTrack(
+            context,
+            UiRect.of(innerX, rowY + 18f, innerWidth, 9f),
+            row.fraction(),
+            row.tone().argb(colors));
+      }
+    }
+  }
+}

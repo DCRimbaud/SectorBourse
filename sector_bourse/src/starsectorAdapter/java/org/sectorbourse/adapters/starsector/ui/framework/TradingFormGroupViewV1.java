@@ -73,11 +73,10 @@ final class TradingFormGroupViewV1 extends UiContainer {
     UiTheme.Colors colors = context.theme().colors();
     int accent = tone.argb();
     float radius = UiRoundedGlassPaintV1.CARD_RADIUS;
-    UiRoundedGlassPaintV1.fillPanel(
-        context, bounds(), colors.surfaceAlternate(), hovered ? 0.58f : 0.44f, radius);
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), accent, hovered ? 0.085f : 0.050f, radius);
+    UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.surface(), 1f, radius);
+    UiRoundedGlassPaintV1.fillPanel(context, bounds(), accent, hovered ? 0.070f : 0.035f, radius);
     UiRoundedGlassPaintV1.outlinePanel(
-        context, bounds(), accent, hovered ? 0.66f : 0.34f, hovered ? 1.25f : 1f, radius);
+        context, bounds(), accent, hovered ? 0.68f : 0.42f, hovered ? 1.25f : 1f, radius);
     super.paint(context);
   }
 

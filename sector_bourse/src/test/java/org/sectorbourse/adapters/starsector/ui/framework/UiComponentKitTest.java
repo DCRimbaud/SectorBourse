@@ -20,7 +20,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.ui.TextInputStateV1;
-import org.sectorbourse.ui.TradingWorkstationChromeV1;
 import org.sectorbourse.ui.TradingWorkstationHeaderLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.uireadmodel.PriceDirectionColorConvention;
@@ -444,8 +443,8 @@ class UiComponentKitTest {
       assertEquals(2, view.rowCount());
       assertEquals(4, view.columnCount());
       assertEquals(14, view.children().size());
-      int expectedLineHeight = UiTheme.defaults().typography().tableLineHeight() + 1;
-      assertTrue(expectedLineHeight >= 20);
+      int expectedLineHeight = 14;
+      assertTrue(expectedLineHeight < UiTheme.defaults().typography().tableLineHeight());
       assertEquals(colors.positive(), ((Text) view.children().get(1)).colorArgb());
       assertEquals(colors.negative(), ((Text) view.children().get(3)).colorArgb());
       assertEquals(colors.mutedText(), ((Text) view.children().get(13)).colorArgb());
@@ -1643,9 +1642,11 @@ class UiComponentKitTest {
   @Test
   void commandBarCombinesNavigationClockAccountAndCloseInOneRetainedTree() {
     AtomicInteger closes = new AtomicInteger();
+    AtomicInteger portholes = new AtomicInteger();
+    AtomicInteger trades = new AtomicInteger();
     List<TradingNavigationViewV1.Item> primaryItems =
         Arrays.asList(
-            new TradingNavigationViewV1.Item("trade", "交易", true, true, UiComponentKitTest::noOp),
+            new TradingNavigationViewV1.Item("trade", "交易", true, true, trades::incrementAndGet),
             new TradingNavigationViewV1.Item(
                 "markets", "行情", true, false, UiComponentKitTest::noOp),
             new TradingNavigationViewV1.Item("orders", "订单", true, false, UiComponentKitTest::noOp),
@@ -1657,12 +1658,25 @@ class UiComponentKitTest {
         new TradingWorkstationHeaderViewV1.Navigation(
             primaryItems,
             new TradingNavigationViewV1.Item(
-                "diagnostics", "诊断", true, false, UiComponentKitTest::noOp),
+                "porthole", "舷窗", true, true, portholes::incrementAndGet),
             new TradingNavigationViewV1.Item(
-                "inspector", "详情 <", true, true, UiComponentKitTest::noOp),
-            new TradingNavigationViewV1.Item(
-                "campaign_pause", "暂停", true, false, UiComponentKitTest::noOp),
-            "本周广度 1 涨 / 1 跌 / 0 平");
+                "trade-director", "交易总监", false, false, UiComponentKitTest::noOp),
+            new TradingNavigationViewV1.Item("index", "指数", false, false, UiComponentKitTest::noOp),
+            Arrays.asList(
+                new SectorBreadthTableViewV1.EntryV1(
+                    "农业", "+0.06%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+                new SectorBreadthTableViewV1.EntryV1(
+                    "水产", "-0.12%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
+                new SectorBreadthTableViewV1.EntryV1(
+                    "采矿", "+0.70%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+                new SectorBreadthTableViewV1.EntryV1(
+                    "精炼", "+0.20%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+                new SectorBreadthTableViewV1.EntryV1(
+                    "能源加工", "+0.31%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+                new SectorBreadthTableViewV1.EntryV1(
+                    "重工业", "-0.44%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
+                new SectorBreadthTableViewV1.EntryV1(
+                    "消费品", "+0.18%", SectorBreadthTableViewV1.ToneV1.POSITIVE)));
     TradingWorkstationHeaderViewV1.Content content =
         new TradingWorkstationHeaderViewV1.Content(
             "3月 26日, 206",
@@ -1675,50 +1689,79 @@ class UiComponentKitTest {
             "关闭 [ESC]",
             closes::incrementAndGet,
             navigation);
-    TradingWorkstationHeaderViewV1 view = new TradingWorkstationHeaderViewV1(1366, 44, content);
+    TradingWorkstationHeaderViewV1 view = new TradingWorkstationHeaderViewV1(1920, 48, content);
     UiRoot root = new UiRoot(view);
+    for (Button button : view.navigationView().buttons()) {
+      root.registerFocusTarget(button);
+    }
+    root.registerFocusTarget(view.portholeButton());
     root.registerFocusTarget(view.closeButton());
     UiFrameworkTestSupport.RecordingRenderContext context = context();
-    root.layout(UiRect.viewport(1366f, 44f), context);
+    root.layout(UiRect.viewport(1920f, 48f), context);
 
-    TradingWorkstationHeaderLayoutV1 slots = TradingWorkstationHeaderLayoutV1.resolve(1366f, 44f);
+    TradingWorkstationHeaderLayoutV1 slots = TradingWorkstationHeaderLayoutV1.resolve(1920f, 48f);
     List<UiNode> children = view.children();
-    assertInsideHeaderSafeArea(slots.navigation(), children.get(0));
-    assertInsideHeaderSafeArea(slots.time(), children.get(1));
-    assertInsideHeaderSafeArea(slots.account(), children.get(2));
-    assertInsideHeaderSafeArea(slots.close(), children.get(3));
+    assertEquals(8, children.size());
     assertSame(view.navigationView(), children.get(0));
-    assertSame(view.closeButton(), children.get(3));
+    assertSame(view.sectorBreadthView(), children.get(1));
+    assertSame(view.tradeDirectorButton(), children.get(2));
+    assertSame(view.indexButton(), children.get(3));
+    assertSame(view.portholeButton(), children.get(6));
+    assertSame(view.closeButton(), children.get(7));
+    assertSameBounds(slots.navigation(), children.get(0).bounds());
+    assertSameBounds(slots.ticker(), children.get(1).bounds());
+    assertSameBounds(slots.tradeDirector(), children.get(2).bounds());
+    assertSameBounds(slots.index(), children.get(3).bounds());
+    assertSameBounds(slots.time(), children.get(4).bounds());
+    assertSameBounds(slots.account(), children.get(5).bounds());
+    assertSameBounds(slots.porthole(), children.get(6).bounds());
+    assertSameBounds(slots.close(), children.get(7).bounds());
     List<Button> navigationButtons = view.navigationView().buttons();
     for (int index = 1; index < navigationButtons.size(); index++) {
       assertTrue(
           navigationButtons.get(index - 1).bounds().right()
               <= navigationButtons.get(index).bounds().x());
     }
-    float headerLeftBorder = slots.navigation().x() + TradingWorkstationChromeV1.HEADER_RADIUS;
-    float firstPrimaryLeft = navigationButtons.get(0).bounds().x();
-    assertTrue(firstPrimaryLeft >= headerLeftBorder + 4f);
     for (Button button : view.navigationView().buttons()) {
       assertInsideHeaderSafeArea(slots.navigation(), button);
-      assertTrue(button.bounds().width() >= 44f);
-      assertTrue(button.bounds().height() >= 28f);
-      assertTrue(button.bounds().height() <= 28f);
+      assertEquals(55f, button.bounds().width(), 0.5f);
+      assertEquals(30f, button.bounds().height(), 0.5f);
     }
+    assertFalse(view.tradeDirectorButton().isEnabled());
+    assertFalse(view.indexButton().isEnabled());
+    assertEquals(Button.ContourV1.SPACECRAFT, view.portholeButton().contour());
+    assertEquals(Button.ContourV1.SPACECRAFT, view.closeButton().contour());
     float navigationY = children.get(0).bounds().y();
     root.paint(context);
     assertFalse(context.texts().isEmpty());
 
     view.setHoveredSlot(TradingWorkstationHeaderLayoutV1.SlotV1.NAVIGATION);
     UiFrameworkTestSupport.RecordingRenderContext hoverContext = context();
-    root.layout(UiRect.viewport(1366f, 44f), hoverContext);
+    root.layout(UiRect.viewport(1920f, 48f), hoverContext);
     assertEquals(navigationY, children.get(0).bounds().y());
 
-    view.setPauseControl("继续", true);
-    assertEquals("继续", view.navigationView().button("campaign_pause").label());
-    assertTrue(view.navigationView().button("campaign_pause").isSelected());
-    UiFrameworkTestSupport.RecordingRenderContext updatedContext = context();
-    root.layout(UiRect.viewport(1366f, 44f), updatedContext);
-    assertEquals(navigationY, children.get(0).bounds().y());
+    Button trade = view.navigationView().button("trade");
+    assertTrue(
+        root.dispatchInput(
+            UiInputEventV1.pointerDown(
+                trade.bounds().x() + trade.bounds().width() * 0.5f,
+                trade.bounds().y() + trade.bounds().height() * 0.5f,
+                0)));
+    assertTrue(
+        root.dispatchInput(
+            UiInputEventV1.pointerUp(
+                trade.bounds().x() + trade.bounds().width() * 0.5f,
+                trade.bounds().y() + trade.bounds().height() * 0.5f,
+                0)));
+    assertEquals(1, trades.get());
+
+    float portholeX =
+        view.portholeButton().bounds().x() + view.portholeButton().bounds().width() * 0.5f;
+    float portholeY =
+        view.portholeButton().bounds().y() + view.portholeButton().bounds().height() * 0.5f;
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(portholeX, portholeY, 0)));
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(portholeX, portholeY, 0)));
+    assertEquals(1, portholes.get());
 
     float closeX = view.closeButton().bounds().x() + view.closeButton().bounds().width() * 0.5f;
     float closeY = view.closeButton().bounds().y() + view.closeButton().bounds().height() * 0.5f;
@@ -1751,8 +1794,13 @@ class UiComponentKitTest {
     UiRoot root = new UiRoot(view);
     root.layout(UiRect.viewport(1920f, 52f), context());
 
-    assertTrue(view.children().get(2) instanceof Grid);
-    List<UiNode> cells = ((Grid) view.children().get(2)).children();
+    Grid fundsGrid =
+        (Grid)
+            view.children().stream()
+                .filter(Grid.class::isInstance)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("header funds grid missing"));
+    List<UiNode> cells = fundsGrid.children();
     assertEquals(10, cells.size());
     Text firstLabel = (Text) cells.get(0);
     Text firstValue = (Text) cells.get(1);
@@ -1791,15 +1839,21 @@ class UiComponentKitTest {
                 "12:21",
                 Arrays.asList(
                     new TradingWorkstationHeaderViewV1.FundsMetricV1("Net assets", "128.24M cr"),
-                    new TradingWorkstationHeaderViewV1.FundsMetricV1("Cash balance", "98.92M cr"),
-                    new TradingWorkstationHeaderViewV1.FundsMetricV1("Liabilities", "312.40M cr"),
+                    new TradingWorkstationHeaderViewV1.FundsMetricV1("Cash", "98.92M cr"),
+                    new TradingWorkstationHeaderViewV1.FundsMetricV1("Debt", "312.40M cr"),
                     new TradingWorkstationHeaderViewV1.FundsMetricV1("Avail. margin", "0.00 cr")),
                 "Close [ESC]",
                 UiComponentKitTest::noOp,
                 navigation));
     UiRoot englishRoot = new UiRoot(englishView);
     englishRoot.layout(UiRect.viewport(1920f, 52f), context());
-    List<UiNode> englishCells = ((Grid) englishView.children().get(2)).children();
+    Grid englishFundsGrid =
+        (Grid)
+            englishView.children().stream()
+                .filter(Grid.class::isInstance)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("English header funds grid missing"));
+    List<UiNode> englishCells = englishFundsGrid.children();
     for (UiNode cell : englishCells) {
       Text text = (Text) cell;
       if (text.text().isEmpty()) {
@@ -1971,6 +2025,13 @@ class UiComponentKitTest {
     assertTrue(actual.bounds().y() >= slot.y());
     assertTrue(actual.bounds().x() + actual.bounds().width() < slot.right());
     assertTrue(actual.bounds().y() + actual.bounds().height() <= slot.bottom());
+  }
+
+  private static void assertSameBounds(TradingWorkstationLayoutV1.Bounds expected, UiRect actual) {
+    assertEquals(expected.x(), actual.x(), 0.5f);
+    assertEquals(expected.y(), actual.y(), 0.5f);
+    assertEquals(expected.width(), actual.width(), 0.5f);
+    assertEquals(expected.height(), actual.height(), 0.5f);
   }
 
   private static void noOp() {

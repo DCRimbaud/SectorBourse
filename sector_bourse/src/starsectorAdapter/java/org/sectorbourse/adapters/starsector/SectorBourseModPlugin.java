@@ -390,7 +390,6 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     session.freshBootstrapDeferred = false;
     session.rustAuthorityRebindTerminal = false;
     session.rustAuthorityTerminalLogged = false;
-    session.lastUiAuthorityRebindNanos = Long.MIN_VALUE;
     session.persistenceStatus = PersistenceStatusSummaryV1.unavailable(PERSISTENCE_NOT_BOUND);
     session.settingsCache.close();
     session.companyCatalogCache.close();
@@ -1430,18 +1429,14 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return null;
     }
     RustTradingAuthorityV1 authority = session.rustTradingAuthority;
-    if (authority == null
-        || session.rustTradingAuthority != authority
-        || !isCampaignSessionCurrent(session)) {
+    if (authority == null || !isCampaignSessionCurrent(session)) {
       return null;
     }
     try {
       return new MarketDatasetBindingV1(
           authority.cashSession().handleId(), authority.observation(), recordingEnabled);
     } catch (RuntimeException | LinkageError failure) {
-      if (session.closed
-          || session.rustTradingAuthority != authority
-          || !isCampaignSessionCurrent(session)) {
+      if (session.closed || !isCampaignSessionCurrent(session)) {
         return null;
       }
       throw failure;
@@ -1512,6 +1507,10 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   }
 
   /** 每个游戏日最多向 Rust 提交一次完整 EconomyAPI 商品观测。 */
+  @SuppressFBWarnings(
+      value = "UPM_UNCALLED_PRIVATE_METHOD",
+      justification = "商品指数 UI 尚未接入运行路径；保留已验证的 ABI31 只读观察入口，不参与帧循环。")
+  @SuppressWarnings("PMD.UnusedPrivateMethod")
   private static synchronized void refreshRustProductCatalog(RustTradingAuthorityV1 authority) {
     StarsectorCampaignSessionV1 session = currentSession();
     if (session == null
@@ -1673,6 +1672,10 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
    *
    * <p>报价必须绑定当前 canonical 产品目录；读取失败或目录尚未安装时保留旧报价，不生成空值。
    */
+  @SuppressFBWarnings(
+      value = "UPM_UNCALLED_PRIVATE_METHOD",
+      justification = "商品指数 UI 尚未接入运行路径；保留已验证的 ABI34 只读观察入口，不参与帧循环。")
+  @SuppressWarnings("PMD.UnusedPrivateMethod")
   private static synchronized void refreshRustProductQuotes(RustTradingAuthorityV1 authority) {
     StarsectorCampaignSessionV1 session = currentSession();
     if (session == null
@@ -2209,21 +2212,6 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
         false, hasWritableRuntimeSession(), failure, 0, 0);
   }
 
-  private static CompanyCatalogMigrationUiPort.FailureV1 failureForBlock(
-      CompanyCatalogMigrationUiPort.BlockReasonV1 reason) {
-    switch (reason) {
-      case CATALOG_ENTRY_MISSING:
-        return CompanyCatalogMigrationUiPort.FailureV1.CATALOG_ENTRY_MISSING;
-      case SEALED_ARCHIVE:
-        return CompanyCatalogMigrationUiPort.FailureV1.SEALED_ARCHIVE;
-      case UNSUPPORTED_SOURCE:
-        return CompanyCatalogMigrationUiPort.FailureV1.UNSUPPORTED_SOURCE;
-      case NONE:
-      default:
-        return CompanyCatalogMigrationUiPort.FailureV1.UNAVAILABLE;
-    }
-  }
-
   /**
    * 在当前游戏日元数据下执行 before-save 写门。
    *
@@ -2324,6 +2312,9 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     LOG.info("[SXB][SAVE] Deferred fresh runtime bootstrap retry registered.");
   }
 
+  @SuppressFBWarnings(
+      value = "RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE",
+      justification = "restoreRuntimeSession 通过 adoptRustTradingAuthority 有副作用地重绑会话；此处必须复核结果。")
   boolean retryDeferredBootstrap(StarsectorCampaignSessionV1 expected) {
     if (!isCampaignSessionCurrent(expected) || !expected.freshBootstrapDeferred) {
       return true;
@@ -2402,10 +2393,6 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     } catch (RuntimeException | LinkageError failure) {
       LOG.debug("[SXB][PERF] persistence timing telemetry failed.", failure);
     }
-  }
-
-  private static long elapsedMillis(long startedNanos) {
-    return (System.nanoTime() - startedNanos) / 1_000_000L;
   }
 
   private static void ensureTerminalAbility() {

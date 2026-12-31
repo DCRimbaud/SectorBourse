@@ -6,9 +6,6 @@
  */
 package org.sectorbourse.adapters.starsector.ui;
 
-import com.fs.starfarer.api.campaign.CustomUIPanelPlugin;
-import com.fs.starfarer.api.campaign.CustomVisualDialogDelegate;
-import com.fs.starfarer.api.campaign.InteractionDialogPlugin;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
@@ -21,8 +18,7 @@ import org.sectorbourse.ui.TerminalDisplaySettingsV1;
 import org.sectorbourse.uireadmodel.CompanyCatalogMigrationUiPort;
 
 /** 交易终端对话框薄入口；保留既有公开构造器和单一会话控制器组合。 */
-public final class TradingTerminalDialogPlugin extends TradingTerminalWorkstationInputV1
-    implements InteractionDialogPlugin, CustomVisualDialogDelegate, CustomUIPanelPlugin {
+public final class TradingTerminalDialogPlugin extends TradingTerminalWorkstationInputV1 {
   private final TradingTerminalSessionController session;
 
   public TradingTerminalDialogPlugin(
@@ -98,6 +94,26 @@ public final class TradingTerminalDialogPlugin extends TradingTerminalWorkstatio
           @Override
           public void closeCompanyFilterPopover() {
             TradingTerminalDialogPlugin.this.closeCompanyFilterPopover();
+          }
+
+          @Override
+          public void openMarketIndustryFilterPopover() {
+            TradingTerminalDialogPlugin.this.openMarketIndustryFilterPopover();
+          }
+
+          @Override
+          public void closeMarketIndustryFilterPopover() {
+            TradingTerminalDialogPlugin.this.closeMarketIndustryFilterPopover();
+          }
+
+          @Override
+          public void openMarketRankingOverlay() {
+            TradingTerminalDialogPlugin.this.openMarketRankingOverlay();
+          }
+
+          @Override
+          public void closeMarketRankingOverlay() {
+            TradingTerminalDialogPlugin.this.closeMarketRankingOverlay();
           }
 
           @Override

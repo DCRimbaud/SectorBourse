@@ -31,8 +31,7 @@ public final class TradingWorkstationSurfaceV1 {
 
   /** 返回面板顶部（最坏对比度取样点）的有效 alpha。 */
   public static float panelTopAlpha(float surfaceAlpha) {
-    float factor = surfaceAlpha < 0.90f ? PANEL_LOW_ALPHA_TOP_FACTOR : PANEL_TOP_FACTOR;
-    return surfaceAlpha * factor;
+    return surfaceAlpha * PANEL_TOP_FACTOR;
   }
 
   private TradingWorkstationSurfaceV1() {}

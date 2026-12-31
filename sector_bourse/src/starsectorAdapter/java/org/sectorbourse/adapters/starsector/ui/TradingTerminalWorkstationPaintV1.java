@@ -36,6 +36,7 @@ import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.ui.AccountActivityModeV1;
 import org.sectorbourse.ui.CompanySearchStateV1;
+import org.sectorbourse.ui.PortholeVisualSettingsV1;
 import org.sectorbourse.ui.PriceChartAxisModelV1;
 import org.sectorbourse.ui.PriceChartBarGeometryV1;
 import org.sectorbourse.ui.PriceChartEventMarkerProjectionV1;
@@ -57,12 +58,24 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
   // 圆角分段按半径自适应并有界预计算，避免每次绘制查表或构造过量顶点。
   private static final int MAX_ROUNDED_ARC_STEPS = 20;
   private static final ArcUnit[] ARC_UNITS = buildArcUnits();
+  // 三种玻璃色调在类加载时固化为 Color；绘制热路径按枚举序号取用，禁止每帧 new Color。
+  private static final Color[] PORTHOLE_TINT_COLORS = {
+    new Color(PortholeVisualSettingsV1.GlassTintV1.COOL_WHITE.rgb(), true),
+    new Color(PortholeVisualSettingsV1.GlassTintV1.WARM_GOLD.rgb(), true),
+    new Color(PortholeVisualSettingsV1.GlassTintV1.INDIGO.rgb(), true)
+  };
   private final float[] portholeRingVertices =
       new float[TradingWorkstationPortholeV1.RING_VERTEX_FLOATS];
   private final float[] armorPolygonScratch = new float[16];
-  private final float[] chassisBoundaries = new float[8];
-  private final UiRect[] chassisHoles = new UiRect[3];
-  private final int[] chassisActiveHoles = new int[3];
+  // 最多四个主内容开口加右侧检查器与左栏开口，共六个；边界数组保留起止双端点。
+  private static final int MAX_CHASSIS_HOLES = 6;
+  private final float[] chassisBoundaries = new float[2 + MAX_CHASSIS_HOLES * 2];
+  private final UiRect[] chassisHoles = new UiRect[MAX_CHASSIS_HOLES];
+  private final int[] chassisActiveHoles = new int[MAX_CHASSIS_HOLES];
+  private final float[] panelLightScratch =
+      new float[TradingWorkstationChromeV1.PANEL_LIGHT_FLOAT_COUNT];
+  private final float[] glassReflectionScratch =
+      new float[TradingWorkstationPortholeV1.GLASS_REFLECTION_FLOAT_COUNT];
   private StarsectorUiRenderContext retainedRenderContext;
 
   void drawWorkstationPanelOutline(TradingWorkstationLayoutV1.Bounds bounds, float alpha) {
@@ -103,7 +116,7 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
    * <p>壳体先用 scissor 按舷窗包围盒划分出最多 7 条纵向带，每条带再按 x 区间跳过洞口； 洞外矩形统一写入同一个凸八边形三角扇。边框只落在外沿，不经过洞内；不创建临时集合。
    */
   void drawWorkstationChassis(
-      float alpha, UiRect chartHole, UiRect inspectorHole, UiRect railHole) {
+      float alpha, UiRect[] chartHoles, int chartHoleCount, UiRect inspectorHole, UiRect railHole) {
     float strength = clamp01(alpha);
     if (!(strength > 0f) || workstationLayout == null || workstationPosition == null) {
       return;
@@ -111,13 +124,19 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     float width = Math.max(1f, workstationLayout.header().width());
     float height = Math.max(1f, workstationLayout.windowHeight());
     int holeCount = 0;
-    if (isChassisHole(chartHole, width, height)) {
-      chassisHoles[holeCount++] = chartHole;
+    if (chartHoles != null) {
+      int boundedCount = Math.min(workstationPortholes.length, Math.max(0, chartHoleCount));
+      for (int index = 0; index < boundedCount && holeCount < MAX_CHASSIS_HOLES; index++) {
+        UiRect chartHole = chartHoles[index];
+        if (isChassisHole(chartHole, width, height)) {
+          chassisHoles[holeCount++] = chartHole;
+        }
+      }
     }
-    if (isChassisHole(inspectorHole, width, height)) {
+    if (holeCount < MAX_CHASSIS_HOLES && isChassisHole(inspectorHole, width, height)) {
       chassisHoles[holeCount++] = inspectorHole;
     }
-    if (isChassisHole(railHole, width, height)) {
+    if (holeCount < MAX_CHASSIS_HOLES && isChassisHole(railHole, width, height)) {
       chassisHoles[holeCount++] = railHole;
     }
     buildArmorPolygon(
@@ -541,7 +560,8 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     clearTradingInspectorView();
     clearMarketScreenerView();
     clearPriceChartView();
-    session().marketScreenerMode = MarketScreenerContentV1.ViewV1.LIST;
+    // 终端关闭后不保留旧页签；再次打开仍以热力图作为行情入口默认页。
+    session().marketScreenerMode = MarketScreenerContentV1.ViewV1.HEATMAP;
     session().marketHeatmapScope = MarketHeatmapScope.INDUSTRY;
     session().marketScreenerPage = 0;
     session().marketSectorFilter = null;
@@ -570,6 +590,10 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     companyCatalogMigrationUiRoot = null;
     session().companyCatalogMigrationModalOpen = false;
     session().companyCatalogMigrationResult = null;
+    marketRankingModalHost = null;
+    marketRankingUiRoot = null;
+    marketRankingView = null;
+    session().marketRankingOpen = false;
     numericInputModalHost = null;
     session().numericInputTarget = null;
     session().numericInputDraft = "";
@@ -647,7 +671,7 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     activeWorkstationRegion = null;
     session().marketPage = 0;
     session().marketScrollRow = 0;
-    session().marketScreenerMode = MarketScreenerContentV1.ViewV1.LIST;
+    session().marketScreenerMode = MarketScreenerContentV1.ViewV1.HEATMAP;
     session().marketHeatmapScope = MarketHeatmapScope.INDUSTRY;
     session().marketScreenerPage = 0;
     session().marketSectorFilter = null;
@@ -658,8 +682,12 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     session().companyIndustryFilterId = null;
     session().companyStatusFilter = null;
     session().orderFilter = OrderFilter.ALL;
+    session().ordersViewFilter = org.sectorbourse.ui.OrdersViewFilterV1.ALL;
     session().terminalOrderHistory = false;
     session().selectedOrderId = null;
+    session().ordersSearchQuery = "";
+    session().ordersSearchFocused = false;
+    session().ordersSortRecentFirst = true;
     session().accountActivityMode = AccountActivityModeV1.LEDGER;
     session().accountActivityPage = 0;
     session().accountCalendarCycle = Long.MIN_VALUE;
@@ -788,14 +816,29 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
 
   /** 当前页面 registered 的舷窗洞；仅当测量来源工作区仍是当前页面时生效。 */
   UiRect activeWorkstationPorthole() {
+    return activeWorkstationPorthole(0);
+  }
+
+  @Override
+  int activeWorkstationPortholeCount() {
     if (workstationLayout == null
         || workstationPortholeWorkspace == null
         || session().navigation == null
-        || session().navigation.current() != workstationPortholeWorkspace
-        || !workstationPortholeBounds.isPositive()) {
+        || session().navigation.current() != workstationPortholeWorkspace) {
+      return 0;
+    }
+    return Math.max(0, Math.min(workstationPortholes.length, workstationPortholeCount));
+  }
+
+  @Override
+  UiRect activeWorkstationPorthole(int index) {
+    if (index < 0
+        || index >= activeWorkstationPortholeCount()
+        || workstationPortholes[index] == null
+        || !workstationPortholes[index].isPositive()) {
       return UiRect.EMPTY;
     }
-    return workstationPortholeBounds;
+    return workstationPortholes[index];
   }
 
   /**
@@ -810,9 +853,15 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     if (workspace != workstationPortholeWorkspace) {
       workstationPortholeWorkspace = workspace;
       workstationPortholeBounds = UiRect.EMPTY;
+      workstationPortholeCount = 0;
+      for (int index = 0; index < workstationPortholes.length; index++) {
+        workstationPortholes[index] = UiRect.EMPTY;
+      }
     }
     if (localBounds == null || !localBounds.isPositive() || workstationLayout == null) {
       workstationPortholeBounds = UiRect.EMPTY;
+      workstationPortholeCount = 0;
+      workstationPortholes[0] = UiRect.EMPTY;
       return;
     }
     TradingWorkstationLayoutV1.Bounds chart = workstationLayout.chart();
@@ -822,6 +871,54 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
             chart.y() + localBounds.y(),
             localBounds.width(),
             localBounds.height());
+    workstationPortholes[0] = workstationPortholeBounds;
+    for (int index = 1; index < workstationPortholes.length; index++) {
+      workstationPortholes[index] = UiRect.EMPTY;
+    }
+    workstationPortholeCount = 1;
+  }
+
+  /**
+   * 同步一个页面声明的全部主内容舷窗。
+   *
+   * <p>只复制正面积开口并保持调用顺序，第一项仍写入旧的单舷窗字段以兼容现有诊断读取。 每次最多接收四个开口，避免外部列表异常增长拖垮固定容量 GL 挖空缓冲。
+   */
+  @Override
+  void setWorkstationPortholes(WorkspaceId workspace, List<UiRect> localBounds) {
+    if (workspace == null) {
+      return;
+    }
+    if (workspace != workstationPortholeWorkspace) {
+      workstationPortholeWorkspace = workspace;
+      workstationPortholeBounds = UiRect.EMPTY;
+      workstationPortholeCount = 0;
+      for (int index = 0; index < workstationPortholes.length; index++) {
+        workstationPortholes[index] = UiRect.EMPTY;
+      }
+    }
+    for (int index = 0; index < workstationPortholes.length; index++) {
+      workstationPortholes[index] = UiRect.EMPTY;
+    }
+    workstationPortholeCount = 0;
+    workstationPortholeBounds = UiRect.EMPTY;
+    if (localBounds == null || localBounds.isEmpty() || workstationLayout == null) {
+      return;
+    }
+    TradingWorkstationLayoutV1.Bounds chart = workstationLayout.chart();
+    for (UiRect local : localBounds) {
+      if (workstationPortholeCount >= workstationPortholes.length) {
+        break;
+      }
+      if (local == null || !local.isPositive()) {
+        continue;
+      }
+      workstationPortholes[workstationPortholeCount++] =
+          UiRect.hostBounds(
+              chart.x() + local.x(), chart.y() + local.y(), local.width(), local.height());
+    }
+    if (workstationPortholeCount > 0) {
+      workstationPortholeBounds = workstationPortholes[0];
+    }
   }
 
   /** 右侧面板的舷窗洞；仅当测量来源仍是当前页面且检查器可见时生效。 */
@@ -1042,10 +1139,41 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
       return;
     }
     float strength = clamp01(alpha);
+    PortholeVisualSettingsV1 visualSettings = session().portholeVisualSettings;
+    if (visualSettings == null) {
+      visualSettings = PortholeVisualSettingsV1.defaults();
+    }
+    long effectiveTimeNanos = visualSettings.effectiveAnimationTimeNanos(animationTimeNanos);
     float band = TradingWorkstationPortholeV1.FRAME_BAND;
     float radius = TradingWorkstationPortholeV1.openingRadius(hole.width(), hole.height());
-    float rimAlpha = TradingWorkstationPortholeV1.glassRimAlpha(animationTimeNanos);
+    float rimAlpha =
+        visualSettings.glassRimEnabled()
+            ? TradingWorkstationPortholeV1.glassRimAlpha(effectiveTimeNanos)
+            : 0f;
     float glassInset = 4f;
+    // 在透明洞内叠加低透明度染色与白色呼吸层；真实 Campaign 星图仍是主体，玻璃只负责
+    // 轻微冷暖和反光。颜色和强度完全来自玩家在观景台选择的设置，预览使用同一换算公式。
+    float tintAlpha =
+        TradingWorkstationPortholeV1.glassTintAlpha(effectiveTimeNanos)
+            * visualSettings.tintAlphaMultiplier();
+    if (tintAlpha > 0f) {
+      drawRoundedLocalRect(
+          PORTHOLE_TINT_COLORS[visualSettings.glassTint().ordinal()],
+          hole.x(),
+          hole.y(),
+          hole.width(),
+          hole.height(),
+          radius,
+          tintAlpha);
+    }
+    float whiteAlpha =
+        (TradingWorkstationPortholeV1.glassWhiteAlpha(effectiveTimeNanos)
+                + TradingWorkstationPortholeV1.glassSheenAlpha(effectiveTimeNanos))
+            * visualSettings.whiteAlphaMultiplier();
+    if (whiteAlpha > 0f) {
+      drawRoundedLocalRect(
+          Color.WHITE, hole.x(), hole.y(), hole.width(), hole.height(), radius, whiteAlpha);
+    }
     drawRoundedLocalOutline(
         WORKSTATION_PORTHOLE_EDGE_LIGHT,
         hole.x() + glassInset,
@@ -1092,19 +1220,86 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
         1.8f);
     float inset = TradingWorkstationPortholeV1.FRAME_HIGHLIGHT_INSET;
     drawRoundedLocalOutline(
-        Color.WHITE,
+        WORKSTATION_FLOW_CORE,
         hole.x() + inset,
         hole.y() + inset,
         Math.max(1f, hole.width() - inset * 2f),
         Math.max(1f, hole.height() - inset * 2f),
         Math.max(1f, radius - inset),
-        strength * 0.55f,
+        strength * 0.55f * (visualSettings.frameHighlight() ? 1f : 0f),
         1f);
+    drawPortholeGlassReflectionBands(
+        hole, strength * visualSettings.reflectionMultiplier(), effectiveTimeNanos);
     float diag = (radius + band * 0.5f) * 0.70710678f;
     drawPortholeRivet(hole.x() + radius - diag, hole.y() + radius - diag, strength);
     drawPortholeRivet(hole.right() - radius + diag, hole.y() + radius - diag, strength);
     drawPortholeRivet(hole.x() + radius - diag, hole.bottom() - radius + diag, strength);
     drawPortholeRivet(hole.right() - radius + diag, hole.bottom() - radius + diag, strength);
+  }
+
+  /** 在透明舷窗玻璃上投射共享反光带，位置与预览使用同一几何且不越过圆角安全区。 */
+  private void drawPortholeGlassReflectionBands(
+      UiRect hole, float strength, long animationTimeNanos) {
+    if (workstationPosition == null || hole == null || !hole.isPositive() || !(strength > 0f)) {
+      return;
+    }
+    int count =
+        TradingWorkstationPortholeV1.writeGlassReflectionBands(
+            hole.x(),
+            hole.y(),
+            hole.width(),
+            hole.height(),
+            animationTimeNanos,
+            glassReflectionScratch);
+    if (count <= 0) {
+      return;
+    }
+    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_COLOR_BUFFER_BIT);
+    try {
+      GL11.glDisable(GL11.GL_TEXTURE_2D);
+      GL11.glEnable(GL11.GL_BLEND);
+      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      GL11.glBegin(GL11.GL_QUADS);
+      for (int index = 0; index < count; index++) {
+        int offset = index * TradingWorkstationPortholeV1.GLASS_REFLECTION_STRIDE;
+        drawLightBandQuad(
+            glassReflectionScratch[offset],
+            glassReflectionScratch[offset + 1],
+            glassReflectionScratch[offset + 2],
+            glassReflectionScratch[offset + 3],
+            glassReflectionScratch[offset + 4],
+            index == 0 ? WORKSTATION_FLOW_LIGHT : WORKSTATION_FLOW_CORE,
+            clamp01(strength * glassReflectionScratch[offset + 5]));
+      }
+      GL11.glEnd();
+    } finally {
+      GL11.glPopAttrib();
+    }
+  }
+
+  /** 把逻辑线段按带宽展开成四边形，保持与 Java2D 预览相同的端点形态。 */
+  private void drawLightBandQuad(
+      float x1, float y1, float x2, float y2, float width, Color color, float alpha) {
+    float originX = workstationPosition.getX();
+    float originTop = workstationPosition.getY() + workstationPosition.getHeight();
+    float sx1 = originX + scaled(x1);
+    float sy1 = originTop - scaled(y1);
+    float sx2 = originX + scaled(x2);
+    float sy2 = originTop - scaled(y2);
+    float dx = sx2 - sx1;
+    float dy = sy2 - sy1;
+    float length = (float) Math.sqrt(dx * dx + dy * dy);
+    if (!(length > 0.01f) || !(width > 0f)) {
+      return;
+    }
+    float halfWidth = scaled(width) * 0.5f;
+    float nx = -dy / length * halfWidth;
+    float ny = dx / length * halfWidth;
+    setFillColor(color, alpha);
+    GL11.glVertex2f(sx1 + nx, sy1 + ny);
+    GL11.glVertex2f(sx2 + nx, sy2 + ny);
+    GL11.glVertex2f(sx2 - nx, sy2 - ny);
+    GL11.glVertex2f(sx1 - nx, sy1 - ny);
   }
 
   void drawPortholeRivet(float centerX, float centerY, float strength) {
@@ -1122,11 +1317,15 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
 
   /** 用圆角玻璃底板填充数据面板，并在顶部到底部之间做轻微明度渐变。 */
   void drawRoundedBounds(
-      Color color, TradingWorkstationLayoutV1.Bounds bounds, float alpha, float radius) {
-    drawRoundedBounds(color, bounds, alpha, radius, true);
+      Color color,
+      TradingWorkstationLayoutV1.Bounds bounds,
+      float alpha,
+      float radius,
+      long animationTimeNanos) {
+    drawRoundedBounds(color, bounds, alpha, radius, true, animationTimeNanos);
   }
 
-  /** 顶部四个组件共享圆角玻璃几何，但各自底板、hover 和轮廓独立。 */
+  /** 命令栏只绘制壳层不可替代的外圈复合装甲；内部卡片与按钮由 retained Header 统一拥有。 */
   void drawHeaderSegments(float alpha) {
     if (workstationHeaderLayout == null || workstationLayout == null) {
       return;
@@ -1143,55 +1342,16 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
         Math.max(1f, header.height() - 2f),
         WORKSTATION_PANEL_ALT,
         alpha);
-    drawHeaderCard(workstationHeaderLayout.time(), TradingWorkstationSurfaceV1.HEADER_TIME * alpha);
-    drawHeaderCard(
-        workstationHeaderLayout.account(), TradingWorkstationSurfaceV1.HEADER_ACCOUNT * alpha);
-    drawHeaderCard(
-        workstationHeaderLayout.close(), TradingWorkstationSurfaceV1.HEADER_CLOSE * alpha);
-  }
-
-  /** 命令栏内时间/资金/关闭卡片：实心浅冷白、单一细边和内侧高光，无渐变、无透明。 */
-  void drawHeaderCard(TradingWorkstationLayoutV1.Bounds bounds, float alpha) {
-    float strength = clamp01(alpha);
-    if (bounds == null || bounds.width() <= 8f || bounds.height() <= 8f || !(strength > 0f)) {
-      return;
-    }
-    float x = bounds.x() + 2f;
-    float y = bounds.y() + 4f;
-    float width = Math.max(1f, bounds.width() - 4f);
-    float height = Math.max(1f, bounds.height() - 8f);
-    drawRoundedLocalRect(
-        WORKSTATION_HEADER_CARD,
-        x,
-        y,
-        width,
-        height,
-        TradingWorkstationChromeV1.HEADER_CARD_RADIUS,
-        strength);
-    drawRoundedLocalOutline(
-        WORKSTATION_EDGE,
-        x + 0.5f,
-        y + 0.5f,
-        Math.max(1f, width - 1f),
-        Math.max(1f, height - 1f),
-        Math.max(1f, TradingWorkstationChromeV1.HEADER_CARD_RADIUS - 0.5f),
-        strength * 0.58f,
-        1f);
-    drawRoundedLocalOutline(
-        WORKSTATION_ARMOR_HIGHLIGHT,
-        x + 1.5f,
-        y + 1.5f,
-        Math.max(1f, width - 3f),
-        Math.max(1f, height - 3f),
-        Math.max(1f, TradingWorkstationChromeV1.HEADER_CARD_RADIUS - 1.5f),
-        strength * 0.48f,
-        0.8f);
   }
 
   /** 覆盖式详情必须完全截断底层文字和装饰，不参与渐变。 */
   void drawRoundedSolidBounds(
-      Color color, TradingWorkstationLayoutV1.Bounds bounds, float alpha, float radius) {
-    drawRoundedBounds(color, bounds, alpha, radius, false);
+      Color color,
+      TradingWorkstationLayoutV1.Bounds bounds,
+      float alpha,
+      float radius,
+      long animationTimeNanos) {
+    drawRoundedBounds(color, bounds, alpha, radius, false, animationTimeNanos);
   }
 
   void drawRoundedBounds(
@@ -1199,7 +1359,8 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
       TradingWorkstationLayoutV1.Bounds bounds,
       float alpha,
       float radius,
-      boolean gradient) {
+      boolean gradient,
+      long animationTimeNanos) {
     if (bounds.width() <= 0f || bounds.height() <= 0f) {
       return;
     }
@@ -1222,6 +1383,42 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
         bottomAlpha,
         true,
         scaled(1f));
+    drawPanelLightBeams(bounds, clamp01(alpha), animationTimeNanos);
+  }
+
+  /** 在数据面板内容下方投射共享冷色光束；几何全部来自 Chrome 计划，不在 GL 层另算方向。 */
+  private void drawPanelLightBeams(
+      TradingWorkstationLayoutV1.Bounds bounds, float alpha, long animationTimeNanos) {
+    if (workstationPosition == null || !(alpha > 0f)) {
+      return;
+    }
+    int count =
+        TradingWorkstationChromeV1.writePanelLightBeams(
+            bounds, animationTimeNanos, panelLightScratch);
+    if (count <= 0) {
+      return;
+    }
+    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_COLOR_BUFFER_BIT);
+    try {
+      GL11.glDisable(GL11.GL_TEXTURE_2D);
+      GL11.glEnable(GL11.GL_BLEND);
+      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      GL11.glBegin(GL11.GL_QUADS);
+      for (int index = 0; index < count; index++) {
+        int offset = index * TradingWorkstationChromeV1.LIGHT_BEAM_STRIDE;
+        drawLightBandQuad(
+            panelLightScratch[offset],
+            panelLightScratch[offset + 1],
+            panelLightScratch[offset + 2],
+            panelLightScratch[offset + 3],
+            panelLightScratch[offset + 4],
+            index == 1 ? WORKSTATION_FLOW_CORE : WORKSTATION_FLOW_LIGHT,
+            clamp01(alpha * panelLightScratch[offset + 5]));
+      }
+      GL11.glEnd();
+    } finally {
+      GL11.glPopAttrib();
+    }
   }
 
   /** 在屏幕坐标中绘制共享圆角面板；GL 三角扇与预览 RoundRectangle 共享同一半径 token。 */
@@ -2100,19 +2297,17 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
         return WORKSTATION_INFO;
       case LIQUIDATION:
       case RISK_FILL:
+      case LIMIT_SELL:
+      case SELL_FILL:
         return session().directionSell;
       case DO_T:
         return WORKSTATION_ACCENT;
       case STOP_TRIGGER:
         return WORKSTATION_WARM;
       case TAKE_PROFIT:
-        return session().directionBuy;
       case LIMIT_BUY:
       case BUY_FILL:
         return session().directionBuy;
-      case LIMIT_SELL:
-      case SELL_FILL:
-        return session().directionSell;
       default:
         throw new AssertionError("unreachable chart overlay kind");
     }

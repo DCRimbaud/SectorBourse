@@ -213,6 +213,30 @@ mod _wire_generated_bindings {
             let value_scaled_restart_cost_minor_units = encoded_scaled_restart_cost_minor_units_value;
             output.scaled_restart_cost_minor_units = value_scaled_restart_cost_minor_units;
         }
+        let mut value_quarterly_bars_wire = Vec::with_capacity(source.quarterly_bars.len());
+        for value_quarterly_bars_item in source.quarterly_bars {
+            let value_quarterly_bars_value = encode_sxb_company_valuation_quarter_financial_bar_view(value_quarterly_bars_item)?;
+            value_quarterly_bars_wire.push(value_quarterly_bars_value);
+        }
+        let value_quarterly_bars = value_quarterly_bars_wire;
+        output.quarterly_bars = Some(value_quarterly_bars);
+        Ok(output)
+    }
+
+    pub(crate) fn encode_sxb_company_valuation_quarter_financial_bar_view(
+        source: QuarterFinancialBarView,
+    ) -> Result<wire::SxbCompanyValuationQuarterFinancialBarViewV1T, String> {
+        let mut output = wire::SxbCompanyValuationQuarterFinancialBarViewV1T::default();
+        let value_quarter_index = source.quarter_index;
+        output.quarter_index = value_quarter_index;
+        let value_as_of_game_day = source.as_of_game_day;
+        output.as_of_game_day = value_as_of_game_day;
+        let value_income_complete_sum_minor_units = source.income_complete_sum_minor_units;
+        output.income_complete_sum_minor_units = value_income_complete_sum_minor_units;
+        let value_upkeep_complete_sum_minor_units = source.upkeep_complete_sum_minor_units;
+        output.upkeep_complete_sum_minor_units = value_upkeep_complete_sum_minor_units;
+        let value_operating_result_minor_units = source.operating_result_minor_units;
+        output.operating_result_minor_units = value_operating_result_minor_units;
         Ok(output)
     }
 

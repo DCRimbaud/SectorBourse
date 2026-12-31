@@ -60,11 +60,40 @@ public final class TradingWorkstationPortholeV1 {
   /** 玻璃冷色染色（蓝绿），只叠加低透明度反光，不替代白色主材。 */
   public static final int GLASS_TINT_RGB = 0x62bfca;
 
+  /** 观景台状态条展示的玻璃反光强度；预览与运行时共用同一显示值，避免两套文案漂移。 */
+  public static final int DISPLAY_GLASS_REFLECTION_PERCENT =
+      PortholeVisualSettingsV1.DEFAULT_GLASS_REFLECTION_PERCENT;
+
   /** 呼吸灯光周期：7.2 秒完成一次从暗到亮再回暗的缓慢过渡。 */
   public static final long BREATH_PERIOD_NANOS = 7_200_000_000L;
 
   /** 运行时环形面板网格每个圆角的采样步数；固定值保证帧间顶点顺序稳定。 */
   public static final int RING_CORNER_STEPS = 24;
+
+  /** 舷窗玻璃反光条带每条写入 x1、y1、x2、y2、带宽、透明度六个浮点数。 */
+  public static final int GLASS_REFLECTION_STRIDE = 6;
+
+  /** 玻璃内最多投射两条平行反光带，保持克制且不遮挡窗外主体。 */
+  public static final int MAX_GLASS_REFLECTION_BANDS = 2;
+
+  /** 宽柔光带最大透明度；用于大面积环境反光而不盖住窗外主体。 */
+  public static final float GLASS_REFLECTION_WIDE_MAX_ALPHA = 0.065f;
+
+  /** 窄高光核心最大透明度；只用于一条细亮边，不能扩展成整块白色遮罩。 */
+  public static final float GLASS_REFLECTION_MAX_ALPHA = 0.34f;
+
+  /** 调用方为舷窗反光准备的最小浮点缓冲长度。 */
+  public static final int GLASS_REFLECTION_FLOAT_COUNT =
+      GLASS_REFLECTION_STRIDE * MAX_GLASS_REFLECTION_BANDS;
+
+  /** 玻璃流光扫过一次的周期。 */
+  public static final long GLASS_FLOW_PERIOD_NANOS = 5_600_000_000L;
+
+  /** 内容下方嵌入式舷窗的最大宽度；超宽页面右对齐收束，不能再次吞掉主内容区域。 */
+  public static final float MAX_INLINE_WIDTH = 720f;
+
+  /** 内容下方嵌入式舷窗的最大高度；主页面与侧栏共用这一上限。 */
+  public static final float MAX_INLINE_HEIGHT = 190f;
 
   /** 环形面板单帧最多写入的浮点数（xy 交错、外/内顶点成对）。 */
   public static final int RING_VERTEX_FLOATS = 4 * (4 * RING_CORNER_STEPS + 5);
@@ -82,6 +111,71 @@ public final class TradingWorkstationPortholeV1 {
   }
 
   private TradingWorkstationPortholeV1() {}
+
+  /**
+   * 计算投射在舷窗玻璃上的两条冷色反光带。
+   *
+   * <p>反光带完整限制在圆角开口的安全矩形内，不会越过金属框，也不会触碰玻璃外的仪表文字。 运行时 GL 与离线 Java2D 共用同一几何和透明度，渲染后端只负责把线段展开为带宽。
+   */
+  public static int writeGlassReflectionBands(
+      float x, float y, float width, float height, float[] target) {
+    return writeGlassReflectionBands(x, y, width, height, 0L, target);
+  }
+
+  /** 生成当前时刻的两条玻璃流光；光带在安全区内循环平移，并在两端淡入淡出。 */
+  public static int writeGlassReflectionBands(
+      float x, float y, float width, float height, long animationTimeNanos, float[] target) {
+    requireFinite(x, "x");
+    requireFinite(y, "y");
+    requireFinite(width, "width");
+    requireFinite(height, "height");
+    if (target == null || target.length < GLASS_REFLECTION_FLOAT_COUNT) {
+      throw new IllegalArgumentException("glass reflection target must hold two bands");
+    }
+    if (width <= 80f || height <= 56f) {
+      return 0;
+    }
+    float radius = openingRadius(width, height);
+    float left = x + radius + 5f;
+    float right = x + width - radius - 5f;
+    float top = y + 8f;
+    float bottom = y + height - 8f;
+    if (right - left < 36f || bottom - top < 28f) {
+      return 0;
+    }
+    int offset = 0;
+    long wrapped = Math.floorMod(animationTimeNanos, GLASS_FLOW_PERIOD_NANOS);
+    float phase = wrapped / (float) GLASS_FLOW_PERIOD_NANOS;
+    float envelope = (float) Math.sin(Math.PI * phase);
+    float span = right - left;
+    float center = left + span * (0.06f + 0.88f * phase);
+    float slant = Math.min(span * 0.18f, 180f);
+    float outerX1 = Math.max(left, Math.min(right, center - slant * 0.5f));
+    float outerX2 = Math.max(left, Math.min(right, center + slant * 0.5f));
+    offset =
+        writeBand(
+            target,
+            offset,
+            outerX1,
+            top + (bottom - top) * 0.10f,
+            outerX2,
+            top + (bottom - top) * 0.70f,
+            Math.min(18f, Math.max(7f, width * 0.025f)),
+            GLASS_REFLECTION_WIDE_MAX_ALPHA * envelope);
+    float coreCenter = left + span * (0.06f + 0.88f * ((phase + 0.08f) % 1f));
+    float coreSlant = Math.min(span * 0.10f, 96f);
+    offset =
+        writeBand(
+            target,
+            offset,
+            Math.max(left, coreCenter - coreSlant * 0.5f),
+            top + (bottom - top) * 0.03f,
+            Math.min(right, coreCenter + coreSlant * 0.5f),
+            top + (bottom - top) * 0.62f,
+            Math.min(5f, Math.max(2f, width * 0.006f)),
+            GLASS_REFLECTION_MAX_ALPHA * envelope);
+    return offset / GLASS_REFLECTION_STRIDE;
+  }
 
   /**
    * 返回舷窗开口与金属框共享的圆角半径。
@@ -357,6 +451,24 @@ public final class TradingWorkstationPortholeV1 {
     return minimum + (maximum - minimum) * clamped;
   }
 
+  private static int writeBand(
+      float[] target,
+      int offset,
+      float x1,
+      float y1,
+      float x2,
+      float y2,
+      float width,
+      float alpha) {
+    target[offset++] = x1;
+    target[offset++] = y1;
+    target[offset++] = x2;
+    target[offset++] = y2;
+    target[offset++] = Math.max(0f, width);
+    target[offset++] = Math.max(0f, Math.min(1f, alpha));
+    return offset;
+  }
+
   /**
    * 返回可用区域内、已测量内容底部下方的剩余舷窗。
    *
@@ -379,14 +491,18 @@ public final class TradingWorkstationPortholeV1 {
     }
     float left = areaX + SIDE_MARGIN;
     float right = areaX + areaWidth - SIDE_MARGIN;
-    float width = right - left;
+    float availableWidth = right - left;
     float top = measuredContentBottom + CONTENT_GAP;
     float bottom = areaY + areaHeight - BOTTOM_MARGIN;
-    float height = bottom - top;
-    if (width < MIN_VISIBLE_WIDTH || height < MIN_VISIBLE_HEIGHT) {
+    float availableHeight = bottom - top;
+    if (availableWidth < MIN_VISIBLE_WIDTH || availableHeight < MIN_VISIBLE_HEIGHT) {
       return null;
     }
-    return TradingWorkstationLayoutV1.Bounds.overlay(left, top, width, height);
+    // 超宽主页面把舷窗收束为右对齐的局部观察窗；窄侧栏仍使用自身全部可用宽度。
+    float width = Math.min(availableWidth, MAX_INLINE_WIDTH);
+    float height = Math.min(availableHeight, MAX_INLINE_HEIGHT);
+    return TradingWorkstationLayoutV1.Bounds.overlay(
+        left + Math.max(0f, availableWidth - width), top, width, height);
   }
 
   /**

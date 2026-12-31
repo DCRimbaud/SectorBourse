@@ -16,9 +16,9 @@ final class MetricStripViewV1Test {
   void wideMetricsStayOnOneRowAndNarrowMetricsWrap() {
     MetricStripViewV1 wide = view(900, metrics());
     wide.measure(MeasureSpec.exactly(900), MeasureSpec.unspecified());
-    assertEquals(
-        64,
-        Math.round(wide.measure(MeasureSpec.exactly(900), MeasureSpec.unspecified()).height()));
+    // 68px 为新字号的真实内容高度：14px 标签 + 22px 粗体数值 + 14px 说明 + 两处 1px 行距
+    // 与上下各 8px 内边距，避免 15px 正文回退字体把 11/12px 标签裁掉。
+    assertEquals(68, wide.measure(MeasureSpec.exactly(900), MeasureSpec.unspecified()).height());
     assertEquals(4, cards(wide).size());
 
     MetricStripViewV1 narrow = view(300, metrics());
@@ -46,6 +46,38 @@ final class MetricStripViewV1Test {
       assertTrue(card.bounds().isPositive(), card.toString());
       assertFalse(card.bounds().width() < 50f, card.toString());
     }
+  }
+
+  @Test
+  void sparklineDrawsOnlyWhenRealSeriesIsProvided() {
+    MetricStripViewV1 withTrend =
+        view(
+            420,
+            java.util.Collections.singletonList(
+                new MetricStripViewV1.MetricV1(
+                    "Last",
+                    "1,367.70",
+                    "Session +0.09%",
+                    0xff125d86,
+                    new float[] {1f, 1.2f, 1.1f, 1.4f})));
+    UiRoot trendRoot = new UiRoot(withTrend);
+    UiFrameworkTestSupport.RecordingRenderContext trendContext =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    trendRoot.layout(UiRect.viewport(420f, 90f), trendContext);
+    trendRoot.paint(trendContext);
+    assertFalse(trendContext.lineSegments().isEmpty());
+
+    MetricStripViewV1 plain =
+        view(
+            420,
+            java.util.Collections.singletonList(
+                new MetricStripViewV1.MetricV1("Last", "1,367.70", "", 0xff125d86)));
+    UiRoot plainRoot = new UiRoot(plain);
+    UiFrameworkTestSupport.RecordingRenderContext plainContext =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    plainRoot.layout(UiRect.viewport(420f, 90f), plainContext);
+    plainRoot.paint(plainContext);
+    assertTrue(plainContext.lineSegments().isEmpty());
   }
 
   private static MetricStripViewV1 view(

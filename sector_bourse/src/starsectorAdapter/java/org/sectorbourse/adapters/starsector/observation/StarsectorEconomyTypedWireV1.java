@@ -670,6 +670,33 @@ final class StarsectorEconomyTypedWireV1 {
       mobileEncoded[index] = target;
     }
     output.setMobileOperatingObservations(mobileEncoded);
+    // ABI138 只在季末日返回非空季度财务事实；这里原样透传给 ABI117，非季末日保持空数组，
+    // 避免为日常快照增加无意义的序列化与持久化开销。
+    sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1T[] quarterlySource =
+        source.getQuarterlyFinancialObservations();
+    if (quarterlySource == null) {
+      throw new IllegalArgumentException(
+          "companyDayObservation.quarterlyFinancialObservations missing");
+    }
+    sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1T[] quarterlyEncoded =
+        new sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1T
+            [quarterlySource.length];
+    for (int index = 0; index < quarterlySource.length; index++) {
+      sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1T item =
+          Objects.requireNonNull(quarterlySource[index], "quarterly financial observation");
+      sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1T target =
+          new sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1T();
+      target.setCompanyId(requireText(item.getCompanyId(), "companyId"));
+      target.setInstrumentId(requireText(item.getInstrumentId(), "instrumentId"));
+      target.setIncomeKnownSumMinorUnits(item.getIncomeKnownSumMinorUnits());
+      target.setIncomeSourceCount(item.getIncomeSourceCount());
+      target.setIncomePresentSourceCount(item.getIncomePresentSourceCount());
+      target.setUpkeepKnownSumMinorUnits(item.getUpkeepKnownSumMinorUnits());
+      target.setUpkeepSourceCount(item.getUpkeepSourceCount());
+      target.setUpkeepPresentSourceCount(item.getUpkeepPresentSourceCount());
+      quarterlyEncoded[index] = target;
+    }
+    output.setQuarterlyFinancialObservations(quarterlyEncoded);
     return output;
   }
 

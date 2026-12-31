@@ -201,6 +201,7 @@ public final class CompanyRailContentV1 {
   public static final class RowV1 {
     private final String id;
     private final String name;
+    private final String subtitle;
     private final String statusText;
     private final ToneV1 statusTone;
     private final int nameColorArgb;
@@ -214,7 +215,15 @@ public final class CompanyRailContentV1 {
         ToneV1 statusTone,
         boolean selected,
         Runnable activation) {
-      this(id, name, statusText, statusTone, selected, CompanyNameColorV1.UNSET_ARGB, activation);
+      this(
+          id,
+          name,
+          "",
+          statusText,
+          statusTone,
+          selected,
+          CompanyNameColorV1.UNSET_ARGB,
+          activation);
     }
 
     /** 创建带独立公司名颜色的行；状态列与选中背景保持原有规则。 */
@@ -226,8 +235,22 @@ public final class CompanyRailContentV1 {
         boolean selected,
         int nameColorArgb,
         Runnable activation) {
+      this(id, name, "", statusText, statusTone, selected, nameColorArgb, activation);
+    }
+
+    /** 创建带次行摘要（代码、行业或势力）的双行公司条目。 */
+    public RowV1(
+        String id,
+        String name,
+        String subtitle,
+        String statusText,
+        ToneV1 statusTone,
+        boolean selected,
+        int nameColorArgb,
+        Runnable activation) {
       this.id = requireText(id, "row id", 160);
       this.name = requireText(name, "row name", 240);
+      this.subtitle = optionalText(subtitle == null ? "" : subtitle, "row subtitle", 160);
       this.statusText = requireText(statusText, "row status", 48);
       this.statusTone = Objects.requireNonNull(statusTone, "status tone");
       this.nameColorArgb = nameColorArgb;
@@ -241,6 +264,10 @@ public final class CompanyRailContentV1 {
 
     public String name() {
       return name;
+    }
+
+    public String subtitle() {
+      return subtitle;
     }
 
     public String statusText() {

@@ -16,6 +16,7 @@ import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Shape;
 import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -59,28 +60,8 @@ final class Java2DUiRenderContext implements UiRenderContext {
 
   private static UiTheme previewTheme() {
     UiTheme base = UiTheme.defaults();
-    UiTheme.Colors colors = base.colors();
     UiTheme.Typography typography = base.typography();
-    UiTheme.Colors readableColors =
-        new UiTheme.Colors(
-            colors.background(),
-            colors.surface(),
-            colors.surfaceAlternate(),
-            colors.rail(),
-            colors.border(),
-            0xff101820,
-            0xff334155,
-            colors.focus(),
-            colors.info(),
-            colors.positive(),
-            colors.negative(),
-            colors.warning(),
-            colors.critical(),
-            colors.success(),
-            colors.warm(),
-            colors.ma5(),
-            colors.ma10(),
-            colors.ma20());
+    // 预览只做字号可读性修正，不再覆盖正文/次级文字颜色；颜色必须完全跟随当前深浅主题与对比度派生。
     UiTheme.Typography readableType =
         new UiTheme.Typography(
             typography.fontFamily(),
@@ -100,7 +81,7 @@ final class Java2DUiRenderContext implements UiRenderContext {
     return new UiTheme(
         base.id(),
         base.schemaVersion(),
-        readableColors,
+        base.colors(),
         readableType,
         base.metrics(),
         base.borders(),
@@ -134,9 +115,7 @@ final class Java2DUiRenderContext implements UiRenderContext {
   @Override
   public float textWidth(String text, String fontKey) {
     Font font = font(fontKey);
-    return graphics
-        .getFontMetrics(font)
-        .stringWidth(PreviewCopyV1.t(text == null ? "" : text));
+    return graphics.getFontMetrics(font).stringWidth(PreviewCopyV1.t(text == null ? "" : text));
   }
 
   @Override
@@ -199,6 +178,98 @@ final class Java2DUiRenderContext implements UiRenderContext {
             bounds.height(),
             clampedRadius * 2f,
             clampedRadius * 2f));
+    graphics.setComposite(previous);
+  }
+
+  @Override
+  public void fillChamfered(
+      UiRect bounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      int argb,
+      float opacity) {
+    if (bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
+      return;
+    }
+    Composite previous = graphics.getComposite();
+    graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
+    graphics.setColor(color(argb));
+    graphics.fill(chamferPath(bounds, topLeftCut, topRightCut, bottomRightCut, bottomLeftCut));
+    graphics.setComposite(previous);
+  }
+
+  @Override
+  public void fillRingArc(
+      float centerX,
+      float centerY,
+      float innerRadius,
+      float outerRadius,
+      float startDegrees,
+      float sweepDegrees,
+      int argb,
+      float opacity) {
+    if (!Float.isFinite(centerX)
+        || !Float.isFinite(centerY)
+        || !Float.isFinite(innerRadius)
+        || !Float.isFinite(outerRadius)
+        || !Float.isFinite(startDegrees)
+        || !Float.isFinite(sweepDegrees)
+        || outerRadius <= 0f
+        || innerRadius < 0f
+        || innerRadius >= outerRadius
+        || Math.abs(sweepDegrees) < 0.01f) {
+      return;
+    }
+    Composite previous = graphics.getComposite();
+    graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
+    graphics.setColor(color(argb));
+    java.awt.geom.Path2D.Float ring = new java.awt.geom.Path2D.Float();
+    double sweep = Math.max(-360d, Math.min(360d, sweepDegrees));
+    if (Math.abs(sweep) >= 359.999d) {
+      ring.setWindingRule(java.awt.geom.Path2D.WIND_EVEN_ODD);
+      ring.append(
+          new java.awt.geom.Ellipse2D.Float(
+              centerX - outerRadius, centerY - outerRadius, outerRadius * 2f, outerRadius * 2f),
+          false);
+      if (innerRadius > 0f) {
+        ring.append(
+            new java.awt.geom.Ellipse2D.Float(
+                centerX - innerRadius, centerY - innerRadius, innerRadius * 2f, innerRadius * 2f),
+            false);
+      }
+    } else {
+      // Java2D 的角度从 3 点钟逆时针计；这里转换成 12 点钟顺时针的目标契约。
+      double javaStart = 90d - startDegrees;
+      double javaExtent = -sweep;
+      java.awt.geom.Arc2D.Float outer =
+          new java.awt.geom.Arc2D.Float(
+              centerX - outerRadius,
+              centerY - outerRadius,
+              outerRadius * 2f,
+              outerRadius * 2f,
+              (float) javaStart,
+              (float) javaExtent,
+              java.awt.geom.Arc2D.OPEN);
+      ring.append(outer, true);
+      if (innerRadius > 0f) {
+        java.awt.geom.Arc2D.Float inner =
+            new java.awt.geom.Arc2D.Float(
+                centerX - innerRadius,
+                centerY - innerRadius,
+                innerRadius * 2f,
+                innerRadius * 2f,
+                (float) (javaStart + javaExtent),
+                (float) (-javaExtent),
+                java.awt.geom.Arc2D.OPEN);
+        ring.append(inner, true);
+      } else {
+        ring.lineTo(centerX, centerY);
+      }
+      ring.closePath();
+    }
+    graphics.fill(ring);
     graphics.setComposite(previous);
   }
 
@@ -276,6 +347,55 @@ final class Java2DUiRenderContext implements UiRenderContext {
             clampedRadius * 2f,
             clampedRadius * 2f));
     graphics.setComposite(previous);
+  }
+
+  @Override
+  public void strokeChamfered(
+      UiRect bounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      int argb,
+      float borderWidth,
+      float opacity) {
+    if (bounds == null || !bounds.isPositive() || !(borderWidth > 0f) || !(opacity > 0f)) {
+      return;
+    }
+    Composite previous = graphics.getComposite();
+    graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
+    graphics.setColor(color(argb));
+    graphics.setStroke(new BasicStroke(Math.max(1f, borderWidth)));
+    graphics.draw(chamferPath(bounds, topLeftCut, topRightCut, bottomRightCut, bottomLeftCut));
+    graphics.setComposite(previous);
+  }
+
+  private static Path2D.Float chamferPath(
+      UiRect bounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut) {
+    float limit = Math.min(bounds.width(), bounds.height()) * 0.48f;
+    float tl = Math.max(0f, Math.min(topLeftCut, limit));
+    float tr = Math.max(0f, Math.min(topRightCut, limit));
+    float br = Math.max(0f, Math.min(bottomRightCut, limit));
+    float bl = Math.max(0f, Math.min(bottomLeftCut, limit));
+    float left = bounds.x();
+    float top = bounds.y();
+    float right = bounds.right();
+    float bottom = bounds.bottom();
+    Path2D.Float path = new Path2D.Float();
+    path.moveTo(left + tl, top);
+    path.lineTo(right - tr, top);
+    path.lineTo(right, top + tr);
+    path.lineTo(right, bottom - br);
+    path.lineTo(right - br, bottom);
+    path.lineTo(left + bl, bottom);
+    path.lineTo(left, bottom - bl);
+    path.lineTo(left, top + tl);
+    path.closePath();
+    return path;
   }
 
   @Override

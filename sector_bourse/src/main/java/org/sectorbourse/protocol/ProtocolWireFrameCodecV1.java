@@ -5,6 +5,7 @@
  */
 package org.sectorbourse.protocol;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -52,7 +53,7 @@ public final class ProtocolWireFrameCodecV1 {
   private static final byte[] FILE_IDENTIFIER = {'S', 'X', 'P', 'B'};
   // 编译期冻结协议指纹，避免脚本类加载器在运行时禁止 JAR 资源访问。
   private static final String PROTOCOL_FINGERPRINT_HEX =
-      "05c6bf62d4aa6a45d710d24d3e67a18c339d5c05305fe61238bef54627703ec4";
+      "e1f106d468bccf8edf1413339841553188e52773d904dba4fbbcab6b0d329186";
   private static final byte[] PROTOCOL_FINGERPRINT = parseFingerprint(PROTOCOL_FINGERPRINT_HEX);
   private static final int REQUIRED_LENGTH_BYTES = 4;
 
@@ -82,6 +83,9 @@ public final class ProtocolWireFrameCodecV1 {
   }
 
   /** 校验 Rust 返回的固定握手帧。 */
+  @SuppressFBWarnings(
+      value = "BC_UNCONFIRMED_CAST_OF_RETURN_VALUE",
+      justification = "先校验 FlatBuffers union bodyType，再按生成协议的唯一子类型解包。")
   public static HandshakeV1T decodeHandshakeFrame(byte[] frame) {
     byte[] payload = framePayload(frame, MessageKind.Handshake);
     ProtocolEnvelope envelope = rootEnvelope(payload);
@@ -253,6 +257,9 @@ public final class ProtocolWireFrameCodecV1 {
     return (int) required;
   }
 
+  @SuppressFBWarnings(
+      value = "BC_UNCONFIRMED_CAST_OF_RETURN_VALUE",
+      justification = "SmallFrame bodyType 已校验为 ResponseEnvelopeV1 后才执行生成类型解包。")
   private static ResponseEnvelopeV1T decodeSmallFrameResponse(
       byte[] payload, long requestMessageId, int expectedOperation) {
     ProtocolEnvelope envelope = rootEnvelope(payload);
@@ -311,6 +318,9 @@ public final class ProtocolWireFrameCodecV1 {
     return response;
   }
 
+  @SuppressFBWarnings(
+      value = "BC_UNCONFIRMED_CAST_OF_RETURN_VALUE",
+      justification = "入参 bodyType 已校验为 PayloadFragmentV1 后才执行生成类型解包。")
   private static PayloadFragmentV1T decodePayloadFragment(byte[] payload) {
     ProtocolEnvelope envelope = rootEnvelope(payload);
     if (envelope.bodyType() != MessageBody.PayloadFragmentV1) {
@@ -429,6 +439,9 @@ public final class ProtocolWireFrameCodecV1 {
     return output;
   }
 
+  @SuppressFBWarnings(
+      value = "PZLA_PREFER_ZERO_LENGTH_ARRAYS",
+      justification = "null 专门表示生成 FlatBuffers 向量字段缺失，不能与合法空字节数组混淆。")
   private static byte[] fromUnsignedInts(int[] source) {
     if (source == null) {
       return null;

@@ -58,11 +58,16 @@ mod _wire_generated_bindings {
                         Some(field_shutdown_ledger_last_game_day_inner)
                     }))
                 } else { None };
-                let field_mobile_market_ids_wire = source.mobile_market_ids.as_ref().ok_or_else(|| "missing required field mobile_market_ids".to_owned())?;
-                let mut field_mobile_market_ids = Vec::with_capacity(field_mobile_market_ids_wire.len());
-                for field_mobile_market_ids_item in field_mobile_market_ids_wire {
-                    let field_mobile_market_ids_value = field_mobile_market_ids_item.clone();
-                    field_mobile_market_ids.push(field_mobile_market_ids_value);
+                let field_mobile_market_ids;
+                if let Some(field_mobile_market_ids_wire) = source.mobile_market_ids.as_ref() {
+                    let mut field_mobile_market_ids_decoded = Vec::with_capacity(field_mobile_market_ids_wire.len());
+                    for field_mobile_market_ids_decoded_item in field_mobile_market_ids_wire {
+                        let field_mobile_market_ids_decoded_value = field_mobile_market_ids_decoded_item.clone();
+                        field_mobile_market_ids_decoded.push(field_mobile_market_ids_decoded_value);
+                    }
+                    field_mobile_market_ids = field_mobile_market_ids_decoded;
+                } else {
+                    field_mobile_market_ids = Default::default();
                 }
                 Ok(Request::AssembleCompanyDayObservation { game_day: field_game_day, observation: field_observation, classification: field_classification, company_states: field_company_states, catalog: field_catalog, projection_policy: field_projection_policy, shutdown_ledger_last_game_day: field_shutdown_ledger_last_game_day, mobile_market_ids: field_mobile_market_ids })
             }
@@ -89,11 +94,16 @@ mod _wire_generated_bindings {
                         Some(field_bootstrap_fallback_inner)
                     }))
                 } else { None };
-                let field_mobile_market_ids_wire = source.mobile_market_ids.as_ref().ok_or_else(|| "missing required field mobile_market_ids".to_owned())?;
-                let mut field_mobile_market_ids = Vec::with_capacity(field_mobile_market_ids_wire.len());
-                for field_mobile_market_ids_item in field_mobile_market_ids_wire {
-                    let field_mobile_market_ids_value = field_mobile_market_ids_item.clone();
-                    field_mobile_market_ids.push(field_mobile_market_ids_value);
+                let field_mobile_market_ids;
+                if let Some(field_mobile_market_ids_wire) = source.mobile_market_ids.as_ref() {
+                    let mut field_mobile_market_ids_decoded = Vec::with_capacity(field_mobile_market_ids_wire.len());
+                    for field_mobile_market_ids_decoded_item in field_mobile_market_ids_wire {
+                        let field_mobile_market_ids_decoded_value = field_mobile_market_ids_decoded_item.clone();
+                        field_mobile_market_ids_decoded.push(field_mobile_market_ids_decoded_value);
+                    }
+                    field_mobile_market_ids = field_mobile_market_ids_decoded;
+                } else {
+                    field_mobile_market_ids = Default::default();
                 }
                 Ok(Request::AssembleCompanyDayInitialization { game_day: field_game_day, observation: field_observation, classification: field_classification, catalog: field_catalog, projection_policy: field_projection_policy, bootstrap_fallback: field_bootstrap_fallback, mobile_market_ids: field_mobile_market_ids })
             }
@@ -1313,6 +1323,13 @@ mod _wire_generated_bindings {
         }
         let value_mobile_operating_observations = value_mobile_operating_observations_wire;
         output.mobile_operating_observations = Some(value_mobile_operating_observations);
+        let mut value_quarterly_financial_observations_wire = Vec::with_capacity(source.quarterly_financial_observations.len());
+        for value_quarterly_financial_observations_item in source.quarterly_financial_observations {
+            let value_quarterly_financial_observations_value = crate::live_runtime_handle::company_day::encode_sxb_company_day_quarterly_financial_observation_request(value_quarterly_financial_observations_item)?;
+            value_quarterly_financial_observations_wire.push(value_quarterly_financial_observations_value);
+        }
+        let value_quarterly_financial_observations = value_quarterly_financial_observations_wire;
+        output.quarterly_financial_observations = Some(value_quarterly_financial_observations);
         Ok(output)
     }
 
@@ -1517,11 +1534,16 @@ mod _wire_generated_bindings {
                         Some(field_shutdown_ledger_last_game_day_inner)
                     }))
                 } else { None };
-                let field_mobile_market_ids_wire = source.mobile_market_ids.as_ref().ok_or_else(|| "missing required field mobile_market_ids".to_owned())?;
-                let mut field_mobile_market_ids = Vec::with_capacity(field_mobile_market_ids_wire.len());
-                for field_mobile_market_ids_item in field_mobile_market_ids_wire {
-                    let field_mobile_market_ids_value = field_mobile_market_ids_item.clone();
-                    field_mobile_market_ids.push(field_mobile_market_ids_value);
+                let field_mobile_market_ids;
+                if let Some(field_mobile_market_ids_wire) = source.mobile_market_ids.as_ref() {
+                    let mut field_mobile_market_ids_decoded = Vec::with_capacity(field_mobile_market_ids_wire.len());
+                    for field_mobile_market_ids_decoded_item in field_mobile_market_ids_wire {
+                        let field_mobile_market_ids_decoded_value = field_mobile_market_ids_decoded_item.clone();
+                        field_mobile_market_ids_decoded.push(field_mobile_market_ids_decoded_value);
+                    }
+                    field_mobile_market_ids = field_mobile_market_ids_decoded;
+                } else {
+                    field_mobile_market_ids = Default::default();
                 }
                 Ok(Request::AssembleCompanyDayObservation { game_day: field_game_day, observation: field_observation, classification: field_classification, company_states: field_company_states, catalog: field_catalog, projection_policy: field_projection_policy, shutdown_ledger_last_game_day: field_shutdown_ledger_last_game_day, mobile_market_ids: field_mobile_market_ids })
             }
@@ -1548,11 +1570,16 @@ mod _wire_generated_bindings {
                         Some(field_bootstrap_fallback_inner)
                     }))
                 } else { None };
-                let field_mobile_market_ids_wire = source.mobile_market_ids.as_ref().ok_or_else(|| "missing required field mobile_market_ids".to_owned())?;
-                let mut field_mobile_market_ids = Vec::with_capacity(field_mobile_market_ids_wire.len());
-                for field_mobile_market_ids_item in field_mobile_market_ids_wire {
-                    let field_mobile_market_ids_value = field_mobile_market_ids_item.clone();
-                    field_mobile_market_ids.push(field_mobile_market_ids_value);
+                let field_mobile_market_ids;
+                if let Some(field_mobile_market_ids_wire) = source.mobile_market_ids.as_ref() {
+                    let mut field_mobile_market_ids_decoded = Vec::with_capacity(field_mobile_market_ids_wire.len());
+                    for field_mobile_market_ids_decoded_item in field_mobile_market_ids_wire {
+                        let field_mobile_market_ids_decoded_value = field_mobile_market_ids_decoded_item.clone();
+                        field_mobile_market_ids_decoded.push(field_mobile_market_ids_decoded_value);
+                    }
+                    field_mobile_market_ids = field_mobile_market_ids_decoded;
+                } else {
+                    field_mobile_market_ids = Default::default();
                 }
                 Ok(Request::AssembleCompanyDayInitialization { game_day: field_game_day, observation: field_observation, classification: field_classification, catalog: field_catalog, projection_policy: field_projection_policy, bootstrap_fallback: field_bootstrap_fallback, mobile_market_ids: field_mobile_market_ids })
             }

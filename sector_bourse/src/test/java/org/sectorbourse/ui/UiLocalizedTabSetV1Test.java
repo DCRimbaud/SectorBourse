@@ -88,20 +88,15 @@ final class UiLocalizedTabSetV1Test {
     assertNull(tabs.fromIdOrNull("missing"));
     assertEquals(
         "sxb.account.activity:second", tabs.routeId("sxb.account.activity:", ExampleTab.SECOND));
-    assertThrows(
-        UnsupportedOperationException.class,
-        () -> tabs.tabs().add(ExampleTab.FIRST));
+    assertThrows(UnsupportedOperationException.class, () -> tabs.tabs().add(ExampleTab.FIRST));
   }
 
   @Test
   void blankResolvedLabelsAndDuplicateIdsFailBeforeEnteringRetainedTree() {
     UiLocalizedTabSetV1<ExampleTab> tabs = UiLocalizedTabSetV1.of(ExampleTab.values());
+    assertThrows(IllegalStateException.class, () -> tabs.labels((key, fallback) -> "   "));
     assertThrows(
-        IllegalStateException.class,
-        () -> tabs.labels((key, fallback) -> "   "));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> UiLocalizedTabSetV1.of(DuplicateIds.values()));
+        IllegalArgumentException.class, () -> UiLocalizedTabSetV1.of(DuplicateIds.values()));
   }
 
   @Test

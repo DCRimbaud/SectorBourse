@@ -29,8 +29,7 @@ final class TradingWorkstationDataChainHealthV1 {
   private static final UiDataChainInventoryV1 PRODUCTION_INVENTORY =
       TradingWorkstationProductionSceneV1.productionInventory();
   private static final Map<String, UiDataChainInventoryV1.Entry> ENTRIES = indexProduction();
-  private static final List<DirectRoutePattern> DIRECT_COMMAND_PATTERNS =
-      directCommandPatterns();
+  private static final List<DirectRoutePattern> DIRECT_COMMAND_PATTERNS = directCommandPatterns();
 
   private TradingWorkstationDataChainHealthV1() {}
 
@@ -119,8 +118,8 @@ final class TradingWorkstationDataChainHealthV1 {
   /**
    * 声明不经过 retained 控件绑定的生产直接命令。
    *
-   * <p>新控件只要绑定到 {@link UiProductionDataChainV1} 就无需再改本表；只有仍由文本选项或快捷
-   * 路由直接派发、没有 Button/Tabs/Input 承载的旧命令才在此登记，避免复制整套 OPTION 常量。
+   * <p>新控件只要绑定到 {@link UiProductionDataChainV1} 就无需再改本表；只有仍由文本选项或快捷 路由直接派发、没有 Button/Tabs/Input
+   * 承载的旧命令才在此登记，避免复制整套 OPTION 常量。
    */
   private static List<DirectRoutePattern> directCommandPatterns() {
     return Collections.unmodifiableList(
@@ -140,6 +139,7 @@ final class TradingWorkstationDataChainHealthV1 {
             exact(TradingTerminalSessionStateV1.OPTION_CUSTOM_STOP_SELL),
             exact(TradingTerminalSessionStateV1.OPTION_CUSTOM_DEPOSIT),
             exact(TradingTerminalSessionStateV1.OPTION_CUSTOM_WITHDRAW),
+            exact(TradingTerminalSessionStateV1.OPTION_ACCOUNT_CALENDAR_CLOSE),
             exact(TradingTerminalSessionStateV1.OPTION_TOGGLE_TIME_IN_FORCE),
             exact(TradingTerminalSessionStateV1.OPTION_SETTLE_TERMINATION),
             exact(TradingTerminalSessionStateV1.OPTION_TICKET_SHORT),
@@ -153,6 +153,7 @@ final class TradingWorkstationDataChainHealthV1 {
             exact(TradingTerminalSessionStateV1.OPTION_CHART_LINE),
             exact(TradingTerminalSessionStateV1.OPTION_CHART_CANDLE),
             exact(TradingTerminalSessionStateV1.OPTION_WORKSPACE_BACK),
+            prefix(TradingTerminalSessionStateV1.OPTION_ACCOUNT_WALLET_PRESET_PREFIX),
             prefix(TradingTerminalSessionStateV1.OPTION_ASSET_FILTER_PREFIX),
             prefix(TradingTerminalSessionStateV1.OPTION_POSITION_CLOSE_RATIO_PREFIX)));
   }

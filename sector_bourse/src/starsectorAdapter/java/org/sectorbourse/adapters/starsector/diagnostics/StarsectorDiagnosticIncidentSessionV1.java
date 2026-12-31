@@ -99,7 +99,7 @@ public final class StarsectorDiagnosticIncidentSessionV1 {
         StarsectorDiagnosticIncidentSessionV1 rejected =
             unavailable(transport, "SXB-DIAG-RESPONSE");
         if (!released) {
-          rejected.pendingCloseHandleId = openedHandleId;
+          rejected.retainPendingCloseHandle(openedHandleId);
         }
         return rejected;
       }
@@ -110,6 +110,11 @@ public final class StarsectorDiagnosticIncidentSessionV1 {
     } catch (RuntimeException | LinkageError failure) {
       return unavailable(transport, "SXB-DIAG-TRANSPORT");
     }
+  }
+
+  /** 保存拒绝打开后尚未释放的句柄；该 setter 与其余可变状态共享同一把会话锁。 */
+  private synchronized void retainPendingCloseHandle(long handleId) {
+    pendingCloseHandleId = handleId;
   }
 
   /** 返回当前仍打开的原生句柄；关闭后为零。 */
@@ -298,13 +303,13 @@ public final class StarsectorDiagnosticIncidentSessionV1 {
     requireUnsignedDecimalString(result.getFlightDroppedCount(), "flightDroppedCount");
     requireNonNegative(result.getFlightRetainedCount(), "flightRetainedCount");
     requireNonNegative(result.getFlightAnomalies(), "flightAnomalies");
-    SnapshotV1 snapshot = validateSnapshot(result.getFlightSnapshot(), "capture flightSnapshot");
+    boolean hasSnapshot = validateSnapshot(result.getFlightSnapshot(), "capture flightSnapshot");
     String snapshotErrorCode = result.getSnapshotErrorCode();
-    if ((snapshot == null) == (snapshotErrorCode == null)) {
+    if (hasSnapshot != (snapshotErrorCode == null)) {
       throw invalidResponse("capture snapshot result must be exactly success or error");
     }
     return new CaptureResultV1(
-        incidentId, occurrenceCount, firstSeen, lastSeen, storeSequence, snapshot != null);
+        incidentId, occurrenceCount, firstSeen, lastSeen, storeSequence, hasSnapshot);
   }
 
   private static void validateOpenResult(SxbOp144OpenDiagnosticSessionResultV1T result) {
@@ -333,10 +338,10 @@ public final class StarsectorDiagnosticIncidentSessionV1 {
     if (storeHealthy != (storeErrorCode == null && !recoveryRequired)) {
       throw invalidResponse("flush store health fields are inconsistent");
     }
-    SnapshotV1 snapshot = validateSnapshot(result.getFlightSnapshot(), "flush flightSnapshot");
+    boolean hasSnapshot = validateSnapshot(result.getFlightSnapshot(), "flush flightSnapshot");
     int[] snapshotBinary = result.getFlightSnapshotBinary();
     String snapshotErrorCode = result.getSnapshotErrorCode();
-    if (snapshot != null) {
+    if (hasSnapshot) {
       if (snapshotBinary == null || snapshotBinary.length == 0 || snapshotErrorCode != null) {
         throw invalidResponse("flush snapshot success requires binary payload and no error");
       }
@@ -362,10 +367,10 @@ public final class StarsectorDiagnosticIncidentSessionV1 {
         snapshotErrorCode);
   }
 
-  private static SnapshotV1 validateSnapshot(
+  private static boolean validateSnapshot(
       SxbDiagnosticsDiagnosticFlightSnapshotViewV1T value, String label) {
     if (value == null) {
-      return null;
+      return false;
     }
     long capacity = requirePositive(value.getCapacity(), label + ".capacity");
     long retained = requireNonNegative(value.getRetainedCount(), label + ".retainedCount");
@@ -380,7 +385,7 @@ public final class StarsectorDiagnosticIncidentSessionV1 {
     if (sha256.length() != 64) {
       throw invalidResponse("snapshot sha256 length is invalid");
     }
-    return new SnapshotV1(capacity, retained, sha256);
+    return true;
   }
 
   private static String requireText(String value, String label) {
@@ -510,18 +515,6 @@ public final class StarsectorDiagnosticIncidentSessionV1 {
           request,
           LiveRuntimeOperationContextV1.Origin.UI_CLICK,
           "close-diagnostic:" + handleId);
-    }
-  }
-
-  private static final class SnapshotV1 {
-    final long capacity;
-    final long retainedCount;
-    final String sha256;
-
-    SnapshotV1(long capacity, long retainedCount, String sha256) {
-      this.capacity = capacity;
-      this.retainedCount = retainedCount;
-      this.sha256 = sha256;
     }
   }
 

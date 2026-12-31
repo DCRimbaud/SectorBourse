@@ -17,6 +17,9 @@
 use crate::company_valuation_gap::{
     CompanyValuationDisruptionV1, CompanyValuationGapInputV1, CompanyValuationMetricV1,
 };
+use sxb_corporate::{
+    is_quarter_close_game_day, quarter_index_for_game_day, InstrumentQuarterlyFinancialHistoryV1,
+};
 
 const RATE_DENOMINATOR: i128 = 1_000_000;
 const ASSET_BASE_TO_MARKET_CAP_PPM: i128 = 600_000;
@@ -99,6 +102,48 @@ pub struct CompanyFinancialProjectionV1 {
     scaled_one_hundred_twenty_day_income_loss_minor_units: Option<i64>,
     scaled_permanent_damage_minor_units: Option<i64>,
     scaled_restart_cost_minor_units: Option<i64>,
+}
+
+/// 单个已完成季度的财务趋势柱事实。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct CompanyFinancialQuarterBarV1 {
+    quarter_index: u64,
+    as_of_game_day: u64,
+    income_complete_sum_minor_units: i64,
+    upkeep_complete_sum_minor_units: i64,
+    operating_result_minor_units: i64,
+}
+
+impl CompanyFinancialQuarterBarV1 {
+    /// 返回 0-based 季度序号。
+    #[must_use]
+    pub const fn quarter_index(self) -> u64 {
+        self.quarter_index
+    }
+
+    /// 返回季度事实对应的游戏日。
+    #[must_use]
+    pub const fn as_of_game_day(self) -> u64 {
+        self.as_of_game_day
+    }
+
+    /// 返回季度口径的完整收入投影。
+    #[must_use]
+    pub const fn income_complete_sum_minor_units(self) -> i64 {
+        self.income_complete_sum_minor_units
+    }
+
+    /// 返回季度口径的完整维护费投影。
+    #[must_use]
+    pub const fn upkeep_complete_sum_minor_units(self) -> i64 {
+        self.upkeep_complete_sum_minor_units
+    }
+
+    /// 返回季度经营利润投影。
+    #[must_use]
+    pub const fn operating_result_minor_units(self) -> i64 {
+        self.operating_result_minor_units
+    }
 }
 
 impl CompanyFinancialProjectionV1 {
@@ -186,12 +231,26 @@ impl CompanyFinancialProjectionV1 {
 pub fn company_financial_projection(
     input: &CompanyValuationGapInputV1,
 ) -> CompanyFinancialProjectionV1 {
-    let income = CompanyFinancialMetricV1::from_input(input.income());
-    let upkeep = CompanyFinancialMetricV1::from_input(input.upkeep());
+    project_company_financials(
+        input.income(),
+        input.upkeep(),
+        input.shares_outstanding_units(),
+        input.current_price_raw(),
+        input.disruption(),
+    )
+}
+
+fn project_company_financials(
+    raw_income: CompanyValuationMetricV1,
+    raw_upkeep: CompanyValuationMetricV1,
+    shares_outstanding_units: i64,
+    current_price_raw: i64,
+    disturbance: CompanyValuationDisruptionV1,
+) -> CompanyFinancialProjectionV1 {
+    let income = CompanyFinancialMetricV1::from_input(raw_income);
+    let upkeep = CompanyFinancialMetricV1::from_input(raw_upkeep);
     let original_operating_result = operating_result(income, upkeep);
-    let disturbance = input.disruption();
-    let market_cap =
-        market_cap_minor_units(input.current_price_raw(), input.shares_outstanding_units());
+    let market_cap = market_cap_minor_units(current_price_raw, shares_outstanding_units);
     let Some(market_cap_minor_units) = market_cap else {
         return unscaled_projection(
             income,
@@ -199,14 +258,14 @@ pub fn company_financial_projection(
             original_operating_result,
             None,
             None,
-            input.shares_outstanding_units(),
+            shares_outstanding_units,
             disturbance,
         );
     };
     let asset_base = proportional_minor_units(market_cap_minor_units, ASSET_BASE_TO_MARKET_CAP_PPM);
     let target_monthly_income =
         proportional_minor_units(market_cap_minor_units, MONTHLY_REVENUE_TO_MARKET_CAP_PPM);
-    let raw_income_basis = coverage_adjusted_raw_income(input.income());
+    let raw_income_basis = coverage_adjusted_raw_income(raw_income);
     let (Some(asset_base_minor_units), Some(target), Some(basis)) =
         (asset_base, target_monthly_income, raw_income_basis)
     else {
@@ -216,14 +275,12 @@ pub fn company_financial_projection(
             original_operating_result,
             Some(market_cap_minor_units),
             asset_base,
-            input.shares_outstanding_units(),
+            shares_outstanding_units,
             disturbance,
         );
     };
-    let scaled_income_known =
-        scale_minor_units(input.income().known_sum_minor_units(), target, basis);
-    let scaled_upkeep_known =
-        scale_minor_units(input.upkeep().known_sum_minor_units(), target, basis);
+    let scaled_income_known = scale_minor_units(raw_income.known_sum_minor_units(), target, basis);
+    let scaled_upkeep_known = scale_minor_units(raw_upkeep.known_sum_minor_units(), target, basis);
     let (Some(scaled_income_known), Some(scaled_upkeep_known)) =
         (scaled_income_known, scaled_upkeep_known)
     else {
@@ -233,19 +290,19 @@ pub fn company_financial_projection(
             original_operating_result,
             Some(market_cap_minor_units),
             Some(asset_base_minor_units),
-            input.shares_outstanding_units(),
+            shares_outstanding_units,
             disturbance,
         );
     };
-    let scaled_income = CompanyFinancialMetricV1::scaled_from(input.income(), scaled_income_known);
-    let scaled_upkeep = CompanyFinancialMetricV1::scaled_from(input.upkeep(), scaled_upkeep_known);
+    let scaled_income = CompanyFinancialMetricV1::scaled_from(raw_income, scaled_income_known);
+    let scaled_upkeep = CompanyFinancialMetricV1::scaled_from(raw_upkeep, scaled_upkeep_known);
     CompanyFinancialProjectionV1 {
         income: scaled_income,
         upkeep: scaled_upkeep,
         operating_result_minor_units: operating_result(scaled_income, scaled_upkeep),
         market_cap_minor_units: Some(market_cap_minor_units),
         asset_base_minor_units: Some(asset_base_minor_units),
-        shares_outstanding_units: Some(input.shares_outstanding_units()),
+        shares_outstanding_units: Some(shares_outstanding_units),
         market_cap_scaled: true,
         scaled_current_remaining_loss_minor_units: scale_optional(
             disturbance.known_current_remaining_loss_minor_units(),
@@ -278,6 +335,89 @@ pub fn company_financial_projection(
             basis,
         ),
     }
+}
+
+/// 从已提交季度历史和当前投影生成最近若干季度的经营趋势柱。
+///
+/// 历史事实只在季末日存在；这里逐条复用当前财务缩放公式。缺失完整覆盖、负参考价结果
+/// 或溢出的季度直接跳过，绝不补零或把当前季度误标为已结算季度。返回值按季度升序，
+/// 最多保留 `limit` 条，并始终包含当前进行中季度的真实快照（若完整）。
+#[must_use]
+pub fn company_financial_quarter_bars(
+    history: Option<&InstrumentQuarterlyFinancialHistoryV1>,
+    shares_outstanding_units: i64,
+    current_game_day: u64,
+    current_projection: CompanyFinancialProjectionV1,
+    limit: usize,
+) -> Vec<CompanyFinancialQuarterBarV1> {
+    if limit == 0 {
+        return Vec::new();
+    }
+    let current_quarter = quarter_index_for_game_day(current_game_day);
+    let mut bars = Vec::new();
+    if let Some(history) = history {
+        for fact in history.quarters() {
+            if fact.quarter_index() >= current_quarter
+                || !is_quarter_close_game_day(fact.game_day())
+            {
+                continue;
+            }
+            let Ok(income) = CompanyValuationMetricV1::new(
+                fact.income_known_sum_minor_units(),
+                fact.income_source_count(),
+                fact.income_present_source_count(),
+            ) else {
+                continue;
+            };
+            let Ok(upkeep) = CompanyValuationMetricV1::new(
+                fact.upkeep_known_sum_minor_units(),
+                fact.upkeep_source_count(),
+                fact.upkeep_present_source_count(),
+            ) else {
+                continue;
+            };
+            let projection = project_company_financials(
+                income,
+                upkeep,
+                shares_outstanding_units,
+                fact.reference_price_raw().unwrap_or(0),
+                CompanyValuationDisruptionV1::empty(),
+            );
+            if let Some(bar) = quarter_bar(fact.quarter_index(), fact.game_day(), projection) {
+                bars.push(bar);
+            }
+        }
+    }
+    if let Some(bar) = quarter_bar(current_quarter, current_game_day, current_projection) {
+        if bars
+            .last()
+            .is_some_and(|last| last.quarter_index == current_quarter)
+        {
+            bars.pop();
+        }
+        bars.push(bar);
+    }
+    bars.sort_by_key(|bar| bar.quarter_index);
+    bars.dedup_by_key(|bar| bar.quarter_index);
+    if bars.len() > limit {
+        // 前一行已确认长度超过上限；饱和减法保证严格 Clippy 下不会引入潜在算术副作用。
+        bars.drain(0..bars.len().saturating_sub(limit));
+    }
+    bars
+}
+
+fn quarter_bar(
+    quarter_index: u64,
+    as_of_game_day: u64,
+    projection: CompanyFinancialProjectionV1,
+) -> Option<CompanyFinancialQuarterBarV1> {
+    Some(CompanyFinancialQuarterBarV1 {
+        quarter_index,
+        as_of_game_day,
+        income_complete_sum_minor_units: projection.income().complete_sum_minor_units()?,
+        upkeep_complete_sum_minor_units: projection.upkeep().complete_sum_minor_units()?,
+        operating_result_minor_units: projection.operating_result_minor_units()?,
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -390,11 +530,12 @@ fn scale_optional(value: Option<i64>, numerator: i64, denominator: i64) -> Optio
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::expect_used)]
 mod tests {
-    use super::company_financial_projection;
+    use super::{company_financial_projection, company_financial_quarter_bars};
     use crate::company_valuation_gap::{
         CompanyValuationDisruptionV1, CompanyValuationGapInputV1, CompanyValuationMetricV1,
         CompanyValuationSectorRoleV1,
     };
+    use sxb_corporate::{CompanyQuarterlyFinancialObservationV1, QuarterlyFinancialHistoryV1};
 
     fn metric(
         known_sum: i64,
@@ -592,5 +733,116 @@ mod tests {
             projection.scaled_one_day_income_loss_minor_units(),
             Some(11)
         );
+    }
+
+    #[test]
+    fn quarterly_bars_use_persisted_facts_and_limit_to_recent_quarters(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let history = QuarterlyFinancialHistoryV1::empty()
+            .record_quarter_close(
+                89,
+                &[CompanyQuarterlyFinancialObservationV1::new(
+                    "company-a".to_owned(),
+                    "equity:a".to_owned(),
+                    4_000_000_000,
+                    2,
+                    2,
+                    2_000_000_000,
+                    2,
+                    2,
+                    Some(10_000_000),
+                )?],
+            )?
+            .record_quarter_close(
+                179,
+                &[CompanyQuarterlyFinancialObservationV1::new(
+                    "company-a".to_owned(),
+                    "equity:a".to_owned(),
+                    8_000_000_000,
+                    2,
+                    2,
+                    6_000_000_000,
+                    2,
+                    2,
+                    Some(20_000_000),
+                )?],
+            )?;
+        let current = company_financial_projection(&input(
+            metric(12_000_000_000, 2, 2),
+            metric(9_000_000_000, 2, 2),
+            30_000_000,
+            10_000_000,
+            disruption(None, None, None, None, None, None),
+        ));
+        let bars = company_financial_quarter_bars(
+            history.for_instrument("equity:a"),
+            10_000_000,
+            200,
+            current,
+            4,
+        );
+        assert_eq!(bars.len(), 3);
+        assert_eq!(bars[0].quarter_index(), 0);
+        assert_eq!(bars[0].income_complete_sum_minor_units(), 3_750_000_000_000);
+        assert_eq!(bars[0].upkeep_complete_sum_minor_units(), 1_875_000_000_000);
+        assert_eq!(bars[0].operating_result_minor_units(), 1_875_000_000_000);
+        assert_eq!(bars[1].quarter_index(), 1);
+        assert_eq!(bars[1].income_complete_sum_minor_units(), 7_500_000_000_000);
+        assert_eq!(bars[1].upkeep_complete_sum_minor_units(), 5_625_000_000_000);
+        assert_eq!(bars[2].quarter_index(), 2);
+        assert_eq!(bars[2].as_of_game_day(), 200);
+        assert_eq!(bars[2].operating_result_minor_units(), 2_812_500_000_000);
+
+        let limited = company_financial_quarter_bars(
+            history.for_instrument("equity:a"),
+            10_000_000,
+            200,
+            current,
+            2,
+        );
+        assert_eq!(
+            limited
+                .iter()
+                .map(|bar| bar.quarter_index())
+                .collect::<Vec<_>>(),
+            vec![1, 2]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn incomplete_historical_quarter_is_omitted_instead_of_fabricated(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let history = QuarterlyFinancialHistoryV1::empty().record_quarter_close(
+            89,
+            &[CompanyQuarterlyFinancialObservationV1::new(
+                "company-a".to_owned(),
+                "equity:a".to_owned(),
+                4_000_000_000,
+                2,
+                2,
+                2_000_000_000,
+                2,
+                1,
+                Some(10_000_000),
+            )?],
+        )?;
+        let current = company_financial_projection(&input(
+            metric(4_000_000_000, 2, 2),
+            metric(3_000_000_000, 2, 2),
+            10_000_000,
+            10_000_000,
+            disruption(None, None, None, None, None, None),
+        ));
+        let bars = company_financial_quarter_bars(
+            history.for_instrument("equity:a"),
+            10_000_000,
+            90,
+            current,
+            4,
+        );
+        assert_eq!(bars.len(), 1);
+        assert_eq!(bars[0].quarter_index(), 1);
+        Ok(())
     }
 }

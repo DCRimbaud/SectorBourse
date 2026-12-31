@@ -144,6 +144,30 @@ public final class SectorHeatmapV1 extends UiNode {
     return tiles;
   }
 
+  /**
+   * 外层 ScrollView 滚动时同步平移已经缓存的树图几何。
+   *
+   * <p>{@link #tileBounds} 与 {@link #laidOutContent} 是上一次布局得到的绝对节点坐标， {@code UiNode} 基类只移动节点自身的
+   * {@code bounds}，不会感知这些派生矩形。若不在这里同步平移， 几百家公司热力图滚动后仍会把色块画在旧屏幕位置，鼠标命中也会与可见区域错位。这里只做等量平移， 不重新执行
+   * squarify，也不改变权重、排序或焦点索引，因此滚动热路径仍是常量级几何更新。
+   */
+  @Override
+  void translateTree(float deltaX, float deltaY) {
+    if ((deltaX == 0f && deltaY == 0f) || !Float.isFinite(deltaX) || !Float.isFinite(deltaY)) {
+      return;
+    }
+    super.translateTree(deltaX, deltaY);
+    if (tileBounds.isEmpty()) {
+      return;
+    }
+    List<UiRect> translated = new ArrayList<UiRect>(tileBounds.size());
+    for (UiRect rect : tileBounds) {
+      translated.add(translateRect(rect, deltaX, deltaY));
+    }
+    tileBounds = Collections.unmodifiableList(translated);
+    laidOutContent = translateRect(laidOutContent, deltaX, deltaY);
+  }
+
   @Override
   public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
     int padding = style().padding();
@@ -213,7 +237,13 @@ public final class SectorHeatmapV1 extends UiNode {
     Objects.requireNonNull(context, "context");
     UiTheme.Colors colors = context.theme().colors();
     for (int index = 0; index < tileBounds.size(); index++) {
-      paintTile(context, colors, index, tiles.get(index), tileBounds.get(index));
+      UiRect rect = tileBounds.get(index);
+      // 几百家公司时屏幕只覆盖少量色块；必须让裁剪判定先拦住离屏矩形，
+      // 否则滚动每一档都会为整张树图触发 fill/stroke/文字布局，抵消滚动视口本身的性能收益。
+      if (!context.intersectsClip(rect)) {
+        continue;
+      }
+      paintTile(context, colors, index, tiles.get(index), rect);
     }
   }
 
@@ -755,6 +785,14 @@ public final class SectorHeatmapV1 extends UiNode {
         rect.y() + inset,
         Math.max(0f, rect.width() - inset * 2f),
         Math.max(0f, rect.height() - inset * 2f));
+  }
+
+  /** 平移有效矩形；空矩形保持哨兵值，避免 scroll 平移把未布局节点变成可命中的正尺寸区域。 */
+  private static UiRect translateRect(UiRect rect, float deltaX, float deltaY) {
+    if (rect == null || !rect.isPositive()) {
+      return rect == null ? UiRect.EMPTY : rect;
+    }
+    return UiRect.of(rect.x() + deltaX, rect.y() + deltaY, rect.width(), rect.height());
   }
 
   private static final class TreemapItem {

@@ -45,6 +45,7 @@ import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.Tic
 import org.sectorbourse.adapters.starsector.ui.framework.Button;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyFilterPopoverV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyRailViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketRailViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingTextFieldV1;
@@ -97,6 +98,10 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     session().companyCatalogMigrationModalOpen = false;
     session().companyCatalogMigrationPreview = null;
     session().companyCatalogMigrationResult = null;
+    this.marketRankingModalHost = null;
+    this.marketRankingUiRoot = null;
+    this.marketRankingView = null;
+    session().marketRankingOpen = false;
     session().campaignPauseIntent = null;
     session().performanceSessionId = UUID.randomUUID().toString();
     session().performanceReportWritten = false;
@@ -131,7 +136,8 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     if (session().navigation.current() == WorkspaceId.MARKETS) {
       session().assetFilter = AssetFilter.STOCKS;
     }
-    session().marketScreenerMode = MarketScreenerContentV1.ViewV1.LIST;
+    // 新会话/重新进入终端时默认展示热力图；列表是玩家主动切换的视图，不是初始化状态。
+    session().marketScreenerMode = MarketScreenerContentV1.ViewV1.HEATMAP;
     session().marketHeatmapScope = MarketHeatmapScope.INDUSTRY;
     session().marketScreenerPage = 0;
     session().marketSectorFilter = null;
@@ -139,6 +145,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     this.clearMarketScreenerView();
     this.clearPriceChartView();
     session().companyListScrollRow = 0;
+    session().portholeVisualSettings = org.sectorbourse.ui.PortholeVisualSettingsV1.defaults();
     session().marketScrollRow = 0;
     session().marketGroupByFaction = false;
     session().companySearchState = new CompanySearchStateV1();
@@ -147,13 +154,23 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     session().companyStatusFilter = null;
     this.clearCompanyRailView();
     session().orderFilter = OrderFilter.ALL;
+    session().ordersViewFilter = org.sectorbourse.ui.OrdersViewFilterV1.ALL;
     session().terminalOrderHistory = false;
     session().selectedOrderId = null;
+    session().ordersSearchQuery = "";
+    session().ordersSearchFocused = false;
+    session().ordersSortRecentFirst = true;
     session().accountActivityMode = AccountActivityModeV1.LEDGER;
     session().accountActivityPage = 0;
+    session().accountActivityCurrentMonthOnly = true;
     session().accountCalendarCycle = Long.MIN_VALUE;
     session().accountCalendarMonth = 1;
     session().accountCalendarSelectedDay = Long.MIN_VALUE;
+    session().accountPositionFilter = org.sectorbourse.ui.AccountPositionFilterV1.ALL;
+    session().selectedAccountPositionRowId = "";
+    session().accountCalendarOpen = false;
+    session().accountCalendarScope = org.sectorbourse.ui.AccountCalendarScopeV1.MONTH;
+    session().accountCalendarMetric = org.sectorbourse.ui.AccountCalendarMetricV1.AMOUNT;
     this.chartReadoutLabel = null;
     this.quotePanelState = null;
     this.chartAxisLabels = Collections.emptyList();
@@ -287,7 +304,8 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     workstationMarketContent = null;
     clearMarketScreenerView();
     clearPriceChartView();
-    session().marketScreenerMode = MarketScreenerContentV1.ViewV1.LIST;
+    closeMarketRankingOverlay();
+    session().marketScreenerMode = MarketScreenerContentV1.ViewV1.HEATMAP;
     session().marketHeatmapScope = MarketHeatmapScope.INDUSTRY;
     session().marketScreenerPage = 0;
     session().marketSectorFilter = null;
@@ -316,6 +334,10 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     session().companyCatalogMigrationModalOpen = false;
     session().companyCatalogMigrationResult = null;
     session().companyCatalogMigrationPreview = null;
+    marketRankingModalHost = null;
+    marketRankingUiRoot = null;
+    marketRankingView = null;
+    session().marketRankingOpen = false;
     session().runtimeSnapshot = Optional.empty();
     session().displayRuntimeSnapshot = Optional.empty();
     session().lastRuntimeFailureCode = null;
@@ -352,6 +374,8 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     session().companyResearchSection = CompanyResearchSectionV1.OVERVIEW;
     session().companyResearchSelectionKey = "";
     session().companyNewsPage = 0;
+    session().companyNewsFilter = CompanyResearchContentV1.NewsCategoryV1.ALL;
+    session().companyNewsDetailRowId = "";
     companyResearchLayoutDirty = false;
     companyResearchWidth = 0f;
     clearReadOnlyDataView();
@@ -393,7 +417,8 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
   boolean modalOverlayOpen() {
     return session().companyCatalogMigrationModalOpen
         || session().numericInputTarget != null
-        || session().exitPlanModalOpen;
+        || session().exitPlanModalOpen
+        || session().marketRankingOpen;
   }
 
   void processInputEvents(List<InputEventAPI> events) {
@@ -420,6 +445,19 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
       if (session().exitPlanModalOpen) {
         if (dispatchRetainedOverlayEvent(
             exitPlanUiRoot, exitPlanModalHost, event, session()::closeExitPlanModal)) {
+          event.consume();
+        }
+        continue;
+      }
+      if (session().marketRankingOpen) {
+        if (dispatchRetainedOverlayEvent(
+            marketRankingUiRoot,
+            marketRankingModalHost,
+            event,
+            () -> {
+              closeMarketRankingOverlay();
+              renderLocal();
+            })) {
           event.consume();
         }
         continue;
@@ -574,6 +612,29 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     refreshCompanyRailContentInPlace();
   }
 
+  /** 订单搜索只在字符变化时更新当前内容树；替换失败说明历史结构或选中项变化， 此时升级为一次本地重建，不能留下旧筛选动作与新查询不一致的半状态。 */
+  @Override
+  void ordersSearchChanged(String value) {
+    session().ordersSearchQuery = value == null ? "" : value;
+    session().ordersSearchFocused = true;
+    if (!refreshOrdersContentInPlace()) {
+      renderLocal();
+    }
+  }
+
+  @Override
+  void ordersSearchSubmitted(String value) {
+    ordersSearchChanged(value);
+  }
+
+  @Override
+  void ordersSearchCancelled() {
+    session().ordersSearchFocused = false;
+    if (readOnlyDataUiRoot != null) {
+      readOnlyDataUiRoot.requestFocus(null);
+    }
+  }
+
   @Override
   void scrollCompanyListRows(int deltaRows) {
     if (!session().nativeWorkstation
@@ -584,7 +645,8 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     }
     int selectionCount =
         (session().companyFactionFilterId == null ? 0 : 1)
-            + (session().companyIndustryFilterId == null ? 0 : 1);
+            + (session().companyIndustryFilterId == null ? 0 : 1)
+            + (session().companyStatusFilter == null ? 0 : 1);
     int capacity =
         CompanyRailViewV1.rowCapacity(
             Math.max(1, Math.round(workstationLayout.marketWatch().height())),
@@ -720,6 +782,100 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     }
   }
 
+  /**
+   * 打开公司热力图的行业筛选浮窗。
+   *
+   * <p>锚点来自 {@link MarketScreenerViewV1} 工具栏真实登记按钮，不写屏幕坐标；选项来自当前市场投影的
+   * 行业集合，选择非空值后仍停留在公司热力图并按该行业重算色块，选择“全部行业”只清除行业条件。
+   */
+  void openMarketIndustryFilterPopover() {
+    if (!session().nativeWorkstation
+        || marketScreenerUiRoot == null
+        || marketScreenerView == null
+        || session().navigation.current() != WorkspaceId.MARKETS
+        || session().marketScreenerMode != MarketScreenerContentV1.ViewV1.HEATMAP
+        || session().marketHeatmapScope != MarketHeatmapScope.COMPANY
+        || !session().displaySnapshot().isPresent()) {
+      return;
+    }
+    Button anchor = marketScreenerView.action("market-industry-filter");
+    if (!anchor.bounds().isPositive()) {
+      return;
+    }
+    CommittedSnapshotV1 snapshot = session().displaySnapshot().get();
+    String currentFilter = session().marketSectorFilter;
+    List<CompanyFilterPopoverV1.OptionV1> options =
+        new ArrayList<CompanyFilterPopoverV1.OptionV1>();
+    options.add(
+        new CompanyFilterPopoverV1.OptionV1(
+            "",
+            session()
+                .productLabel("sxb.ui.company.filter.all_industries", "All industries", "全部行业"),
+            currentFilter == null,
+            () ->
+                buttonPressed(
+                    TradingTerminalSessionController.OPTION_MARKET_SCREENER_SECTOR_PREFIX)));
+    for (String sectorId : session().marketSectorFilterIds(snapshot)) {
+      String label = session().marketSectorDisplayName(sectorId);
+      if (label == null || label.trim().isEmpty()) {
+        label = sectorId;
+      }
+      options.add(
+          new CompanyFilterPopoverV1.OptionV1(
+              sectorId,
+              label,
+              sectorId.equalsIgnoreCase(currentFilter),
+              () ->
+                  buttonPressed(
+                      TradingTerminalSessionController.OPTION_MARKET_SCREENER_SECTOR_PREFIX
+                          + sectorId)));
+    }
+    int viewportWidth = Math.max(1, Math.round(marketScreenerUiRoot.viewport().width()));
+    int popoverWidth = Math.max(1, Math.min(280, viewportWidth - 12));
+    if (popoverWidth < 140) {
+      popoverWidth = Math.max(1, viewportWidth - 4);
+    }
+    int desiredHeight = 16 + 22 + 6 + options.size() * 32;
+    int popoverHeight = Math.max(86, Math.min(320, desiredHeight));
+    CompanyFilterPopoverV1 popover =
+        new CompanyFilterPopoverV1(
+            popoverWidth,
+            popoverHeight,
+            session().label("sxb.ui.market.filter.industry", "Industry"),
+            UiProductionDataChainV1.MARKET_INDUSTRY_FILTER_OPTION_BINDING,
+            options);
+    marketScreenerUiRoot.openAnchoredLayer(
+        UiLayerKindV1.POPOVER, popover, anchor.bounds(), popoverWidth, popoverHeight, anchor);
+    for (UiNode target : popover.focusTargets()) {
+      marketScreenerUiRoot.registerFocusTarget(target);
+    }
+    marketScreenerUiRoot.requestFocus(popover.initialFocus());
+  }
+
+  /** 只关闭行情筛选浮窗；底层的热力图滚动、选中态和检查器状态保持不变。 */
+  void closeMarketIndustryFilterPopover() {
+    if (marketScreenerUiRoot != null) {
+      marketScreenerUiRoot.closeTopLayer();
+    }
+  }
+
+  /**
+   * 请求打开当前热力图权重的排行 Modal。
+   *
+   * <p>这里只写会话标志并走统一的本地重建；真实宿主、遮罩、焦点与表格由 {@link #rebuildMarketRankingOverlay(float, float)}
+   * 在下一次布局中一次创建，避免在按钮回调内直接 改写正在派发的保留树。
+   */
+  void openMarketRankingOverlay() {
+    if (!session().nativeWorkstation
+        || session().navigation.current() != WorkspaceId.MARKETS
+        || session().marketScreenerMode != MarketScreenerContentV1.ViewV1.HEATMAP) {
+      return;
+    }
+    closeMarketIndustryFilterPopover();
+    session().marketRankingOpen = true;
+    renderLocal();
+  }
+
   /** 固定控件只扫描当前输入层，动作仍回主终端的统一 option 入口。 */
   boolean handleRoutedPointerDown(UiPositionHitRouterV1.LayerV1 layer, InputEventAPI event) {
     return positionHitRouter.dispatchPointerDown(
@@ -796,6 +952,10 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
       return;
     }
     try {
+      if (session().feedbackError) {
+        // 新用户动作开始前清掉上一轮错误提示；若本轮仍失败，由对应命令重新写入当前页面语义的提示。
+        session().setFeedback(null, false);
+      }
       session().logUiSummary("action=" + TradingTerminalSessionController.safeActionId(optionData));
       session()
           .logUiDetailed(
@@ -825,6 +985,9 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     session().exitPlanModalOpen = false;
     companyCatalogMigrationUiRoot = null;
     session().companyCatalogMigrationModalOpen = false;
+    marketRankingUiRoot = null;
+    marketRankingView = null;
+    session().marketRankingOpen = false;
     try {
       if (workstationRoot != null) {
         if (numericInputModalHost != null) {
@@ -836,6 +999,9 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
         if (companyCatalogMigrationModalHost != null) {
           workstationRoot.removeComponent(companyCatalogMigrationModalHost);
         }
+        if (marketRankingModalHost != null) {
+          workstationRoot.removeComponent(marketRankingModalHost);
+        }
       }
     } catch (RuntimeException | LinkageError cleanupFailure) {
       session().logUiWarning("ui recovery cleanup failed", cleanupFailure);
@@ -843,6 +1009,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
       numericInputModalHost = null;
       exitPlanModalHost = null;
       companyCatalogMigrationModalHost = null;
+      marketRankingModalHost = null;
     }
     try {
       session()
@@ -850,7 +1017,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
               session()
                   .label(
                       "sxb.ui.action.failed",
-                      "The interface action failed; no order was submitted."),
+                      "The interface action did not complete. Nothing was submitted."),
               true);
     } catch (RuntimeException | LinkageError feedbackFailure) {
       session().logUiWarning("ui recovery feedback failed", feedbackFailure);
@@ -1240,6 +1407,8 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
           TradingWorkstationLayoutV1.BASE_WIDTH, TradingWorkstationLayoutV1.BASE_HEIGHT);
       rebuildNumericInputOverlay(
           TradingWorkstationLayoutV1.BASE_WIDTH, TradingWorkstationLayoutV1.BASE_HEIGHT);
+      rebuildMarketRankingOverlay(
+          TradingWorkstationLayoutV1.BASE_WIDTH, TradingWorkstationLayoutV1.BASE_HEIGHT);
       return;
     }
     if (workstationContent != null) {
@@ -1334,6 +1503,8 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     rebuildCompanyCatalogMigrationOverlay(
         TradingWorkstationLayoutV1.BASE_WIDTH, TradingWorkstationLayoutV1.BASE_HEIGHT);
     rebuildNumericInputOverlay(
+        TradingWorkstationLayoutV1.BASE_WIDTH, TradingWorkstationLayoutV1.BASE_HEIGHT);
+    rebuildMarketRankingOverlay(
         TradingWorkstationLayoutV1.BASE_WIDTH, TradingWorkstationLayoutV1.BASE_HEIGHT);
     lastWorkstationDataFingerprint = session().workstationDataFingerprint();
     lastWorkstationDataSnapshot = session().displaySnapshot().orElse(null);

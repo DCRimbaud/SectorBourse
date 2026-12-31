@@ -21,6 +21,9 @@ public final class UiProductionDataChainV1 {
   /** 公司势力/行业浮窗选项的共享绑定标识；输入宿主与 retained 控件只引用此常量。 */
   public static final String COMPANY_FILTER_OPTION_BINDING = "company-filter-options";
 
+  /** 行情公司热力图的行业筛选浮窗选项绑定标识。 */
+  public static final String MARKET_INDUSTRY_FILTER_OPTION_BINDING = "market-industry-options";
+
   private static final String PARSER_MARKET =
       "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult";
   private static final String PARSER_COMPANY =
@@ -39,19 +42,31 @@ public final class UiProductionDataChainV1 {
   private static final List<ControlSpec> PREFIX_CONTROLS = prefixes();
   private static final Set<Class<?>> PAINT_OVERRIDE_TYPES =
       immutableTypes(
+          AccountActivityPanelViewV1.class,
+          AccountCalendarInspectorViewV1.class,
+          AccountCalendarViewV1.class,
+          AccountInspectorViewV1.class,
           Button.class,
           CompanyFilterPopoverV1.class,
+          CompanyInspectorViewV1.class,
           CompanyNewsCardViewV1.class,
+          CompanyNewsBoardViewV1.class,
+          CompanyNewsDetailOverlayV1.class,
           CompanyRailViewV1.class,
           ContextHeaderViewV1.class,
           GlyphButton.class,
           InlineTextNodeV1.class,
+          MarketRankingOverlayPanelV1.class,
           MarketRailViewV1.class,
           MarketScreenerViewV1.class,
           MetricStripViewV1.class,
           NumericInputModalV1.class,
+          OrdersDashboardViewV1.class,
+          OrdersInspectorViewV1.class,
+          PortholeDeckViewV1.class,
           PriceChartCanvasV1.class,
           PriceChartViewV1.class,
+          ProgressPanelViewV1.class,
           ReadOnlyDataViewV1.class,
           Row.class,
           ScrollView.class,
@@ -72,11 +87,14 @@ public final class UiProductionDataChainV1 {
           TradingTextFieldV1.class,
           TradingTicketViewV1.class,
           TradingWorkstationHeaderViewV1.class,
+          UiToggleSwitchV1.class,
           UiContainer.class,
-          UiImage.class);
+          UiImage.class,
+          UiPillV1.class);
   private static final Set<Class<?>> INPUT_OVERRIDE_TYPES =
       immutableTypes(
           Button.class,
+          CompanyFilterPopoverV1.class,
           CompanyRailViewV1.class,
           GlyphButton.class,
           MarketRailViewV1.class,
@@ -88,7 +106,8 @@ public final class UiProductionDataChainV1 {
           TradingFormGroupViewV1.class,
           TradingPositionCardViewV1.class,
           TradingSliderV1.class,
-          TradingTextFieldV1.class);
+          TradingTextFieldV1.class,
+          UiToggleSwitchV1.class);
   private static final ThreadLocal<UiDataChainCollectorV1> ACTIVE_COLLECTOR =
       new ThreadLocal<UiDataChainCollectorV1>();
 
@@ -691,6 +710,34 @@ public final class UiProductionDataChainV1 {
         PARSER_ORDER);
     addField(
         result,
+        "orders.dashboard",
+        "orders",
+        "RustCommittedSnapshot.account.orders",
+        "snapshot.orders",
+        PARSER_ORDER);
+    addField(
+        result,
+        "orders.filters",
+        "orders",
+        "RustCommittedSnapshot.account.orders",
+        "snapshot.orders",
+        PARSER_ORDER);
+    addField(
+        result,
+        "orders.inspector",
+        "orders",
+        "RustCommittedSnapshot.account.orders",
+        "snapshot.orders",
+        PARSER_ORDER);
+    addField(
+        result,
+        "orders.slices",
+        "orders",
+        "RustCommittedSnapshot.account.orders",
+        "snapshot.orders",
+        PARSER_ORDER);
+    addField(
+        result,
         "account.summary",
         "account",
         "RustCommittedSnapshot.account",
@@ -1008,13 +1055,6 @@ public final class UiProductionDataChainV1 {
         "company.rail.search");
     addControl(
         result,
-        "@company-search-apply",
-        "company",
-        "company.rail.search",
-        "sxb.company.search.apply",
-        "company.rail.search");
-    addControl(
-        result,
         "sxb.company.faction.cycle",
         "company",
         "company.rail.rows",
@@ -1090,6 +1130,29 @@ public final class UiProductionDataChainV1 {
         "market.screener.tiles",
         "sxb.market.heatmap.company",
         "market.screener.tiles");
+    // 排行浮层按钮只打开当前权重的板块/公司排行；真正行动作仍由浮层内共享表格回传原行情 option。
+    addControl(
+        result,
+        "market-open-ranking",
+        "market",
+        "market.screener.rows",
+        "sxb.market.ranking.open",
+        "market.screener.rows");
+    // 公司热力图可按行业直接重选，按钮只负责打开浮窗；具体选项通过已有行业前缀提交。
+    addControl(
+        result,
+        "market-industry-filter",
+        "market",
+        "market.screener.rows",
+        "sxb.market.industry.filter",
+        "market.screener.rows");
+    addControl(
+        result,
+        MARKET_INDUSTRY_FILTER_OPTION_BINDING,
+        "market",
+        "market.screener.rows",
+        "sxb.market.screener.sector:*",
+        "market.screener.rows");
     addControl(
         result,
         "market-sort-change",
@@ -1153,6 +1216,14 @@ public final class UiProductionDataChainV1 {
         "market.screener.tiles",
         "sxb.market.screener.sector:*|sxb.market.screener.select:*",
         "market.screener.tiles");
+    // 关闭排行只恢复行情页，不修改当前行业筛选或列表/热力图模式。
+    addControl(
+        result,
+        "@market-ranking-close",
+        "market",
+        "market.screener.rows",
+        "sxb.market.ranking.close",
+        "market.screener.rows");
     addControl(
         result,
         "sxb.chart.mode.cycle",
@@ -1590,6 +1661,13 @@ public final class UiProductionDataChainV1 {
         "account.wallet");
     addControl(
         result,
+        "wallet-amount-input",
+        "account",
+        "account.wallet",
+        "sxb.wallet.amount.input",
+        "account.wallet");
+    addControl(
+        result,
         "wallet-deposit-submit",
         "account",
         "account.wallet",
@@ -1625,6 +1703,42 @@ public final class UiProductionDataChainV1 {
         "account.wallet");
     addControl(
         result,
+        "account-wallet-preset-1k",
+        "account",
+        "account.wallet",
+        "sxb.account.wallet.preset:1k",
+        "account.wallet");
+    addControl(
+        result,
+        "account-wallet-preset-10k",
+        "account",
+        "account.wallet",
+        "sxb.account.wallet.preset:10k",
+        "account.wallet");
+    addControl(
+        result,
+        "account-wallet-preset-all",
+        "account",
+        "account.wallet",
+        "sxb.account.wallet.preset:all",
+        "account.wallet");
+    addControl(
+        result,
+        "account-repay-debt",
+        "account",
+        "risk.summary",
+        "sxb.account.repay.debt",
+        "risk.summary",
+        "account.wallet");
+    addControl(
+        result,
+        "open-trading-calendar",
+        "account",
+        "account.calendar",
+        "sxb.account.calendar.open",
+        "account.calendar");
+    addControl(
+        result,
         "cancel-selected-order",
         "orders",
         "orders.selected",
@@ -1653,6 +1767,54 @@ public final class UiProductionDataChainV1 {
         "orders",
         "orders.selected",
         "sxb.order.select.*",
+        "orders.selected");
+    addControl(
+        result,
+        "orders-tab-0",
+        "orders",
+        "orders.history",
+        "sxb.orders.history.toggle",
+        "orders.history",
+        "orders.rows");
+    addControl(
+        result,
+        "orders-tab-1",
+        "orders",
+        "orders.history",
+        "sxb.orders.history.toggle",
+        "orders.history",
+        "orders.rows");
+    for (int index = 0; index < 5; index++) {
+      addControl(
+          result,
+          "orders-filter-" + index,
+          "orders",
+          "orders.filters",
+          "sxb.orders.filter.*",
+          "orders.filters",
+          "orders.rows");
+    }
+    addControl(
+        result,
+        "orders-sort-recent",
+        "orders",
+        "orders.rows",
+        "sxb.orders.sort.recent",
+        "orders.rows");
+    addControl(
+        result,
+        "orders-search",
+        "orders",
+        "orders.filters",
+        "sxb.orders.search.apply",
+        "orders.filters",
+        "orders.rows");
+    addControl(
+        result,
+        "view-selected-order-company",
+        "orders",
+        "orders.selected",
+        "sxb.orders.view_company:*",
         "orders.selected");
     addControl(
         result,
@@ -1699,6 +1861,41 @@ public final class UiProductionDataChainV1 {
         "account.calendar");
     addControl(
         result,
+        "@account-calendar-scope",
+        "account",
+        "account.calendar",
+        "sxb.account.calendar.scope:*",
+        "account.calendar");
+    addControl(
+        result,
+        "@account-calendar-metric",
+        "account",
+        "account.calendar",
+        "sxb.account.calendar.metric:*",
+        "account.calendar");
+    addControl(
+        result,
+        "@account-positions-filter",
+        "account",
+        "account.positions",
+        "sxb.account.positions.filter:*",
+        "account.positions");
+    addControl(
+        result,
+        "@account-positions-all",
+        "account",
+        "account.positions",
+        "sxb.account.positions.filter:all",
+        "account.positions");
+    addControl(
+        result,
+        "@account-activity-period",
+        "account",
+        "account.activity.visible_count",
+        "sxb.account.activity.period.toggle",
+        "account.activity.rows");
+    addControl(
+        result,
         "market-enter-trade",
         "market",
         "market.inspector",
@@ -1733,6 +1930,90 @@ public final class UiProductionDataChainV1 {
         "company.research.page",
         "sxb.company.news.page.next",
         "company.research.page");
+    addControl(
+        result,
+        "@company-news-open",
+        "company",
+        "company.research.content",
+        "sxb.company.news.open:*",
+        "company.research.content");
+    addControl(
+        result,
+        "@company-news-filter",
+        "company",
+        "company.research.content",
+        "sxb.company.news.filter:*",
+        "company.research.content");
+    addControl(
+        result,
+        "@company-news-view-all",
+        "company",
+        "company.research.content",
+        "company.research.tab",
+        "company.research.content");
+    addControl(
+        result,
+        "@company-news-detail-close",
+        "company",
+        "company.research.content",
+        "sxb.company.news.close",
+        "company.research.content");
+    addControl(
+        result,
+        "@company-inspector-trade",
+        "company",
+        "company.research.content",
+        "sxb.workspace:*",
+        "company.research.content");
+    addControl(
+        result,
+        "@company-inspector-news",
+        "company",
+        "company.research.content",
+        "company.research.tab",
+        "company.research.content");
+    addControl(
+        result,
+        "@porthole-glass-reflection",
+        "shell",
+        "workspace.context.header",
+        "sxb.porthole.glass_reflection",
+        "workspace.context.header");
+    addControl(
+        result,
+        "@porthole-flow-speed",
+        "shell",
+        "workspace.context.header",
+        "sxb.porthole.flow_speed",
+        "workspace.context.header");
+    addControl(
+        result,
+        "@porthole-toggle-dynamic-light",
+        "shell",
+        "workspace.context.header",
+        "sxb.porthole.dynamic_light",
+        "workspace.context.header");
+    addControl(
+        result,
+        "@porthole-toggle-frame-highlight",
+        "shell",
+        "workspace.context.header",
+        "sxb.porthole.frame_highlight",
+        "workspace.context.header");
+    addControl(
+        result,
+        "@porthole-tint",
+        "shell",
+        "workspace.context.header",
+        "sxb.porthole.glass_tint:*",
+        "workspace.context.header");
+    addControl(
+        result,
+        "@porthole-return",
+        "shell",
+        "workspace.navigation",
+        "sxb.workspace:*",
+        "workspace.navigation");
     addControl(
         result,
         "sxb.diagnostic.export",

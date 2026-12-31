@@ -456,9 +456,7 @@ fn production_lexicon() -> Result<&'static CompiledLexiconV1, &'static str> {
 }
 
 fn tag_index(tag: &str) -> Option<usize> {
-    THEME_TAGS_V1
-        .iter()
-        .position(|candidate| *candidate == tag)
+    THEME_TAGS_V1.iter().position(|candidate| *candidate == tag)
 }
 
 fn tag_bit(tag: &str) -> Option<u128> {
@@ -977,11 +975,7 @@ fn collect_theme_evidence(
     for alias in &lexicon.aliases {
         if !display_matched[alias.tag_index] && matches_alias(&display_name, &alias.alias) {
             display_matched[alias.tag_index] = true;
-            evidence.record(
-                alias.tag_index,
-                alias.tag_bit,
-                DISPLAY_NAME_THEME_WEIGHT_V1,
-            );
+            evidence.record(alias.tag_index, alias.tag_bit, DISPLAY_NAME_THEME_WEIGHT_V1);
         }
     }
 
@@ -1217,9 +1211,7 @@ fn candidate_theme_score(
     let weaker = first.min(second);
     let raw_score = stronger.saturating_add(weaker / 4);
     if properties.compound && raw_score > 0 {
-        raw_score
-            .saturating_sub(COMPOUND_THEME_PENALTY_V1)
-            .max(1)
+        raw_score.saturating_sub(COMPOUND_THEME_PENALTY_V1).max(1)
     } else {
         raw_score
     }
@@ -1299,7 +1291,11 @@ fn full_name_rhythm_score(
     }
     let brand_characters: Vec<char> = brand_zh.chars().collect();
     for (index, left) in brand_characters.iter().enumerate() {
-        if brand_characters.iter().skip(index + 1).any(|right| right == left) {
+        if brand_characters
+            .iter()
+            .skip(index + 1)
+            .any(|right| right == left)
+        {
             return None;
         }
     }
@@ -2184,12 +2180,7 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
             .find_by_faction_category("mining_only", "medical_research")
             .expect("medical_research fallback company");
         let english = medical.english_name();
-        let allowed_suffixes = [
-            " Company",
-            " Capital Holdings",
-            " Group",
-            " Enterprises",
-        ];
+        let allowed_suffixes = [" Company", " Capital Holdings", " Group", " Enterprises"];
         assert!(
             allowed_suffixes
                 .iter()
@@ -2480,9 +2471,9 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
             );
         }
         let forbidden_legacy = [
-            "祖传", "驿站", "当铺", "仓廪", "古卷", "残灯", "药圃", "杏林", "暗渠", "驿路",
-            "格物", "寨", "邸", "圩", "酒窖", "稻浪", "麦浪", "青禾", "渔火", "桑田",
-            "谷雨", "芒种", "霜葡", "茶岭",
+            "祖传", "驿站", "当铺", "仓廪", "古卷", "残灯", "药圃", "杏林", "暗渠", "驿路", "格物",
+            "寨", "邸", "圩", "酒窖", "稻浪", "麦浪", "青禾", "渔火", "桑田", "谷雨", "芒种",
+            "霜葡", "茶岭",
         ];
         for token in forbidden_legacy {
             assert!(

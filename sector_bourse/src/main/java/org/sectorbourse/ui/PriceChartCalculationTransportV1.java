@@ -12,6 +12,7 @@ import sxb.protocol.SxbOp135CalculatePriceChartRequestV1T;
 
 /** 图表纯计算的无状态原生传输端口。 */
 public final class PriceChartCalculationTransportV1 {
+  /** 执行 ABI135 图表纯计算请求的原生调用。 */
   @FunctionalInterface
   public interface Call {
     ResponseEnvelopeV1T invoke(SxbOp135CalculatePriceChartRequestV1T request);

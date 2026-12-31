@@ -898,6 +898,7 @@ table SxbCompanyDayFencedCompanyDayRequestV1 {
   game_day: ulong;
   shutdown_evidence: [SxbCompanyDayShutdownFacilityRequestV1];
   mobile_operating_observations: [SxbCompanyDayMobileOperatingObservationRequestV1];
+  quarterly_financial_observations: [SxbCompanyDayQuarterlyFinancialObservationRequestV1];
 }
 
 table SxbCompanyDayShutdownFacilityRequestV1 {
@@ -992,6 +993,17 @@ table SxbCompanyDayMobileOperatingObservationRequestV1 {
   source_fingerprint_hash: string;
   economic_flow_proxy: ulong;
   asset_proxy: ulong;
+}
+
+table SxbCompanyDayQuarterlyFinancialObservationRequestV1 {
+  company_id: string;
+  instrument_id: string;
+  income_known_sum_minor_units: long;
+  income_source_count: uint;
+  income_present_source_count: uint;
+  upkeep_known_sum_minor_units: long;
+  upkeep_source_count: uint;
+  upkeep_present_source_count: uint;
 }
 
 table SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1 {
@@ -1301,6 +1313,14 @@ table SxbCompanyValuationFinancialMetricViewV1 {
   complete_sum_minor_units: long;
 }
 
+table SxbCompanyValuationQuarterFinancialBarViewV1 {
+  quarter_index: ulong;
+  as_of_game_day: ulong;
+  income_complete_sum_minor_units: long;
+  upkeep_complete_sum_minor_units: long;
+  operating_result_minor_units: long;
+}
+
 table SxbCompanyValuationFinancialProjectionViewV1 {
   income: SxbCompanyValuationFinancialMetricViewV1;
   upkeep: SxbCompanyValuationFinancialMetricViewV1;
@@ -1325,6 +1345,7 @@ table SxbCompanyValuationFinancialProjectionViewV1 {
   scaled_permanent_damage_minor_units: long;
   has_scaled_restart_cost_minor_units: bool;
   scaled_restart_cost_minor_units: long;
+  quarterly_bars: [SxbCompanyValuationQuarterFinancialBarViewV1];
 }
 
 table SxbCompanyValuationSignalBalanceViewV1 {
@@ -2288,6 +2309,7 @@ table SxbEconomyObservationAssemblyCompanyDayObservationViewV1 {
   policy: SxbEconomyObservationAssemblyCompanyLifecyclePolicyViewV1;
   shutdown_evidence: [SxbEconomyObservationAssemblyShutdownEvidenceViewV1];
   mobile_operating_observations: [SxbCompanyDayMobileOperatingObservationRequestV1];
+  quarterly_financial_observations: [SxbCompanyDayQuarterlyFinancialObservationRequestV1];
 }
 
 table SxbEconomyObservationAssemblyCompanyLifecyclePolicyViewV1 {
@@ -4569,6 +4591,7 @@ table SxbMarketAdvanceCompanyDayObservationDtoV1 {
   policy: SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1;
   shutdown_evidence: [SxbCompanyDayShutdownFacilityRequestV1];
   mobile_operating_observations: [SxbCompanyDayMobileOperatingObservationRequestV1];
+  quarterly_financial_observations: [SxbCompanyDayQuarterlyFinancialObservationRequestV1];
 }
 
 table SxbMarketAdvanceLiquidityPolicyDtoV1 {
@@ -9393,6 +9416,7 @@ table SxbOp116ObserveCompanyDayRequestV1 {
   game_day: ulong;
   shutdown_evidence: [SxbCompanyDayShutdownFacilityRequestV1];
   mobile_operating_observations: [SxbCompanyDayMobileOperatingObservationRequestV1];
+  quarterly_financial_observations: [SxbCompanyDayQuarterlyFinancialObservationRequestV1];
 }
 
 table SxbOp116ObserveCompanyDayResultV1 {

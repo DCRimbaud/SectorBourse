@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -193,6 +194,98 @@ class MarketRailViewTest {
     assertTrue(emptyContext.texts().stream().anyMatch(value -> value.contains("当前没有可显示的自选标的")));
   }
 
+  @Test
+  void scrollbarJumpsToLastWindowAndDragsWithoutActivatingRows() {
+    int totalRows = 50;
+    int capacity = MarketRailViewV1.rowCapacity(300, false);
+    List<Integer> clickDeltas = new ArrayList<Integer>();
+    AtomicInteger rowActivations = new AtomicInteger();
+    MarketRailViewV1 clickView =
+        new MarketRailViewV1(
+            300, 300, scrollContent(totalRows, capacity, 0, clickDeltas, rowActivations));
+    UiRoot clickRoot = new UiRoot(clickView);
+    UiFrameworkTestSupport.RecordingRenderContext context = context();
+    clickRoot.layout(UiRect.viewport(300f, 300f), context);
+    clickRoot.paint(context);
+
+    float scrollbarX = clickView.bounds().right() - 4f;
+    float trackBottom = clickView.rowButton("row-" + (capacity - 1)).bounds().bottom() - 2f;
+    // 行按钮必须停在槽位左侧；命中轨道时根节点返回轨道宿主而不是列表行。
+    assertSame(clickView, clickRoot.hitTest(scrollbarX, trackBottom));
+    assertTrue(clickRoot.dispatchInput(UiInputEventV1.pointerDown(scrollbarX, trackBottom, 0)));
+    assertTrue(clickRoot.dispatchInput(UiInputEventV1.pointerUp(scrollbarX, trackBottom, 0)));
+    assertEquals(Collections.singletonList(totalRows - capacity), clickDeltas);
+    assertEquals(0, rowActivations.get());
+
+    List<Integer> dragDeltas = new ArrayList<Integer>();
+    MarketRailViewV1 dragView =
+        new MarketRailViewV1(
+            300, 300, scrollContent(totalRows, capacity, 0, dragDeltas, new AtomicInteger()));
+    UiRoot dragRoot = new UiRoot(dragView);
+    dragRoot.layout(UiRect.viewport(300f, 300f), context);
+    float dragX = dragView.bounds().right() - 4f;
+    float trackTop = dragView.rowButton("row-0").bounds().y() + 3f;
+    float dragBottom = dragView.rowButton("row-" + (capacity - 1)).bounds().bottom() - 2f;
+    assertTrue(dragRoot.dispatchInput(UiInputEventV1.pointerDown(dragX, trackTop, 0)));
+    assertTrue(dragRoot.dispatchInput(UiInputEventV1.pointerMove(dragX, dragBottom, 0)));
+    assertEquals(totalRows - capacity, dragDeltas.get(0).intValue());
+    // 即使指针已经越出侧栏，仍保持指针捕获并继续由当前拖动目标接收事件。
+    assertTrue(dragRoot.dispatchInput(UiInputEventV1.pointerMove(dragX, -100f, 0)));
+    assertTrue(dragRoot.hasPointerCapture());
+    assertTrue(dragRoot.dispatchInput(UiInputEventV1.pointerUp(dragX, -100f, 0)));
+    assertFalse(dragRoot.hasPointerCapture());
+
+    List<Integer> backDeltas = new ArrayList<Integer>();
+    MarketRailViewV1 bottomView =
+        new MarketRailViewV1(
+            300,
+            300,
+            scrollContent(
+                totalRows, capacity, totalRows - capacity, backDeltas, new AtomicInteger()));
+    UiRoot bottomRoot = new UiRoot(bottomView);
+    bottomRoot.layout(UiRect.viewport(300f, 300f), context);
+    float bottomX = bottomView.bounds().right() - 4f;
+    float bottomY = bottomView.rowButton("row-" + (capacity - 1)).bounds().bottom() - 3f;
+    assertTrue(bottomRoot.dispatchInput(UiInputEventV1.pointerDown(bottomX, bottomY, 0)));
+    assertTrue(bottomRoot.dispatchInput(UiInputEventV1.pointerMove(bottomX, -100f, 0)));
+    assertEquals(Collections.singletonList(-(totalRows - capacity)), backDeltas);
+    assertTrue(bottomRoot.dispatchInput(UiInputEventV1.pointerUp(bottomX, -100f, 0)));
+  }
+
+  private static MarketRailContentV1 scrollContent(
+      int totalRows,
+      int visibleRows,
+      int firstVisibleRow,
+      List<Integer> deltas,
+      AtomicInteger activations) {
+    List<MarketRailContentV1.RowV1> rows = new ArrayList<MarketRailContentV1.RowV1>();
+    for (int index = 0; index < totalRows; index++) {
+      rows.add(
+          new MarketRailContentV1.RowV1(
+              "row-" + index,
+              "公司 " + index,
+              String.format(java.util.Locale.ROOT, "%.2f", 10d + index),
+              "势力 " + index,
+              index % 2 == 0 ? "+1.00%" : "-1.00%",
+              index % 2 == 0
+                  ? MarketRailContentV1.ToneV1.POSITIVE
+                  : MarketRailContentV1.ToneV1.NEGATIVE,
+              "股票",
+              MarketRailContentV1.ToneV1.ACCENT,
+              false,
+              false,
+              activations::incrementAndGet,
+              () -> {}));
+    }
+    return MarketRailContentV1.builder()
+        .title("行情")
+        .countText(Integer.toString(totalRows))
+        .columns("公司", "最新", "涨跌")
+        .scroll(new RailScrollV1(firstVisibleRow, visibleRows, totalRows, deltas::add))
+        .rows(rows)
+        .build();
+  }
+
   private static MarketRailContentV1 sampleContent(
       AtomicInteger events, boolean selectedSecondRow) {
     return sampleContent(events, selectedSecondRow, new ArrayList<Integer>());
@@ -286,7 +379,7 @@ class MarketRailViewTest {
         .columns(source.nameHeader(), source.priceHeader(), source.changeHeader())
         .tabs(tabs)
         .controls(source.controls())
-                .scroll(new RailScrollV1(0, rows.size(), 24, ignored -> { }))
+        .scroll(new RailScrollV1(0, rows.size(), 24, ignored -> {}))
         .rows(rows)
         .emptyMessage(source.emptyMessage())
         .build();

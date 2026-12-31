@@ -222,11 +222,7 @@ public final class TradingWorkstationViewportEvidenceV1 {
     if (interactive && node.dataChainBindings().isEmpty()) {
       // 所有 retained 交互节点都必须声明数据源/动作后置条件；禁止把未接线控件带进生产场景。
       failures.add(
-          region
-              + " interactive node lacks production data-chain binding: "
-              + kind
-              + " "
-              + bounds);
+          region + " interactive node lacks production data-chain binding: " + kind + " " + bounds);
     }
     boolean hitOk = true;
     String hitKind = null;

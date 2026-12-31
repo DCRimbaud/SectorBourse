@@ -1,95 +1,129 @@
 /*
- * 职责：以只读卡片呈现一条已本地化的公司新闻标题、正文、市场与方向信息。
- * 输入/输出：不可变 `NewsCardV1` 输出带语义边条、圆角底板和自动换行正文的 retained 节点。
- * 边界：不解析本地化、不构造业务文本、不修改新闻分页或市场状态。
- * 不变量：卡片高度由真实换行结果决定；正文不会被截成固定行数；颜色全部来自活动界面主题。
- * 失败语义：空行标识或空文本在 DTO 构造期拒绝；绘制阶段遇到零尺寸仅跳过底板。
+ * 职责：把一条公司新闻卡片的分类、标题、摘要、日期和方向读数排成可点击的紧凑卡片。
+ * 数据流：不可变 NewsCardV1 保存完整正文与摘要；卡片只展示摘要，点击动作交给宿主打开详情 Modal。
+ * 不变量：列表卡片不截断底层正文数据；所有高亮只按精确子串映射颜色，不改变可见文本。
+ * 边界：不读取新闻档案、不重新选择模板、不计算市场方向；预览与生产共用同一个 retained 节点。
+ * 失败语义：空卡片或非正尺寸在构造期拒绝；动作缺失时仍保留只读卡片，不伪造业务跳转。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 
-/** 公司新闻流中的单张只读信息卡片。 */
+/** 公司新闻列表和概览页共用的只读卡片。 */
 final class CompanyNewsCardViewV1 extends UiContainer {
-  private static final int CARD_RADIUS = 10;
-  private static final int ACCENT_WIDTH = 4;
-  private static final int CONTENT_INSET = 4;
+  static final int FULL_HEIGHT = 118;
+  static final int COMPACT_HEIGHT = 82;
+  private static final int PADDING = 10;
+  private static final int RADIUS = 8;
 
   private final CompanyResearchContentV1.NewsCardV1 card;
-  private final Column content;
+  private final boolean compact;
+  private final int height;
+  private final UiPillV1 categoryPill;
+  private final Text title;
+  private final Text summary;
+  private final Text date;
+  private final Text bias;
+  private final Text footer;
+  private final Text openHint;
+  private final Button action;
 
-  /**
-   * 创建卡片及内部文本列。
-   *
-   * <p>标题和正文的本地化已在调用方完成；这里只做展示排版。卡片外沿与左侧语义条由本节点绘制， 文本列保持独立 retained 子树，滚动时复用同一批文本布局，不在每帧重新拼接或测量字符串。
-   */
   CompanyNewsCardViewV1(CompanyResearchContentV1.NewsCardV1 card) {
-    super(UiStyle.of().fillWidth(true));
-    this.card = Objects.requireNonNull(card, "card");
-    UiTheme.Colors colors = UiTheme.defaults().colors();
-    // 高亮只保存“精确子串 → 颜色”映射，不拆分或改写原文本；绘制层在每行内命中，
-    // 因此换行、复制和语言切换后的正文内容保持不变，未命中的关键词也不会报错。
-    List<UiTextHighlightV1> highlights = resolveHighlights(card.bodyHighlights(), colors);
-    Text meta =
-        new Text(
-            UiStyle.of().fillWidth(true),
-            card.category() + "  ·  " + card.date(),
-            UiTextStyle.singleLine("insignia15LTaa", 13).wrap(true, 2).ellipsize(false),
-            card.tone().argb(colors),
-            0.94f);
-    Text title =
-        new Text(
-            UiStyle.of().fillWidth(true),
-            card.title(),
-            UiTextStyle.singleLine("insignia15LTaa", 18).wrap(true, 4).ellipsize(false).lineGap(1),
-            colors.text(),
-            1f,
-            highlights);
-    Text body =
-        new Text(
-            UiStyle.of().fillWidth(true),
-            card.body(),
-            UiTextStyle.singleLine("default", 15)
-                .wrap(true, Integer.MAX_VALUE)
-                .ellipsize(false)
-                .lineGap(2),
-            colors.mutedText(),
-            1f,
-            highlights);
-    Text footer =
-        new Text(
-            UiStyle.of().fillWidth(true),
-            card.market() + "  ·  " + card.bias(),
-            UiTextStyle.singleLine("default", 13).wrap(true, 2).ellipsize(false),
-            card.tone().argb(colors),
-            0.96f);
-    content =
-        new Column(UiStyle.of().fillWidth(true).padding(14).gap(7), meta, title, body, footer);
-    addChild(content);
+    this(card, false);
   }
 
-  /** 将语义/显式高亮转换为绘制层色值；重复子串只保留先登记的语义，避免整段重复查找。 */
-  private static List<UiTextHighlightV1> resolveHighlights(
-      List<CompanyResearchContentV1.NewsHighlightV1> source, UiTheme.Colors colors) {
-    List<UiTextHighlightV1> resolved = new ArrayList<UiTextHighlightV1>();
-    for (CompanyResearchContentV1.NewsHighlightV1 highlight : source) {
-      int color =
-          highlight.colorArgb() != 0 ? highlight.colorArgb() : highlight.tone().argb(colors);
-      UiTextHighlightV1 candidate = new UiTextHighlightV1(highlight.text(), color);
-      boolean duplicate = false;
-      for (UiTextHighlightV1 existing : resolved) {
-        if (existing.text().equals(candidate.text())) {
-          duplicate = true;
-          break;
-        }
-      }
-      if (!duplicate) {
-        resolved.add(candidate);
-      }
+  CompanyNewsCardViewV1(CompanyResearchContentV1.NewsCardV1 card, boolean compact) {
+    super(UiStyle.of().fillWidth(true).height(compact ? COMPACT_HEIGHT : FULL_HEIGHT));
+    this.card = Objects.requireNonNull(card, "card");
+    this.compact = compact;
+    height = compact ? COMPACT_HEIGHT : FULL_HEIGHT;
+    UiTheme.Colors colors = UiTheme.defaults().colors();
+    categoryPill =
+        new UiPillV1(card.category(), categoryTone(card.categoryKind()).argb(colors), false, 21);
+    UiTextStyle titleStyle =
+        UiTextStyle.singleLine("insignia15LTaa", compact ? 14 : 16)
+            .wrap(true, compact ? 1 : 2)
+            .ellipsize(true)
+            .lineGap(1);
+    title = new Text(UiStyle.of().fillWidth(true), card.title(), titleStyle, colors.text(), 1f);
+    UiTextStyle summaryStyle =
+        UiTextStyle.singleLine(compact ? "default12" : "default13", compact ? 15 : 16)
+            .wrap(true, compact ? 1 : 2)
+            .ellipsize(true)
+            .lineGap(1);
+    summary =
+        new Text(
+            UiStyle.of().fillWidth(true), card.summary(), summaryStyle, colors.mutedText(), 1f);
+    date =
+        new Text(
+            UiStyle.of().fillHeight(true),
+            card.date(),
+            UiTextStyle.singleLine("default11", 14)
+                .alignment(UiTextAlignment.RIGHT)
+                .ellipsize(true),
+            colors.mutedText(),
+            1f);
+    bias =
+        new Text(
+            UiStyle.of().fillHeight(true),
+            card.bias(),
+            UiTextStyle.singleLine("default12bold", 14)
+                .alignment(UiTextAlignment.RIGHT)
+                .wrap(true, 2)
+                .lineGap(1)
+                .ellipsize(true),
+            card.tone().argb(colors),
+            1f);
+    footer =
+        new Text(
+            UiStyle.of().fillHeight(true),
+            card.market(),
+            UiTextStyle.singleLine("default11", 14)
+                .alignment(UiTextAlignment.RIGHT)
+                .ellipsize(true),
+            colors.mutedText(),
+            0.92f);
+    // 明确的右向提示把“点开完整新闻”与普通静态信息卡区分开；不使用仅靠悬停才出现的
+    // 隐式 affordance，因为手柄、键盘和触控板用户都看不到悬停。
+    openHint =
+        new Text(
+            UiStyle.of().fillHeight(true),
+            ">",
+            UiTextStyle.singleLine("insignia15LTaa", 17)
+                .alignment(UiTextAlignment.RIGHT)
+                .ellipsize(true),
+            colors.focus(),
+            1f);
+    action =
+        new Button(
+            UiStyle.of().fillWidth(true).fillHeight(true),
+            "",
+            UiTextStyle.singleLine("default12", 15),
+            colors.text(),
+            ignored -> {
+              card.openAction().run();
+              return true;
+            },
+            false);
+    UiProductionDataChainV1.bindControl(action, "@company-news-open");
+    addChild(categoryPill);
+    addChild(title);
+    addChild(summary);
+    addChild(date);
+    addChild(bias);
+    if (!compact) {
+      addChild(footer);
+      addChild(openHint);
     }
-    return resolved;
+    addChild(action);
+  }
+
+  Button actionButton() {
+    return action;
+  }
+
+  String rowId() {
+    return card.rowId();
   }
 
   @Override
@@ -100,39 +134,103 @@ final class CompanyNewsCardViewV1 extends UiContainer {
   @Override
   public MeasureResult measure(
       MeasureSpec widthSpec, MeasureSpec heightSpec, UiTextMeasureContext context) {
-    int width =
+    int preferred =
         widthSpec.mode() == MeasureSpec.Mode.UNSPECIFIED ? 720 : Math.max(1, widthSpec.size());
-    int contentWidth = Math.max(1, width - ACCENT_WIDTH - CONTENT_INSET);
-    MeasureResult child = content.measure(MeasureSpec.exactly(contentWidth), heightSpec, context);
-    return UiSizing.resolve(style(), widthSpec, heightSpec, width, child.height());
+    return UiSizing.resolve(style(), widthSpec, heightSpec, preferred, height);
+  }
+
+  @Override
+  protected void onLayout(UiRect assignedBounds) {
+    onLayout(assignedBounds, UiTextMeasureContext.FALLBACK);
   }
 
   @Override
   protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
-    float contentX = assignedBounds.x() + ACCENT_WIDTH + CONTENT_INSET;
-    float contentWidth = Math.max(1f, assignedBounds.width() - ACCENT_WIDTH - CONTENT_INSET);
+    int x = Math.round(assignedBounds.x()) + PADDING;
+    int y = Math.round(assignedBounds.y()) + PADDING;
+    int w = Math.max(1, Math.round(assignedBounds.width()) - PADDING * 2);
+    int h = Math.max(1, Math.round(assignedBounds.height()) - PADDING * 2);
+    int pillWidth =
+        Math.max(
+            72,
+            Math.min(
+                108,
+                categoryPill
+                    .measure(MeasureSpec.unspecified(), MeasureSpec.exactly(21), context)
+                    .width()));
+    // 生产卡片日期是完整游戏日期（206-03-26），不能按预览短格式 03-26 定宽；
+    // 以真实文本测量夹紧，既避免证据门禁报截断，也给英文月份格式留出稳定增量。
+    int dateWidth =
+        Math.min(
+            112, Math.max(84, (int) Math.ceil(context.textWidth(card.date(), "default") + 8f)));
+    int rightMetaWidth = Math.min(compact ? 98 : 138, Math.max(78, w / 4));
+    int contentX = x + pillWidth + 8;
+    int contentWidth = Math.max(1, w - pillWidth - 8);
+
+    UiLayoutPass.layoutChild(categoryPill, UiRect.of(x, y, pillWidth, 21), context);
     UiLayoutPass.layoutChild(
-        content,
-        UiRect.of(contentX, assignedBounds.y(), contentWidth, assignedBounds.height()),
+        title,
+        UiRect.of(contentX, y - 1, Math.max(1, w - pillWidth - dateWidth - 16), compact ? 20 : 38),
         context);
+    UiLayoutPass.layoutChild(date, UiRect.of(x + w - dateWidth, y + 1, dateWidth, 18), context);
+
+    int summaryY = y + (compact ? 25 : 40);
+    int summaryRight = Math.max(88, rightMetaWidth + 8);
+    int summaryWidth = Math.max(120, w - pillWidth - summaryRight - 10);
+    UiLayoutPass.layoutChild(
+        summary,
+        UiRect.of(
+            contentX,
+            summaryY,
+            Math.min(summaryWidth, Math.max(1, contentWidth - dateWidth - 6)),
+            compact ? 18 : 38),
+        context);
+    UiLayoutPass.layoutChild(
+        bias,
+        UiRect.of(x + w - rightMetaWidth, summaryY, rightMetaWidth, compact ? 30 : 38),
+        context);
+    if (!compact) {
+      UiLayoutPass.layoutChild(
+          footer,
+          UiRect.of(
+              x + w - Math.min(190, rightMetaWidth + 40),
+              y + h - 18,
+              Math.min(162, rightMetaWidth + 12),
+              18),
+          context);
+    }
+    UiLayoutPass.layoutChild(
+        openHint, compact ? UiRect.EMPTY : UiRect.of(x + w - 12, y + h - 18, 10, 18), context);
+    UiLayoutPass.layoutChild(action, assignedBounds, context);
   }
 
   @Override
   public void paint(UiRenderContext context) {
     Objects.requireNonNull(context, "context");
-    UiTheme.Colors colors = context.theme().colors();
-    if (bounds().isPositive()) {
-      UiRoundedGlassPaintV1.fill(context, bounds(), colors.surfaceAlternate(), 0.78f, CARD_RADIUS);
-      UiRoundedGlassPaintV1.outline(context, bounds(), colors.border(), 0.34f, 1f, CARD_RADIUS);
-      float accentHeight = Math.max(0f, bounds().height() - 16f);
-      if (accentHeight > 0f) {
-        context.fillRounded(
-            UiRect.of(bounds().x() + 1f, bounds().y() + 8f, ACCENT_WIDTH, accentHeight),
-            ACCENT_WIDTH * 0.5f,
-            card.tone().argb(colors),
-            0.96f);
-      }
+    if (!bounds().isPositive()) {
+      return;
     }
+    UiTheme.Colors colors = context.theme().colors();
+    // 使用极轻的语义表面染色代替旧左侧竖条：卡片身份由分类胶囊和文字承担，
+    // 反复排列时不会出现一排抢占注意力的细线。
+    UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.surface(), 1f, RADIUS);
+    UiRoundedGlassPaintV1.fillPanel(
+        context, bounds(), card.tone().argb(colors), compact ? 0.028f : 0.042f, RADIUS);
+    UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.border(), 0.34f, 1f, RADIUS);
     super.paint(context);
+  }
+
+  private static CompanyResearchContentV1.ToneV1 categoryTone(
+      CompanyResearchContentV1.NewsCategoryV1 kind) {
+    switch (kind) {
+      case RISK:
+        return CompanyResearchContentV1.ToneV1.WARNING;
+      case OPERATIONS:
+        return CompanyResearchContentV1.ToneV1.INFO;
+      case CORPORATE:
+      case ALL:
+      default:
+        return CompanyResearchContentV1.ToneV1.FOCUS;
+    }
   }
 }

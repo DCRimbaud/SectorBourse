@@ -78,6 +78,41 @@ public interface UiRenderContext extends UiTextMeasureContext {
     fill(bounds, argb, opacity);
   }
 
+  /**
+   * 绘制四角各自独立切角的实心装甲轮廓。
+   *
+   * <p>命令栏按钮、舷窗入口和关闭键共享同一几何，避免预览用 Path2D、实机却退化成圆角矩形。 切角按左上、右上、右下、左下顺时针传入；旧测试桩默认退化为圆角，正式两个后端必须实现。
+   */
+  default void fillChamfered(
+      UiRect bounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      int argb,
+      float opacity) {
+    float cut =
+        Math.max(
+            0f,
+            Math.max(Math.max(topLeftCut, topRightCut), Math.max(bottomRightCut, bottomLeftCut)));
+    fillRounded(bounds, Math.min(cut * 0.5f, 7f), argb, opacity);
+  }
+
+  /**
+   * 绘制环形扇区，供资产构成等多分类图表复用。
+   *
+   * <p>角度以 12 点钟方向为 0 度并顺时针增长；默认空实现只用于不支持曲线的测试桩， 正式 OpenGL 与 Java2D 后端必须覆盖，避免预览和生产出现不同图形。
+   */
+  default void fillRingArc(
+      float centerX,
+      float centerY,
+      float innerRadius,
+      float outerRadius,
+      float startDegrees,
+      float sweepDegrees,
+      int argb,
+      float opacity) {}
+
   /** 在当前裁剪内绘制一条线段；坐标原点为节点左上方。 */
   default void drawLine(
       float x1, float y1, float x2, float y2, int argb, float width, float opacity) {}
@@ -99,6 +134,23 @@ public interface UiRenderContext extends UiTextMeasureContext {
   default void strokeRounded(
       UiRect bounds, float radius, int argb, float borderWidth, float opacity) {
     stroke(bounds, argb, borderWidth, opacity);
+  }
+
+  /** 绘制与 {@link #fillChamfered} 完全同形的切角边框。 */
+  default void strokeChamfered(
+      UiRect bounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      int argb,
+      float borderWidth,
+      float opacity) {
+    float cut =
+        Math.max(
+            0f,
+            Math.max(Math.max(topLeftCut, topRightCut), Math.max(bottomRightCut, bottomLeftCut)));
+    strokeRounded(bounds, Math.min(cut * 0.5f, 7f), argb, borderWidth, opacity);
   }
 
   /**

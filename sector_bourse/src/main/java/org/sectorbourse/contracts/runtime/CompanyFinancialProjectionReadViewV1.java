@@ -5,6 +5,9 @@
  */
 package org.sectorbourse.contracts.runtime;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 import java.util.OptionalLong;
 
@@ -52,6 +55,66 @@ public final class CompanyFinancialProjectionReadViewV1 {
     }
   }
 
+  /** 单个已结算或当前季度的真实财务趋势柱。 */
+  public static final class QuarterBarV1 {
+    private final long quarterIndex;
+    private final long asOfGameDay;
+    private final long incomeCompleteSumMinorUnits;
+    private final long upkeepCompleteSumMinorUnits;
+    private final long operatingResultMinorUnits;
+
+    /** 保存 Rust 投影的季度财务事实，不在 Java 侧补算或造柱。 */
+    public QuarterBarV1(
+        long quarterIndex,
+        long asOfGameDay,
+        long incomeCompleteSumMinorUnits,
+        long upkeepCompleteSumMinorUnits,
+        long operatingResultMinorUnits) {
+      if (quarterIndex < 0L || asOfGameDay < 0L) {
+        throw new IllegalArgumentException("quarter bar identity must be non-negative");
+      }
+      this.quarterIndex = quarterIndex;
+      this.asOfGameDay = asOfGameDay;
+      this.incomeCompleteSumMinorUnits = incomeCompleteSumMinorUnits;
+      this.upkeepCompleteSumMinorUnits = upkeepCompleteSumMinorUnits;
+      this.operatingResultMinorUnits = operatingResultMinorUnits;
+    }
+
+    public long quarterIndex() {
+      return quarterIndex;
+    }
+
+    public long asOfGameDay() {
+      return asOfGameDay;
+    }
+
+    public long incomeCompleteSumMinorUnits() {
+      return incomeCompleteSumMinorUnits;
+    }
+
+    public long upkeepCompleteSumMinorUnits() {
+      return upkeepCompleteSumMinorUnits;
+    }
+
+    public long operatingResultMinorUnits() {
+      return operatingResultMinorUnits;
+    }
+
+    /** 返回游戏历法季度编号 1..4；第 4 季后自然回绕到下一周期的 Q1。 */
+    public int calendarQuarterNumber() {
+      return (int) Math.floorMod(quarterIndex, 4L) + 1;
+    }
+
+    /**
+     * 返回该季度事实所属的游戏周期号。
+     *
+     * <p>季度索引按每个 360 日游戏周期固定分成四季，且构造期已经拒绝负索引，因此直接整除 4 即可得到周期号。展示层必须把周期号与季度号一起输出，避免跨年时出现两个无法区分的 Q1。
+     */
+    public long calendarCycleNumber() {
+      return quarterIndex / 4L;
+    }
+  }
+
   private final MetricV1 income;
   private final MetricV1 upkeep;
   private final Long operatingResultMinorUnits;
@@ -65,6 +128,7 @@ public final class CompanyFinancialProjectionReadViewV1 {
   private final Long scaledOneHundredTwentyDayIncomeLossMinorUnits;
   private final Long scaledPermanentDamageMinorUnits;
   private final Long scaledRestartCostMinorUnits;
+  private final List<QuarterBarV1> quarterlyBars;
 
   /** 保存 Rust 财务投影只读字段。 */
   public CompanyFinancialProjectionReadViewV1(
@@ -81,6 +145,39 @@ public final class CompanyFinancialProjectionReadViewV1 {
       Long scaledOneHundredTwentyDayIncomeLossMinorUnits,
       Long scaledPermanentDamageMinorUnits,
       Long scaledRestartCostMinorUnits) {
+    this(
+        income,
+        upkeep,
+        operatingResultMinorUnits,
+        marketCapMinorUnits,
+        assetBaseMinorUnits,
+        sharesOutstandingUnits,
+        marketCapScaled,
+        scaledCurrentRemainingLossMinorUnits,
+        scaledOneDayIncomeLossMinorUnits,
+        scaledSixtyDayIncomeLossMinorUnits,
+        scaledOneHundredTwentyDayIncomeLossMinorUnits,
+        scaledPermanentDamageMinorUnits,
+        scaledRestartCostMinorUnits,
+        Collections.<QuarterBarV1>emptyList());
+  }
+
+  /** 保存包含季度趋势柱的 Rust 财务投影只读字段。 */
+  public CompanyFinancialProjectionReadViewV1(
+      MetricV1 income,
+      MetricV1 upkeep,
+      Long operatingResultMinorUnits,
+      Long marketCapMinorUnits,
+      Long assetBaseMinorUnits,
+      Long sharesOutstandingUnits,
+      boolean marketCapScaled,
+      Long scaledCurrentRemainingLossMinorUnits,
+      Long scaledOneDayIncomeLossMinorUnits,
+      Long scaledSixtyDayIncomeLossMinorUnits,
+      Long scaledOneHundredTwentyDayIncomeLossMinorUnits,
+      Long scaledPermanentDamageMinorUnits,
+      Long scaledRestartCostMinorUnits,
+      List<QuarterBarV1> quarterlyBars) {
     this.income = Objects.requireNonNull(income, "income");
     this.upkeep = Objects.requireNonNull(upkeep, "upkeep");
     this.operatingResultMinorUnits = operatingResultMinorUnits;
@@ -95,6 +192,9 @@ public final class CompanyFinancialProjectionReadViewV1 {
         scaledOneHundredTwentyDayIncomeLossMinorUnits;
     this.scaledPermanentDamageMinorUnits = scaledPermanentDamageMinorUnits;
     this.scaledRestartCostMinorUnits = scaledRestartCostMinorUnits;
+    this.quarterlyBars =
+        Collections.unmodifiableList(
+            new ArrayList<QuarterBarV1>(Objects.requireNonNull(quarterlyBars, "quarterlyBars")));
   }
 
   public MetricV1 income() {
@@ -147,6 +247,11 @@ public final class CompanyFinancialProjectionReadViewV1 {
 
   public OptionalLong scaledRestartCostMinorUnits() {
     return optional(scaledRestartCostMinorUnits);
+  }
+
+  /** 返回按季度升序排列的最多四条最近季度趋势柱。 */
+  public List<QuarterBarV1> quarterlyBars() {
+    return quarterlyBars;
   }
 
   private static OptionalLong optional(Long value) {

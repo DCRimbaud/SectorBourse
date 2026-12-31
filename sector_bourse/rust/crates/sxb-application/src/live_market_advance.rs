@@ -15,8 +15,8 @@ use sxb_canonical::{
 };
 use sxb_corporate::{
     CompanyCatalogV1, CompanyDayDomainV1, CompanyDayMutationStatusV1, CompanyLifecyclePolicyV1,
-    CompanyObservationBatchV1, DividendRuntimeOwnerV1, InstrumentLifecycle, MarketExistence,
-    ShutdownBaselineObservationV1,
+    CompanyObservationBatchV1, CompanyQuarterlyFinancialObservationV1, DividendRuntimeOwnerV1,
+    InstrumentLifecycle, MarketExistence, ShutdownBaselineObservationV1,
 };
 use sxb_funds::FundRuntimeOwnerV1;
 use sxb_market::{
@@ -48,6 +48,8 @@ pub struct LiveCompanyDayObservationV1 {
     pub catalog: Option<CompanyCatalogV1>,
     /// 本次由活跃移动市场投影出的独立经营贡献。
     pub mobile_operating_observations: Vec<sxb_corporate::MobileOperatingObservationV1>,
+    /// 仅在季末日捕获的公司财务事实；非季末日为空。
+    pub quarterly_financial_observations: Vec<CompanyQuarterlyFinancialObservationV1>,
 }
 
 /// 与市场推进同事务提交的可选 side-domain 候选状态。
@@ -530,6 +532,7 @@ fn advance_live_market_session_from_source(
                 company_days.push(apply_company_day_observation(
                     &mut side_candidate,
                     observation,
+                    &market_candidate,
                 )?);
             } else if side_candidate.company_day.is_some() {
                 return Err(failure(
@@ -1033,6 +1036,7 @@ pub fn validate_live_market_side_domain_clock_state(
 fn apply_company_day_observation(
     side: &mut LiveMarketSideDomainStateV1,
     observation: &LiveCompanyDayObservationV1,
+    market: &LiveMarketStateV1,
 ) -> Result<LiveMarketAdvanceCompanyDayV1, LiveRuntimeError> {
     if side.company_day.is_none() {
         let catalog = observation.catalog.clone().ok_or_else(|| {
@@ -1062,13 +1066,26 @@ fn apply_company_day_observation(
             ));
         }
     }
+    // 季末列表通常为空；只有真实跨季日才构造市场视图并逐公司附加收盘参考价。
+    let market_view = market.view();
     let result = domain
-        .observe_day_with_mobile(
+        .observe_day_with_mobile_and_quarterly_financials(
             &observation.batch,
             &observation.policy,
             observation.game_day,
             observation.shutdown_baseline.clone(),
             observation.mobile_operating_observations.clone(),
+            observation
+                .quarterly_financial_observations
+                .iter()
+                .map(|item| {
+                    item.clone().with_reference_price(
+                        market_view
+                            .display_price(item.instrument_id())
+                            .map(|price| price.raw()),
+                    )
+                })
+                .collect(),
         )
         .map_err(|error| {
             failure(

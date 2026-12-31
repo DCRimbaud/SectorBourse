@@ -37,6 +37,10 @@ class CompanyNewsCopyV1Test {
         CompanyNewsCopyV1.CopyV1 second = CompanyNewsCopyV1.resolve(request, lookup(locale));
         assertEquals(first.title(), second.title());
         assertEquals(first.body(), second.body());
+        // 列表摘要必须直接来自正文首段；详情弹窗用同一前缀去重，不能出现列表无摘要
+        // 或详情重复导语两种偏差。
+        assertFalse(first.summary().isEmpty());
+        assertTrue(first.body().startsWith(first.summary() + "\n\n"));
         assertTrue(first.title().contains("Corvin Materials"));
         assertTrue(first.body().contains("Deep Anchor"));
         assertFalse(first.body().contains("{"));
@@ -81,6 +85,8 @@ class CompanyNewsCopyV1Test {
                       : "截至 206-03-26；未经审计的快照。");
           CompanyNewsCopyV1.CopyV1 copy = CompanyNewsCopyV1.resolveReport(request, lookup(locale));
           assertTrue(copy.title().contains(period));
+          assertFalse(copy.summary().isEmpty());
+          assertTrue(copy.body().startsWith(copy.summary() + "\n\n"));
           assertTrue(copy.body().contains("92.4%"));
           assertFalse(copy.body().contains("{"));
           assertFalse(copy.body().contains("}"));

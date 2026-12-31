@@ -85,7 +85,7 @@ class SessionStateCutoverContractTest {
 
     String theme = read(ADAPTER + "ui/framework/UiTheme.java");
     assertTrue(theme.contains("private static volatile UiTheme active"));
-    assertTrue(theme.contains("纯绘制方向色例外"));
+    assertTrue(theme.contains("private static volatile PriceDirectionColorConvention"));
 
     String nativeTransport = read(ADAPTER + "nativebridge/SectorBourseNativeBridge.java");
     assertTrue(nativeTransport.contains("PriceChartCalculationTransportV1.bind("));

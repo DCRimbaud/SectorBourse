@@ -77,8 +77,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   /**
    * 在下一帧开始前复位同一个上下文，复用裁剪栈与透明度数组。
    *
-   * <p>宿主主画布和每个 retained 浮层各自持有一个上下文；不同时持有多个 PositionAPI，
-   * 也禁止在帧内嵌套 reset，否则会清空父级 draw call 尚未弹出的状态。
+   * <p>宿主主画布和每个 retained 浮层各自持有一个上下文；不同时持有多个 PositionAPI， 也禁止在帧内嵌套 reset，否则会清空父级 draw call 尚未弹出的状态。
    */
   public void resetForFrame(
       PositionAPI position, float alphaMult, UiTheme theme, float contentScale) {
@@ -177,6 +176,75 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   @Override
   public void fillRounded(UiRect bounds, float radius, int argb, float opacity) {
     drawRoundedGeometry(bounds, radius, argb, opacity, 1f, true);
+  }
+
+  @Override
+  public void fillChamfered(
+      UiRect bounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      int argb,
+      float opacity) {
+    drawChamferedGeometry(
+        bounds, topLeftCut, topRightCut, bottomRightCut, bottomLeftCut, argb, opacity, 1f, true);
+  }
+
+  @Override
+  public void fillRingArc(
+      float centerX,
+      float centerY,
+      float innerRadius,
+      float outerRadius,
+      float startDegrees,
+      float sweepDegrees,
+      int argb,
+      float opacity) {
+    if (!Float.isFinite(centerX)
+        || !Float.isFinite(centerY)
+        || !Float.isFinite(innerRadius)
+        || !Float.isFinite(outerRadius)
+        || !Float.isFinite(startDegrees)
+        || !Float.isFinite(sweepDegrees)
+        || outerRadius <= 0f
+        || innerRadius < 0f
+        || innerRadius >= outerRadius
+        || Math.abs(sweepDegrees) < 0.01f) {
+      return;
+    }
+    // 每段控制在约 7.5 度，既保持小圆环平滑，也避免为每个资产分类提交数千个顶点。
+    int segments = Math.max(2, (int) Math.ceil(Math.min(360f, Math.abs(sweepDegrees)) / 7.5f));
+    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
+    GL11.glDisable(GL11.GL_TEXTURE_2D);
+    GL11.glEnable(GL11.GL_BLEND);
+    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+    setColor(argb, opacity);
+    float originX = position.getX();
+    float originTop = position.getY() + position.getHeight();
+    GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
+    for (int index = 0; index <= segments; index++) {
+      double radians = Math.toRadians(startDegrees + sweepDegrees * (index / (double) segments));
+      float sin = (float) Math.sin(radians);
+      float cos = (float) Math.cos(radians);
+      vertexForRingPoint(originX, originTop, centerX, centerY, innerRadius, sin, cos);
+      vertexForRingPoint(originX, originTop, centerX, centerY, outerRadius, sin, cos);
+    }
+    GL11.glEnd();
+    GL11.glPopAttrib();
+  }
+
+  private void vertexForRingPoint(
+      float originX,
+      float originTop,
+      float centerX,
+      float centerY,
+      float radius,
+      float sin,
+      float cos) {
+    float localX = centerX + sin * radius;
+    float localY = centerY - cos * radius;
+    GL11.glVertex2f(originX + localX * contentScale, originTop - localY * contentScale);
   }
 
   @Override
@@ -298,6 +366,123 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   public void strokeRounded(
       UiRect bounds, float radius, int argb, float borderWidth, float opacity) {
     drawRoundedGeometry(bounds, radius, argb, opacity, borderWidth, false);
+  }
+
+  @Override
+  public void strokeChamfered(
+      UiRect bounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      int argb,
+      float borderWidth,
+      float opacity) {
+    drawChamferedGeometry(
+        bounds,
+        topLeftCut,
+        topRightCut,
+        bottomRightCut,
+        bottomLeftCut,
+        argb,
+        opacity,
+        borderWidth,
+        false);
+  }
+
+  /**
+   * 在逻辑坐标中构造四角切角轮廓并提交给 OpenGL。
+   *
+   * <p>填充使用三角扇加同色边缘平滑，描边使用闭合折线；所有切角先按边界尺寸夹紧， 因而超小按钮也不会生成自交多边形。坐标转换与圆角路径共用同一局部原点与缩放。
+   */
+  private void drawChamferedGeometry(
+      UiRect bounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      int argb,
+      float opacity,
+      float borderWidth,
+      boolean fill) {
+    if (bounds == null
+        || !bounds.isPositive()
+        || !(opacity > 0f)
+        || (!fill && !(borderWidth > 0f))) {
+      return;
+    }
+    float width = bounds.width() * contentScale;
+    float height = bounds.height() * contentScale;
+    float limit = Math.min(width, height) * 0.48f;
+    float tl = clampCut(topLeftCut * contentScale, limit);
+    float tr = clampCut(topRightCut * contentScale, limit);
+    float br = clampCut(bottomRightCut * contentScale, limit);
+    float bl = clampCut(bottomLeftCut * contentScale, limit);
+    float originX = position.getX();
+    float originTop = position.getY() + position.getHeight();
+    float left = bounds.x() * contentScale;
+    float top = bounds.y() * contentScale;
+    float right = bounds.right() * contentScale;
+    float bottom = bounds.bottom() * contentScale;
+    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
+    try {
+      GL11.glDisable(GL11.GL_TEXTURE_2D);
+      GL11.glEnable(GL11.GL_BLEND);
+      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      setColor(argb, opacity);
+      if (fill) {
+        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
+        GL11.glVertex2f(originX + (left + right) * 0.5f, originTop - (top + bottom) * 0.5f);
+        emitChamferContour(originX, originTop, left, top, right, bottom, tl, tr, br, bl);
+        GL11.glEnd();
+        if (Math.max(Math.max(tl, tr), Math.max(br, bl)) > 0.5f) {
+          GL11.glEnable(GL11.GL_LINE_SMOOTH);
+          GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
+          GL11.glLineWidth(scaledLineWidth(1f));
+          GL11.glBegin(GL11.GL_LINE_LOOP);
+          emitChamferContour(originX, originTop, left, top, right, bottom, tl, tr, br, bl);
+          GL11.glEnd();
+        }
+      } else {
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
+        GL11.glLineWidth(scaledLineWidth(borderWidth));
+        GL11.glBegin(GL11.GL_LINE_LOOP);
+        emitChamferContour(originX, originTop, left, top, right, bottom, tl, tr, br, bl);
+        GL11.glEnd();
+      }
+    } finally {
+      GL11.glPopAttrib();
+    }
+  }
+
+  private static void emitChamferContour(
+      float originX,
+      float originTop,
+      float left,
+      float top,
+      float right,
+      float bottom,
+      float topLeft,
+      float topRight,
+      float bottomRight,
+      float bottomLeft) {
+    chamferVertex(originX, originTop, left + topLeft, top);
+    chamferVertex(originX, originTop, right - topRight, top);
+    chamferVertex(originX, originTop, right, top + topRight);
+    chamferVertex(originX, originTop, right, bottom - bottomRight);
+    chamferVertex(originX, originTop, right - bottomRight, bottom);
+    chamferVertex(originX, originTop, left + bottomLeft, bottom);
+    chamferVertex(originX, originTop, left, bottom - bottomLeft);
+    chamferVertex(originX, originTop, left, top + topLeft);
+  }
+
+  private static void chamferVertex(float originX, float originTop, float localX, float localY) {
+    GL11.glVertex2f(originX + localX, originTop - localY);
+  }
+
+  private static float clampCut(float value, float limit) {
+    return Math.max(0f, Math.min(value, Math.max(0f, limit)));
   }
 
   private void drawRoundedGeometry(

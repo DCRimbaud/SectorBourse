@@ -20,18 +20,33 @@ mod _wire_generated_bindings {
     pub(crate) fn decode_sxb_day_end_composite_levels(
         source: &wire::SxbDayEndCompositeLevelsV1T,
     ) -> Result<CompositeLevels, String> {
-        let field_catalog_state_hash_wire = source.catalog_state_hash.as_ref().ok_or_else(|| "missing required field catalog_state_hash".to_owned())?;
-        let field_catalog_state_hash = field_catalog_state_hash_wire.clone();
-        let field_observation_generation_wire = source.observation_generation.as_ref().ok_or_else(|| "missing required field observation_generation".to_owned())?;
-        let field_observation_generation = field_observation_generation_wire.clone();
+        let field_catalog_state_hash;
+        if let Some(field_catalog_state_hash_wire) = source.catalog_state_hash.as_ref() {
+            let field_catalog_state_hash_decoded = field_catalog_state_hash_wire.clone();
+            field_catalog_state_hash = field_catalog_state_hash_decoded;
+        } else {
+            field_catalog_state_hash = Default::default();
+        }
+        let field_observation_generation;
+        if let Some(field_observation_generation_wire) = source.observation_generation.as_ref() {
+            let field_observation_generation_decoded = field_observation_generation_wire.clone();
+            field_observation_generation = field_observation_generation_decoded;
+        } else {
+            field_observation_generation = Default::default();
+        }
         let field_observation_day = source.observation_day;
         let field_observation_tick = source.observation_tick;
         let field_game_day = source.game_day;
-        let field_indices_wire = source.indices.as_ref().ok_or_else(|| "missing required field indices".to_owned())?;
-        let mut field_indices = Vec::with_capacity(field_indices_wire.len());
-        for field_indices_item in field_indices_wire {
-            let field_indices_value = decode_sxb_day_end_composite_index(field_indices_item)?;
-            field_indices.push(field_indices_value);
+        let field_indices;
+        if let Some(field_indices_wire) = source.indices.as_ref() {
+            let mut field_indices_decoded = Vec::with_capacity(field_indices_wire.len());
+            for field_indices_decoded_item in field_indices_wire {
+                let field_indices_decoded_value = decode_sxb_day_end_composite_index(field_indices_decoded_item)?;
+                field_indices_decoded.push(field_indices_decoded_value);
+            }
+            field_indices = field_indices_decoded;
+        } else {
+            field_indices = Default::default();
         }
         Ok(CompositeLevels {
             catalog_state_hash: field_catalog_state_hash,
@@ -46,19 +61,39 @@ mod _wire_generated_bindings {
     pub(crate) fn decode_sxb_day_end_composite_index(
         source: &wire::SxbDayEndCompositeIndexV1T,
     ) -> Result<CompositeIndex, String> {
-        let field_index_id_wire = source.index_id.as_ref().ok_or_else(|| "missing required field index_id".to_owned())?;
-        let field_index_id = field_index_id_wire.clone();
-        let field_kind_wire = source.kind.as_ref().ok_or_else(|| "missing required field kind".to_owned())?;
-        let field_kind = field_kind_wire.clone();
-        let field_status_wire = source.status.as_ref().ok_or_else(|| "missing required field status".to_owned())?;
-        let field_status = field_status_wire.clone();
+        let field_index_id;
+        if let Some(field_index_id_wire) = source.index_id.as_ref() {
+            let field_index_id_decoded = field_index_id_wire.clone();
+            field_index_id = field_index_id_decoded;
+        } else {
+            field_index_id = Default::default();
+        }
+        let field_kind;
+        if let Some(field_kind_wire) = source.kind.as_ref() {
+            let field_kind_decoded = field_kind_wire.clone();
+            field_kind = field_kind_decoded;
+        } else {
+            field_kind = Default::default();
+        }
+        let field_status;
+        if let Some(field_status_wire) = source.status.as_ref() {
+            let field_status_decoded = field_status_wire.clone();
+            field_status = field_status_decoded;
+        } else {
+            field_status = Default::default();
+        }
         let field_has_level_raw = source.has_level_raw;
         let field_level_raw = source.level_raw;
-        let field_missing_component_ids_wire = source.missing_component_ids.as_ref().ok_or_else(|| "missing required field missing_component_ids".to_owned())?;
-        let mut field_missing_component_ids = Vec::with_capacity(field_missing_component_ids_wire.len());
-        for field_missing_component_ids_item in field_missing_component_ids_wire {
-            let field_missing_component_ids_value = field_missing_component_ids_item.clone();
-            field_missing_component_ids.push(field_missing_component_ids_value);
+        let field_missing_component_ids;
+        if let Some(field_missing_component_ids_wire) = source.missing_component_ids.as_ref() {
+            let mut field_missing_component_ids_decoded = Vec::with_capacity(field_missing_component_ids_wire.len());
+            for field_missing_component_ids_decoded_item in field_missing_component_ids_wire {
+                let field_missing_component_ids_decoded_value = field_missing_component_ids_decoded_item.clone();
+                field_missing_component_ids_decoded.push(field_missing_component_ids_decoded_value);
+            }
+            field_missing_component_ids = field_missing_component_ids_decoded;
+        } else {
+            field_missing_component_ids = Default::default();
         }
         Ok(CompositeIndex {
             index_id: field_index_id,
@@ -73,8 +108,13 @@ mod _wire_generated_bindings {
     pub(crate) fn decode_sxb_day_end_commodity_position(
         source: &wire::SxbDayEndCommodityPositionV1T,
     ) -> Result<CommodityPosition, String> {
-        let field_contract_instrument_id_wire = source.contract_instrument_id.as_ref().ok_or_else(|| "missing required field contract_instrument_id".to_owned())?;
-        let field_contract_instrument_id = field_contract_instrument_id_wire.clone();
+        let field_contract_instrument_id;
+        if let Some(field_contract_instrument_id_wire) = source.contract_instrument_id.as_ref() {
+            let field_contract_instrument_id_decoded = field_contract_instrument_id_wire.clone();
+            field_contract_instrument_id = field_contract_instrument_id_decoded;
+        } else {
+            field_contract_instrument_id = Default::default();
+        }
         let field_quantity_units = source.quantity_units;
         let field_expiry_game_day = source.expiry_game_day;
         Ok(CommodityPosition {
@@ -149,20 +189,35 @@ mod _wire_generated_bindings {
         let field_kind = field_kind_wire.clone();
         let field_service_tick = source.service_tick;
         let field_service_day = source.service_day;
-        let field_expected_generation_wire = source.expected_generation.as_ref().ok_or_else(|| "missing required field expected_generation".to_owned())?;
-        let field_expected_generation = field_expected_generation_wire.clone();
+        let field_expected_generation;
+        if let Some(field_expected_generation_wire) = source.expected_generation.as_ref() {
+            let field_expected_generation_decoded = field_expected_generation_wire.clone();
+            field_expected_generation = field_expected_generation_decoded;
+        } else {
+            field_expected_generation = Default::default();
+        }
         let field_expected_day = source.expected_day;
         let field_expected_tick = source.expected_tick;
         let field_has_composite_levels = source.has_composite_levels;
-        let field_composite_levels_wire = source.composite_levels.as_ref().ok_or_else(|| "missing required field composite_levels".to_owned())?;
-        let field_composite_levels = decode_sxb_day_end_composite_levels(field_composite_levels_wire.as_ref())?;
+        let field_composite_levels;
+        if let Some(field_composite_levels_wire) = source.composite_levels.as_ref() {
+            let field_composite_levels_decoded = decode_sxb_day_end_composite_levels(field_composite_levels_wire.as_ref())?;
+            field_composite_levels = field_composite_levels_decoded;
+        } else {
+            field_composite_levels = Default::default();
+        }
         let field_previous_day = source.previous_day;
         let field_current_day = source.current_day;
-        let field_commodity_positions_wire = source.commodity_positions.as_ref().ok_or_else(|| "missing required field commodity_positions".to_owned())?;
-        let mut field_commodity_positions = Vec::with_capacity(field_commodity_positions_wire.len());
-        for field_commodity_positions_item in field_commodity_positions_wire {
-            let field_commodity_positions_value = decode_sxb_day_end_commodity_position(field_commodity_positions_item)?;
-            field_commodity_positions.push(field_commodity_positions_value);
+        let field_commodity_positions;
+        if let Some(field_commodity_positions_wire) = source.commodity_positions.as_ref() {
+            let mut field_commodity_positions_decoded = Vec::with_capacity(field_commodity_positions_wire.len());
+            for field_commodity_positions_decoded_item in field_commodity_positions_wire {
+                let field_commodity_positions_decoded_value = decode_sxb_day_end_commodity_position(field_commodity_positions_decoded_item)?;
+                field_commodity_positions_decoded.push(field_commodity_positions_decoded_value);
+            }
+            field_commodity_positions = field_commodity_positions_decoded;
+        } else {
+            field_commodity_positions = Default::default();
         }
         Ok(RuntimeDayEndRequest {
             schema_version: field_schema_version,

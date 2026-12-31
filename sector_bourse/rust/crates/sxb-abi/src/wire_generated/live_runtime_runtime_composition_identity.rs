@@ -34,13 +34,18 @@ mod _wire_generated_bindings {
                     let field_markets_value = crate::live_runtime_market_lane_transition::decode_sxb_market_lane_transition_market_state_request(field_markets_value_wire.as_ref())?;
                     field_markets.insert(field_markets_key, field_markets_value);
                 }
-                let field_participant_context_hashes_wire = source.participant_context_hashes.as_ref().ok_or_else(|| "missing required field participant_context_hashes".to_owned())?;
-                let mut field_participant_context_hashes = BTreeMap::new();
-                for field_participant_context_hashes_item in field_participant_context_hashes_wire {
-                    let field_participant_context_hashes_key = field_participant_context_hashes_item.key.clone().ok_or_else(|| "missing map key".to_owned())?;
-                    let field_participant_context_hashes_value_wire = field_participant_context_hashes_item.value.as_ref().ok_or_else(|| "missing map value".to_owned())?;
-                    let field_participant_context_hashes_value = field_participant_context_hashes_value_wire.clone();
-                    field_participant_context_hashes.insert(field_participant_context_hashes_key, field_participant_context_hashes_value);
+                let field_participant_context_hashes;
+                if let Some(field_participant_context_hashes_wire) = source.participant_context_hashes.as_ref() {
+                    let mut field_participant_context_hashes_decoded = BTreeMap::new();
+                    for field_participant_context_hashes_decoded_item in field_participant_context_hashes_wire {
+                        let field_participant_context_hashes_decoded_key = field_participant_context_hashes_decoded_item.key.clone().ok_or_else(|| "missing map key".to_owned())?;
+                        let field_participant_context_hashes_decoded_value_wire = field_participant_context_hashes_decoded_item.value.as_ref().ok_or_else(|| "missing map value".to_owned())?;
+                        let field_participant_context_hashes_decoded_value = field_participant_context_hashes_decoded_value_wire.clone();
+                        field_participant_context_hashes_decoded.insert(field_participant_context_hashes_decoded_key, field_participant_context_hashes_decoded_value);
+                    }
+                    field_participant_context_hashes = field_participant_context_hashes_decoded;
+                } else {
+                    field_participant_context_hashes = Default::default();
                 }
                 let field_impact_policy_wire = source.impact_policy.as_ref().ok_or_else(|| "missing required field impact_policy".to_owned())?;
                 let field_impact_policy = decode_sxb_runtime_composition_identity_impact_policy_request(field_impact_policy_wire.as_ref())?;
@@ -65,13 +70,18 @@ mod _wire_generated_bindings {
                     let field_initial_markets_value = crate::live_runtime_market_lane_transition::decode_sxb_market_lane_transition_market_state_request(field_initial_markets_value_wire.as_ref())?;
                     field_initial_markets.insert(field_initial_markets_key, field_initial_markets_value);
                 }
-                let field_participant_context_hashes_wire = source.participant_context_hashes.as_ref().ok_or_else(|| "missing required field participant_context_hashes".to_owned())?;
-                let mut field_participant_context_hashes = BTreeMap::new();
-                for field_participant_context_hashes_item in field_participant_context_hashes_wire {
-                    let field_participant_context_hashes_key = field_participant_context_hashes_item.key.clone().ok_or_else(|| "missing map key".to_owned())?;
-                    let field_participant_context_hashes_value_wire = field_participant_context_hashes_item.value.as_ref().ok_or_else(|| "missing map value".to_owned())?;
-                    let field_participant_context_hashes_value = field_participant_context_hashes_value_wire.clone();
-                    field_participant_context_hashes.insert(field_participant_context_hashes_key, field_participant_context_hashes_value);
+                let field_participant_context_hashes;
+                if let Some(field_participant_context_hashes_wire) = source.participant_context_hashes.as_ref() {
+                    let mut field_participant_context_hashes_decoded = BTreeMap::new();
+                    for field_participant_context_hashes_decoded_item in field_participant_context_hashes_wire {
+                        let field_participant_context_hashes_decoded_key = field_participant_context_hashes_decoded_item.key.clone().ok_or_else(|| "missing map key".to_owned())?;
+                        let field_participant_context_hashes_decoded_value_wire = field_participant_context_hashes_decoded_item.value.as_ref().ok_or_else(|| "missing map value".to_owned())?;
+                        let field_participant_context_hashes_decoded_value = field_participant_context_hashes_decoded_value_wire.clone();
+                        field_participant_context_hashes_decoded.insert(field_participant_context_hashes_decoded_key, field_participant_context_hashes_decoded_value);
+                    }
+                    field_participant_context_hashes = field_participant_context_hashes_decoded;
+                } else {
+                    field_participant_context_hashes = Default::default();
                 }
                 let field_impact_policy_wire = source.impact_policy.as_ref().ok_or_else(|| "missing required field impact_policy".to_owned())?;
                 let field_impact_policy = decode_sxb_runtime_composition_identity_impact_policy_request(field_impact_policy_wire.as_ref())?;
@@ -348,13 +358,18 @@ mod _wire_generated_bindings {
                     let field_markets_value = crate::live_runtime_market_lane_transition::decode_sxb_market_lane_transition_market_state_request(field_markets_value_wire.as_ref())?;
                     field_markets.insert(field_markets_key, field_markets_value);
                 }
-                let field_participant_context_hashes_wire = source.participant_context_hashes.as_ref().ok_or_else(|| "missing required field participant_context_hashes".to_owned())?;
-                let mut field_participant_context_hashes = BTreeMap::new();
-                for field_participant_context_hashes_item in field_participant_context_hashes_wire {
-                    let field_participant_context_hashes_key = field_participant_context_hashes_item.key.clone().ok_or_else(|| "missing map key".to_owned())?;
-                    let field_participant_context_hashes_value_wire = field_participant_context_hashes_item.value.as_ref().ok_or_else(|| "missing map value".to_owned())?;
-                    let field_participant_context_hashes_value = field_participant_context_hashes_value_wire.clone();
-                    field_participant_context_hashes.insert(field_participant_context_hashes_key, field_participant_context_hashes_value);
+                let field_participant_context_hashes;
+                if let Some(field_participant_context_hashes_wire) = source.participant_context_hashes.as_ref() {
+                    let mut field_participant_context_hashes_decoded = BTreeMap::new();
+                    for field_participant_context_hashes_decoded_item in field_participant_context_hashes_wire {
+                        let field_participant_context_hashes_decoded_key = field_participant_context_hashes_decoded_item.key.clone().ok_or_else(|| "missing map key".to_owned())?;
+                        let field_participant_context_hashes_decoded_value_wire = field_participant_context_hashes_decoded_item.value.as_ref().ok_or_else(|| "missing map value".to_owned())?;
+                        let field_participant_context_hashes_decoded_value = field_participant_context_hashes_decoded_value_wire.clone();
+                        field_participant_context_hashes_decoded.insert(field_participant_context_hashes_decoded_key, field_participant_context_hashes_decoded_value);
+                    }
+                    field_participant_context_hashes = field_participant_context_hashes_decoded;
+                } else {
+                    field_participant_context_hashes = Default::default();
                 }
                 let field_impact_policy_wire = source.impact_policy.as_ref().ok_or_else(|| "missing required field impact_policy".to_owned())?;
                 let field_impact_policy = decode_sxb_runtime_composition_identity_impact_policy_request(field_impact_policy_wire.as_ref())?;
@@ -379,13 +394,18 @@ mod _wire_generated_bindings {
                     let field_initial_markets_value = crate::live_runtime_market_lane_transition::decode_sxb_market_lane_transition_market_state_request(field_initial_markets_value_wire.as_ref())?;
                     field_initial_markets.insert(field_initial_markets_key, field_initial_markets_value);
                 }
-                let field_participant_context_hashes_wire = source.participant_context_hashes.as_ref().ok_or_else(|| "missing required field participant_context_hashes".to_owned())?;
-                let mut field_participant_context_hashes = BTreeMap::new();
-                for field_participant_context_hashes_item in field_participant_context_hashes_wire {
-                    let field_participant_context_hashes_key = field_participant_context_hashes_item.key.clone().ok_or_else(|| "missing map key".to_owned())?;
-                    let field_participant_context_hashes_value_wire = field_participant_context_hashes_item.value.as_ref().ok_or_else(|| "missing map value".to_owned())?;
-                    let field_participant_context_hashes_value = field_participant_context_hashes_value_wire.clone();
-                    field_participant_context_hashes.insert(field_participant_context_hashes_key, field_participant_context_hashes_value);
+                let field_participant_context_hashes;
+                if let Some(field_participant_context_hashes_wire) = source.participant_context_hashes.as_ref() {
+                    let mut field_participant_context_hashes_decoded = BTreeMap::new();
+                    for field_participant_context_hashes_decoded_item in field_participant_context_hashes_wire {
+                        let field_participant_context_hashes_decoded_key = field_participant_context_hashes_decoded_item.key.clone().ok_or_else(|| "missing map key".to_owned())?;
+                        let field_participant_context_hashes_decoded_value_wire = field_participant_context_hashes_decoded_item.value.as_ref().ok_or_else(|| "missing map value".to_owned())?;
+                        let field_participant_context_hashes_decoded_value = field_participant_context_hashes_decoded_value_wire.clone();
+                        field_participant_context_hashes_decoded.insert(field_participant_context_hashes_decoded_key, field_participant_context_hashes_decoded_value);
+                    }
+                    field_participant_context_hashes = field_participant_context_hashes_decoded;
+                } else {
+                    field_participant_context_hashes = Default::default();
                 }
                 let field_impact_policy_wire = source.impact_policy.as_ref().ok_or_else(|| "missing required field impact_policy".to_owned())?;
                 let field_impact_policy = decode_sxb_runtime_composition_identity_impact_policy_request(field_impact_policy_wire.as_ref())?;

@@ -919,6 +919,36 @@ impl PricePathDayStateV1 {
         self.step_index == plan.parameters.price_steps_per_day
     }
 
+    /// 用同 tick 的外部干净标记替换当前路径报价，并保留步号、成交量、成交数与冲击状态。
+    ///
+    /// <p>外部报价不是一次新的路径推进，因此 `state_version` 仍必须等于“已执行步数 + 成交数”；
+    /// 新报价会同步更新 bid/ask 与当日高低区间并重算规范哈希，但不会伪造额外成交或内部步。
+    pub fn with_external_clean_mark(
+        &self,
+        plan: &DailyPricePathPlanV1,
+        clean_mark: Price,
+    ) -> Result<Self, PricePathErrorV1> {
+        self.validate(plan)?;
+        if clean_mark == self.clean_mark {
+            return Ok(self.clone());
+        }
+        let quote = quote_for_clean(clean_mark, plan.effective_spread_bps)?;
+        let mut next = self.clone();
+        next.clean_mark = clean_mark;
+        next.bid = quote.bid;
+        next.ask = quote.ask;
+        next.last = clean_mark;
+        if clean_mark > next.high {
+            next.high = clean_mark;
+        }
+        if clean_mark < next.low {
+            next.low = clean_mark;
+        }
+        next.state_hash = next.compute_hash()?;
+        next.validate(plan)?;
+        Ok(next)
+    }
+
     /// 使用 `CanonicalWriter` 重新计算日状态哈希。
     pub fn recompute_hash(&self) -> Result<String, PricePathErrorV1> {
         self.compute_hash()

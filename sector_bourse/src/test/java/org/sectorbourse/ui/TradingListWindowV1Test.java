@@ -54,8 +54,7 @@ class TradingListWindowV1Test {
     assertEquals(Arrays.asList(2, 3, 4), TradingListWindowV1.window(values, 2, 3));
     assertEquals(Arrays.asList(7, 8, 9), TradingListWindowV1.window(values, 99, 3));
     assertTrue(TradingListWindowV1.window(new ArrayList<Integer>(), 0, 3).isEmpty());
-    assertThrows(
-        IllegalArgumentException.class, () -> TradingListWindowV1.window(values, -1, 3));
+    assertThrows(IllegalArgumentException.class, () -> TradingListWindowV1.window(values, -1, 3));
   }
 
   @Test

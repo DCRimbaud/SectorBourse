@@ -557,11 +557,16 @@ mod _wire_generated_bindings {
             let field_observations_value = decode_sxb_handle_product_catalog_observation_dto(field_observations_item)?;
             field_observations.push(field_observations_value);
         }
-        let field_source_missing_commodity_keys_wire = source.source_missing_commodity_keys.as_ref().ok_or_else(|| "missing required field source_missing_commodity_keys".to_owned())?;
-        let mut field_source_missing_commodity_keys = Vec::with_capacity(field_source_missing_commodity_keys_wire.len());
-        for field_source_missing_commodity_keys_item in field_source_missing_commodity_keys_wire {
-            let field_source_missing_commodity_keys_value = decode_sxb_handle_commodity_key_dto(field_source_missing_commodity_keys_item)?;
-            field_source_missing_commodity_keys.push(field_source_missing_commodity_keys_value);
+        let field_source_missing_commodity_keys;
+        if let Some(field_source_missing_commodity_keys_wire) = source.source_missing_commodity_keys.as_ref() {
+            let mut field_source_missing_commodity_keys_decoded = Vec::with_capacity(field_source_missing_commodity_keys_wire.len());
+            for field_source_missing_commodity_keys_decoded_item in field_source_missing_commodity_keys_wire {
+                let field_source_missing_commodity_keys_decoded_value = decode_sxb_handle_commodity_key_dto(field_source_missing_commodity_keys_decoded_item)?;
+                field_source_missing_commodity_keys_decoded.push(field_source_missing_commodity_keys_decoded_value);
+            }
+            field_source_missing_commodity_keys = field_source_missing_commodity_keys_decoded;
+        } else {
+            field_source_missing_commodity_keys = Default::default();
         }
         let field_source_missing_as_of_game_day = if source.has_source_missing_as_of_game_day {
             let field_source_missing_as_of_game_day_value = source.source_missing_as_of_game_day;
@@ -1300,11 +1305,16 @@ mod _wire_generated_bindings {
             let field_observations_value = decode_sxb_handle_product_catalog_observation_dto(field_observations_item)?;
             field_observations.push(field_observations_value);
         }
-        let field_source_missing_commodity_keys_wire = source.source_missing_commodity_keys.as_ref().ok_or_else(|| "missing required field source_missing_commodity_keys".to_owned())?;
-        let mut field_source_missing_commodity_keys = Vec::with_capacity(field_source_missing_commodity_keys_wire.len());
-        for field_source_missing_commodity_keys_item in field_source_missing_commodity_keys_wire {
-            let field_source_missing_commodity_keys_value = decode_sxb_handle_commodity_key_dto(field_source_missing_commodity_keys_item)?;
-            field_source_missing_commodity_keys.push(field_source_missing_commodity_keys_value);
+        let field_source_missing_commodity_keys;
+        if let Some(field_source_missing_commodity_keys_wire) = source.source_missing_commodity_keys.as_ref() {
+            let mut field_source_missing_commodity_keys_decoded = Vec::with_capacity(field_source_missing_commodity_keys_wire.len());
+            for field_source_missing_commodity_keys_decoded_item in field_source_missing_commodity_keys_wire {
+                let field_source_missing_commodity_keys_decoded_value = decode_sxb_handle_commodity_key_dto(field_source_missing_commodity_keys_decoded_item)?;
+                field_source_missing_commodity_keys_decoded.push(field_source_missing_commodity_keys_decoded_value);
+            }
+            field_source_missing_commodity_keys = field_source_missing_commodity_keys_decoded;
+        } else {
+            field_source_missing_commodity_keys = Default::default();
         }
         let field_source_missing_as_of_game_day = if source.has_source_missing_as_of_game_day {
             let field_source_missing_as_of_game_day_value = source.source_missing_as_of_game_day;

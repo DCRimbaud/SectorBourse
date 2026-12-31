@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+  <!-- 生成协议绑定与随产物保留的第三方 FlatBuffers runtime 不属于第一方质量门禁。 -->
+  <Match>
+    <Package name="~com\.google\.flatbuffers.*"/>
+  </Match>
+  <Match>
+    <Class name="~sxb\.protocol\..*"/>
+  </Match>
+
+  <!--
+    本模组的契约、内容与 retained View 是不可变只读载体；集合字段在构造期复制并包装为
+    unmodifiable，直接返回内部节点引用是 UI 树 owner 契约的一部分，不再逐 getter 重复标注。
+  -->
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP"/>
+    <Package name="~org\.sectorbourse\.contracts\..*"/>
+  </Match>
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP"/>
+    <Class name="~org\.sectorbourse\.adapters\.starsector\.ui\..*"/>
+  </Match>
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+    <Class name="~org\.sectorbourse\.adapters\.starsector\.ui\..*"/>
+  </Match>
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP"/>
+    <Package name="org.sectorbourse.adapters.starsector.settings"/>
+  </Match>
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP"/>
+    <Class name="org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource$RawDayOpenPlanV1"/>
+  </Match>
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP"/>
+    <Class name="org.sectorbourse.adapters.starsector.observation.StarsectorNpcEquityBootstrapClientV1$FallbackResultV1"/>
+  </Match>
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP"/>
+    <Class name="org.sectorbourse.adapters.starsector.observation.StarsectorNpcEquityBootstrapClientV1$PlanResultV1"/>
+  </Match>
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP"/>
+    <Class name="org.sectorbourse.adapters.starsector.persistence.StarsectorFreshSessionBootstrap$FreshBootstrapPlanV1"/>
+  </Match>
+
+  <!--
+    TradingRuntimeSessionV1 的嵌套投影对象与 UI 状态对象按字段在多个 source set / 子类间共享；
+    SpotBugs 单模块分析会把跨集读取误报为未读或可收紧可见性，这里只豁免这些数据载体。
+  -->
+  <Match>
+    <Bug pattern="URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD"/>
+    <Class name="~org\.sectorbourse\.bootstrap\.runtime\.TradingRuntimeSessionV1(\$.*)?"/>
+  </Match>
+  <Match>
+    <Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/>
+    <Class name="~org\.sectorbourse\.bootstrap\.runtime\.TradingRuntimeSessionV1(\$.*)?"/>
+  </Match>
+  <Match>
+    <Bug pattern="PA_PUBLIC_PRIMITIVE_ATTRIBUTE"/>
+    <Class name="org.sectorbourse.ui.TradingWorkstationPaletteV1"/>
+  </Match>
+  <Match>
+    <Bug pattern="MS_PKGPROTECT"/>
+    <Class name="org.sectorbourse.ui.TradingWorkstationPaletteV1"/>
+  </Match>
+  <Match>
+    <Bug pattern="URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD"/>
+    <Class name="org.sectorbourse.ui.TradingWorkstationPaletteV1"/>
+  </Match>
+  <Match>
+    <Bug pattern="URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD"/>
+    <Class name="org.sectorbourse.ui.UiDataChainInventoryV1$Violation"/>
+  </Match>
+  <Match>
+    <Bug pattern="URF_UNREAD_FIELD"/>
+    <Class name="org.sectorbourse.modules.participant.ParticipantMarketBootstrapProtocolV1$RequestContext"/>
+  </Match>
+
+  <!-- UI retained 节点的私有字段由布局/绘制阶段跨节点读取，框架测试也会反射检查夹具字段。 -->
+  <Match>
+    <Bug pattern="URF_UNREAD_FIELD"/>
+    <Class name="~org\.sectorbourse\.adapters\.starsector\.ui\..*"/>
+  </Match>
+  <Match>
+    <Bug pattern="UUF_UNUSED_FIELD"/>
+    <Class name="~org\.sectorbourse\.adapters\.starsector\.ui\..*"/>
+  </Match>
+  <Match>
+    <Bug pattern="URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD"/>
+    <Class name="~org\.sectorbourse\.adapters\.starsector\.ui\..*"/>
+  </Match>
+
+  <!-- 无状态 UI 回调常需捕获外层面板以执行动作；这不是可安全改成 static 的数据泄漏。 -->
+  <Match>
+    <Bug pattern="SIC_INNER_SHOULD_BE_STATIC_ANON"/>
+    <Class name="~org\.sectorbourse\.adapters\.starsector\.ui\..*"/>
+  </Match>
+
+  <!-- 预览/测试用多行文本不是平台日志，固定使用 \n 以保持跨平台字节一致。 -->
+  <Match>
+    <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
+    <Class name="org.sectorbourse.adapters.starsector.ui.framework.TradingWorkstationProductionSceneV1"/>
+  </Match>
+  <Match>
+    <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
+    <Class name="org.sectorbourse.adapters.starsector.ui.framework.UiComponentKitTest"/>
+  </Match>
+  <Match>
+    <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
+    <Class name="org.sectorbourse.adapters.starsector.ui.TradingTerminalWorkstationPresenterV1"/>
+  </Match>
+
+  <!-- 随机数/夹具回调匿名类仅存于测试代码。 -->
+  <Match>
+    <Bug pattern="SIC_INNER_SHOULD_BE_STATIC_ANON"/>
+    <Class name="~.*Test(\$.*)?"/>
+  </Match>
+  <!-- 测试夹具会保留构造时传入的 typed 响应片段，供反射/参数化断言共享；不是生产死字段。 -->
+  <Match>
+    <Bug pattern="URF_UNREAD_FIELD"/>
+    <Class name="~.*Test\$.*"/>
+  </Match>
+</FindBugsFilter>

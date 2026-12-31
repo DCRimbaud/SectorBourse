@@ -25,8 +25,9 @@ use serde_json::Value;
 use sxb_corporate::{
     decode_company_catalog_binary, CompanyDayDomainV1, CompanyDayError, CompanyDayMutationResultV1,
     CompanyDayMutationStatusV1, CompanyDayReasonCodeV1, CompanyLifecycleMutationStatusV1,
-    CompanyLifecycleReasonCodeV1, IndustryDisruptionFacilityEvidenceV1,
-    MobileOperatingObservationV1, ShutdownBaselineObservationV1,
+    CompanyLifecycleReasonCodeV1, CompanyQuarterlyFinancialObservationV1,
+    IndustryDisruptionFacilityEvidenceV1, MobileOperatingObservationV1,
+    ShutdownBaselineObservationV1,
 };
 
 #[derive(Deserialize)]
@@ -43,6 +44,8 @@ struct FencedCompanyDayRequest {
     shutdown_evidence: Option<Vec<ShutdownFacilityRequest>>,
     #[serde(default)]
     mobile_operating_observations: Vec<MobileOperatingObservationRequest>,
+    #[serde(default)]
+    quarterly_financial_observations: Vec<QuarterlyFinancialObservationRequest>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -79,6 +82,52 @@ impl MobileOperatingObservationRequest {
             self.source_fingerprint_hash.clone(),
             self.economic_flow_proxy,
             self.asset_proxy,
+        )
+        .map_err(|error| company_day_failure(error.into(), before))
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct QuarterlyFinancialObservationRequest {
+    pub(crate) company_id: String,
+    pub(crate) instrument_id: String,
+    pub(crate) income_known_sum_minor_units: i64,
+    pub(crate) income_source_count: u32,
+    pub(crate) income_present_source_count: u32,
+    pub(crate) upkeep_known_sum_minor_units: i64,
+    pub(crate) upkeep_source_count: u32,
+    pub(crate) upkeep_present_source_count: u32,
+}
+
+impl QuarterlyFinancialObservationRequest {
+    pub(crate) fn from_domain(value: &CompanyQuarterlyFinancialObservationV1) -> Self {
+        Self {
+            company_id: value.company_id().to_owned(),
+            instrument_id: value.instrument_id().to_owned(),
+            income_known_sum_minor_units: value.income_known_sum_minor_units(),
+            income_source_count: value.income_source_count(),
+            income_present_source_count: value.income_present_source_count(),
+            upkeep_known_sum_minor_units: value.upkeep_known_sum_minor_units(),
+            upkeep_source_count: value.upkeep_source_count(),
+            upkeep_present_source_count: value.upkeep_present_source_count(),
+        }
+    }
+
+    pub(crate) fn to_domain(
+        &self,
+        before: &super::Observation,
+    ) -> Result<CompanyQuarterlyFinancialObservationV1, LiveFailure> {
+        CompanyQuarterlyFinancialObservationV1::new(
+            self.company_id.clone(),
+            self.instrument_id.clone(),
+            self.income_known_sum_minor_units,
+            self.income_source_count,
+            self.income_present_source_count,
+            self.upkeep_known_sum_minor_units,
+            self.upkeep_source_count,
+            self.upkeep_present_source_count,
+            None,
         )
         .map_err(|error| company_day_failure(error.into(), before))
     }
@@ -181,13 +230,19 @@ pub(crate) fn observe_company_day(handle_id: u64, source: &str) -> String {
                 .iter()
                 .map(|item| item.to_domain(&before))
                 .collect::<Result<Vec<_>, _>>()?;
+            let quarterly_financial_observations = request
+                .quarterly_financial_observations
+                .iter()
+                .map(|item| item.to_domain(&before))
+                .collect::<Result<Vec<_>, _>>()?;
             let mutation = domain
-                .observe_day_with_mobile(
+                .observe_day_with_mobile_and_quarterly_financials(
                     &batch,
                     &policy,
                     game_day,
                     shutdown_baseline,
                     mobile_operating_observations,
+                    quarterly_financial_observations,
                 )
                 .map_err(|error| company_day_failure(error, &before))?;
             let shared = share_company_day_domain(domain)?;
@@ -262,13 +317,19 @@ fn observe_company_day_live_typed(
             .iter()
             .map(|item| item.to_domain(&before))
             .collect::<Result<Vec<_>, _>>()?;
+        let quarterly_financial_observations = request
+            .quarterly_financial_observations
+            .iter()
+            .map(|item| item.to_domain(&before))
+            .collect::<Result<Vec<_>, _>>()?;
         let mutation = domain
-            .observe_day_with_mobile(
+            .observe_day_with_mobile_and_quarterly_financials(
                 &batch,
                 &policy,
                 game_day,
                 shutdown_baseline,
                 mobile_operating_observations,
+                quarterly_financial_observations,
             )
             .map_err(|error| company_day_failure(error, &before))?;
         let shared = share_company_day_domain(domain)?;

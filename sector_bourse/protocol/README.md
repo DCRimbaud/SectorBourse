@@ -77,7 +77,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/generate.ps
 2. `normalize_generated.py` 规范化 Java 生成物。
 3. `generate_java_operation_bindings.py` 生成 163 个操作的 Java typed 请求/结果绑定。
 4. `generate_wire_bindings.py` 根据 `derive_schema.py` 的可达类型分析生成 102 个 wire
-   binding 文件，当前覆盖 863 个可达记录。
+   binding 文件，当前覆盖 865 个可达记录。
 
 `ACCOUNT_SNAPSHOT`（操作 11）在原有账户、持仓、成交和流水字段末尾追加
 `daily_history` 日度账本聚合。Java 只校验排序、净额等式和字段完整性，不在 Java 侧重算业务金额。
@@ -185,7 +185,7 @@ Rust 测试校验本端编码与上述 hex 逐字节一致，并从同一输入�
 
 ## 当前验证基线
 
-- `flatc 26.12.11`；102 个 wire binding 文件、861 个可达记录、163 个操作绑定。
+- `flatc 26.12.11`；102 个 wire binding 文件、865 个可达记录、163 个操作绑定。
 - 协议指纹：`08f45033da623d1f1f0ca0c6e45bcb3d4be38a96bfdf8b2e8879c6b2910a10fd`。
 - Java release 8/17 自检通过；Rust 协议、ABI、应用、领域、仿真与属性测试通过。
 - 离线 JVM/JNI 探针覆盖分配、GC、P50/P95/P99 与 handle 生命周期；结果不代表 Starsector

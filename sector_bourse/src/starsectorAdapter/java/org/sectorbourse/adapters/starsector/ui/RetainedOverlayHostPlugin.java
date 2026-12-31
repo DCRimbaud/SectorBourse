@@ -47,7 +47,8 @@ final class RetainedOverlayHostPlugin extends BaseCustomUIPanelPlugin {
     }
     float alpha = Math.max(0f, Math.min(1f, alphaMult));
     if (renderContext == null) {
-      renderContext = new StarsectorUiRenderContext(position, alpha, UiTheme.defaults(), contentScale);
+      renderContext =
+          new StarsectorUiRenderContext(position, alpha, UiTheme.defaults(), contentScale);
     } else {
       renderContext.resetForFrame(position, alpha, UiTheme.defaults(), contentScale);
     }

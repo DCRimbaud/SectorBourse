@@ -24,6 +24,8 @@
 | 快照、版本、幂等、哈希校验、FlatBuffers 协议与诊断 | [持久化、ABI 与诊断](persistence-and-abi.md) |
 | 测试分层、如何复现问题、如何提交回归 | [测试与诊断](testing-and-diagnostics.md) |
 | 新增页面、页签、控件与生产数据链的固定接线和门禁 | [UI 扩展与数据链接入](ui-extension-contract.md) |
+| UI 颜色、渐变、装饰形状与浅深主题的 AI 强制规范 | [UI 色彩与装饰 AI 规范](ui-color-and-decoration-ai-guidelines.md) |
+| v0.9.54-preview 至今的页面、组件与数据链审计状态 | [UI 审计矩阵](ui-v0.9.54-0.10.1-audit-matrix.md) |
 | 公司目录、本地化、语言包与第三方 Mod 扩展 | [Mod 扩展指南](modding-extension.md) |
 | 公司名称代码、CSV 路径与已适配公司清单 | [公司名称与适配目录](company-name-catalog.md) |
 

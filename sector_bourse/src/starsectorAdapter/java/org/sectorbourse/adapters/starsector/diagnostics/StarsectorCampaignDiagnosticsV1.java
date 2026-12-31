@@ -67,7 +67,7 @@ public final class StarsectorCampaignDiagnosticsV1 {
       String modVersion) {
     String root = StarsectorCommonDiagnosticsDirectoryV1.incidentsRoot().orElse(null);
     String locale = Locale.getDefault().toLanguageTag();
-    if (locale == null || locale.trim().isEmpty()) {
+    if (locale.trim().isEmpty()) {
       locale = "und";
     }
     StarsectorDiagnosticIncidentSessionV1 incidentSession =
@@ -90,7 +90,7 @@ public final class StarsectorCampaignDiagnosticsV1 {
   /** 返回最近一次依据语言环境默认值选出的稳定 locale 标识。 */
   public static String defaultLocaleIdentifier() {
     String locale = Locale.getDefault().toLanguageTag();
-    return locale == null || locale.trim().isEmpty() ? "und" : locale;
+    return locale.trim().isEmpty() ? "und" : locale;
   }
 
   /** 返回当前战役是否仍允许输出普通诊断日志。 */

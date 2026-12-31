@@ -17,6 +17,7 @@ import org.json.JSONObject;
 import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
 import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TerminalDisplaySettingsV1;
+import org.sectorbourse.ui.TerminalThemeModeV1;
 import org.sectorbourse.ui.WorkspaceId;
 import org.sectorbourse.uireadmodel.PriceDirectionColorConvention;
 import sxb.protocol.SxbTerminalDisplaySettingsInputV1T;
@@ -64,6 +65,9 @@ public final class StarsectorCreditAmountDisplaySettings {
 
   /** 玩家势力公司名预设色键。 */
   public static final String PLAYER_FACTION_COLOR_PRESET_KEY = "playerFactionColorPreset";
+
+  /** 黑白终端外观模式键；当前只接受 dark/light 两个稳定标识。 */
+  public static final String THEME_MODE_KEY = "themeMode";
 
   /** UI 运行日志开关。 */
   public static final String UI_LOGGING_ENABLED_KEY = "uiLoggingEnabled";
@@ -123,6 +127,7 @@ public final class StarsectorCreditAmountDisplaySettings {
       TerminalDisplaySettingsV1.DEFAULT_UI_LOGGING_DETAILED;
   public static final boolean DEFAULT_REDUCE_MOTION =
       TerminalDisplaySettingsV1.DEFAULT_REDUCE_MOTION;
+  public static final String DEFAULT_THEME_MODE = TerminalDisplaySettingsV1.DEFAULT_THEME_MODE.id();
   public static final String DEFAULT_INITIAL_WORKSPACE =
       TerminalDisplaySettingsV1.DEFAULT_INITIAL_WORKSPACE.id();
 
@@ -144,11 +149,24 @@ public final class StarsectorCreditAmountDisplaySettings {
       for (String warning : resolution.warnings()) {
         LOG.warn("[SXB][UI] Display setting fallback: " + warning);
       }
-      return resolution.settings();
+      return resolution.settings().withThemeMode(themeMode(merged));
     } catch (IOException | JSONException | RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][UI] Display settings could not be read; using player defaults.", failure);
       return defaults;
     }
+  }
+
+  /** 读取仅影响呈现的黑白模式；未知值回退深色，不让外部配置破坏终端启动。 */
+  static TerminalThemeModeV1 themeMode(JSONObject merged) {
+    if (merged == null || !merged.has(THEME_MODE_KEY) || merged.isNull(THEME_MODE_KEY)) {
+      return TerminalDisplaySettingsV1.DEFAULT_THEME_MODE;
+    }
+    Object raw = merged.opt(THEME_MODE_KEY);
+    if (!(raw instanceof String)) {
+      return TerminalDisplaySettingsV1.DEFAULT_THEME_MODE;
+    }
+    return TerminalThemeModeV1.fromValue((String) raw)
+        .orElse(TerminalDisplaySettingsV1.DEFAULT_THEME_MODE);
   }
 
   /** 把合并显示 JSON 映射为 ABI84 typed 输入；供生产解析与离线桥接测试共用。 */

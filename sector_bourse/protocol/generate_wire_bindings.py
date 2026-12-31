@@ -1083,6 +1083,7 @@ class BindingGenerator:
         indent: str,
         source_expression: str,
         generated_name: str | None = None,
+        field_attrs: str = "",
     ) -> str:
         type_ref = schema.parse_type(field_type)
         gen_name = generated_name or source_field_name(record, field_name)
@@ -1248,6 +1249,33 @@ class BindingGenerator:
             )
         inner_type = generic_inner(main_type, "Option")
         if inner_type is not None:
+            # FlatBuffers 无法区分“未写入默认值”和“缺必填字段”；Rust 源结构明确标注
+            # 裸 #[serde(default)] 时，按 serde 语义在 wire 字段缺失时回落到 Default。
+            if re.search(
+                r"#\s*\[\s*serde\s*\(\s*default\s*\)\s*\]", field_attrs, re.S
+            ):
+                # 先声明输出再在分支中赋值，避免生成 `let value = ...; value`，
+                # 该模式会被生产 Clippy 的 let_and_return 规则拒绝。
+                lines.append(f"{indent}let {var};")
+                lines.append(
+                    f"{indent}if let Some({var}_wire) = "
+                    f"{source_expression}.{gen_name}.as_ref() {{"
+                )
+                decoded = self.emit_decode_value(
+                    type_ref,
+                    self.decode_reference_expression(type_ref, f"{var}_wire", record),
+                    inner_type,
+                    lines,
+                    indent + "    ",
+                    var + "_decoded",
+                    record,
+                    field_type,
+                )
+                lines.append(f"{indent}    {var} = {decoded};")
+                lines.append(f"{indent}}} else {{")
+                lines.append(f"{indent}    {var} = Default::default();")
+                lines.append(f"{indent}}}")
+                return var
             lines.append(
                 f"{indent}let {var}_wire = {source_expression}.{gen_name}.as_ref()"
                 f".ok_or_else(|| \"missing required field {field_name}\".to_owned())?;"
@@ -1555,7 +1583,9 @@ class BindingGenerator:
             for variant in record.variants:
                 lines.append(f"        wire::{kind_name}::{variant} => {{")
                 field_names: list[str] = []
-                for field_name, field_type, _ in record.variant_fields.get(variant, []):
+                for field_name, field_type, field_attrs in record.variant_fields.get(
+                    variant, []
+                ):
                     if field_name in skip_fields:
                         continue
                     variable = "field_" + field_name
@@ -1568,6 +1598,7 @@ class BindingGenerator:
                         "            ",
                         "source",
                         generated_name=variant_names[(variant, field_name)],
+                        field_attrs=field_attrs,
                     )
                     field_names.append(f"{field_name}: {variable}")
                 joined = ", ".join(field_names)
@@ -1579,7 +1610,7 @@ class BindingGenerator:
             lines.append("    }")
         else:
             field_names: list[str] = []
-            for field_name, field_type, _ in record.fields:
+            for field_name, field_type, field_attrs in record.fields:
                 if field_name in skip_fields:
                     continue
                 variable = self.decode_field(
@@ -1590,6 +1621,7 @@ class BindingGenerator:
                     lines,
                     "    ",
                     "source",
+                    field_attrs=field_attrs,
                 )
                 field_names.append(f"{field_name}: {variable}")
             lines.append(f"    Ok({record.name} {{")

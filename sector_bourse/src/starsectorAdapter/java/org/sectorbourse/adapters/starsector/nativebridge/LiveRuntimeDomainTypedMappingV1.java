@@ -1958,6 +1958,28 @@ final class LiveRuntimeDomainTypedMappingV1 {
         typedCompanyFinancialMetric(financialValue.getIncome());
     CompanyFinancialProjectionReadViewV1.MetricV1 upkeep =
         typedCompanyFinancialMetric(financialValue.getUpkeep());
+    List<CompanyFinancialProjectionReadViewV1.QuarterBarV1> quarterlyBars =
+        new ArrayList<CompanyFinancialProjectionReadViewV1.QuarterBarV1>();
+    sxb.protocol.SxbCompanyValuationQuarterFinancialBarViewV1T[] barValues =
+        financialValue.getQuarterlyBars();
+    try {
+      if (barValues != null) {
+        for (sxb.protocol.SxbCompanyValuationQuarterFinancialBarViewV1T barValue : barValues) {
+          if (barValue == null) {
+            throw envelopeFailure("company quarterly financial bar is missing");
+          }
+          quarterlyBars.add(
+              new CompanyFinancialProjectionReadViewV1.QuarterBarV1(
+                  barValue.getQuarterIndex(),
+                  barValue.getAsOfGameDay(),
+                  barValue.getIncomeCompleteSumMinorUnits(),
+                  barValue.getUpkeepCompleteSumMinorUnits(),
+                  barValue.getOperatingResultMinorUnits()));
+        }
+      }
+    } catch (IllegalArgumentException failure) {
+      throw envelopeFailure("company quarterly financial bar is invalid", failure);
+    }
     CompanyFinancialProjectionReadViewV1 financial;
     try {
       financial =
@@ -1994,7 +2016,8 @@ final class LiveRuntimeDomainTypedMappingV1 {
                   : null,
               financialValue.getHasScaledRestartCostMinorUnits()
                   ? Long.valueOf(financialValue.getScaledRestartCostMinorUnits())
-                  : null);
+                  : null,
+              quarterlyBars);
     } catch (IllegalArgumentException failure) {
       throw envelopeFailure("company financial projection is invalid", failure);
     }

@@ -76,9 +76,24 @@ public final class PreviewScenarioCatalogV1 {
             props("sxb.preview.accountTab=risk", "sxb.preview.scroll=bottom")));
     output.add(
         scenario(
-            "account-calendar-month",
+            "account-calendar-month-amount",
             "account",
-            props("sxb.preview.accountTab=calendar", "sxb.preview.scroll=bottom")));
+            props("sxb.preview.accountCalendar=month", "sxb.preview.calendarMetric=amount")));
+    output.add(
+        scenario(
+            "account-calendar-month-percent",
+            "account",
+            props("sxb.preview.accountCalendar=month", "sxb.preview.calendarMetric=percent")));
+    output.add(
+        scenario(
+            "account-calendar-year-amount",
+            "account",
+            props("sxb.preview.accountCalendar=year", "sxb.preview.calendarMetric=amount")));
+    output.add(
+        scenario(
+            "account-calendar-year-percent",
+            "account",
+            props("sxb.preview.accountCalendar=year", "sxb.preview.calendarMetric=percent")));
     output.add(scenario("orders-active", "orders", props()));
     output.add(scenario("orders-history", "orders", props("sxb.preview.ordersHistory=true")));
     output.add(
@@ -110,6 +125,14 @@ public final class PreviewScenarioCatalogV1 {
             props("sxb.preview.companySection=news", "sxb.preview.companyFilter=faction")));
     output.add(
         scenario(
+            "company-news-detail",
+            "company",
+            props(
+                "sxb.preview.companySection=news",
+                "sxb.preview.companyFilter=faction",
+                "sxb.preview.companyNewsDetail=true")));
+    output.add(
+        scenario(
             "company-filter-faction",
             "company",
             props("sxb.preview.companyFilterPopover=faction")));
@@ -130,6 +153,19 @@ public final class PreviewScenarioCatalogV1 {
             "markets-heatmap-companies",
             "markets",
             props("sxb.preview.marketView=heatmap", "sxb.preview.marketHeatmapScope=company")));
+    output.add(
+        scenario(
+            "markets-ranking-sectors",
+            "markets",
+            props("sxb.preview.marketView=heatmap", "sxb.preview.marketRanking=sectors")));
+    output.add(
+        scenario(
+            "markets-ranking-companies",
+            "markets",
+            props(
+                "sxb.preview.marketView=heatmap",
+                "sxb.preview.marketHeatmapScope=company",
+                "sxb.preview.marketRanking=companies")));
     output.add(
         scenario(
             "company-candidate", "company-candidate", props("sxb.preview.companyCandidate=true")));
@@ -207,12 +243,40 @@ public final class PreviewScenarioCatalogV1 {
 
   private static void verifyAccountActivityCoverage(List<String> failures) {
     for (AccountActivityModeV1 mode : AccountActivityModeV1.values()) {
+      if (mode == AccountActivityModeV1.CALENDAR) {
+        // 全屏日历已拆成独立 2×2 组合，不再属于底部三页签活动托盘。
+        continue;
+      }
       // 运行时的四种活动模式都由同一个生产枚举和页签承载；预览也必须逐一覆盖该枚举。
       String selector = "sxb.preview.accountTab=" + mode.id();
       if (!anyScenarioPropertyStartsWith(selector)) {
         failures.add("localized account activity tab has no preview scenario: " + mode.id());
       }
     }
+    for (String scope : new String[] {"month", "year"}) {
+      for (String metric : new String[] {"amount", "percent"}) {
+        if (!anyScenarioHasProperties(
+            "sxb.preview.accountCalendar=" + scope, "sxb.preview.calendarMetric=" + metric)) {
+          failures.add("account calendar state lacks preview scenario: " + scope + "/" + metric);
+        }
+      }
+    }
+  }
+
+  private static boolean anyScenarioHasProperties(String... required) {
+    for (ScenarioV1 scenario : SCENARIOS) {
+      boolean all = true;
+      for (String property : required) {
+        if (!scenario.properties.contains(property)) {
+          all = false;
+          break;
+        }
+      }
+      if (all) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static void verifyCompanyResearchCoverage(List<String> failures) {

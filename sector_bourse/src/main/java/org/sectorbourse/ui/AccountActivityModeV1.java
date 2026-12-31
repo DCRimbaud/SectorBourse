@@ -62,8 +62,7 @@ public enum AccountActivityModeV1 implements UiLocalizedTabV1 {
   /**
    * 返回当前模式允许进入单页窗口的最大行数。
    *
-   * <p>成交模式直接消费终端显示设置中的可见成交上限；其余模式使用固定展示行数。该值只限制单页
-   * retained 行数，数据集合仍由 Rust 权威投影完整提供并通过分页可达。
+   * <p>成交模式直接消费终端显示设置中的可见成交上限；其余模式使用固定展示行数。该值只限制单页 retained 行数，数据集合仍由 Rust 权威投影完整提供并通过分页可达。
    */
   public int maximumRows(int configuredVisibleFillLimit) {
     if (visibleFillLimit) {

@@ -289,61 +289,61 @@ public final class RuntimePerformanceTelemetryV1 {
   private static final class RuntimePerformanceAccessV1 {
     private RuntimePerformanceAccessV1() {}
 
-    private void resetSessionMetrics() {
+    void resetSessionMetrics() {
       StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
       if (diagnostics != null) {
         diagnostics.beginPerformanceSession();
       }
     }
 
-    private void recordFrame(long nowNanos) {
+    void recordFrame(long nowNanos) {
       StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
       if (diagnostics != null) {
         diagnostics.recordPerformanceFrame(nowNanos);
       }
     }
 
-    private void recordRenderDuration(long durationNanos) {
+    void recordRenderDuration(long durationNanos) {
       StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
       if (diagnostics != null) {
         diagnostics.recordPerformanceRenderDuration(durationNanos);
       }
     }
 
-    private void recordJniStage(RuntimeJniStageV1 stage, long durationNanos) {
+    void recordJniStage(RuntimeJniStageV1 stage, long durationNanos) {
       StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
       if (diagnostics != null) {
         diagnostics.recordPerformanceJniStage(stage, durationNanos);
       }
     }
 
-    private void recordUiStage(RuntimeUiStageV1 stage, long durationNanos) {
+    void recordUiStage(RuntimeUiStageV1 stage, long durationNanos) {
       StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
       if (diagnostics != null) {
         diagnostics.recordPerformanceUiStage(stage, durationNanos);
       }
     }
 
-    private void recordPersistenceStage(RuntimePersistenceStageV1 stage, long durationNanos) {
+    void recordPersistenceStage(RuntimePersistenceStageV1 stage, long durationNanos) {
       StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
       if (diagnostics != null) {
         diagnostics.recordPerformancePersistenceStage(stage, durationNanos);
       }
     }
 
-    private RuntimePerformanceSamplerV1.SnapshotV1 snapshot() {
+    RuntimePerformanceSamplerV1.SnapshotV1 snapshot() {
       StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
       return diagnostics == null || diagnostics.isClosed()
           ? emptySnapshot()
           : diagnostics.performanceSnapshot();
     }
 
-    private String lastReportPath() {
+    String lastReportPath() {
       StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
       return diagnostics == null ? "" : diagnostics.lastPerformanceReportPath();
     }
 
-    private Optional<String> writeReport(String sessionId) {
+    Optional<String> writeReport(String sessionId) {
       return writeReportFor(currentCampaignDiagnostics(), sessionId);
     }
   }

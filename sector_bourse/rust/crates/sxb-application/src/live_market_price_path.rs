@@ -298,6 +298,59 @@ impl LiveMarketPricePathStateV1 {
         Ok(state)
     }
 
+    /// 把当前价格路径的报价字段同步到候选市场时钟中的同 tick 干净标记。
+    ///
+    /// <p>只更新每个标的的 `cleanMark/bid/ask/last` 与高低区间并重算路径哈希；内部步号、
+    /// 成交量和冲击状态保持不变。这样外部报价刷新不会伪造一次路径推进，也不会把旧报价
+    /// 在后续时钟重建时写回 lane。
+    pub(crate) fn synchronize_quotes_to_clock(
+        &self,
+        clock: &MarketSessionClockV1,
+    ) -> Result<Self, LiveRuntimeError> {
+        if self.instruments.is_empty()
+            || clock.lanes().markets().len() != self.instruments.len()
+            || clock.lanes().markets().keys().ne(self.instruments.keys())
+        {
+            return Err(failure(
+                LiveRuntimeErrorCode::InvalidMarketState,
+                "price path instruments differ from candidate market clock while refreshing quotes",
+            ));
+        }
+        let mut instruments = BTreeMap::new();
+        for (instrument_id, entry) in &self.instruments {
+            let lane = clock
+                .lanes()
+                .current_market_state(instrument_id)
+                .ok_or_else(|| {
+                    failure(
+                        LiveRuntimeErrorCode::InvalidMarketState,
+                        format!(
+                            "candidate market clock is missing lane {instrument_id} during quote refresh"
+                        ),
+                    )
+                })?;
+            let state = entry
+                .state
+                .with_external_clean_mark(&entry.plan, lane.snapshot().clean_mark())
+                .map_err(path_failure)?;
+            instruments.insert(
+                instrument_id.clone(),
+                LiveInstrumentPricePathV1 {
+                    plan: entry.plan.clone(),
+                    state,
+                },
+            );
+        }
+        let mut synchronized = Self {
+            parameters: self.parameters.clone(),
+            execution_policy: self.execution_policy.clone(),
+            instruments,
+            state_hash: String::new(),
+        };
+        synchronized.state_hash = synchronized.compute_state_hash()?;
+        Ok(synchronized)
+    }
+
     /// 从已校验文档恢复路径状态。
     pub(crate) fn restore(
         parameters: PricePathParametersV1,

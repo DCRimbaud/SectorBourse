@@ -9,6 +9,7 @@
 package org.sectorbourse.adapters.starsector.ui.framework;
 
 import java.util.Objects;
+import org.sectorbourse.ui.TerminalThemeModeV1;
 import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 import org.sectorbourse.uireadmodel.PriceDirectionColorConvention;
 
@@ -96,6 +97,14 @@ public final class UiTheme {
     private final int ma10;
     private final int ma20;
 
+    /** 蓝色主操作按钮填充；和用于文字/焦点的强调色分开。 */
+    private final int primaryAction;
+
+    /** 多分类图表使用的辅助色；始终随当前深浅主题重建。 */
+    private final int categorySecondary;
+
+    private final int categoryTertiary;
+
     public Colors(
         int background,
         int surface,
@@ -115,6 +124,98 @@ public final class UiTheme {
         int ma5,
         int ma10,
         int ma20) {
+      this(
+          background,
+          surface,
+          surfaceAlternate,
+          rail,
+          border,
+          text,
+          mutedText,
+          focus,
+          info,
+          positive,
+          negative,
+          warning,
+          critical,
+          success,
+          warm,
+          ma5,
+          ma10,
+          ma20,
+          focus,
+          focus,
+          info);
+    }
+
+    /** 创建带独立蓝色主操作填充的完整色板；旧构造器回退到焦点色保持调用兼容。 */
+    public Colors(
+        int background,
+        int surface,
+        int surfaceAlternate,
+        int rail,
+        int border,
+        int text,
+        int mutedText,
+        int focus,
+        int info,
+        int positive,
+        int negative,
+        int warning,
+        int critical,
+        int success,
+        int warm,
+        int ma5,
+        int ma10,
+        int ma20,
+        int primaryAction) {
+      this(
+          background,
+          surface,
+          surfaceAlternate,
+          rail,
+          border,
+          text,
+          mutedText,
+          focus,
+          info,
+          positive,
+          negative,
+          warning,
+          critical,
+          success,
+          warm,
+          ma5,
+          ma10,
+          ma20,
+          primaryAction,
+          focus,
+          info);
+    }
+
+    /** 创建包含资产构成等图表辅助分类色的完整色板。 */
+    public Colors(
+        int background,
+        int surface,
+        int surfaceAlternate,
+        int rail,
+        int border,
+        int text,
+        int mutedText,
+        int focus,
+        int info,
+        int positive,
+        int negative,
+        int warning,
+        int critical,
+        int success,
+        int warm,
+        int ma5,
+        int ma10,
+        int ma20,
+        int primaryAction,
+        int categorySecondary,
+        int categoryTertiary) {
       this.background = background;
       this.surface = surface;
       this.surfaceAlternate = surfaceAlternate;
@@ -133,6 +234,9 @@ public final class UiTheme {
       this.ma5 = ma5;
       this.ma10 = ma10;
       this.ma20 = ma20;
+      this.primaryAction = primaryAction;
+      this.categorySecondary = categorySecondary;
+      this.categoryTertiary = categoryTertiary;
     }
 
     public int background() {
@@ -165,6 +269,29 @@ public final class UiTheme {
 
     public int focus() {
       return focus;
+    }
+
+    /** 返回独立于面板底色的蓝色主操作按钮填充。 */
+    public int primaryAction() {
+      return primaryAction;
+    }
+
+    public int categorySecondary() {
+      return categorySecondary;
+    }
+
+    public int categoryTertiary() {
+      return categoryTertiary;
+    }
+
+    /** 为任意实心背景选择黑字或白字，供选中按钮、页签和徽标统一使用。 */
+    public int inkFor(int backgroundArgb) {
+      return TradingWorkstationPaletteV1.chooseInk(backgroundArgb);
+    }
+
+    /** 把前景色向可读黑白端点调整，直到在指定背景上达到最低对比度。 */
+    public int ensureContrast(int foregroundArgb, int backgroundArgb, double minimum) {
+      return TradingWorkstationPaletteV1.ensureContrast(foregroundArgb, backgroundArgb, minimum);
     }
 
     public int accent() {
@@ -315,9 +442,9 @@ public final class UiTheme {
       float hue;
       if (delta <= 0.00001f) {
         hue = 0f;
-      } else if (maximum == red) {
+      } else if (red >= green && red >= blue) {
         hue = ((green - blue) / delta) % 6f;
-      } else if (maximum == green) {
+      } else if (green >= blue) {
         hue = (blue - red) / delta + 2f;
       } else {
         hue = (red - green) / delta + 4f;
@@ -700,11 +827,12 @@ public final class UiTheme {
   private final Borders borders;
   private final NumberFormats numberFormats;
 
-  private static final UiTheme DEFAULT = createDefaults();
-  private static final UiTheme CHINESE_DIRECTION = createChineseDirectionTheme(DEFAULT);
+  private static volatile PriceDirectionColorConvention activeDirectionConvention =
+      PriceDirectionColorConvention.INTERNATIONAL;
+  private static volatile String activeLocale = "";
 
-  /** 纯绘制方向色例外；生命周期仍由 Campaign 会话安装和关闭显式复位。 */
-  private static volatile UiTheme active = DEFAULT;
+  /** 活动主题在切换深浅模式或方向色约定时整体重建，绘制阶段仍只读不可变快照。 */
+  private static volatile UiTheme active = createDefaultsForCurrentPalette();
 
   /** 创建一份已解析的不可变主题；标识为空或版本非正时拒绝构造。 */
   public UiTheme(
@@ -735,21 +863,43 @@ public final class UiTheme {
   /** 返回指定涨跌配色约定对应的不可变主题；AUTO 跟随已解析 UI 区域。 */
   public static UiTheme forDirectionConvention(
       PriceDirectionColorConvention convention, String locale) {
-    return isChineseDirection(convention, locale) ? CHINESE_DIRECTION : DEFAULT;
+    UiTheme base = createDefaultsForCurrentPalette();
+    return isChineseDirection(convention, locale) ? createChineseDirectionTheme(base) : base;
   }
 
   /** 在终端/预览构建组件前激活本会话唯一的活动主题；仅影响后续读取，不回写任何业务状态。 */
-  public static void activateDirectionConvention(
+  public static synchronized void activateDirectionConvention(
       PriceDirectionColorConvention convention, String locale) {
-    active = forDirectionConvention(convention, locale);
+    activeDirectionConvention = Objects.requireNonNull(convention, "convention");
+    activeLocale = locale == null ? "" : locale;
+    active = createDefaultsForCurrentPalette();
+    if (isChineseDirection(activeDirectionConvention, activeLocale)) {
+      active = createChineseDirectionTheme(active);
+    }
   }
 
-  /** 恢复默认国际方向色；供独立测试和确定性离线工具恢复进程状态。 */
-  public static void resetActiveDirectionConvention() {
-    active = DEFAULT;
+  /**
+   * 切换黑白外观并立即用当前方向色约定重建活动主题。
+   *
+   * <p>调用方在构建 retained 树前执行；该入口只改变主题 token，不读取或写入业务状态。
+   */
+  public static synchronized void activateThemeMode(TerminalThemeModeV1 mode) {
+    TradingWorkstationPaletteV1.activateMode(Objects.requireNonNull(mode, "mode"));
+    active = createDefaultsForCurrentPalette();
+    if (isChineseDirection(activeDirectionConvention, activeLocale)) {
+      active = createChineseDirectionTheme(active);
+    }
   }
 
-  private static UiTheme createDefaults() {
+  /** 恢复默认深色与国际方向色；供独立测试和确定性离线工具恢复进程状态。 */
+  public static synchronized void resetActiveDirectionConvention() {
+    TradingWorkstationPaletteV1.activateMode(TradingWorkstationPaletteV1.DEFAULT_MODE);
+    activeDirectionConvention = PriceDirectionColorConvention.INTERNATIONAL;
+    activeLocale = "";
+    active = createDefaultsForCurrentPalette();
+  }
+
+  private static UiTheme createDefaultsForCurrentPalette() {
     return new UiTheme(
         BOURSE_GRAPHITE,
         DEFAULT_SCHEMA_VERSION,
@@ -771,10 +921,13 @@ public final class UiTheme {
             TradingWorkstationPaletteV1.CHART_WARM,
             TradingWorkstationPaletteV1.CHART_MA5,
             TradingWorkstationPaletteV1.CHART_MA10,
-            TradingWorkstationPaletteV1.CHART_MA20),
+            TradingWorkstationPaletteV1.CHART_MA20,
+            TradingWorkstationPaletteV1.ACTION_PRIMARY,
+            TradingWorkstationPaletteV1.CATEGORY_SECONDARY,
+            TradingWorkstationPaletteV1.CATEGORY_TERTIARY),
         new Typography("default", 22, 26, 16, 20, 15, 19, 15, 19, 16, 20, 12, 15, true),
         new Metrics(4, 8, 12, 24, 28, 32, 48, 24, 24),
-        // 冷白轨道工作站采用更大的卡片圆角和胶囊化控件，保留细边框但弱化方盒感。
+        // 深浅两套模式共用同一几何 token，布局与命中不会随配色切换。
         new Borders(1, 2, 18, 12, 22),
         new NumberFormats(4, 4, 0, 2, true));
   }
@@ -800,7 +953,10 @@ public final class UiTheme {
             colors.warm(),
             colors.ma5(),
             colors.ma10(),
-            colors.ma20());
+            colors.ma20(),
+            colors.primaryAction(),
+            colors.categorySecondary(),
+            colors.categoryTertiary());
     return new UiTheme(
         base.id(),
         base.schemaVersion(),

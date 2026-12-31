@@ -25,7 +25,6 @@ import org.sectorbourse.contracts.market.SettlementMode;
 public final class NpcEquityInstrumentFactory {
   private static final String MARGIN_POLICY = "cash-equity-v1";
   private static final String LIQUIDITY_POLICY = "npc-equity-depth-v1";
-  private static final String TEST_INSTRUMENT_SPEC_HASH = repeat('a');
   private static final int MAX_SECTOR_CODE_LENGTH = 11;
 
   private final long lotSizeUnits;
@@ -49,8 +48,9 @@ public final class NpcEquityInstrumentFactory {
     String companyId = company.companyId();
     String instrumentId = EquityInstrumentIdentityV1.forCompany(company);
     String code = code(company, companyId);
+    // 测试 oracle 仍须走 ABI154 的规范工具哈希，不能用手写占位哈希绕过跨语言闭包。
     InstrumentSpec spec =
-        InstrumentSpec.fromCanonicalFields(
+        InstrumentSpec.create(
             MarketSchemaVersions.SCHEMA_VERSION,
             MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
             instrumentId,
@@ -66,8 +66,7 @@ public final class NpcEquityInstrumentFactory {
                 ? "sxb.company.equity." + companyId.replace('.', '_')
                 : "sxb.company.equity.c" + companyId.substring(0, 24),
             InstrumentStatus.ACTIVE,
-            Optional.<String>empty(),
-            TEST_INSTRUMENT_SPEC_HASH);
+            Optional.<String>empty());
     return new EquityInstrumentLinkV1(
         company, spec, listingGameDay, EquityCanonicalHash.link(company, spec, listingGameDay));
   }
@@ -90,11 +89,5 @@ public final class NpcEquityInstrumentFactory {
       }
     }
     return normalized.toString() + "-" + companyId.substring(0, 4).toUpperCase(Locale.ROOT);
-  }
-
-  private static String repeat(char value) {
-    char[] characters = new char[64];
-    java.util.Arrays.fill(characters, value);
-    return new String(characters);
   }
 }

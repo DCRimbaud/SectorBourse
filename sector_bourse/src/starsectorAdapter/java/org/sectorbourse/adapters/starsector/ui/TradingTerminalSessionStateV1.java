@@ -23,6 +23,7 @@ import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagno
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.trading.CashOrderTicketFactoryV1;
 import org.sectorbourse.adapters.starsector.trading.OrderTicketQuantityProjectionV1;
+import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
@@ -46,7 +47,10 @@ import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
 import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
 import org.sectorbourse.ui.AccountActivityModeV1;
+import org.sectorbourse.ui.AccountCalendarMetricV1;
+import org.sectorbourse.ui.AccountCalendarScopeV1;
 import org.sectorbourse.ui.AccountCalendarWindowV1;
+import org.sectorbourse.ui.AccountPositionFilterV1;
 import org.sectorbourse.ui.CampaignPauseIntentV1;
 import org.sectorbourse.ui.CompanyResearchSectionV1;
 import org.sectorbourse.ui.CompanySearchStateV1;
@@ -54,6 +58,8 @@ import org.sectorbourse.ui.CreditAmountFormatterPortV1;
 import org.sectorbourse.ui.MarketHeatmapWeightProfileV1;
 import org.sectorbourse.ui.MarketPerformancePeriodV1;
 import org.sectorbourse.ui.NavigationState;
+import org.sectorbourse.ui.OrdersViewFilterV1;
+import org.sectorbourse.ui.PortholeVisualSettingsV1;
 import org.sectorbourse.ui.PriceChartAxisModelV1;
 import org.sectorbourse.ui.PriceChartEventMarkerProjectionV1;
 import org.sectorbourse.ui.PriceChartIndicatorV1;
@@ -139,6 +145,12 @@ abstract class TradingTerminalSessionStateV1 {
   static final String OPTION_INLINE_DEPOSIT = "sxb.wallet.deposit.inline";
 
   static final String OPTION_INLINE_WITHDRAW = "sxb.wallet.withdraw.inline";
+
+  /** 账户右侧资金卡片的快捷金额填充；只同步两个内联草稿，不提交钱包命令。 */
+  static final String OPTION_ACCOUNT_WALLET_PRESET_PREFIX = "sxb.account.wallet.preset:";
+
+  /** 使用钱包 REPAYMENT 模式偿还当前风险投影的全部未清义务。 */
+  static final String OPTION_ACCOUNT_REPAY_DEBT = "sxb.account.repay.debt";
 
   static final String OPTION_TOGGLE_TIME_IN_FORCE = "sxb.order.time_in_force.toggle";
 
@@ -269,6 +281,15 @@ abstract class TradingTerminalSessionStateV1 {
 
   static final String OPTION_MARKET_HEATMAP_COMPANY = "sxb.market.heatmap.company";
 
+  /** 打开当前热力图权重对应的板块/公司排行浮层。 */
+  static final String OPTION_MARKET_RANKING_OPEN = "sxb.market.ranking.open";
+
+  /** 关闭排行浮层；不改变当前热力图范围、行业筛选或所选公司。 */
+  static final String OPTION_MARKET_RANKING_CLOSE = "sxb.market.ranking.close";
+
+  /** 打开公司热力图工具栏上的行业筛选浮窗。 */
+  static final String OPTION_MARKET_INDUSTRY_FILTER = "sxb.market.industry.filter";
+
   static final String OPTION_MARKET_PERIOD_CYCLE = "sxb.market.period.cycle";
 
   static final String OPTION_MARKET_SCREENER_VIEW_PREFIX = "sxb.market.screener.view:";
@@ -301,9 +322,20 @@ abstract class TradingTerminalSessionStateV1 {
 
   static final String OPTION_ORDER_FILTER_CYCLE = "sxb.orders.filter.cycle";
 
+  /** 订单快速筛选的稳定前缀；后缀由 OrdersViewFilterV1.id() 提供。 */
+  static final String OPTION_ORDER_FILTER_PREFIX = "sxb.orders.filter.";
+
   static final String OPTION_ORDER_HISTORY_TOGGLE = "sxb.orders.history.toggle";
 
+  /** 在“最近/最早”两种稳定排序之间切换。 */
+  static final String OPTION_ORDER_SORT_RECENT = "sxb.orders.sort.recent";
+
+  static final String OPTION_ORDER_SEARCH_APPLY = "sxb.orders.search.apply";
+
   static final String OPTION_SELECT_ORDER_PREFIX = "sxb.order.select.";
+
+  /** 从选中订单跳到对应公司研究页面；后缀为稳定标的标识。 */
+  static final String OPTION_ORDER_VIEW_COMPANY_PREFIX = "sxb.orders.view_company:";
 
   static final String OPTION_ACCOUNT_ACTIVITY_PREFIX = "sxb.account.activity:";
 
@@ -311,11 +343,27 @@ abstract class TradingTerminalSessionStateV1 {
 
   static final String OPTION_ACCOUNT_ACTIVITY_NEXT = "sxb.account.activity.page.next";
 
+  /** 账户底部活动区“本月/全部”范围切换；只改变展示筛选，不改写已提交历史。 */
+  static final String OPTION_ACCOUNT_ACTIVITY_PERIOD_TOGGLE = "sxb.account.activity.period.toggle";
+
   static final String OPTION_ACCOUNT_CALENDAR_PREVIOUS = "sxb.account.calendar.previous";
 
   static final String OPTION_ACCOUNT_CALENDAR_NEXT = "sxb.account.calendar.next";
 
   static final String OPTION_ACCOUNT_CALENDAR_DAY_PREFIX = "sxb.account.calendar.day:";
+
+  /** 账户持仓区筛选动作前缀；后缀严格由 AccountPositionFilterV1 解析。 */
+  static final String OPTION_ACCOUNT_POSITION_FILTER_PREFIX = "sxb.account.positions.filter:";
+
+  /** 打开/关闭账户全屏交易日历；只切换展示层级，不改变账务或日期数据。 */
+  static final String OPTION_ACCOUNT_CALENDAR_OPEN = "sxb.account.calendar.open";
+
+  static final String OPTION_ACCOUNT_CALENDAR_CLOSE = "sxb.account.calendar.close";
+
+  /** 月历/年历与金额/百分比切换动作前缀。 */
+  static final String OPTION_ACCOUNT_CALENDAR_SCOPE_PREFIX = "sxb.account.calendar.scope:";
+
+  static final String OPTION_ACCOUNT_CALENDAR_METRIC_PREFIX = "sxb.account.calendar.metric:";
 
   static final String OPTION_COMPANY_NEWS_PREVIOUS = "sxb.company.news.page.previous";
 
@@ -478,10 +526,33 @@ abstract class TradingTerminalSessionStateV1 {
 
   int companyNewsPage;
 
-  MarketScreenerContentV1.ViewV1 marketScreenerMode = MarketScreenerContentV1.ViewV1.LIST;
+  /** 公司资讯页当前分类筛选；只影响展示，不改变 Rust 新闻流或存档内容。 */
+  CompanyResearchContentV1.NewsCategoryV1 companyNewsFilter =
+      CompanyResearchContentV1.NewsCategoryV1.ALL;
+
+  /** 当前打开详情的稳定新闻 rowId；关闭 Modal、切换公司或切换页签时清空。 */
+  String companyNewsDetailRowId = "";
+
+  /**
+   * 观景台和各页嵌入舷窗共享的视觉设置。
+   *
+   * <p>只影响玻璃染色、反光与流光表现，属于会话内视觉偏好，不写入存档或账务； 重新打开终端时回到默认值，避免玩家在旧存档中继承不可见的界面状态。
+   */
+  PortholeVisualSettingsV1 portholeVisualSettings = PortholeVisualSettingsV1.defaults();
+
+  /**
+   * 行情工作区默认主视图。
+   *
+   * <p>市场入口首先展示热力图，列表作为玩家主动切换的二级视图；所有会话初始化和关闭重置都必须回到
+   * 这里，避免关闭一次终端后下一次打开又悄悄退回列表。玩家在当前会话内切换到列表后不会被快照刷新覆盖。
+   */
+  MarketScreenerContentV1.ViewV1 marketScreenerMode = MarketScreenerContentV1.ViewV1.HEATMAP;
 
   /** 热力图聚合口径；只影响当前视图的 tile 投影，不改写筛选或交易状态。 */
   MarketHeatmapScope marketHeatmapScope = MarketHeatmapScope.INDUSTRY;
+
+  /** 排行浮层是否打开；关闭、切出市场页或释放终端引用时必须归零，禁止留下不可见模态。 */
+  boolean marketRankingOpen;
 
   int marketScreenerPage;
 
@@ -580,10 +651,20 @@ abstract class TradingTerminalSessionStateV1 {
   /** 订单页只筛选已提交活动委托；终态订单不会伪造为当前可撤委托。 */
   OrderFilter orderFilter = OrderFilter.ALL;
 
+  /** 订单仪表盘的活动/历史快速筛选；与旧兜底 cycle 字段分离，避免终态订单误进活动筛选。 */
+  OrdersViewFilterV1 ordersViewFilter = OrdersViewFilterV1.ALL;
+
   /** true 时订单主表展示只读终态历史；撤单动作仍只接受活动订单。 */
   boolean terminalOrderHistory;
 
   String selectedOrderId;
+
+  /** 订单搜索和排序只改变可见顺序；遗失焦点后仍保留文本，避免过日刷新清空输入。 */
+  String ordersSearchQuery = "";
+
+  boolean ordersSearchFocused;
+
+  boolean ordersSortRecentFirst = true;
 
   /**
    * 账户活动托盘当前模式。
@@ -592,8 +673,25 @@ abstract class TradingTerminalSessionStateV1 {
    */
   AccountActivityModeV1 accountActivityMode = AccountActivityModeV1.LEDGER;
 
+  /** 账户持仓区当前筛选；只改变呈现行集合，不修改已提交仓位。 */
+  AccountPositionFilterV1 accountPositionFilter = AccountPositionFilterV1.ALL;
+
+  /** 账户持仓表当前选中行；只影响呈现高亮，不选择交易市场或提交订单。 */
+  String selectedAccountPositionRowId = "";
+
+  /** 是否打开独立交易日历页面；与底部活动页签状态互不覆盖。 */
+  boolean accountCalendarOpen;
+
+  /** 独立交易日历采用月历还是年历，以及单元格显示金额还是百分比。 */
+  AccountCalendarScopeV1 accountCalendarScope = AccountCalendarScopeV1.MONTH;
+
+  AccountCalendarMetricV1 accountCalendarMetric = AccountCalendarMetricV1.AMOUNT;
+
   /** 账户活动当前零基页码；所有模式共享，但切换模式时回到第一页。 */
   int accountActivityPage;
+
+  /** true 时底部账本与成交只显示当前游戏月，false 时显示快照内全部近期记录。 */
+  boolean accountActivityCurrentMonthOnly = true;
 
   /** 日历当前显示的赛季周期；Long.MIN_VALUE 表示尚未对齐到当前游戏日。 */
   long accountCalendarCycle = Long.MIN_VALUE;
@@ -629,6 +727,51 @@ abstract class TradingTerminalSessionStateV1 {
     accountCalendarCycle = window.cycle();
     accountCalendarMonth = window.month();
     accountCalendarSelectedDay = window.selectedDay();
+  }
+
+  /**
+   * 按真实游戏历前后切换年历周期。
+   *
+   * <p>周期始终夹紧在 0 与当前游戏年之间；跨年时清除上一年的选中日，防止年历高亮或右侧详情 引用不属于当前年份的日期。该方法只改变展示窗口，不写入账本或业务状态。
+   */
+  void shiftAccountCalendarYear(int delta) {
+    long today = accountCalendarToday();
+    AccountCalendarWindowV1 current =
+        AccountCalendarWindowV1.normalize(
+            accountCalendarCycle, accountCalendarMonth, accountCalendarSelectedDay, today);
+    long currentCycle =
+        today < 0L ? current.cycle() : today / AccountCalendarWindowV1.DAYS_PER_YEAR;
+    long nextCycle = Math.max(0L, Math.min(currentCycle, current.cycle() + (long) delta));
+    if (nextCycle == current.cycle()) {
+      return;
+    }
+    accountCalendarCycle = nextCycle;
+    accountCalendarMonth = 1;
+    if (today >= 0L && today / AccountCalendarWindowV1.DAYS_PER_YEAR == nextCycle) {
+      accountCalendarSelectedDay = today;
+      accountCalendarMonth =
+          (int)
+                  ((today % AccountCalendarWindowV1.DAYS_PER_YEAR)
+                      / AccountCalendarWindowV1.DAYS_PER_MONTH)
+              + 1;
+    } else {
+      accountCalendarSelectedDay = nextCycle * AccountCalendarWindowV1.DAYS_PER_YEAR;
+    }
+  }
+
+  /**
+   * 把日历窗口恢复到当前游戏日，供“打开交易日历”和日期导航使用。
+   *
+   * <p>今天不可读时仍经过统一归一化，不会生成负周期或未来日期；该方法只更新 UI 状态。
+   */
+  void resetAccountCalendarToToday() {
+    long today = accountCalendarToday();
+    AccountCalendarWindowV1 normalized =
+        AccountCalendarWindowV1.normalize(
+            Long.MIN_VALUE, 1, AccountCalendarWindowV1.UNINITIALIZED_DAY, today);
+    accountCalendarCycle = normalized.cycle();
+    accountCalendarMonth = normalized.month();
+    accountCalendarSelectedDay = normalized.selectedDay();
   }
 
   /** 交易与订单页共用底部活动托盘页签。 */
@@ -1372,6 +1515,11 @@ abstract class TradingTerminalSessionStateV1 {
       return false;
     }
 
+    /** 搜索字符变化时原地刷新订单内容；返回 false 时调用方升级为完整页面重建。 */
+    default boolean refreshOrdersContentInPlace() {
+      return false;
+    }
+
     default void setCompanyRailSearchText(String text) {}
 
     /** 在当前公司筛选按钮旁打开滚动选择浮层；具体锚点与层级树由宿主适配器持有。 */
@@ -1379,6 +1527,18 @@ abstract class TradingTerminalSessionStateV1 {
 
     /** 关闭公司筛选浮层；筛选值提交后再由会话状态触发轨道原地刷新。 */
     default void closeCompanyFilterPopover() {}
+
+    /** 打开公司热力图的行业筛选浮层；锚点与宿主层由当前工作台提供。 */
+    default void openMarketIndustryFilterPopover() {}
+
+    /** 关闭公司热力图行业筛选浮层，不改变当前行业条件。 */
+    default void closeMarketIndustryFilterPopover() {}
+
+    /** 打开当前热力图权重的板块/公司排行 Modal。 */
+    default void openMarketRankingOverlay() {}
+
+    /** 关闭排行 Modal 并释放其 retained 树与宿主引用。 */
+    default void closeMarketRankingOverlay() {}
 
     default void refreshNumericInputOverlay() {}
 

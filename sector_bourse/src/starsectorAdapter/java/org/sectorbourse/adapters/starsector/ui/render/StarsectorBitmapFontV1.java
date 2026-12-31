@@ -19,14 +19,15 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
 import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
+import org.sectorbourse.adapters.starsector.ui.framework.UiLogicalFontV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
-import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 
 /** 游戏自带位图字体的只读度量与绘制适配器。 */
 public final class StarsectorBitmapFontV1 {
@@ -110,8 +111,8 @@ public final class StarsectorBitmapFontV1 {
       String fontPath =
           normalized.indexOf('/') >= 0 ? normalized : "graphics/fonts/" + normalized + ".fnt";
       int targetPixelSize =
-          DEFAULT_FONT_KEY.equals(requested)
-              ? Math.max(1, UiTheme.defaults().typography().bodySize())
+          isLogicalDefaultAlias(requested)
+              ? Math.max(1, UiLogicalFontV1.resolve(requested).pixelSize())
               : 0;
       StarsectorBitmapFontV1 loaded = parse(fontPath, targetPixelSize);
       CACHE.put(requested, loaded);
@@ -407,7 +408,7 @@ public final class StarsectorBitmapFontV1 {
 
   private static String normalizeFontKey(String fontKey) {
     String normalized = requireFontKey(fontKey);
-    if (!DEFAULT_FONT_KEY.equals(normalized)) {
+    if (!isLogicalDefaultAlias(normalized)) {
       return normalized;
     }
     String gameDefaultFont = "";
@@ -419,6 +420,31 @@ public final class StarsectorBitmapFontV1 {
       gameDefaultFont = "";
     }
     return normalizeFontKey(normalized, gameDefaultFont);
+  }
+
+  /**
+   * 判断字体键是否请求默认字体的逻辑字号别名，例如 default12 或 default12bold。
+   *
+   * <p>逻辑字号必须加载同一个游戏默认 FNT，再通过统一 renderScale 缩放，不能去磁盘寻找 并不存在的 default12.fnt；这样 Java2D 预览和实机 GL
+   * 会得到同一字号。
+   */
+  static boolean isLogicalDefaultAlias(String fontKey) {
+    String normalized = fontKey == null ? "" : fontKey.trim().toLowerCase(Locale.ROOT);
+    if (!normalized.startsWith(DEFAULT_FONT_KEY)) {
+      return false;
+    }
+    String suffix = normalized.substring(DEFAULT_FONT_KEY.length());
+    if (suffix.isEmpty()) {
+      return true;
+    }
+    int digits = 0;
+    while (digits < suffix.length() && Character.isDigit(suffix.charAt(digits))) {
+      digits++;
+    }
+    if (digits == 0) {
+      return false;
+    }
+    return digits == suffix.length() || "bold".equals(suffix.substring(digits));
   }
 
   private static String requireFontKey(String fontKey) {

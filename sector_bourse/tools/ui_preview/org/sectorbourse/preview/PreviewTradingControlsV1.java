@@ -11,7 +11,11 @@ package org.sectorbourse.preview;
 import java.awt.Graphics2D;
 import java.util.ArrayList;
 import java.util.List;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountCalendarInspectorViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountInspectorContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountInspectorViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.NumericInputModalV1;
+import org.sectorbourse.adapters.starsector.ui.framework.RetainedPageViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingFormContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingModalScrimV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingOverlayPanelV1;
@@ -67,40 +71,46 @@ final class PreviewTradingControlsV1 {
         animationTimeNanos);
   }
 
-  static void drawOrderSide(
+  static void drawWalletTicket(
+      Graphics2D graphics, TradingWorkstationLayoutV1.Bounds ticket, long animationTimeNanos) {
+    drawAccountInspector(graphics, ticket, false, false, false, animationTimeNanos);
+  }
+
+  static void drawAccountInspector(
       Graphics2D graphics,
       TradingWorkstationLayoutV1.Bounds ticket,
-      boolean orderHistory,
+      boolean fullCalendar,
+      boolean year,
+      boolean percent,
       long animationTimeNanos) {
     int width = Math.max(1, Math.round(ticket.width()));
     int height = Math.max(1, Math.round(ticket.height()));
-    TradingPanelViewV1 view =
-        new TradingPanelViewV1(width, height, orderSideContent(orderHistory), 8, 5);
-    drawRetainedView(
-        graphics,
-        ticket.x(),
-        ticket.y(),
-        width,
-        height,
-        view,
-        view.focusTargets(),
-        animationTimeNanos);
-  }
-
-  static void drawWalletTicket(
-      Graphics2D graphics, TradingWorkstationLayoutV1.Bounds ticket, long animationTimeNanos) {
-    int width = Math.max(1, Math.round(ticket.width()));
-    int height = Math.max(1, Math.round(ticket.height()));
-    TradingPanelViewV1 view = new TradingPanelViewV1(width, height, walletTicketContent(), 10, 6);
-    drawRetainedView(
-        graphics,
-        ticket.x(),
-        ticket.y(),
-        width,
-        height,
-        view,
-        view.focusTargets(),
-        animationTimeNanos);
+    if (fullCalendar) {
+      AccountCalendarInspectorViewV1 view =
+          new AccountCalendarInspectorViewV1(
+              width, height, PreviewAccountContentV1.calendarInspector(year, percent));
+      drawRetainedView(
+          graphics,
+          ticket.x(),
+          ticket.y(),
+          width,
+          height,
+          view,
+          view.focusTargets(),
+          animationTimeNanos);
+    } else {
+      AccountInspectorViewV1 view =
+          new AccountInspectorViewV1(width, height, walletInspectorContent());
+      drawRetainedView(
+          graphics,
+          ticket.x(),
+          ticket.y(),
+          width,
+          height,
+          view,
+          view.focusTargets(),
+          animationTimeNanos);
+    }
   }
 
   static void drawNumericInputModal(
@@ -173,6 +183,9 @@ final class PreviewTradingControlsV1 {
       } else if (view instanceof TradingPanelViewV1) {
         PreviewReadOnlyDataV1.paintPorthole(
             viewGraphics, ((TradingPanelViewV1) view).portholeBounds(), animationTimeNanos);
+      } else if (view instanceof RetainedPageViewV1) {
+        PreviewReadOnlyDataV1.paintPorthole(
+            viewGraphics, ((RetainedPageViewV1) view).portholeBounds(), animationTimeNanos);
       }
     } finally {
       viewGraphics.dispose();
@@ -870,181 +883,9 @@ final class PreviewTradingControlsV1 {
         new TradingFormContentV1(groupedForm), new TradingFormContentV1(card), cardHeight);
   }
 
-  private static TradingFormContentV1 orderSideContent(boolean history) {
-    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
-    blocks.add(
-        formText(
-            TradingFormContentV1.TextRoleV1.SECTION, TradingFormContentV1.ToneV1.MUTED, "订单控制"));
-    blocks.add(
-        formText(
-            TradingFormContentV1.TextRoleV1.BODY,
-            TradingFormContentV1.ToneV1.INFO,
-            history ? "订单历史 126   已完成 4   已撤销 2" : "活动委托 7   买入 4   卖出 3"));
-    blocks.add(
-        formText(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.TEXT,
-            "订单预占 12.45K cr   现金余额 824.20K cr"));
-    blocks.add(
-        formText(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.SUCCESS,
-            "风险 健康   保证金比例 184.2%"));
-    blocks.add(TradingFormContentV1.divider());
-    blocks.add(
-        formText(
-            TradingFormContentV1.TextRoleV1.SECTION, TradingFormContentV1.ToneV1.MUTED, "已选委托"));
-    blocks.add(
-        formText(
-            TradingFormContentV1.TextRoleV1.TITLE,
-            TradingFormContentV1.ToneV1.ACCENT,
-            PreviewCatalogSampleV1.DEFAULT_COMPANY,
-            PlayerFactionColorPresetV1.PURPLE.argb()));
-    blocks.add(
-        formText(
-            TradingFormContentV1.TextRoleV1.BODY,
-            history ? TradingFormContentV1.ToneV1.MUTED : TradingFormContentV1.ToneV1.POSITIVE,
-            history ? "买入  限价  已完成" : "买入  限价  活动中"));
-    blocks.add(
-        formText(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.TEXT,
-            history ? "数量 100/100   已成交 100" : "数量 40/100   已成交 60"));
-    blocks.add(
-        formText(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.INFO,
-            "触发 91.20   有效期 当日有效"));
-    blocks.add(
-        formText(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.MUTED,
-            history ? "终态订单不可撤单，不产生新的预占" : "订单预占 3.65K cr"));
-    if (!history) {
-      blocks.add(
-          TradingFormContentV1.row(
-              30,
-              0,
-              TradingFormContentV1.buttonCell(
-                  action(
-                      "preview-cancel-order",
-                      "撤单",
-                      true,
-                      false,
-                      TradingFormContentV1.ToneV1.NEGATIVE),
-                  1f,
-                  120)));
-    }
-    return new TradingFormContentV1(blocks);
-  }
-
-  private static TradingFormContentV1 walletTicketContent() {
-    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
-    blocks.add(
-        formText(TradingFormContentV1.TextRoleV1.SECTION, TradingFormContentV1.ToneV1.MUTED, "账户"));
-    blocks.add(
-        formText(
-            TradingFormContentV1.TextRoleV1.VALUE,
-            TradingFormContentV1.ToneV1.ACCENT,
-            "920.20K cr"));
-    blocks.add(
-        formText(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.TEXT,
-            "现金余额 824.20K cr   订单预占 12.45K cr\n可提取 612.40K cr"));
-    blocks.add(TradingFormContentV1.divider());
-    blocks.add(
-        formText(
-            TradingFormContentV1.TextRoleV1.SECTION, TradingFormContentV1.ToneV1.MUTED, "资金划转"));
-    blocks.add(
-        TradingFormContentV1.row(
-            TradingWorkstationMetricsV1.CONTROL_HEIGHT,
-            4,
-            formTextCell(
-                    TradingFormContentV1.TextRoleV1.CAPTION,
-                    TradingFormContentV1.ToneV1.MUTED,
-                    "存入金额",
-                    1f,
-                    70,
-                    UiTextAlignment.LEFT)
-                .withFixedWidth(TradingWorkstationMetricsV1.FORM_LONG_LABEL_WIDTH),
-            TradingFormContentV1.textFieldCell(
-                textInput(
-                    "preview-wallet-deposit-input",
-                    "1000",
-                    "0",
-                    TextInputStateV1.ModeV1.POSITIVE_INTEGER),
-                2.1f,
-                72),
-            TradingFormContentV1.buttonCell(
-                    action(
-                        "preview-wallet-deposit-submit",
-                        "存入",
-                        true,
-                        false,
-                        TradingFormContentV1.ToneV1.POSITIVE),
-                    1f,
-                    76)
-                .withFixedWidth(76)));
-    blocks.add(
-        TradingFormContentV1.row(
-            TradingWorkstationMetricsV1.CONTROL_HEIGHT,
-            4,
-            formTextCell(
-                    TradingFormContentV1.TextRoleV1.CAPTION,
-                    TradingFormContentV1.ToneV1.MUTED,
-                    "提取金额",
-                    1f,
-                    70,
-                    UiTextAlignment.LEFT)
-                .withFixedWidth(TradingWorkstationMetricsV1.FORM_LONG_LABEL_WIDTH),
-            TradingFormContentV1.textFieldCell(
-                textInput(
-                    "preview-wallet-withdraw-input",
-                    "1000",
-                    "0",
-                    TextInputStateV1.ModeV1.POSITIVE_INTEGER),
-                2.1f,
-                72),
-            TradingFormContentV1.buttonCell(
-                    action(
-                        "preview-wallet-withdraw-submit",
-                        "提取",
-                        true,
-                        false,
-                        TradingFormContentV1.ToneV1.INFO),
-                    1f,
-                    76)
-                .withFixedWidth(76)));
-    blocks.add(
-        TradingFormContentV1.row(
-            TradingWorkstationMetricsV1.CONTROL_HEIGHT,
-            5,
-            TradingFormContentV1.buttonCell(
-                action(
-                    "preview-wallet-deposit",
-                    "存入 1.00K cr",
-                    true,
-                    false,
-                    TradingFormContentV1.ToneV1.POSITIVE),
-                1f,
-                72),
-            TradingFormContentV1.buttonCell(
-                action(
-                    "preview-wallet-withdraw",
-                    "提取 1.00K cr",
-                    true,
-                    false,
-                    TradingFormContentV1.ToneV1.TEXT),
-                1f,
-                72)));
-    blocks.add(TradingFormContentV1.divider());
-    blocks.add(
-        formText(
-            TradingFormContentV1.TextRoleV1.CAPTION,
-            TradingFormContentV1.ToneV1.INFO,
-            "持仓价值 318.09K cr   活动订单 7"));
-    return new TradingFormContentV1(blocks);
+  /** 账户侧栏使用与生产相同的三卡片检查器，不另画一套资金/日历界面。 */
+  private static AccountInspectorContentV1 walletInspectorContent() {
+    return PreviewAccountContentV1.walletInspector();
   }
 
   private static TradingFormContentV1.ActionV1 action(

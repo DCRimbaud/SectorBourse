@@ -52,6 +52,11 @@ public final class SxbOp116ObserveCompanyDayRequestV1 extends com.google.flatbuf
   public int mobileOperatingObservationsLength() { int o = __offset(20); return o != 0 ? __vector_len(o) : 0; }
   public sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1.Vector mobileOperatingObservationsVector() { return mobileOperatingObservationsVector(new sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1.Vector()); }
   public sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1.Vector mobileOperatingObservationsVector(sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1.Vector obj) { int o = __offset(20); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1 quarterlyFinancialObservations(int j) { return quarterlyFinancialObservations(new sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1(), j); }
+  public sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1 quarterlyFinancialObservations(sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1 obj, int j) { int o = __offset(22); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
+  public int quarterlyFinancialObservationsLength() { int o = __offset(22); return o != 0 ? __vector_len(o) : 0; }
+  public sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1.Vector quarterlyFinancialObservationsVector() { return quarterlyFinancialObservationsVector(new sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1.Vector()); }
+  public sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1.Vector quarterlyFinancialObservationsVector(sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1.Vector obj) { int o = __offset(22); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
 
   public static int createSxbOp116ObserveCompanyDayRequestV1(FlatBufferBuilder builder,
       int expectedGenerationOffset,
@@ -62,10 +67,12 @@ public final class SxbOp116ObserveCompanyDayRequestV1 extends com.google.flatbuf
       boolean hasGameDay,
       long gameDay,
       int shutdownEvidenceOffset,
-      int mobileOperatingObservationsOffset) {
-    builder.startTable(9);
+      int mobileOperatingObservationsOffset,
+      int quarterlyFinancialObservationsOffset) {
+    builder.startTable(10);
     SxbOp116ObserveCompanyDayRequestV1.addGameDay(builder, gameDay);
     SxbOp116ObserveCompanyDayRequestV1.addExpectedSequence(builder, expectedSequence);
+    SxbOp116ObserveCompanyDayRequestV1.addQuarterlyFinancialObservations(builder, quarterlyFinancialObservationsOffset);
     SxbOp116ObserveCompanyDayRequestV1.addMobileOperatingObservations(builder, mobileOperatingObservationsOffset);
     SxbOp116ObserveCompanyDayRequestV1.addShutdownEvidence(builder, shutdownEvidenceOffset);
     SxbOp116ObserveCompanyDayRequestV1.addPolicy(builder, policyOffset);
@@ -76,7 +83,7 @@ public final class SxbOp116ObserveCompanyDayRequestV1 extends com.google.flatbuf
     return SxbOp116ObserveCompanyDayRequestV1.endSxbOp116ObserveCompanyDayRequestV1(builder);
   }
 
-  public static void startSxbOp116ObserveCompanyDayRequestV1(FlatBufferBuilder builder) { builder.startTable(9); }
+  public static void startSxbOp116ObserveCompanyDayRequestV1(FlatBufferBuilder builder) { builder.startTable(10); }
   public static void addExpectedGeneration(FlatBufferBuilder builder, int expectedGenerationOffset) { builder.addOffset(0, expectedGenerationOffset, 0); }
   public static void addExpectedSequence(FlatBufferBuilder builder, long expectedSequence) { builder.addLong(1, expectedSequence, 0L); }
   public static void addCatalogSnapshot(FlatBufferBuilder builder, int catalogSnapshotOffset) { builder.addOffset(2, catalogSnapshotOffset, 0); }
@@ -93,6 +100,9 @@ public final class SxbOp116ObserveCompanyDayRequestV1 extends com.google.flatbuf
   public static void addMobileOperatingObservations(FlatBufferBuilder builder, int mobileOperatingObservationsOffset) { builder.addOffset(8, mobileOperatingObservationsOffset, 0); }
   public static int createMobileOperatingObservationsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startMobileOperatingObservationsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
+  public static void addQuarterlyFinancialObservations(FlatBufferBuilder builder, int quarterlyFinancialObservationsOffset) { builder.addOffset(9, quarterlyFinancialObservationsOffset, 0); }
+  public static int createQuarterlyFinancialObservationsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
+  public static void startQuarterlyFinancialObservationsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
   public static int endSxbOp116ObserveCompanyDayRequestV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -131,6 +141,9 @@ public final class SxbOp116ObserveCompanyDayRequestV1 extends com.google.flatbuf
     sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T[] _oMobileOperatingObservations = new sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T[mobileOperatingObservationsLength()];
     for (int _j = 0; _j < mobileOperatingObservationsLength(); ++_j) {_oMobileOperatingObservations[_j] = (mobileOperatingObservations(_j) != null ? mobileOperatingObservations(_j).unpack() : null);}
     _o.setMobileOperatingObservations(_oMobileOperatingObservations);
+    sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1T[] _oQuarterlyFinancialObservations = new sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1T[quarterlyFinancialObservationsLength()];
+    for (int _j = 0; _j < quarterlyFinancialObservationsLength(); ++_j) {_oQuarterlyFinancialObservations[_j] = (quarterlyFinancialObservations(_j) != null ? quarterlyFinancialObservations(_j).unpack() : null);}
+    _o.setQuarterlyFinancialObservations(_oQuarterlyFinancialObservations);
   }
   public static int pack(FlatBufferBuilder builder, SxbOp116ObserveCompanyDayRequestV1T _o) {
     if (_o == null) return 0;
@@ -158,6 +171,13 @@ public final class SxbOp116ObserveCompanyDayRequestV1 extends com.google.flatbuf
       for (sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1T _e : _o.getMobileOperatingObservations()) { __mobileOperatingObservations[_j_loop3] = sxb.protocol.SxbCompanyDayMobileOperatingObservationRequestV1.pack(builder, _e); _j_loop3++;}
       _mobileOperatingObservations = createMobileOperatingObservationsVector(builder, __mobileOperatingObservations);
     }
+    int _quarterlyFinancialObservations = 0;
+    if (_o.getQuarterlyFinancialObservations() != null) {
+      int[] __quarterlyFinancialObservations = new int[_o.getQuarterlyFinancialObservations().length];
+      int _j_loop4 = 0;
+      for (sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1T _e : _o.getQuarterlyFinancialObservations()) { __quarterlyFinancialObservations[_j_loop4] = sxb.protocol.SxbCompanyDayQuarterlyFinancialObservationRequestV1.pack(builder, _e); _j_loop4++;}
+      _quarterlyFinancialObservations = createQuarterlyFinancialObservationsVector(builder, __quarterlyFinancialObservations);
+    }
     return createSxbOp116ObserveCompanyDayRequestV1(
       builder,
       _expectedGeneration,
@@ -168,6 +188,7 @@ public final class SxbOp116ObserveCompanyDayRequestV1 extends com.google.flatbuf
       _o.getHasGameDay(),
       _o.getGameDay(),
       _shutdownEvidence,
-      _mobileOperatingObservations);
+      _mobileOperatingObservations,
+      _quarterlyFinancialObservations);
   }
 }

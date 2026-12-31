@@ -17,10 +17,7 @@ public final class RailScrollV1 {
 
   /** 创建当前可见窗口；窗口之外的行由回调按有符号行数滚动。 */
   public RailScrollV1(
-      int firstVisibleRow,
-      int visibleRowCount,
-      int totalRowCount,
-      IntConsumer scrollByRows) {
+      int firstVisibleRow, int visibleRowCount, int totalRowCount, IntConsumer scrollByRows) {
     if (firstVisibleRow < 0 || visibleRowCount < 0 || totalRowCount < 0) {
       throw new IllegalArgumentException("rail scroll counts must be non-negative");
     }

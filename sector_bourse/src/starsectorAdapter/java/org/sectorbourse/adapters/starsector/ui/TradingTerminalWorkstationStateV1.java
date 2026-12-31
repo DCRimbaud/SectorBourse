@@ -33,14 +33,17 @@ import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.ChartMode;
 import org.sectorbourse.adapters.starsector.ui.framework.Button;
+import org.sectorbourse.adapters.starsector.ui.framework.CompanyNewsDetailOverlayV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyRailViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ContextHeaderViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketRailViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.MarketRankingOverlayPanelV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.NumericInputModalV1;
 import org.sectorbourse.adapters.starsector.ui.framework.PriceChartViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.RetainedPageViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.SectorBreadthTableViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingNavigationViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingOverlayPanelV1;
@@ -48,6 +51,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.TradingPanelViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingTicketViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingWorkstationHeaderViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiInputEventV1;
+import org.sectorbourse.adapters.starsector.ui.framework.UiLayerKindV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiNode;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
@@ -74,75 +78,130 @@ import org.sectorbourse.ui.WorkspaceId;
 abstract class TradingTerminalWorkstationStateV1
     implements InteractionDialogPlugin, CustomVisualDialogDelegate, CustomUIPanelPlugin {
 
-  static final Color WORKSTATION_PANEL = new Color(TradingWorkstationPaletteV1.PANEL, true);
-
-  static final Color WORKSTATION_PANEL_ALT =
-      new Color(TradingWorkstationPaletteV1.PANEL_ALTERNATE, true);
-
-  static final Color WORKSTATION_CHART = new Color(TradingWorkstationPaletteV1.CHART, true);
-
-  static final Color WORKSTATION_EDGE = new Color(TradingWorkstationPaletteV1.EDGE, true);
-
-  static final Color WORKSTATION_GRID = new Color(TradingWorkstationPaletteV1.GRID, true);
-
-  static final Color WORKSTATION_TEXT = new Color(TradingWorkstationPaletteV1.TEXT, true);
-
-  static final Color WORKSTATION_MUTED = new Color(TradingWorkstationPaletteV1.MUTED_TEXT, true);
-
-  static final Color WORKSTATION_ACCENT = new Color(TradingWorkstationPaletteV1.ACCENT, true);
-
-  static final Color WORKSTATION_INFO = new Color(TradingWorkstationPaletteV1.INFO, true);
-
-  static final Color WORKSTATION_SHELL_CHASSIS =
-      new Color(TradingWorkstationPaletteV1.SHELL_CHASSIS, true);
-
-  static final Color WORKSTATION_SHELL_EDGE =
-      new Color(TradingWorkstationPaletteV1.SHELL_STRUCTURE_EDGE, true);
-
-  static final Color WORKSTATION_SHELL_LIGHT =
-      new Color(TradingWorkstationPaletteV1.SHELL_EDGE_LIGHT, true);
-
-  static final Color WORKSTATION_SHELL_GLOW =
-      new Color(TradingWorkstationPaletteV1.SHELL_EDGE_GLOW, true);
-
-  static final Color WORKSTATION_ARMOR_RIM = new Color(TradingWorkstationPaletteV1.ARMOR_RIM, true);
-
-  static final Color WORKSTATION_ARMOR_HIGHLIGHT =
-      new Color(TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT, true);
-
-  static final Color WORKSTATION_ARMOR_SHADE =
-      new Color(TradingWorkstationPaletteV1.ARMOR_SHADE, true);
-
-  static final Color WORKSTATION_ARMOR_LIGHT =
-      new Color(TradingWorkstationPaletteV1.ARMOR_LIGHT, true);
-
-  static final Color WORKSTATION_ARMOR_HALO_OUTER =
-      new Color(TradingWorkstationPaletteV1.ARMOR_LIGHT_HALO_OUTER, true);
-
-  static final Color WORKSTATION_ARMOR_HALO_INNER =
-      new Color(TradingWorkstationPaletteV1.ARMOR_LIGHT_HALO_INNER, true);
-
-  static final Color WORKSTATION_HEADER_CARD =
-      new Color(TradingWorkstationPaletteV1.HEADER_CARD, true);
-
-  static final Color WORKSTATION_WARM = new Color(0xffb45309, true);
+  /*
+   * 这些绘制颜色在主题模式切换后由 refreshThemeColors() 整体重建。
+   * 它们不能保留为类加载时的 final 快照，否则玩家在选择深色/浅色后会继续绘制启动时的旧色板。
+   */
+  static Color WORKSTATION_PANEL;
+  static Color WORKSTATION_PANEL_ALT;
+  static Color WORKSTATION_CHART;
+  static Color WORKSTATION_EDGE;
+  static Color WORKSTATION_GRID;
+  static Color WORKSTATION_TEXT;
+  static Color WORKSTATION_MUTED;
+  static Color WORKSTATION_ACCENT;
+  static Color WORKSTATION_INFO;
+  static Color WORKSTATION_SHELL_CHASSIS;
+  static Color WORKSTATION_SHELL_EDGE;
+  static Color WORKSTATION_SHELL_LIGHT;
+  static Color WORKSTATION_SHELL_GLOW;
+  static Color WORKSTATION_ARMOR_RIM;
+  static Color WORKSTATION_ARMOR_HIGHLIGHT;
+  static Color WORKSTATION_ARMOR_SHADE;
+  static Color WORKSTATION_ARMOR_LIGHT;
+  static Color WORKSTATION_FLOW_LIGHT;
+  static Color WORKSTATION_FLOW_CORE;
+  static Color WORKSTATION_ARMOR_HALO_OUTER;
+  static Color WORKSTATION_ARMOR_HALO_INNER;
+  static Color WORKSTATION_HEADER_CARD;
+  static Color WORKSTATION_WARM;
 
   static final Color TRANSPARENT_CONTROL = new Color(0, 0, 0, 0);
 
-  static final Color WORKSTATION_MA5 = new Color(180, 83, 9);
+  static Color WORKSTATION_MA5;
+  static Color WORKSTATION_MA10;
+  static Color WORKSTATION_MA20;
 
-  static final Color WORKSTATION_MA10 = new Color(37, 99, 235);
+  static Color WORKSTATION_PORTHOLE_EDGE_LIGHT;
+  static final Color[] WORKSTATION_PORTHOLE_BAND_COLORS = new Color[4];
+  static Color WORKSTATION_PORTHOLE_OUTER;
+  static Color WORKSTATION_PORTHOLE_INNER;
+  static Color WORKSTATION_PORTHOLE_RIVET;
+  static Color WORKSTATION_PORTHOLE_RIVET_LIGHT;
 
-  static final Color WORKSTATION_MA20 = new Color(124, 58, 237);
+  static {
+    refreshThemeColors();
+  }
 
-  static final Color WORKSTATION_PORTHOLE_EDGE_LIGHT = new Color(0xffdff8fc);
-  static final Color[] WORKSTATION_PORTHOLE_BAND_COLORS = {
-    new Color(0xffd7dde5), new Color(0xffcdd4dc), new Color(0xffbcc5cf), new Color(0xffaeb7c2)
-  };
-  static final Color WORKSTATION_PORTHOLE_OUTER = new Color(0xff6b7280);
-  static final Color WORKSTATION_PORTHOLE_INNER = new Color(0xff3f4a57);
-  static final Color WORKSTATION_PORTHOLE_RIVET = new Color(0xff7b8794);
-  static final Color WORKSTATION_PORTHOLE_RIVET_LIGHT = new Color(0xffe8ecf1);
+  /**
+   * 从当前共享色板重建 GL 与预览共用的全部颜色快照。
+   *
+   * <p>深浅模式切换必须在构建新 retained 树前调用；只替换不可变 Color 引用，不读取业务状态，
+   * 也不缓存跨主题资源。舷窗金属框和铆钉同样由当前色板推导，避免主体变黑后仍残留亮白边框。
+   */
+  static synchronized void refreshThemeColors() {
+    WORKSTATION_PANEL = color(TradingWorkstationPaletteV1.PANEL);
+    WORKSTATION_PANEL_ALT = color(TradingWorkstationPaletteV1.PANEL_ALTERNATE);
+    WORKSTATION_CHART = color(TradingWorkstationPaletteV1.CHART);
+    WORKSTATION_EDGE = color(TradingWorkstationPaletteV1.EDGE);
+    WORKSTATION_GRID = color(TradingWorkstationPaletteV1.GRID);
+    WORKSTATION_TEXT = color(TradingWorkstationPaletteV1.TEXT);
+    WORKSTATION_MUTED = color(TradingWorkstationPaletteV1.MUTED_TEXT);
+    WORKSTATION_ACCENT = color(TradingWorkstationPaletteV1.ACCENT);
+    WORKSTATION_INFO = color(TradingWorkstationPaletteV1.INFO);
+    WORKSTATION_SHELL_CHASSIS = color(TradingWorkstationPaletteV1.SHELL_CHASSIS);
+    WORKSTATION_SHELL_EDGE = color(TradingWorkstationPaletteV1.SHELL_STRUCTURE_EDGE);
+    WORKSTATION_SHELL_LIGHT = color(TradingWorkstationPaletteV1.SHELL_EDGE_LIGHT);
+    WORKSTATION_SHELL_GLOW = color(TradingWorkstationPaletteV1.SHELL_EDGE_GLOW);
+    WORKSTATION_ARMOR_RIM = color(TradingWorkstationPaletteV1.ARMOR_RIM);
+    WORKSTATION_ARMOR_HIGHLIGHT = color(TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT);
+    WORKSTATION_ARMOR_SHADE = color(TradingWorkstationPaletteV1.ARMOR_SHADE);
+    WORKSTATION_ARMOR_LIGHT = color(TradingWorkstationPaletteV1.ARMOR_LIGHT);
+    WORKSTATION_FLOW_LIGHT = color(TradingWorkstationPaletteV1.FLOW_LIGHT);
+    WORKSTATION_FLOW_CORE = color(TradingWorkstationPaletteV1.FLOW_CORE);
+    WORKSTATION_ARMOR_HALO_OUTER = color(TradingWorkstationPaletteV1.ARMOR_LIGHT_HALO_OUTER);
+    WORKSTATION_ARMOR_HALO_INNER = color(TradingWorkstationPaletteV1.ARMOR_LIGHT_HALO_INNER);
+    WORKSTATION_HEADER_CARD = color(TradingWorkstationPaletteV1.HEADER_CARD);
+    WORKSTATION_WARM = color(TradingWorkstationPaletteV1.CHART_WARM);
+    WORKSTATION_MA5 = color(TradingWorkstationPaletteV1.CHART_MA5);
+    WORKSTATION_MA10 = color(TradingWorkstationPaletteV1.CHART_MA10);
+    WORKSTATION_MA20 = color(TradingWorkstationPaletteV1.CHART_MA20);
+
+    // 深色主题下舷窗使用暗金属阶梯；浅色主题继续沿用同一金属层次公式，不另写第二套硬编码。
+    WORKSTATION_PORTHOLE_EDGE_LIGHT = color(TradingWorkstationPaletteV1.FLOW_CORE);
+    WORKSTATION_PORTHOLE_BAND_COLORS[0] =
+        color(
+            TradingWorkstationPaletteV1.mixRgb(
+                TradingWorkstationPaletteV1.ARMOR_RIM,
+                TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT,
+                0.18f));
+    WORKSTATION_PORTHOLE_BAND_COLORS[1] =
+        color(
+            TradingWorkstationPaletteV1.mixRgb(
+                TradingWorkstationPaletteV1.ARMOR_RIM,
+                TradingWorkstationPaletteV1.ARMOR_SHADE,
+                0.18f));
+    WORKSTATION_PORTHOLE_BAND_COLORS[2] =
+        color(
+            TradingWorkstationPaletteV1.mixRgb(
+                TradingWorkstationPaletteV1.ARMOR_RIM,
+                TradingWorkstationPaletteV1.ARMOR_SHADE,
+                0.42f));
+    WORKSTATION_PORTHOLE_BAND_COLORS[3] =
+        color(
+            TradingWorkstationPaletteV1.mixRgb(
+                TradingWorkstationPaletteV1.ARMOR_RIM,
+                TradingWorkstationPaletteV1.ARMOR_SHADE,
+                0.68f));
+    WORKSTATION_PORTHOLE_OUTER =
+        color(
+            TradingWorkstationPaletteV1.mixRgb(
+                TradingWorkstationPaletteV1.EDGE,
+                TradingWorkstationPaletteV1.SHELL_CHASSIS,
+                0.38f));
+    WORKSTATION_PORTHOLE_INNER = color(TradingWorkstationPaletteV1.SHELL_CHASSIS);
+    WORKSTATION_PORTHOLE_RIVET =
+        color(
+            TradingWorkstationPaletteV1.mixRgb(
+                TradingWorkstationPaletteV1.ARMOR_RIM,
+                TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT,
+                0.30f));
+    WORKSTATION_PORTHOLE_RIVET_LIGHT = color(TradingWorkstationPaletteV1.FLOW_CORE);
+  }
+
+  private static Color color(int argb) {
+    return new Color(argb, true);
+  }
 
   static final long WORKSTATION_REFRESH_INTERVAL_NANOS = 250_000_000L;
 
@@ -283,6 +342,11 @@ abstract class TradingTerminalWorkstationStateV1
   /** 当前页 retained 内容测量出的飞船舷窗洞（工作站局部坐标）；仅对同一工作区生效。 */
   UiRect workstationPortholeBounds = UiRect.EMPTY;
 
+  /** 当前主内容页声明的全部舷窗；固定容量避免逐帧集合分配。 */
+  final UiRect[] workstationPortholes = new UiRect[4];
+
+  int workstationPortholeCount;
+
   WorkspaceId workstationPortholeWorkspace;
 
   /** 右侧票据/侧栏 retained 内容测量出的舷窗洞（工作站局部坐标）。 */
@@ -341,6 +405,12 @@ abstract class TradingTerminalWorkstationStateV1
 
   float companyResearchWidth;
 
+  /** 新公司新闻详情是否等待布局完成后挂入当前 root 的 Modal 层。 */
+  boolean companyNewsDetailLayerPending;
+
+  /** 当前 root 是否已经打开过新闻详情层；用于识别 ESC 直接关闭层后的会话清理。 */
+  boolean companyNewsDetailLayerOpened;
+
   UiRoot marketScreenerUiRoot;
 
   MarketScreenerViewV1 marketScreenerView;
@@ -362,7 +432,7 @@ abstract class TradingTerminalWorkstationStateV1
 
   UiRoot readOnlyDataUiRoot;
 
-  ReadOnlyDataViewV1 readOnlyDataView;
+  org.sectorbourse.adapters.starsector.ui.framework.RetainedPageViewV1 readOnlyDataView;
 
   boolean readOnlyDataLayoutDirty;
 
@@ -444,6 +514,13 @@ abstract class TradingTerminalWorkstationStateV1
   UiRoot numericInputUiRoot;
 
   NumericInputModalV1 numericInputView;
+
+  /** 热力图排行按需 Modal；关闭后立即断开宿主与 retained 树引用。 */
+  CustomPanelAPI marketRankingModalHost;
+
+  UiRoot marketRankingUiRoot;
+
+  MarketRankingOverlayPanelV1 marketRankingView;
 
   /** 当前工作区导航下划线的左上坐标。 */
   float navigationMarkerX;
@@ -1622,11 +1699,69 @@ abstract class TradingTerminalWorkstationStateV1
           companyResearchUiRoot.layout(viewport, renderContext);
           companyResearchLayoutDirty = false;
         }
+        if (maybeOpenCompanyNewsDetailLayer()) {
+          // openLayer 初次布局只拿得到通用文本测量；立即用当前宿主渲染上下文重排一次，
+          // 避免 Modal 首帧按后备字体宽度截断，也避免等到下一帧才出现正确位置。
+          companyResearchUiRoot.layout(viewport, renderContext);
+        }
         paintRetainedRoot(companyResearchUiRoot, renderContext, viewport, alphaMult);
+        if (companyNewsDetailLayerOpened && !companyResearchUiRoot.hasModalLayer()) {
+          // ESC 由 UiRoot 直接关闭最上层 Modal，不会回调按钮动作；下一帧同步清掉会话行号，
+          // 防止后续普通刷新把已经关闭的详情误重新打开。
+          session().companyNewsDetailRowId = "";
+          companyNewsDetailLayerOpened = false;
+        }
         setWorkstationPorthole(WorkspaceId.COMPANY_RESEARCH, companyResearchView.portholeBounds());
       } finally {
         renderContext.popClip();
       }
+    }
+
+    /**
+     * 在根视口已经布局后挂载新闻详情 Modal。
+     *
+     * <p>卡片点击只登记 rowId 并请求重建；这里用同一内容树里的 NewsCardV1 创建唯一浮层， 因此详情与列表不会出现两套数据。关闭按钮请求重建，ESC
+     * 由根层栈关闭并在下一帧清理状态。
+     */
+    private boolean maybeOpenCompanyNewsDetailLayer() {
+      if (!companyNewsDetailLayerPending || companyResearchUiRoot == null) {
+        return false;
+      }
+      companyNewsDetailLayerPending = false;
+      String rowId = session().companyNewsDetailRowId;
+      java.util.Optional<
+              org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchContentV1.NewsCardV1>
+          card = companyResearchView.findNewsCard(rowId);
+      if (!card.isPresent()) {
+        session().companyNewsDetailRowId = "";
+        return false;
+      }
+      UiRect rootViewport = companyResearchUiRoot.viewport();
+      int panelWidth = CompanyNewsDetailOverlayV1.widthFor(rootViewport.width());
+      int panelHeight = CompanyNewsDetailOverlayV1.heightFor(rootViewport.height());
+      CompanyNewsDetailOverlayV1 overlay =
+          new CompanyNewsDetailOverlayV1(
+              panelWidth,
+              panelHeight,
+              card.get(),
+              session().label("sxb.ui.readonly.close", "Close"),
+              () -> {
+                session().companyNewsDetailRowId = "";
+                session().workstationRebuildPending = session().nativeWorkstation;
+              });
+      float x = (rootViewport.width() - panelWidth) * 0.5f;
+      float y = (rootViewport.height() - panelHeight) * 0.5f;
+      // 把打开详情的卡片按钮作为 opener 交给层栈：ESC/关闭后 UiRoot 会把焦点恢复到
+      // 原卡片，键盘玩家不会在关闭弹窗后丢失当前位置。
+      org.sectorbourse.adapters.starsector.ui.framework.Button opener =
+          companyResearchView.newsActionButton(rowId).orElse(null);
+      companyResearchUiRoot.openLayer(
+          UiLayerKindV1.MODAL, overlay, UiRect.hostBounds(x, y, panelWidth, panelHeight), opener);
+      for (UiNode target : overlay.focusTargets()) {
+        companyResearchUiRoot.registerFocusTarget(target);
+      }
+      companyNewsDetailLayerOpened = true;
+      return true;
     }
 
     void renderRetainedMarketScreener(float alphaMult) {
@@ -1670,7 +1805,9 @@ abstract class TradingTerminalWorkstationStateV1
         paintRetainedRoot(readOnlyDataUiRoot, renderContext, viewport, alphaMult);
         if (isSecondaryWorkspace(session().navigation.current())
             && session().navigation.current() != WorkspaceId.COMPANY_RESEARCH) {
-          setWorkstationPorthole(session().navigation.current(), readOnlyDataView.portholeBounds());
+          // 同一页面可能持有多个真实舷窗；一次同步全部开口，壳层据此挖空并在当前帧重绘边框。
+          setWorkstationPortholes(
+              session().navigation.current(), readOnlyDataView.portholeBoundsList());
         }
       } finally {
         renderContext.popClip();
@@ -1742,6 +1879,8 @@ abstract class TradingTerminalWorkstationStateV1
           inspectorPorthole = ((TradingTicketViewV1) tradingInspectorView).portholeBounds();
         } else if (tradingInspectorView instanceof TradingPanelViewV1) {
           inspectorPorthole = ((TradingPanelViewV1) tradingInspectorView).portholeBounds();
+        } else if (tradingInspectorView instanceof RetainedPageViewV1) {
+          inspectorPorthole = ((RetainedPageViewV1) tradingInspectorView).portholeBounds();
         }
         setWorkstationInspectorPorthole(session().navigation.current(), inspectorPorthole);
       } finally {
@@ -2120,6 +2259,8 @@ abstract class TradingTerminalWorkstationStateV1
   abstract boolean modalOverlayOpen();
 
   abstract void setWorkstationPorthole(WorkspaceId workspace, UiRect localBounds);
+
+  abstract void setWorkstationPortholes(WorkspaceId workspace, List<UiRect> localBounds);
 
   abstract void setWorkstationInspectorPorthole(WorkspaceId workspace, UiRect localBounds);
 

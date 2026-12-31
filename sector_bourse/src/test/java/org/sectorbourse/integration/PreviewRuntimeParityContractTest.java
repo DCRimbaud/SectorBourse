@@ -180,9 +180,11 @@ class PreviewRuntimeParityContractTest {
         "\"+0.70%\"",
         "\"精炼\"",
         "\"+0.20%\"",
-        "206-03-05",
-        "342.00M cr",
-        "PreviewReadOnlyDataV1.accountContent(previewAccountActivityMode())");
+        "CompanyResearchContentV1.newsBoard(",
+        "\"342.00M\"",
+        "previewCompanyResearchContent(",
+        "PreviewReadOnlyDataV1.drawAccountDashboard(",
+        "PreviewReadOnlyDataV1.drawAccountCalendar(");
     // 预览顶栏必须复用生产 retained Header；手绘第二实现会让导航与英文布局和实机漂移。
     assertFalse(workstation.contains("PreviewRedesignHeaderV1"));
     assertFalse(workstation.contains("本周广度"));
@@ -256,8 +258,9 @@ class PreviewRuntimeParityContractTest {
         "PreviewCompanyRailV1.draw(",
         "drawCompanyResearchView(",
         "PreviewSecondarySidePanelsV1.drawCompany(",
-        "PreviewReadOnlyDataV1.accountContent(previewAccountActivityMode())",
-        "PreviewReadOnlyDataV1.portholeContent()",
+        "PreviewReadOnlyDataV1.drawAccountDashboard(",
+        "PreviewReadOnlyDataV1.drawAccountCalendar(",
+        "PreviewPortholeDeckV1.draw(",
         "\"porthole\"",
         "shellWorkspace != Workspace.PORTHOLE");
     assertContainsAll(
@@ -273,16 +276,15 @@ class PreviewRuntimeParityContractTest {
     assertFalse(allSources.contains("PreviewPortholeRedesignV1"));
     assertFalse(allSources.contains("PreviewTradingCalendarRedesignV1"));
 
-    // 英文钱包按钮与标签已在实机路径暴露换行问题；预览必须保留同样 76px 操作槽，
-    // 且运行时语言包使用常见单行词，契约测试防止后续压缩回会拆词的小宽度。
+    // 账户侧栏已换成共享双按钮检查器：运行时与预览都使用同一个单金额输入与两个等宽动作。
     String walletRuntime =
-        methodBody(presenter, "TradingFormContentV1 accountActionTicketContent(");
-    assertTrue(
-        walletRuntime.split(Pattern.quote("76)))"), -1).length - 1 >= 2,
-        "runtime wallet submit buttons must retain a readable English width");
-    assertTrue(
-        controls.split(Pattern.quote(".withFixedWidth(76)"), -1).length - 1 >= 2,
-        "preview wallet submit buttons must match runtime width");
+        methodBody(presenter, "AccountInspectorContentV1 accountInspectorContent(");
+    assertTrue(walletRuntime.contains("\"wallet-amount-input\""), "runtime amount input");
+    assertTrue(walletRuntime.contains("OPTION_INLINE_DEPOSIT"), "runtime deposit action");
+    assertTrue(walletRuntime.contains("OPTION_INLINE_WITHDRAW"), "runtime withdraw action");
+    assertTrue(controls.contains("new AccountInspectorViewV1("), "preview shared inspector");
+    String previewAccount = read(PREVIEW + "PreviewAccountContentV1.java");
+    assertTrue(previewAccount.contains("\"preview-wallet-amount\""), "preview amount input");
     assertContainsAll(
         "compact English wallet labels",
         english,
@@ -404,11 +406,14 @@ class PreviewRuntimeParityContractTest {
         "OPTION_TICKET_CANCEL_AUTO_BATCH",
         "buttonPressed(TradingTerminalSessionController.OPTION_POSITION_CLOSE)");
     assertContainsAll(
-        "company side panel",
-        methodBody(dialog, "private TradingFormContentV1 companySidePanelContent("),
+        "company inspector",
+        methodBody(dialog, "private CompanyInspectorContentV1 companyInspectorContent("),
         "selectedCatalogCompanyEntry()",
-        "appendSelectedCompanySideSummary(blocks, snapshot)",
-        "sxb.ui.dividend.auto.note");
+        "catalogCompanyInspectorContent(catalog.get())",
+        "session.selectedMarket(snapshot)",
+        "sxb.ui.market.enter_trade",
+        "OPTION_WORKSPACE_PREFIX",
+        "previewMonthlyDividendForDisplay(");
     assertContainsAll(
         "ticket submission",
         methodBody(dialog, "private void submitCurrentTicket()"),
@@ -453,6 +458,74 @@ class PreviewRuntimeParityContractTest {
         "Global.getSector().setPaused(paused)");
     assertFalse(dialog.contains("() -> {}"));
     assertFalse(dialog.contains("ignored -> {}"));
+  }
+
+  @Test
+  void portholeHierarchyAndUiRecoveryCopyMatchThePreviewTarget() throws IOException {
+    String presenter =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationPresenterV1.java");
+    String input =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationInputV1.java");
+    String previewHeader = read(PREVIEW + "PreviewContextHeaderV1.java");
+    String previewMain = read(PREVIEW + "TradingWorkstationPreview.java");
+    String previewDeck = read(PREVIEW + "PreviewPortholeDeckV1.java");
+    String zh = read(ZH);
+    String en = read(EN);
+
+    assertContainsAll(
+        "runtime porthole context",
+        methodBody(presenter, "ContextHeaderContentV1.BuilderV1 portholeContextHeaderContent("),
+        "portholeLocationName()",
+        "portholeClockStamp()",
+        "portholeLocalMarketName()",
+        "sxb.ui.porthole.local_market_open",
+        "sxb.ui.porthole.dynamic_light",
+        "sxb.ui.porthole.dynamic_light_off",
+        "sxb.ui.porthole.glass_reflection",
+        "visualSettings.glassReflectionPercent()",
+        "ContextHeaderContentV1.ToneV1.INFO");
+    assertContainsAll(
+        "runtime porthole controls",
+        methodBody(presenter, "PortholeDeckContentV1 portholeDeckContent("),
+        "sxb.ui.porthole.controls.title",
+        "withGlassReflectionPercent",
+        "withFlowSpeedPercent",
+        "withDynamicLight",
+        "withFrameHighlight",
+        "withGlassTint",
+        "sxb.ui.porthole.return");
+    assertTrue(
+        previewHeader.contains("TradingWorkstationPortholeV1.DISPLAY_GLASS_REFLECTION_PERCENT"));
+    assertTrue(previewHeader.contains("深锚站 · 本地市场正常交易"));
+    assertTrue(previewHeader.contains("动态光影 开启 · 玻璃反光 "));
+    assertContainsAll(
+        "preview porthole deck reuses production retained view",
+        previewDeck,
+        "new PortholeDeckViewV1(",
+        "view.focusTargets()",
+        "view.portholeBounds()",
+        "PortholeDeckContentV1.SliderV1",
+        "PortholeDeckContentV1.ToggleV1",
+        "PortholeDeckContentV1.TintV1");
+    assertTrue(
+        previewMain.contains("Boolean.getBoolean(\"sxb.preview.ordersHistory\")"),
+        "scenario property must drive the historical-orders preview instead of an ignored extra");
+
+    String recovery = methodBody(input, "void recoverFromUiFailure(");
+    assertTrue(recovery.contains("sxb.ui.action.failed"));
+    assertFalse(recovery.contains("No order was submitted"));
+    assertFalse(input.contains("界面操作失败，未提交任何订单"));
+    assertTrue(zh.contains("\"text\": \"界面操作未完成，未提交任何交易操作。请重试。\""));
+    assertTrue(
+        en.contains(
+            "\"text\": \"Action did not complete. Nothing was submitted. Please try again.\""));
+    assertTrue(zh.contains("\"sxb.ui.workstation.market_watch\""));
+    assertTrue(zh.contains("\"text\": \"自选行情\""));
+    assertTrue(en.contains("\"text\": \"Watchlist\""));
   }
 
   private static void assertContainsAll(String label, String source, String... expected) {

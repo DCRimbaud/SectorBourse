@@ -392,6 +392,9 @@ fn refreshed_lane(
                 "market day-state version overflow",
             )
         })?;
+    // 报价刷新与正常 tick 推进共享同一版本契约：候选 lane 在本 tick 被视为一次快照变更，
+    // 因此 snapshot state_version 随日状态一起前进一次。后续 rebuild/rebase 只用候选报价
+    // 校验是否闭合，不再从旧 baseline 重复累加，避免一次刷新出现 +2。
     let next_snapshot_version =
         before_snapshot
             .state_version()

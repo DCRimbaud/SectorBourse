@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationPortholeV1;
 
@@ -31,6 +32,12 @@ public final class CompanyResearchViewV1 extends UiContainer {
   private final int height;
   private final Tabs tabs;
   private final ScrollView scrollView;
+  private final UiNode bodyView;
+  private final List<CompanyResearchContentV1.BlockV1> contentBlocks;
+  private final CompanyOverviewViewV1 overviewView;
+  private final CompanyBreakdownViewV1 breakdownView;
+  private final CompanyNewsBoardViewV1 newsBoardView;
+  private final boolean legacyPortholeOwner;
   private final Button previousButton;
   private final Text pagerStatus;
   private final Button nextButton;
@@ -48,6 +55,7 @@ public final class CompanyResearchViewV1 extends UiContainer {
     this.width = width;
     this.height = height;
     this.pager = checkedContent.pager();
+    contentBlocks = checkedContent.blocks();
     UiProductionDataChainV1.bindField(this, "company.research.content");
     UiProductionDataChainV1.bindField(this, "company.research.page");
     UiProductionDataChainV1.bindField(this, "company.research.total_pages");
@@ -64,25 +72,60 @@ public final class CompanyResearchViewV1 extends UiContainer {
             checkedContent.selectedIndex(),
             listener);
     UiProductionDataChainV1.bindControl(tabs, "@company-research-tab");
-    Column body = new Column(UiStyle.of().fillWidth(true).padding(12).gap(10));
-    for (CompanyResearchContentV1.BlockV1 block : checkedContent.blocks()) {
-      if (block instanceof CompanyResearchContentV1.TextBlockV1) {
-        addTextBlock(body, (CompanyResearchContentV1.TextBlockV1) block);
-      } else if (block instanceof CompanyResearchContentV1.TableBlockV1) {
-        addTableBlock(body, (CompanyResearchContentV1.TableBlockV1) block);
-      } else if (block instanceof CompanyResearchContentV1.SignalBalanceBlockV1) {
-        body.addChild(
-            new SignalBalanceViewV1(
-                ((CompanyResearchContentV1.SignalBalanceBlockV1) block).content()));
-      } else if (block instanceof CompanyResearchContentV1.NewsFeedBlockV1) {
-        addNewsFeedBlock(body, (CompanyResearchContentV1.NewsFeedBlockV1) block);
-      } else {
-        throw new IllegalArgumentException("unsupported company research block");
+    int footerHeight = pager == null ? 0 : PAGER_HEIGHT;
+    int bodyHeight = Math.max(1, height - TAB_HEIGHT - TAB_GAP - footerHeight);
+    int bodyWidth = Math.max(1, width - CONTENT_PADDING * 2);
+    // ScrollView 将上下 padding 同时计入 contentHeight 与 viewport 内缩；多保留一份
+    // padding 才能让完整可见的仪表盘不因 12px 差额常驻无意义的纵向滚动条。
+    int innerDashboardHeight = Math.max(1, bodyHeight - CONTENT_PADDING * 4);
+    CompanyResearchContentV1.OverviewBlockV1 overviewBlock =
+        singleBlock(checkedContent, CompanyResearchContentV1.OverviewBlockV1.class);
+    CompanyResearchContentV1.BreakdownBlockV1 breakdownBlock =
+        singleBlock(checkedContent, CompanyResearchContentV1.BreakdownBlockV1.class);
+    CompanyResearchContentV1.NewsBoardBlockV1 newsBoardBlock =
+        singleBlock(checkedContent, CompanyResearchContentV1.NewsBoardBlockV1.class);
+    if (overviewBlock != null) {
+      overviewView = new CompanyOverviewViewV1(bodyWidth, innerDashboardHeight, overviewBlock);
+      breakdownView = null;
+      newsBoardView = null;
+      scrollView =
+          new ScrollView(
+              UiStyle.of().fillWidth(true).fillHeight(true).padding(CONTENT_PADDING), overviewView);
+      bodyView = scrollView;
+      legacyPortholeOwner = false;
+    } else if (breakdownBlock != null) {
+      overviewView = null;
+      breakdownView = new CompanyBreakdownViewV1(bodyWidth, innerDashboardHeight, breakdownBlock);
+      newsBoardView = null;
+      scrollView =
+          new ScrollView(
+              UiStyle.of().fillWidth(true).fillHeight(true).padding(CONTENT_PADDING),
+              breakdownView);
+      bodyView = scrollView;
+      legacyPortholeOwner = false;
+    } else if (newsBoardBlock != null) {
+      overviewView = null;
+      breakdownView = null;
+      newsBoardView = new CompanyNewsBoardViewV1(width, bodyHeight, newsBoardBlock);
+      scrollView = newsBoardView.scrollView();
+      bodyView = newsBoardView;
+      legacyPortholeOwner = false;
+    } else {
+      overviewView = null;
+      breakdownView = null;
+      newsBoardView = null;
+      Column body = new Column(UiStyle.of().fillWidth(true).padding(12).gap(10));
+      for (CompanyResearchContentV1.BlockV1 block : checkedContent.blocks()) {
+        addLegacyBlock(body, block);
       }
+      scrollView =
+          new ScrollView(
+              UiStyle.of().fillWidth(true).fillHeight(true).padding(CONTENT_PADDING), body);
+      bodyView = scrollView;
+      legacyPortholeOwner = true;
     }
-    scrollView = new ScrollView(UiStyle.of().fillWidth(true).padding(CONTENT_PADDING), body);
     addChild(tabs);
-    addChild(scrollView);
+    addChild(bodyView);
     if (pager == null) {
       previousButton = null;
       pagerStatus = null;
@@ -140,12 +183,71 @@ public final class CompanyResearchViewV1 extends UiContainer {
     return scrollView;
   }
 
+  /** 返回当前内容里与 rowId 对应的同一张新闻卡片，供宿主打开详情而不复制业务数据。 */
+  public Optional<CompanyResearchContentV1.NewsCardV1> findNewsCard(String rowId) {
+    if (rowId == null || rowId.trim().isEmpty()) {
+      return Optional.empty();
+    }
+    String checked = rowId.trim();
+    for (CompanyResearchContentV1.BlockV1 block : contentBlocks) {
+      if (block instanceof CompanyResearchContentV1.OverviewBlockV1) {
+        Optional<CompanyResearchContentV1.NewsCardV1> found =
+            findNewsCard(
+                ((CompanyResearchContentV1.OverviewBlockV1) block).news().cards(), checked);
+        if (found.isPresent()) {
+          return found;
+        }
+      } else if (block instanceof CompanyResearchContentV1.NewsFeedBlockV1) {
+        Optional<CompanyResearchContentV1.NewsCardV1> found =
+            findNewsCard(((CompanyResearchContentV1.NewsFeedBlockV1) block).cards(), checked);
+        if (found.isPresent()) {
+          return found;
+        }
+      } else if (block instanceof CompanyResearchContentV1.NewsBoardBlockV1) {
+        Optional<CompanyResearchContentV1.NewsCardV1> found =
+            findNewsCard(((CompanyResearchContentV1.NewsBoardBlockV1) block).cards(), checked);
+        if (found.isPresent()) {
+          return found;
+        }
+      }
+    }
+    return Optional.empty();
+  }
+
+  /**
+   * 返回与 rowId 对应的可见新闻卡片触发按钮。
+   *
+   * <p>宿主打开详情 Modal 时把该按钮登记为 opener；UiRoot 在 ESC/关闭后即可把键盘焦点恢复 到用户刚才打开的那张卡片，而不是把焦点丢回页面根节点。
+   */
+  public Optional<Button> newsActionButton(String rowId) {
+    if (rowId == null || rowId.trim().isEmpty()) {
+      return Optional.empty();
+    }
+    String checked = rowId.trim();
+    if (overviewView != null) {
+      Button trigger = overviewView.newsActionButtonForRow(checked);
+      if (trigger != null) {
+        return Optional.of(trigger);
+      }
+    }
+    if (newsBoardView != null) {
+      Button trigger = newsBoardView.actionButtonForRow(checked);
+      if (trigger != null) {
+        return Optional.of(trigger);
+      }
+    }
+    return Optional.empty();
+  }
+
   /**
    * 返回由真实正文测量结果决定的底部剩余观察窗；正文填满滚动视口或剩余不足时为空矩形。
    *
    * <p>预览和运行时都读取这同一份局部几何，不各自写死坐标。
    */
   public UiRect portholeBounds() {
+    if (!legacyPortholeOwner || scrollView == null) {
+      return UiRect.EMPTY;
+    }
     UiRect viewport = scrollView.contentViewport();
     if (!viewport.isPositive()) {
       return UiRect.EMPTY;
@@ -181,7 +283,14 @@ public final class CompanyResearchViewV1 extends UiContainer {
   public List<UiNode> focusTargets() {
     List<UiNode> result = new ArrayList<UiNode>();
     result.add(tabs);
-    result.add(scrollView);
+    if (overviewView != null) {
+      result.addAll(overviewView.focusTargets());
+    }
+    if (newsBoardView != null) {
+      result.addAll(newsBoardView.focusTargets());
+    } else if (scrollView != null) {
+      result.add(scrollView);
+    }
     if (previousButton != null) {
       result.add(previousButton);
       result.add(nextButton);
@@ -191,9 +300,10 @@ public final class CompanyResearchViewV1 extends UiContainer {
 
   /** 与运行时和预览共用的资讯可见行预算。 */
   public static int newsPageCapacity(int viewportHeight) {
-    int available = Math.max(0, viewportHeight - TAB_HEIGHT - PAGER_HEIGHT - 64);
-    // 卡片正文完整换行后高度远高于旧表格行；按真实卡片高度预算，避免单页堆满后滚轮尺度失衡。
-    return Math.max(1, Math.min(3, available / 164));
+    int available = Math.max(0, viewportHeight - TAB_HEIGHT - PAGER_HEIGHT - 70);
+    // 每张卡片固定为 118 高度、间距 8；列表自身可滚动，因此每页预算 6-12 张，
+    // 既能覆盖常见 1080p 视口，也避免长期存档因每页只有三张而频繁翻页。
+    return Math.max(6, Math.min(12, available / 126));
   }
 
   @Override
@@ -216,10 +326,10 @@ public final class CompanyResearchViewV1 extends UiContainer {
     int scrollTop = TAB_HEIGHT + TAB_GAP;
     int scrollHeight = Math.max(0, Math.round(assignedBounds.height()) - scrollTop - footerHeight);
     if (scrollHeight <= 0) {
-      UiLayoutPass.layoutChild(scrollView, UiRect.EMPTY, context);
+      UiLayoutPass.layoutChild(bodyView, UiRect.EMPTY, context);
     } else {
       UiLayoutPass.layoutChild(
-          scrollView,
+          bodyView,
           UiRect.of(0, scrollTop, Math.max(1, Math.round(assignedBounds.width())), scrollHeight),
           context);
     }
@@ -242,6 +352,49 @@ public final class CompanyResearchViewV1 extends UiContainer {
         pagerStatus, UiRect.of(statusX, pagerY, statusWidth, PAGER_BUTTON_HEIGHT), context);
     UiLayoutPass.layoutChild(
         nextButton, UiRect.of(nextX, pagerY, PAGER_BUTTON_WIDTH, PAGER_BUTTON_HEIGHT), context);
+  }
+
+  /**
+   * 旧文字/表格内容仍走通用滚动列，供迁移期、空态和定向测试使用。
+   *
+   * <p>新的仪表盘、分栏明细和新闻页各自拥有明确的布局与滚动 owner，不能被塞回这条通用列， 否则会出现嵌套滚动、缺失焦点或预览/实机结构再次分叉。
+   */
+  private void addLegacyBlock(Column body, CompanyResearchContentV1.BlockV1 block) {
+    if (block instanceof CompanyResearchContentV1.TextBlockV1) {
+      addTextBlock(body, (CompanyResearchContentV1.TextBlockV1) block);
+    } else if (block instanceof CompanyResearchContentV1.MetricsBlockV1) {
+      addMetricsBlock(body, (CompanyResearchContentV1.MetricsBlockV1) block);
+    } else if (block instanceof CompanyResearchContentV1.ProgressBlockV1) {
+      addProgressBlock(body, (CompanyResearchContentV1.ProgressBlockV1) block);
+    } else if (block instanceof CompanyResearchContentV1.TableBlockV1) {
+      addTableBlock(body, (CompanyResearchContentV1.TableBlockV1) block);
+    } else if (block instanceof CompanyResearchContentV1.SignalBalanceBlockV1) {
+      body.addChild(
+          new SignalBalanceViewV1(
+              ((CompanyResearchContentV1.SignalBalanceBlockV1) block).content()));
+    } else if (block instanceof CompanyResearchContentV1.NewsFeedBlockV1) {
+      addNewsFeedBlock(body, (CompanyResearchContentV1.NewsFeedBlockV1) block);
+    } else {
+      throw new IllegalArgumentException("unsupported company research block");
+    }
+  }
+
+  private static <T extends CompanyResearchContentV1.BlockV1> T singleBlock(
+      CompanyResearchContentV1 content, Class<T> expected) {
+    if (content.blocks().size() != 1 || !expected.isInstance(content.blocks().get(0))) {
+      return null;
+    }
+    return expected.cast(content.blocks().get(0));
+  }
+
+  private static Optional<CompanyResearchContentV1.NewsCardV1> findNewsCard(
+      List<CompanyResearchContentV1.NewsCardV1> cards, String rowId) {
+    for (CompanyResearchContentV1.NewsCardV1 card : cards) {
+      if (card.rowId().equals(rowId)) {
+        return Optional.of(card);
+      }
+    }
+    return Optional.empty();
   }
 
   private static void addTextBlock(Column body, CompanyResearchContentV1.TextBlockV1 block) {
@@ -301,6 +454,36 @@ public final class CompanyResearchViewV1 extends UiContainer {
             28,
             null);
     body.addChild(table);
+  }
+
+  /**
+   * 用共享 MetricStripViewV1 渲染公司顶部指标。
+   *
+   * <p>公司、订单和账户页共享同一个指标卡组件，避免预览里的卡片在实机中退化成连续文本。参考宽度来自 当前 retained 视图宽度，指标超过一行时由组件自身按真实字体和网格约束自然换行。
+   */
+  private void addMetricsBlock(Column body, CompanyResearchContentV1.MetricsBlockV1 block) {
+    if (!block.title().isEmpty()) {
+      body.addChild(
+          new Text(
+              UiStyle.of().fillWidth(true),
+              block.title(),
+              role(CompanyResearchContentV1.TextRoleV1.SECTION).textStyle,
+              UiTheme.defaults().colors().mutedText(),
+              1f));
+    }
+    List<MetricStripViewV1.MetricV1> metrics =
+        new ArrayList<MetricStripViewV1.MetricV1>(block.metrics().size());
+    for (CompanyResearchContentV1.MetricV1 metric : block.metrics()) {
+      metrics.add(
+          new MetricStripViewV1.MetricV1(
+              metric.label(), metric.value(), metric.caption(), metric.tone().argb()));
+    }
+    body.addChild(new MetricStripViewV1(Math.max(1, width - 24), metrics));
+  }
+
+  /** 公司页进度块与账户风险块共用同一白底进度面板，不复制绘制规则。 */
+  private void addProgressBlock(Column body, CompanyResearchContentV1.ProgressBlockV1 block) {
+    body.addChild(new ProgressPanelViewV1(Math.max(1, width - 24), block.content()));
   }
 
   /**

@@ -90,11 +90,13 @@ public final class CompanyNewsCopyV1 {
   public static final class CopyV1 {
     private final String category;
     private final String title;
+    private final String summary;
     private final String body;
 
-    private CopyV1(String category, String title, String body) {
+    private CopyV1(String category, String title, String summary, String body) {
       this.category = category;
       this.title = title;
+      this.summary = summary;
       this.body = body;
     }
 
@@ -104,6 +106,16 @@ public final class CompanyNewsCopyV1 {
 
     public String title() {
       return title;
+    }
+
+    /**
+     * 返回首段导语，供新闻列表卡片显示摘要。
+     *
+     * <p>全文由“导语段 + 背景解读段”组成；列表只需要导语，详情弹窗会先显示同一导语作为 摘要，再通过 {@code remainingAfterSummary}
+     * 去掉重复前缀后展示完整正文。
+     */
+    public String summary() {
+      return summary;
     }
 
     public String body() {
@@ -202,8 +214,8 @@ public final class CompanyNewsCopyV1 {
             lookup.text(TEMPLATE_PREFIX + "context." + contextIndex, contextFallback),
             request,
             true);
-    body = body + "\n\n" + context;
-    return new CopyV1(category, title, body);
+    String summary = body;
+    return new CopyV1(category, title, summary, summary + "\n\n" + context);
   }
 
   /**
@@ -234,7 +246,7 @@ public final class CompanyNewsCopyV1 {
             lookup.text(TEMPLATE_PREFIX + "report.context." + contextIndex, contextFallback),
             request,
             true);
-    return new CopyV1(category, title, body + "\n\n" + context);
+    return new CopyV1(category, title, body, body + "\n\n" + context);
   }
 
   private static String render(String template, RequestV1 request, boolean includeDirection) {

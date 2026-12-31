@@ -34,24 +34,24 @@ class CompanyRailViewTest {
     root.paint(context);
 
     assertTrue(view.searchField().bounds().isPositive());
-    assertTrue(view.applyButton().bounds().isPositive());
+    // 搜索框占满轨道宽并保留完整占位符空间；不再并排一个与实时搜索重复的“查找”按钮。
+    assertTrue(view.searchField().bounds().width() >= 260f);
     assertTrue(view.filterButton(0).bounds().isPositive());
     assertTrue(view.filterButton(2).bounds().isPositive());
     assertFalse(view.clearButton().bounds().isPositive());
     assertTrue(view.rowButton(0).bounds().isPositive());
     assertTrue(view.rowButton(2).bounds().isPositive());
     assertFalse(view.rowButton(3).bounds().isPositive());
-    assertFalse(overlaps(view.searchField().bounds(), view.applyButton().bounds()));
+    assertFalse(view.searchField().bounds().right() > view.bounds().right());
     assertFalse(view.rowButton(0).bounds().right() > view.bounds().right());
     assertFalse(context.texts().isEmpty());
     assertTrue(context.texts().stream().anyMatch(value -> value.contains("星际冶金")));
     assertTrue(context.texts().stream().anyMatch(value -> value.contains("正常")));
     assertEquals(context.pushedClips().size(), context.popCount());
 
-    click(root, view.applyButton().bounds());
     click(root, view.filterButton(0).bounds());
     click(root, view.rowButton(1).bounds());
-    assertEquals(3, events.get());
+    assertEquals(2, events.get());
 
     click(root, view.searchField().bounds());
     assertTrue(view.searchField().isFocused());
@@ -261,10 +261,7 @@ class CompanyRailViewTest {
             .selections(
                 Arrays.asList(
                     new CompanyRailContentV1.SelectionV1(
-                        "industry",
-                        "行业",
-                        "采矿",
-                        CompanyRailContentV1.ToneV1.ACCENT)))
+                        "industry", "行业", "采矿", CompanyRailContentV1.ToneV1.ACCENT)))
             .rows(Collections.<CompanyRailContentV1.RowV1>emptyList())
             .emptyMessage("没有公司")
             .build();
@@ -279,16 +276,136 @@ class CompanyRailViewTest {
     assertEquals("industry", selected.selections().get(0).id());
   }
 
+  @Test
+  void scrollbarJumpsToLastWindowAndDragsWithoutSelectingCompanies() {
+    int totalRows = 50;
+    int capacity = CompanyRailViewV1.rowCapacity(300, false, 0);
+    AtomicInteger activations = new AtomicInteger();
+    List<Integer> clickDeltas = new ArrayList<Integer>();
+    CompanyRailViewV1 clickView =
+        new CompanyRailViewV1(
+            300, 300, scrollContent(totalRows, capacity, 0, clickDeltas, activations));
+    UiRoot clickRoot = new UiRoot(clickView);
+    for (UiNode target : clickView.focusTargets()) {
+      clickRoot.registerFocusTarget(target);
+    }
+    UiFrameworkTestSupport.RecordingRenderContext context = context();
+    clickRoot.layout(UiRect.viewport(300f, 300f), context);
+    clickRoot.paint(context);
+
+    float scrollbarX = clickView.bounds().right() - 4f;
+    float trackBottom = clickView.rowButton(capacity - 1).bounds().bottom() - 2f;
+    assertSame(clickView, clickRoot.hitTest(scrollbarX, trackBottom));
+    assertTrue(clickRoot.dispatchInput(UiInputEventV1.pointerDown(scrollbarX, trackBottom, 0)));
+    assertTrue(clickRoot.dispatchInput(UiInputEventV1.pointerUp(scrollbarX, trackBottom, 0)));
+    assertEquals(Collections.singletonList(totalRows - capacity), clickDeltas);
+    assertEquals(0, activations.get());
+
+    List<Integer> dragDeltas = new ArrayList<Integer>();
+    CompanyRailViewV1 dragView =
+        new CompanyRailViewV1(
+            300, 300, scrollContent(totalRows, capacity, 0, dragDeltas, new AtomicInteger()));
+    UiRoot dragRoot = new UiRoot(dragView);
+    dragRoot.layout(UiRect.viewport(300f, 300f), context);
+    float dragX = dragView.bounds().right() - 4f;
+    float trackTop = dragView.rowButton(0).bounds().y() + 3f;
+    float dragBottom = dragView.rowButton(capacity - 1).bounds().bottom() - 2f;
+    assertTrue(dragRoot.dispatchInput(UiInputEventV1.pointerDown(dragX, trackTop, 0)));
+    assertTrue(dragRoot.dispatchInput(UiInputEventV1.pointerMove(dragX, dragBottom, 0)));
+    assertEquals(totalRows - capacity, dragDeltas.get(0).intValue());
+    assertTrue(dragRoot.dispatchInput(UiInputEventV1.pointerMove(dragX, -100f, 0)));
+    assertTrue(dragRoot.hasPointerCapture());
+    assertTrue(dragRoot.dispatchInput(UiInputEventV1.pointerUp(dragX, -100f, 0)));
+    assertFalse(dragRoot.hasPointerCapture());
+
+    List<Integer> backDeltas = new ArrayList<Integer>();
+    CompanyRailViewV1 bottomView =
+        new CompanyRailViewV1(
+            300,
+            300,
+            scrollContent(
+                totalRows, capacity, totalRows - capacity, backDeltas, new AtomicInteger()));
+    UiRoot bottomRoot = new UiRoot(bottomView);
+    bottomRoot.layout(UiRect.viewport(300f, 300f), context);
+    float bottomX = bottomView.bounds().right() - 4f;
+    float bottomY = bottomView.rowButton(capacity - 1).bounds().bottom() - 3f;
+    assertTrue(bottomRoot.dispatchInput(UiInputEventV1.pointerDown(bottomX, bottomY, 0)));
+    assertTrue(bottomRoot.dispatchInput(UiInputEventV1.pointerMove(bottomX, -100f, 0)));
+    assertEquals(Collections.singletonList(-(totalRows - capacity)), backDeltas);
+    assertTrue(bottomRoot.dispatchInput(UiInputEventV1.pointerUp(bottomX, -100f, 0)));
+  }
+
+  @Test
+  void rowsShowSubtitleAndHiddenHeadersReturnExtraVisibleRow() {
+    CompanyRailContentV1 content =
+        CompanyRailContentV1.builder()
+            .title("公司列表")
+            .countText("1")
+            .columns("", "")
+            .search(search(new AtomicInteger()))
+            .rows(
+                Collections.singletonList(
+                    new CompanyRailContentV1.RowV1(
+                        "instrument:a",
+                        "科尔文材料集团",
+                        "CMG · 采矿",
+                        "上市",
+                        CompanyRailContentV1.ToneV1.SUCCESS,
+                        true,
+                        0xffb58cff,
+                        () -> {})))
+            .build();
+    CompanyRailViewV1 view = new CompanyRailViewV1(280, 360, content);
+    UiRoot root = new UiRoot(view);
+    UiFrameworkTestSupport.RecordingRenderContext context = context();
+    root.layout(UiRect.viewport(280, 360), context);
+    root.paint(context);
+
+    assertTrue(view.rowButton(0).bounds().height() >= 40f);
+    String painted = String.join("\n", context.texts());
+    assertTrue(painted.contains("科尔文材料集团"));
+    assertTrue(painted.contains("CMG · 采矿"));
+    assertTrue(painted.contains("上市"));
+    assertTrue(
+        CompanyRailViewV1.rowCapacity(360, false, 0, false)
+            > CompanyRailViewV1.rowCapacity(360, false, 0, true));
+    assertEquals(context.pushedClips().size(), context.popCount());
+  }
+
+  private static CompanyRailContentV1 scrollContent(
+      int totalRows,
+      int visibleRows,
+      int firstVisibleRow,
+      List<Integer> deltas,
+      AtomicInteger activations) {
+    List<CompanyRailContentV1.RowV1> rows = new ArrayList<CompanyRailContentV1.RowV1>();
+    for (int index = 0; index < totalRows; index++) {
+      rows.add(
+          new CompanyRailContentV1.RowV1(
+              "instrument:" + index,
+              "公司 " + index,
+              "正常",
+              CompanyRailContentV1.ToneV1.POSITIVE,
+              false,
+              activations::incrementAndGet));
+    }
+    return CompanyRailContentV1.builder()
+        .title("公司列表")
+        .countText(Integer.toString(totalRows) + " 家")
+        .columns("公司", "状态")
+        .search(search(new AtomicInteger()))
+        .scroll(new RailScrollV1(firstVisibleRow, visibleRows, totalRows, deltas::add))
+        .rows(rows)
+        .build();
+  }
+
   private static CompanyRailContentV1 sampleContent(
       AtomicInteger events, List<String> changed, boolean expanded) {
     return sampleContent(events, changed, expanded, new ArrayList<Integer>());
   }
 
   private static CompanyRailContentV1 sampleContent(
-      AtomicInteger events,
-      List<String> changed,
-      boolean expanded,
-      List<Integer> scrollDeltas) {
+      AtomicInteger events, List<String> changed, boolean expanded, List<Integer> scrollDeltas) {
     List<CompanyRailContentV1.RowV1> rows = new ArrayList<CompanyRailContentV1.RowV1>();
     rows.add(
         row("instrument:a", "星际冶金集团", "正常", CompanyRailContentV1.ToneV1.POSITIVE, false, events));
@@ -378,13 +495,6 @@ class CompanyRailViewTest {
     float y = bounds.y() + bounds.height() * 0.5f;
     assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(x, y, 0)));
     assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(x, y, 0)));
-  }
-
-  private static boolean overlaps(UiRect left, UiRect right) {
-    return left.x() < right.right()
-        && right.x() < left.right()
-        && left.y() < right.bottom()
-        && right.y() < left.bottom();
   }
 
   private static void noOp() {

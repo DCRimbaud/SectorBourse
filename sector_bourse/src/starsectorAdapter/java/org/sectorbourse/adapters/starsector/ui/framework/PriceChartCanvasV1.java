@@ -35,6 +35,7 @@ import org.sectorbourse.ui.PriceChartViewportV1;
 public final class PriceChartCanvasV1 extends UiNode {
   /** 右轴同时容纳价格和涨跌幅，英文格式化后必须保留足够的独立列宽。 */
   private static final int AXIS_WIDTH_WIDE = 126;
+
   private static final int AXIS_WIDTH_COMPACT = 112;
   private static final int PANEL_GAP = 6;
   private static final int TICK_COUNT = 5;
@@ -54,8 +55,10 @@ public final class PriceChartCanvasV1 extends UiNode {
   private static final int TRADE_PNL_TAG_HEIGHT = 16;
   private static final float TRADE_PNL_TAG_GAP = 3f;
   private static final int TRADE_PNL_MIN_WIDTH = 42;
+
   /** 交易盈亏标签按真实文本宽度测量并保留上限，避免英文信用点后缀被截断。 */
   private static final int TRADE_PNL_MAX_WIDTH = 220;
+
   private static final String BODY_FONT = "default";
   private static final String UI_FONT = "insignia15LTaa";
 
@@ -598,7 +601,8 @@ public final class PriceChartCanvasV1 extends UiNode {
       PriceChartProjectedSeriesV1.CandleV1 last = visible.get(visible.size() - 1);
       String latestDate = copy.dateLabel(last.endDayId(), last.endTick());
       layout.latestDateText =
-          UiSingleLineTextFitV1.fit(context, latestDate, BODY_FONT, Math.max(48f, primary.width() * 0.24f));
+          UiSingleLineTextFitV1.fit(
+              context, latestDate, BODY_FONT, Math.max(48f, primary.width() * 0.24f));
       float latestWidth =
           Math.min(
               primary.width() * 0.3f,
@@ -642,7 +646,9 @@ public final class PriceChartCanvasV1 extends UiNode {
       }
       layout.dateLabels = Collections.unmodifiableList(dateLabels);
     }
-    layout.helpText = UiSingleLineTextFitV1.fit(context, content.helpText(), BODY_FONT, Math.max(1f, area.width()));
+    layout.helpText =
+        UiSingleLineTextFitV1.fit(
+            context, content.helpText(), BODY_FONT, Math.max(1f, area.width()));
     layout.helpRect = UiRect.of(area.x(), current.layout.helpY, area.width(), 14f);
     return layout;
   }
@@ -660,7 +666,8 @@ public final class PriceChartCanvasV1 extends UiNode {
         continue;
       }
       float availableWidth = Math.max(28f, current.layout.primary.width() - 8f);
-      String fitted = UiSingleLineTextFitV1.fit(context, text, BODY_FONT, Math.max(20f, availableWidth - 12f));
+      String fitted =
+          UiSingleLineTextFitV1.fit(context, text, BODY_FONT, Math.max(20f, availableWidth - 12f));
       float labelWidth =
           Math.min(availableWidth, Math.max(40f, context.textWidth(fitted, BODY_FONT) + 12f));
       float targetY =
@@ -750,7 +757,8 @@ public final class PriceChartCanvasV1 extends UiNode {
               Math.max(1f, layout.capsule.width() - 8f),
               layout.capsule.height());
       layout.fittedCode =
-          UiSingleLineTextFitV1.fit(context, marker.code, UI_FONT, Math.max(1f, layout.textRect.width()));
+          UiSingleLineTextFitV1.fit(
+              context, marker.code, UI_FONT, Math.max(1f, layout.textRect.width()));
     }
     return layouts;
   }
@@ -832,7 +840,9 @@ public final class PriceChartCanvasV1 extends UiNode {
             hasPercent,
             priceWidth,
             UiSingleLineTextFitV1.fit(context, text, BODY_FONT, priceWidth),
-            hasPercent ? UiSingleLineTextFitV1.fit(context, percent, BODY_FONT, percentWidth) : ""));
+            hasPercent
+                ? UiSingleLineTextFitV1.fit(context, percent, BODY_FONT, percentWidth)
+                : ""));
   }
 
   private FramePaintLayoutV1 ensureFramePaintLayout(
@@ -954,7 +964,8 @@ public final class PriceChartCanvasV1 extends UiNode {
     float pillWidth = change.isEmpty() ? 0f : changeWidth + 12f;
     float pillX = row.right() - pillWidth;
     float latestRight = pillWidth > 0f ? pillX - 8f : row.right();
-    header.latestFitted = UiSingleLineTextFitV1.fit(context, latest, UI_FONT, Math.max(1f, latestRight - row.x()));
+    header.latestFitted =
+        UiSingleLineTextFitV1.fit(context, latest, UI_FONT, Math.max(1f, latestRight - row.x()));
     float fittedLatestWidth = context.textWidth(header.latestFitted, UI_FONT);
     float latestX = Math.max(row.x(), latestRight - fittedLatestWidth);
     float rightStart = latestX;
@@ -990,7 +1001,8 @@ public final class PriceChartCanvasV1 extends UiNode {
       header.periodPill =
           UiRect.of(leftRight - periodWidth, row.y() + 4f, periodWidth, row.height() - 8f);
       header.periodText =
-          UiSingleLineTextFitV1.fit(context, period, BODY_FONT, Math.max(1f, header.periodPill.width() - 8f));
+          UiSingleLineTextFitV1.fit(
+              context, period, BODY_FONT, Math.max(1f, header.periodPill.width() - 8f));
       header.periodTextRect =
           UiRect.of(
               header.periodPill.x() + 4f,
@@ -1001,7 +1013,9 @@ public final class PriceChartCanvasV1 extends UiNode {
     }
     String instrument = copy.instrumentName();
     if (!instrument.isEmpty() && leftRight > row.x() + 4f) {
-      String fitted = UiSingleLineTextFitV1.fit(context, instrument, UI_FONT, Math.max(1f, leftRight - row.x()));
+      String fitted =
+          UiSingleLineTextFitV1.fit(
+              context, instrument, UI_FONT, Math.max(1f, leftRight - row.x()));
       if (!fitted.isEmpty()) {
         header.hasInstrument = true;
         header.instrumentText = fitted;
@@ -1051,7 +1065,8 @@ public final class PriceChartCanvasV1 extends UiNode {
         cellLayout.compact = true;
         cellLayout.valueRect =
             UiRect.of(cell.x() + 4f, cell.y(), Math.max(1f, cell.width() - 8f), cell.height());
-        cellLayout.fittedValue = UiSingleLineTextFitV1.fit(context, value, UI_FONT, Math.max(1f, cell.width() - 8f));
+        cellLayout.fittedValue =
+            UiSingleLineTextFitV1.fit(context, value, UI_FONT, Math.max(1f, cell.width() - 8f));
       } else {
         // 英文 OHLC 标签比中文单字宽，按实际字宽放宽标签列，再让数值列使用剩余空间。
         float desiredLabelWidth = context.textWidth(context.displayText(label), BODY_FONT);
@@ -1284,7 +1299,8 @@ public final class PriceChartCanvasV1 extends UiNode {
     if (display.isEmpty()) {
       UiRect primary = current.layout.primary;
       float emptyWidth = Math.max(1f, primary.width() - 16f);
-      String emptyLabel = UiSingleLineTextFitV1.fit(context, copy.tradeLaneEmptyLabel(), BODY_FONT, emptyWidth);
+      String emptyLabel =
+          UiSingleLineTextFitV1.fit(context, copy.tradeLaneEmptyLabel(), BODY_FONT, emptyWidth);
       layout.emptyLabelVisible = emptyLabel != null && !emptyLabel.isEmpty();
       if (layout.emptyLabelVisible) {
         layout.emptyLabel = emptyLabel;
@@ -1624,7 +1640,8 @@ public final class PriceChartCanvasV1 extends UiNode {
     String returnValue = copy.tradeReturnLabel(realizedPnl, costMinorUnits);
     boolean hasReturn = !returnValue.isEmpty();
     float returnWidth = hasReturn ? Math.min(86f, context.textWidth(returnValue, BODY_FONT)) : 0f;
-    String returnText = hasReturn ? UiSingleLineTextFitV1.fit(context, returnValue, BODY_FONT, returnWidth) : "";
+    String returnText =
+        hasReturn ? UiSingleLineTextFitV1.fit(context, returnValue, BODY_FONT, returnWidth) : "";
     UiRect returnTextRect =
         hasReturn ? UiRect.of(right - returnWidth, card.y() + 7f, returnWidth, 18f) : UiRect.EMPTY;
     CardLabeledValueLayoutV1 holdingValue =

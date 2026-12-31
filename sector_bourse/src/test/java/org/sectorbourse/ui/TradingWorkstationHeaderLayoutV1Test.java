@@ -1,7 +1,6 @@
 /*
- * 职责：验证单行命令栏的四段槽位、紧凑宽度、命中区和最小可读账户宽度。
+ * 测试职责：锁定 0.10.0 命令栏的八段顺序、目标尺寸、槽间空隙和紧凑视口回退。
  * 边界：只使用纯布局输入，不读取游戏、UI 或渲染状态。
- * 最近修改：2026-12-15。
  */
 package org.sectorbourse.ui;
 
@@ -11,59 +10,76 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** 命令栏四段布局的像素无关契约测试。 */
-class TradingWorkstationHeaderLayoutV1Test {
+final class TradingWorkstationHeaderLayoutV1Test {
   @Test
-  void compactCommandBarPlacesNavigationThenClockAccountAndCloseWithoutOverlap() {
-    int[][] headers = {{1170, 48}, {1312, 48}, {1366, 48}, {1920, 48}, {2560, 48}};
+  void standardMasterMatchesZeroTenHeaderGeometry() {
+    TradingWorkstationHeaderLayoutV1 layout = TradingWorkstationHeaderLayoutV1.resolve(1920f, 48f);
+
+    assertEquals(6f, layout.navigation().x(), 0.001f);
+    assertEquals(299f, layout.navigation().width(), 0.001f);
+    assertEquals(layout.navigation().right() + 8f, layout.ticker().x(), 0.001f);
+    assertEquals(430f, layout.ticker().width(), 0.001f);
+    assertEquals(68f, layout.tradeDirector().width(), 0.001f);
+    assertEquals(54f, layout.index().width(), 0.001f);
+    assertEquals(128f, layout.time().width(), 0.001f);
+    assertEquals(330f, layout.account().width(), 0.001f);
+    assertEquals(60f, layout.porthole().width(), 0.001f);
+    assertEquals(82f, layout.close().width(), 0.001f);
+    assertEquals(1912f, layout.close().right(), 0.001f);
+  }
+
+  @Test
+  void compactHeadersKeepEveryRegionOrderedAndNonOverlapping() {
+    int[][] headers = {{1170, 48}, {1366, 48}, {1920, 48}, {2560, 48}};
     for (int[] entry : headers) {
       float width = entry[0];
-      float height = entry[1];
       TradingWorkstationHeaderLayoutV1 layout =
-          TradingWorkstationHeaderLayoutV1.resolve(width, height);
-      assertEquals(TradingWorkstationHeaderLayoutV1.TIME_WIDTH, layout.time().width());
-      assertEquals(TradingWorkstationHeaderLayoutV1.CLOSE_WIDTH, layout.close().width());
-      assertTrue(
-          layout.navigation().width() >= TradingWorkstationHeaderLayoutV1.NAVIGATION_MIN_WIDTH);
-      assertTrue(
-          layout.navigation().width() <= TradingWorkstationHeaderLayoutV1.NAVIGATION_MAX_WIDTH);
-      assertTrue(layout.account().width() >= TradingWorkstationHeaderLayoutV1.MIN_ACCOUNT_WIDTH);
-      assertTrue(layout.navigation().right() < layout.time().x());
+          TradingWorkstationHeaderLayoutV1.resolve(width, 48f, true);
+      assertTrue(layout.navigation().right() < layout.ticker().x());
+      assertTrue(layout.ticker().right() < layout.tradeDirector().x());
+      assertTrue(layout.tradeDirector().right() < layout.index().x());
+      assertTrue(layout.index().right() < layout.time().x());
       assertTrue(layout.time().right() < layout.account().x());
-      assertTrue(layout.account().right() < layout.close().x());
-      assertTrue(layout.close().right() < width);
-      assertTrue(layout.navigation().x() >= TradingWorkstationHeaderLayoutV1.OUTER_INSET - 0.001f);
+      assertTrue(layout.account().right() < layout.porthole().x());
+      assertTrue(layout.porthole().right() < layout.close().x());
+      assertTrue(layout.ticker().width() >= TradingWorkstationHeaderLayoutV1.MIN_SECTOR_WIDTH);
       assertTrue(
-          layout.close().right() <= width - TradingWorkstationHeaderLayoutV1.OUTER_INSET + 0.001f);
-      assertTrue(layout.navigation().y() >= 0f);
-      assertTrue(layout.navigation().bottom() <= height);
+          layout.account().width() >= TradingWorkstationHeaderLayoutV1.COMPACT_ACCOUNT_WIDTH);
+      assertTrue(
+          layout.close().right() <= width - TradingWorkstationHeaderLayoutV1.RIGHT_MARGIN + 0.001f);
     }
   }
 
   @Test
-  void slotHitTestingExcludesGapsAndKeepsBrandAbsent() {
-    TradingWorkstationHeaderLayoutV1 layout = TradingWorkstationHeaderLayoutV1.resolve(1366f, 48f);
+  void slotHitTestingCoversEveryCommandRegionAndRejectsGaps() {
+    TradingWorkstationHeaderLayoutV1 layout = TradingWorkstationHeaderLayoutV1.resolve(1920f, 48f);
 
+    assertEquals(TradingWorkstationHeaderLayoutV1.SlotV1.NAVIGATION, slot(layout.navigation()));
+    assertEquals(TradingWorkstationHeaderLayoutV1.SlotV1.TICKER, slot(layout.ticker()));
     assertEquals(
-        TradingWorkstationHeaderLayoutV1.SlotV1.NAVIGATION,
-        layout.slotAt(layout.navigation().x() + 1f, layout.navigation().y() + 1f));
+        TradingWorkstationHeaderLayoutV1.SlotV1.TRADE_DIRECTOR, slot(layout.tradeDirector()));
+    assertEquals(TradingWorkstationHeaderLayoutV1.SlotV1.INDEX, slot(layout.index()));
+    assertEquals(TradingWorkstationHeaderLayoutV1.SlotV1.TIME, slot(layout.time()));
+    assertEquals(TradingWorkstationHeaderLayoutV1.SlotV1.ACCOUNT, slot(layout.account()));
+    assertEquals(TradingWorkstationHeaderLayoutV1.SlotV1.PORTHOLE, slot(layout.porthole()));
+    assertEquals(TradingWorkstationHeaderLayoutV1.SlotV1.CLOSE, slot(layout.close()));
     assertEquals(
         TradingWorkstationHeaderLayoutV1.SlotV1.NONE,
-        layout.slotAt(layout.navigation().right() + 2f, layout.navigation().y() + 1f));
-    assertEquals(
-        TradingWorkstationHeaderLayoutV1.SlotV1.ACCOUNT,
-        layout.slotAt(layout.account().x() + 1f, layout.account().y() + 1f));
-    assertEquals(
-        TradingWorkstationHeaderLayoutV1.SlotV1.CLOSE,
-        layout.slotAt(layout.close().x() + 1f, layout.close().y() + 1f));
-    assertEquals(4, TradingWorkstationHeaderLayoutV1.SlotV1.values().length - 1);
+        layout.slotAt(layout.navigation().right() + 2f, layout.navigation().y() + 2f));
+    assertEquals(9, TradingWorkstationHeaderLayoutV1.SlotV1.values().length);
   }
 
   @Test
-  void rejectsHeaderWithoutReadableAccountWidthOrPositiveHeight() {
+  void rejectsHeaderWithoutReadableRegionWidthOrPositiveHeight() {
     assertThrows(
         IllegalArgumentException.class, () -> TradingWorkstationHeaderLayoutV1.resolve(500f, 44f));
     assertThrows(
         IllegalArgumentException.class, () -> TradingWorkstationHeaderLayoutV1.resolve(1366f, 4f));
+  }
+
+  private static TradingWorkstationHeaderLayoutV1.SlotV1 slot(
+      TradingWorkstationLayoutV1.Bounds bounds) {
+    return TradingWorkstationHeaderLayoutV1.resolve(1920f, 48f)
+        .slotAt(bounds.x() + 1f, bounds.y() + 1f);
   }
 }

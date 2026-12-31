@@ -5,10 +5,13 @@
  */
 package org.sectorbourse.contracts.company;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import org.sectorbourse.contracts.market.MarketOrderRiskTransportV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
@@ -29,7 +32,54 @@ final class CompanyEconomyEquityContractTestTransportV1 {
 
   /** 幂等绑定进程级 ABI155 测试路由。 */
   static synchronized void bindDefault() {
+    String nativeLibrary = System.getProperty("sxb.testNativeLibrary", "").trim();
+    if (!nativeLibrary.isEmpty()) {
+      bindNativeProjectionBridge();
+      return;
+    }
     CompanyEconomyEquityContractProtocolV1.bind(CompanyEconomyEquityContractTestTransportV1::route);
+  }
+
+  /**
+   * 在 Gradle 测试 JVM 中把 ABI154/155 请求转发给 release Rust DLL。
+   *
+   * <p>这里使用反射隔离测试桥类，使 uiFrameworkTest/saveProbeTest 无需携带同名测试实现， 同时让普通 JVM 测试直接验证真实 Rust 投影，而不是在
+   * Java 测试里复制哈希与校验算法。
+   */
+  private static void bindNativeProjectionBridge() {
+    final Method invokeStateless;
+    try {
+      Class<?> bridge =
+          Class.forName(
+              "org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge");
+      invokeStateless = bridge.getMethod("invokeStateless", Integer.TYPE, Object.class);
+    } catch (ReflectiveOperationException failure) {
+      throw new IllegalStateException("test native ABI bridge is unavailable", failure);
+    }
+    CompanyEconomyEquityContractProtocolV1.bind(
+        request ->
+            invokeNative(
+                invokeStateless, LiveOperation.PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS, request));
+    MarketOrderRiskTransportV1.bind(
+        request -> invokeNative(invokeStateless, LiveOperation.PROJECT_MARKET_ORDER_RISK, request));
+  }
+
+  private static ResponseEnvelopeV1T invokeNative(
+      Method invokeStateless, int operation, Object body) {
+    try {
+      return (ResponseEnvelopeV1T) invokeStateless.invoke(null, operation, body);
+    } catch (InvocationTargetException failure) {
+      Throwable cause = failure.getCause();
+      if (cause instanceof RuntimeException) {
+        throw (RuntimeException) cause;
+      }
+      if (cause instanceof Error) {
+        throw (Error) cause;
+      }
+      throw new IllegalStateException("test native ABI projection failed", cause);
+    } catch (ReflectiveOperationException failure) {
+      throw new IllegalStateException("test native ABI projection invocation failed", failure);
+    }
   }
 
   private static ResponseEnvelopeV1T route(

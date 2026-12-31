@@ -140,7 +140,9 @@ class ModMetadataPackagingContractTest {
     try (DirectoryStream<Path> stream =
         Files.newDirectoryStream(PROJECT_ROOT.resolve("mod/metadata/locales"), "*.json")) {
       for (Path path : stream) {
-        String fileName = path.getFileName().toString();
+        String fileName =
+            java.util.Objects.requireNonNull(path.getFileName(), "metadata locale file name")
+                .toString();
         metadataLocales.add(fileName.substring(0, fileName.length() - 5));
       }
     }

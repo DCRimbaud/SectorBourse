@@ -76,6 +76,7 @@ foreach ($locale in $locales) {
         $output = Join-Path $localeDir ("{0}.png" -f $job.name)
         $arguments = @(
             '-Dsxb.preview.redesign=true',
+            '-Dsxb.preview.animationTimeNanos=2100000000',
             "-Dsxb.preview.locale=$locale",
             '-Dfile.encoding=UTF-8',
             '-Dstdout.encoding=UTF-8',

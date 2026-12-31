@@ -31,10 +31,7 @@ public final class UiDataChainProductionInventoryFixtureV1 {
       String json = TradingWorkstationProductionSceneV1.productionInventory().toJson();
       Files.writeString(temporary, json, StandardCharsets.UTF_8);
       Files.move(
-          temporary,
-          target,
-          StandardCopyOption.REPLACE_EXISTING,
-          StandardCopyOption.ATOMIC_MOVE);
+          temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     } finally {
       Files.deleteIfExists(temporary);
     }

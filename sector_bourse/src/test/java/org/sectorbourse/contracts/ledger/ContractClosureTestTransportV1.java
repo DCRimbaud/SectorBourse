@@ -607,7 +607,7 @@ public final class ContractClosureTestTransportV1 {
         throw new IllegalArgumentException("quantity instrument");
       }
       optionalSha256(terminationHash, "terminationHash");
-      if (hasVersion && (version <= 0 || version > Integer.MAX_VALUE)) {
+      if (hasVersion && version <= 0) {
         throw new IllegalArgumentException("version");
       }
       if ((terminationHash != null) != hasVersion) {

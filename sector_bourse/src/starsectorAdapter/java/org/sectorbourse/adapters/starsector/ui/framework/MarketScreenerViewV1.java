@@ -38,9 +38,13 @@ public final class MarketScreenerViewV1 extends UiContainer {
   private final Tabs tabs;
   private final List<Button> toolbarButtons;
   private final List<UiRect> toolbarRowRects = new ArrayList<UiRect>();
+  private UiRect toolbarBandRect = UiRect.EMPTY;
+  private UiRect scrollFrameRect = UiRect.EMPTY;
+  private UiRect footerBandRect = UiRect.EMPTY;
   private final Map<String, Button> actions;
   private final Text summaryLead;
   private final Text summaryDetail;
+  private final BreadthBarNode breadthBar;
   private final ScrollView scrollView;
   private Table table;
   private SectorHeatmapV1 heatmap;
@@ -105,6 +109,13 @@ public final class MarketScreenerViewV1 extends UiContainer {
             UiTextStyle.singleLine("default", 13).wrap(true, 6).ellipsize(false).lineGap(1),
             theme.colors().text(),
             1f);
+    int breadthTotal =
+        checked.breadthAdvancing() + checked.breadthDeclining() + checked.breadthUnchanged();
+    breadthBar =
+        breadthTotal > 0
+            ? new BreadthBarNode(
+                checked.breadthAdvancing(), checked.breadthDeclining(), checked.breadthUnchanged())
+            : null;
     Column body = new Column(UiStyle.of().fillWidth(true).padding(12).gap(8));
     if (!checked.summaryLead().isEmpty() || !checked.summaryDetail().isEmpty()) {
       // 摘要是一块完整白色圆角卡，左侧压入一条满色焦点胶囊；少量铺满颜色，
@@ -116,10 +127,18 @@ public final class MarketScreenerViewV1 extends UiContainer {
       if (!checked.summaryDetail().isEmpty()) {
         summaryContent.addChild(summaryDetail);
       }
+      if (breadthBar != null) {
+        summaryContent.addChild(breadthBar);
+      }
       SummaryBackdropV1 summaryBackdrop = new SummaryBackdropV1();
       body.addChild(new Stack(UiStyle.of().fillWidth(true), summaryBackdrop, summaryContent));
     }
-    table = createTable(checked);
+    // 热力图模式下排行已改为按需浮层，主视图不再创建一棵永远不挂载的 Company/Sector 排行表，
+    // 避免几百家公司时同时保留两张行模型与隐藏布局对象。列表模式仍只创建这一张真实表。
+    table =
+        checked.selectedView() == MarketScreenerContentV1.ViewV1.LIST
+            ? createTable(checked, checked.rowListener())
+            : null;
     heatmap = createHeatmap(checked);
     if (checked.selectedView() == MarketScreenerContentV1.ViewV1.LIST) {
       if (table != null) {
@@ -134,10 +153,6 @@ public final class MarketScreenerViewV1 extends UiContainer {
         body.addChild(heatmap);
       } else if (!checked.emptyMessage().isEmpty()) {
         body.addChild(emptyText(checked.emptyMessage()));
-      }
-      if (table != null) {
-        addSectionTitle(body, checked.listTitle());
-        body.addChild(table);
       }
     }
     if (!checked.footnote().isEmpty()) {
@@ -216,9 +231,10 @@ public final class MarketScreenerViewV1 extends UiContainer {
     if (!sameStructure(content, checked)) {
       return false;
     }
-    // 行转换会校验单元格数量；先构造完整候选行，再替换到已有 Table，避免后续步骤失败时半更新。
-    List<Table.Row> replacementRows = tableRows(checked);
     if (table != null) {
+      // 只有列表模式持有真实 Table；热力图模式不再为了隐藏排行表把几百行每 tick 转成 Table.Row。
+      // 行转换仍先完整构造再替换，单项异常不会留下半更新表。
+      List<Table.Row> replacementRows = tableRows(checked);
       table.setRows(replacementRows);
       if (!checked.selectedRowId().isEmpty()) {
         table.selectRowId(checked.selectedRowId());
@@ -229,6 +245,10 @@ public final class MarketScreenerViewV1 extends UiContainer {
     }
     summaryLead.setText(checked.summaryLead());
     summaryDetail.setText(checked.summaryDetail());
+    if (breadthBar != null) {
+      breadthBar.setCounts(
+          checked.breadthAdvancing(), checked.breadthDeclining(), checked.breadthUnchanged());
+    }
     for (int index = 0; index < toolbarButtons.size(); index++) {
       MarketScreenerContentV1.ActionV1 action = checked.toolbarActions().get(index);
       Button button = toolbarButtons.get(index);
@@ -286,6 +306,34 @@ public final class MarketScreenerViewV1 extends UiContainer {
 
   @Override
   public void paint(UiRenderContext context) {
+    if (bounds().isPositive()) {
+      UiTheme.Colors colors = context.theme().colors();
+      // 外层先铺一整块不透明的白色工作面，阻止父级面板的流光从文字和色块间透成零散竖线；
+      // 内缩 2px 保留父面板真实边框，圆角同时跟随主题深浅模式。
+      UiRect surface =
+          UiRect.of(
+              bounds().x() + 2f,
+              bounds().y() + 2f,
+              Math.max(1f, bounds().width() - 4f),
+              Math.max(1f, bounds().height() - 4f));
+      UiRoundedGlassPaintV1.fillPanel(
+          context,
+          surface,
+          colors.surface(),
+          1f,
+          Math.max(0f, UiRoundedGlassPaintV1.panelRadius(context) - 2f));
+      // 中间面板按“工具带 / 正文视口 / 分页带”三层铺底：外层仍是工作台白色面板，
+      // 轻冷色内衬提供清晰分隔，避免页签、摘要、热力图和分页挤成同一张白纸。
+      if (toolbarBandRect.isPositive()) {
+        paintBand(context, toolbarBandRect, colors, colors.surfaceAlternate(), 0.80f, 0.44f, 14f);
+      }
+      if (scrollFrameRect.isPositive()) {
+        paintBand(context, scrollFrameRect, colors, colors.surface(), 1f, 0.38f, 14f);
+      }
+      if (footerBandRect.isPositive()) {
+        paintBand(context, footerBandRect, colors, colors.surfaceAlternate(), 0.58f, 0.34f, 12f);
+      }
+    }
     for (UiRect row : toolbarRowRects) {
       if (row.isPositive()) {
         UiRoundedGlassPaintV1.groove(
@@ -295,11 +343,43 @@ public final class MarketScreenerViewV1 extends UiContainer {
     super.paint(context);
   }
 
+  /**
+   * 绘制行情内部功能区衬底。
+   *
+   * <p>轮廓只用于表达工具带、正文与页脚之间的层级，不改变任何子节点边界或命中矩形； 填充必须先于子节点，确保按钮、表格和热力块仍绘制在最上层。
+   */
+  private static void paintBand(
+      UiRenderContext context,
+      UiRect rect,
+      UiTheme.Colors colors,
+      int fillArgb,
+      float fillOpacity,
+      float outlineOpacity,
+      float radius) {
+    UiRoundedGlassPaintV1.fill(context, rect, fillArgb, fillOpacity, radius);
+    UiRoundedGlassPaintV1.outline(context, rect, colors.border(), outlineOpacity, 1f, radius);
+    UiRoundedGlassPaintV1.fill(
+        context,
+        UiRect.of(rect.x() + radius, rect.y() + 1.2f, Math.max(1f, rect.width() - radius * 2f), 1f),
+        colors.surface(),
+        0.58f,
+        1f);
+  }
+
   @SuppressFBWarnings(
       value = "EI_EXPOSE_REP",
       justification = "The returned table is a retained child owned by this view.")
   public Table table() {
     return table;
+  }
+
+  /**
+   * 返回当前已安装的不可变行情内容。
+   *
+   * <p>排行浮层只读取这一份列定义、行集合和选中状态，不再从 Presenter 重新格式化第二套列表； 视图原地刷新后该引用也会替换为最新快照内容。
+   */
+  public MarketScreenerContentV1 content() {
+    return content;
   }
 
   @SuppressFBWarnings(
@@ -366,8 +446,16 @@ public final class MarketScreenerViewV1 extends UiContainer {
     UiLayoutPass.layoutChild(tabs, UiRect.of(0, 0, viewWidth, TAB_HEIGHT), context);
     int cursorY = TAB_HEIGHT + TAB_GAP;
     cursorY = layoutToolbar(viewWidth, cursorY, context);
+    toolbarBandRect =
+        cursorY > 4
+            ? UiRect.of(6f, 0f, Math.max(1f, viewWidth - 12f), Math.max(1f, cursorY))
+            : UiRect.EMPTY;
     int footerHeight = pager == null ? 0 : PAGER_HEIGHT;
     int scrollHeight = Math.max(0, viewHeight - cursorY - footerHeight);
+    scrollFrameRect =
+        scrollHeight > 0
+            ? UiRect.of(6f, cursorY, Math.max(1f, viewWidth - 12f), scrollHeight)
+            : UiRect.EMPTY;
     if (scrollHeight <= 0) {
       UiLayoutPass.layoutChild(scrollView, UiRect.EMPTY, context);
     } else {
@@ -392,6 +480,8 @@ public final class MarketScreenerViewV1 extends UiContainer {
         pagerStatus, UiRect.of(statusX, pagerY, statusWidth, PAGER_BUTTON_HEIGHT), context);
     UiLayoutPass.layoutChild(
         nextButton, UiRect.of(nextX, pagerY, PAGER_BUTTON_WIDTH, PAGER_BUTTON_HEIGHT), context);
+    footerBandRect =
+        UiRect.of(6f, Math.max(0f, pagerY - 4f), Math.max(1f, viewWidth - 12f), PAGER_HEIGHT + 2f);
   }
 
   private int layoutToolbar(int viewWidth, int startY, UiTextMeasureContext context) {
@@ -476,7 +566,13 @@ public final class MarketScreenerViewV1 extends UiContainer {
     return button;
   }
 
-  private static Table createTable(MarketScreenerContentV1 content) {
+  /**
+   * 使用行情内容构造共享滚动表格。
+   *
+   * <p>列表页与按需排行浮层共用同一份列宽、行高、语义着色和命中绑定；调用方只可替换 选择回调，用来在回传业务行之前先关闭当前浮层，避免第二套表格样式或两套行格式。
+   */
+  static Table createTable(
+      MarketScreenerContentV1 content, Table.SelectionListener selectionListener) {
     if (content.columns().isEmpty() || content.rows().isEmpty()) {
       return null;
     }
@@ -501,7 +597,7 @@ public final class MarketScreenerViewV1 extends UiContainer {
             TradingWorkstationMetricsV1.TABLE_ROW_HEIGHT,
             6,
             TradingWorkstationMetricsV1.TABLE_HEADER_HEIGHT,
-            content.rowListener());
+            selectionListener);
     UiProductionDataChainV1.bindControl(created, "@market-screener-row-select");
     if (!content.selectedRowId().isEmpty()) {
       created.selectRowId(content.selectedRowId());
@@ -545,6 +641,10 @@ public final class MarketScreenerViewV1 extends UiContainer {
     boolean currentSummaryVisible =
         !current.summaryLead().isEmpty() || !current.summaryDetail().isEmpty();
     boolean nextSummaryVisible = !next.summaryLead().isEmpty() || !next.summaryDetail().isEmpty();
+    boolean currentBreadthVisible =
+        current.breadthAdvancing() + current.breadthDeclining() + current.breadthUnchanged() > 0;
+    boolean nextBreadthVisible =
+        next.breadthAdvancing() + next.breadthDeclining() + next.breadthUnchanged() > 0;
     boolean currentTableVisible = !current.columns().isEmpty() && !current.rows().isEmpty();
     boolean nextTableVisible = !next.columns().isEmpty() && !next.rows().isEmpty();
     boolean currentHeatmapVisible =
@@ -554,6 +654,7 @@ public final class MarketScreenerViewV1 extends UiContainer {
         next.selectedView() == MarketScreenerContentV1.ViewV1.HEATMAP
             && !next.heatTiles().isEmpty();
     return currentSummaryVisible == nextSummaryVisible
+        && currentBreadthVisible == nextBreadthVisible
         && currentTableVisible == nextTableVisible
         && currentHeatmapVisible == nextHeatmapVisible;
   }
@@ -649,14 +750,102 @@ public final class MarketScreenerViewV1 extends UiContainer {
         return;
       }
       UiTheme.Colors colors = context.theme().colors();
-      UiRoundedGlassPaintV1.fillPanel(context, bounds, colors.surface(), 0.94f, 18f);
-      UiRoundedGlassPaintV1.outlinePanel(context, bounds, colors.border(), 0.18f, 1f, 18f);
+      UiRoundedGlassPaintV1.fillPanel(context, bounds, colors.surface(), 1f, 14f);
+      UiRoundedGlassPaintV1.outlinePanel(context, bounds, colors.border(), 0.56f, 1f, 14f);
       UiRoundedGlassPaintV1.fill(
           context,
-          UiRect.of(bounds.x() + 4f, bounds.y() + 11f, 4f, Math.max(1f, bounds.height() - 22f)),
+          UiRect.of(bounds.x() + 4f, bounds.y() + 9f, 4f, Math.max(1f, bounds.height() - 18f)),
           colors.focus(),
-          0.94f,
+          0.72f,
           2f);
+      UiRoundedGlassPaintV1.fill(
+          context,
+          UiRect.of(bounds.x() + 14f, bounds.bottom() - 1f, Math.max(1f, bounds.width() - 28f), 1f),
+          colors.border(),
+          0.28f,
+          1f);
+    }
+  }
+
+  /**
+   * 摘要底部的市场广度比例条。
+   *
+   * <p>只消费已经由 Presenter 归一化的上涨/下跌/平盘家数；颜色取活动主题的 positive、muted 与 negative，所以 LunaLib
+   * 交换涨跌色后条带顺序仍表达正确的市场方向。总数为 0 时该节点根本 不进入摘要树，不能以空条伪装成“全部平盘”。
+   */
+  private static final class BreadthBarNode extends UiNode {
+    private int advancing;
+    private int declining;
+    private int unchanged;
+
+    private BreadthBarNode(int advancing, int declining, int unchanged) {
+      super(UiStyle.of().fillWidth(true));
+      setCounts(advancing, declining, unchanged);
+    }
+
+    private void setCounts(int advancing, int declining, int unchanged) {
+      if (advancing < 0 || declining < 0 || unchanged < 0) {
+        throw new IllegalArgumentException("market breadth counts must be non-negative");
+      }
+      if (this.advancing == advancing
+          && this.declining == declining
+          && this.unchanged == unchanged) {
+        return;
+      }
+      this.advancing = advancing;
+      this.declining = declining;
+      this.unchanged = unchanged;
+      invalidate(bounds());
+    }
+
+    @Override
+    public MeasureResult measure(
+        MeasureSpec widthSpec, MeasureSpec heightSpec, UiTextMeasureContext context) {
+      return UiSizing.resolve(
+          style(),
+          widthSpec,
+          heightSpec,
+          widthSpec.mode() == MeasureSpec.Mode.EXACTLY ? widthSpec.size() : 1,
+          7);
+    }
+
+    @Override
+    public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
+      return measure(widthSpec, heightSpec, UiTextMeasureContext.FALLBACK);
+    }
+
+    @Override
+    public void paint(UiRenderContext context) {
+      UiRect bounds = bounds();
+      int total = advancing + declining + unchanged;
+      if (!bounds.isPositive() || total <= 0) {
+        return;
+      }
+      UiTheme.Colors colors = context.theme().colors();
+      UiRoundedGlassPaintV1.fill(context, bounds, colors.rail(), 0.96f, 3.5f);
+      UiRoundedGlassPaintV1.outline(context, bounds, colors.border(), 0.26f, 1f, 3.5f);
+      int nonZero = (declining > 0 ? 1 : 0) + (unchanged > 0 ? 1 : 0) + (advancing > 0 ? 1 : 0);
+      // 每个非零分段后统一留 2px 呼吸缝，可用宽度先扣除全部间隙，三段加总不会越过轨道右边。
+      float usable = Math.max(1f, bounds.width() - nonZero * 2f);
+      float cursor = bounds.x();
+      cursor =
+          paintSegment(
+              context, cursor, bounds.y(), usable * declining / total, colors.negative(), 0.94f);
+      cursor =
+          paintSegment(
+              context, cursor, bounds.y(), usable * unchanged / total, colors.mutedText(), 0.72f);
+      paintSegment(
+          context, cursor, bounds.y(), usable * advancing / total, colors.positive(), 0.94f);
+    }
+
+    private static float paintSegment(
+        UiRenderContext context, float x, float y, float width, int color, float opacity) {
+      if (width <= 0.01f) {
+        return x;
+      }
+      float painted = Math.max(1.5f, width);
+      UiRoundedGlassPaintV1.fill(context, UiRect.of(x, y, painted, 7f), color, opacity, 3.5f);
+      return x + painted + 2f;
     }
   }
 }

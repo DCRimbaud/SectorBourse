@@ -363,10 +363,6 @@ public final class StarsectorProductCatalogObservationAdapterV1 {
       return value;
     }
 
-    private String identity() {
-      return sourceModId + '\u0000' + commodityId;
-    }
-
     private static int increment(int value) {
       return value == Integer.MAX_VALUE ? value : value + 1;
     }

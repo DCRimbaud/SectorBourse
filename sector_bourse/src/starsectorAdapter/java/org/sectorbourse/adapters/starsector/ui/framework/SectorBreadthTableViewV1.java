@@ -14,10 +14,10 @@ import java.util.Objects;
 
 /** 顶部行业涨跌行情表。 */
 public final class SectorBreadthTableViewV1 extends UiContainer {
-  // 默认 15px 位图字体 FNT 行盒为 17px，中文字形 yoffset+height 最大可到 18px。
-  private static final int LINE_HEIGHT = UiTheme.defaults().typography().tableLineHeight();
-  // 在逻辑行盒上下留出 1px 安全区，避免缩放后的抗锯齿边缘被节点/表格裁剪。
-  private static final int TEXT_LINE_HEIGHT = LINE_HEIGHT + 1;
+  // 目标命令栏是两行小字号行情；与旧 15px 表格字体相比，compact default8 才能让完整
+  // 英文行业名与涨跌幅在 430px 宽的 4 列卡片内保持两行，不会把名称挤成省略号。
+  private static final int LINE_HEIGHT = 14;
+  private static final int TEXT_LINE_HEIGHT = LINE_HEIGHT;
   private static final int MAX_ROWS = 3;
   // 高度 40px 的导航槽必须容纳两行；用无间隙分隔线替代额外 2px 行距。
   private static final int ROW_GAP = 0;
@@ -122,14 +122,14 @@ public final class SectorBreadthTableViewV1 extends UiContainer {
           new Text(
               UiStyle.of(),
               entry.name(),
-              UiTextStyle.singleLine("default", TEXT_LINE_HEIGHT).ellipsize(true),
+              UiTextStyle.singleLine("default8", TEXT_LINE_HEIGHT).ellipsize(true),
               colors.text(),
               1f));
       addChild(
           new Text(
               UiStyle.of(),
               entry.value(),
-              UiTextStyle.singleLine("default", TEXT_LINE_HEIGHT)
+              UiTextStyle.singleLine("default8bold", TEXT_LINE_HEIGHT)
                   .alignment(UiTextAlignment.RIGHT)
                   .ellipsize(false),
               toneColor(colors, entry.tone()),
@@ -231,7 +231,14 @@ public final class SectorBreadthTableViewV1 extends UiContainer {
           Math.max(
               MINIMUM_VALUE_WIDTH,
               Math.min(innerWidth, Math.round(textWidth(valueText.text(), context)) + 1));
-      int nameWidth = Math.max(1, innerWidth - valueWidth - 1);
+      // 0.10.0 行业条把“名称 + 涨跌幅”当成紧凑词组左对齐，而不是把涨跌幅推到单元格右缘。
+      // 名称仍按真实宽度测量并受剩余空间裁剪，既保留词组节奏，也不会和下一列重叠。
+      int nameWidth =
+          Math.max(
+              1,
+              Math.min(
+                  Math.max(1, innerWidth - valueWidth - 1),
+                  Math.round(textWidth(nameText.text(), context)) + 1));
       int textY = Math.round(cellY + (rowHeight - TEXT_LINE_HEIGHT) * 0.5f);
       UiLayoutPass.layoutChild(
           nameText,
@@ -255,34 +262,7 @@ public final class SectorBreadthTableViewV1 extends UiContainer {
     }
     context.pushClip(bounds());
     try {
-      int border = context.theme().colors().border();
-      float x = bounds().x();
-      float columnWidth =
-          (bounds().width() - CELL_GAP * Math.max(0, columnCount - 1)) / columnCount;
-      for (int column = 1; column < columnCount; column++) {
-        x += columnWidth + CELL_GAP;
-        context.fill(
-            UiRect.of(
-                Math.round(x) - CELL_GAP,
-                bounds().y() + 2f,
-                CELL_GAP,
-                Math.max(1f, bounds().height() - 4f)),
-            border,
-            0.32f);
-      }
-      float y = bounds().y();
-      float rowHeight = (bounds().height() - ROW_GAP * Math.max(0, rowCount - 1)) / rowCount;
-      for (int row = 1; row < rowCount; row++) {
-        y += rowHeight + ROW_GAP;
-        context.fill(
-            UiRect.of(
-                bounds().x() + 3f,
-                Math.round(y - ROW_GAP * 0.5f),
-                Math.max(1f, bounds().width() - 6f),
-                1f),
-            border,
-            0.24f);
-      }
+      // 0.10.0 顶栏行业条用留白区分列与行，不绘制表格网格；边线留给父级圆角卡片。
       super.paint(context);
     } finally {
       context.popClip();

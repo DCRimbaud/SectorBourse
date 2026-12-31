@@ -58460,6 +58460,7 @@ pub mod sxb {
             pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 16;
             pub const VT_SHUTDOWN_EVIDENCE: ::flatbuffers::VOffsetT = 18;
             pub const VT_MOBILE_OPERATING_OBSERVATIONS: ::flatbuffers::VOffsetT = 20;
+            pub const VT_QUARTERLY_FINANCIAL_OBSERVATIONS: ::flatbuffers::VOffsetT = 22;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -58474,6 +58475,7 @@ pub mod sxb {
                 let mut builder = SxbCompanyDayFencedCompanyDayRequestV1Builder::new(_fbb);
                 builder.add_game_day(args.game_day);
                 builder.add_expected_sequence(args.expected_sequence);
+                if let Some(x) = args.quarterly_financial_observations { builder.add_quarterly_financial_observations(x); }
                 if let Some(x) = args.mobile_operating_observations { builder.add_mobile_operating_observations(x); }
                 if let Some(x) = args.shutdown_evidence { builder.add_shutdown_evidence(x); }
                 if let Some(x) = args.policy { builder.add_policy(x); }
@@ -58506,6 +58508,9 @@ pub mod sxb {
                 let mobile_operating_observations = self.mobile_operating_observations().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
+                let quarterly_financial_observations = self.quarterly_financial_observations().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
                 SxbCompanyDayFencedCompanyDayRequestV1T {
                     expected_generation,
                     expected_sequence,
@@ -58516,6 +58521,7 @@ pub mod sxb {
                     game_day,
                     shutdown_evidence,
                     mobile_operating_observations,
+                    quarterly_financial_observations,
                 }
             }
 
@@ -58590,6 +58596,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1>>>>(SxbCompanyDayFencedCompanyDayRequestV1::VT_MOBILE_OPERATING_OBSERVATIONS, None)}
             }
+
+            #[inline]
+            pub fn quarterly_financial_observations(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1>>>>(SxbCompanyDayFencedCompanyDayRequestV1::VT_QUARTERLY_FINANCIAL_OBSERVATIONS, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbCompanyDayFencedCompanyDayRequestV1<'_> {
@@ -58607,6 +58621,7 @@ pub mod sxb {
                     .visit_field::<u64>("game_day", Self::VT_GAME_DAY, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayShutdownFacilityRequestV1>>>>("shutdown_evidence", Self::VT_SHUTDOWN_EVIDENCE, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1>>>>("mobile_operating_observations", Self::VT_MOBILE_OPERATING_OBSERVATIONS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1>>>>("quarterly_financial_observations", Self::VT_QUARTERLY_FINANCIAL_OBSERVATIONS, false)?
                     .finish();
                 Ok(())
             }
@@ -58622,6 +58637,7 @@ pub mod sxb {
             pub game_day: u64,
             pub shutdown_evidence: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayShutdownFacilityRequestV1<'a>>>>>,
             pub mobile_operating_observations: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'a>>>>>,
+            pub quarterly_financial_observations: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1<'a>>>>>,
         }
 
         impl<'a> Default for SxbCompanyDayFencedCompanyDayRequestV1Args<'a> {
@@ -58637,6 +58653,7 @@ pub mod sxb {
                     game_day: 0,
                     shutdown_evidence: None,
                     mobile_operating_observations: None,
+                    quarterly_financial_observations: None,
                 }
             }
         }
@@ -58693,6 +58710,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_quarterly_financial_observations(&mut self, quarterly_financial_observations: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyDayFencedCompanyDayRequestV1::VT_QUARTERLY_FINANCIAL_OBSERVATIONS, quarterly_financial_observations);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyDayFencedCompanyDayRequestV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbCompanyDayFencedCompanyDayRequestV1Builder {
@@ -58720,6 +58742,7 @@ pub mod sxb {
                 ds.field("game_day", &self.game_day());
                 ds.field("shutdown_evidence", &self.shutdown_evidence());
                 ds.field("mobile_operating_observations", &self.mobile_operating_observations());
+                ds.field("quarterly_financial_observations", &self.quarterly_financial_observations());
                 ds.finish()
             }
         }
@@ -58736,6 +58759,7 @@ pub mod sxb {
             pub game_day: u64,
             pub shutdown_evidence: Option<alloc::vec::Vec<SxbCompanyDayShutdownFacilityRequestV1T>>,
             pub mobile_operating_observations: Option<alloc::vec::Vec<SxbCompanyDayMobileOperatingObservationRequestV1T>>,
+            pub quarterly_financial_observations: Option<alloc::vec::Vec<SxbCompanyDayQuarterlyFinancialObservationRequestV1T>>,
         }
 
         impl Default for SxbCompanyDayFencedCompanyDayRequestV1T {
@@ -58750,6 +58774,7 @@ pub mod sxb {
                     game_day: 0,
                     shutdown_evidence: None,
                     mobile_operating_observations: None,
+                    quarterly_financial_observations: None,
                 }
             }
         }
@@ -58780,6 +58805,9 @@ pub mod sxb {
                 let mobile_operating_observations = self.mobile_operating_observations.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
+                let quarterly_financial_observations = self.quarterly_financial_observations.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
                 SxbCompanyDayFencedCompanyDayRequestV1::create(_fbb, &SxbCompanyDayFencedCompanyDayRequestV1Args{
                     expected_generation,
                     expected_sequence,
@@ -58790,6 +58818,7 @@ pub mod sxb {
                     game_day,
                     shutdown_evidence,
                     mobile_operating_observations,
+                    quarterly_financial_observations,
                 })
             }
         }
@@ -61484,6 +61513,325 @@ pub mod sxb {
                     source_fingerprint_hash,
                     economic_flow_proxy,
                     asset_proxy,
+                })
+            }
+        }
+
+        pub enum SxbCompanyDayQuarterlyFinancialObservationRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbCompanyDayQuarterlyFinancialObservationRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbCompanyDayQuarterlyFinancialObservationRequestV1<'a> {
+            type Inner = SxbCompanyDayQuarterlyFinancialObservationRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbCompanyDayQuarterlyFinancialObservationRequestV1<'a> {
+            pub const VT_COMPANY_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 6;
+            pub const VT_INCOME_KNOWN_SUM_MINOR_UNITS: ::flatbuffers::VOffsetT = 8;
+            pub const VT_INCOME_SOURCE_COUNT: ::flatbuffers::VOffsetT = 10;
+            pub const VT_INCOME_PRESENT_SOURCE_COUNT: ::flatbuffers::VOffsetT = 12;
+            pub const VT_UPKEEP_KNOWN_SUM_MINOR_UNITS: ::flatbuffers::VOffsetT = 14;
+            pub const VT_UPKEEP_SOURCE_COUNT: ::flatbuffers::VOffsetT = 16;
+            pub const VT_UPKEEP_PRESENT_SOURCE_COUNT: ::flatbuffers::VOffsetT = 18;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbCompanyDayQuarterlyFinancialObservationRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbCompanyDayQuarterlyFinancialObservationRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1<'bldr>> {
+                let mut builder = SxbCompanyDayQuarterlyFinancialObservationRequestV1Builder::new(_fbb);
+                builder.add_upkeep_known_sum_minor_units(args.upkeep_known_sum_minor_units);
+                builder.add_income_known_sum_minor_units(args.income_known_sum_minor_units);
+                builder.add_upkeep_present_source_count(args.upkeep_present_source_count);
+                builder.add_upkeep_source_count(args.upkeep_source_count);
+                builder.add_income_present_source_count(args.income_present_source_count);
+                builder.add_income_source_count(args.income_source_count);
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                if let Some(x) = args.company_id { builder.add_company_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbCompanyDayQuarterlyFinancialObservationRequestV1T {
+                let company_id = self.company_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let income_known_sum_minor_units = self.income_known_sum_minor_units();
+                let income_source_count = self.income_source_count();
+                let income_present_source_count = self.income_present_source_count();
+                let upkeep_known_sum_minor_units = self.upkeep_known_sum_minor_units();
+                let upkeep_source_count = self.upkeep_source_count();
+                let upkeep_present_source_count = self.upkeep_present_source_count();
+                SxbCompanyDayQuarterlyFinancialObservationRequestV1T {
+                    company_id,
+                    instrument_id,
+                    income_known_sum_minor_units,
+                    income_source_count,
+                    income_present_source_count,
+                    upkeep_known_sum_minor_units,
+                    upkeep_source_count,
+                    upkeep_present_source_count,
+                }
+            }
+
+            #[inline]
+            pub fn company_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyDayQuarterlyFinancialObservationRequestV1::VT_COMPANY_ID, None)}
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyDayQuarterlyFinancialObservationRequestV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn income_known_sum_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbCompanyDayQuarterlyFinancialObservationRequestV1::VT_INCOME_KNOWN_SUM_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn income_source_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbCompanyDayQuarterlyFinancialObservationRequestV1::VT_INCOME_SOURCE_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn income_present_source_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbCompanyDayQuarterlyFinancialObservationRequestV1::VT_INCOME_PRESENT_SOURCE_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn upkeep_known_sum_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbCompanyDayQuarterlyFinancialObservationRequestV1::VT_UPKEEP_KNOWN_SUM_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn upkeep_source_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbCompanyDayQuarterlyFinancialObservationRequestV1::VT_UPKEEP_SOURCE_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn upkeep_present_source_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbCompanyDayQuarterlyFinancialObservationRequestV1::VT_UPKEEP_PRESENT_SOURCE_COUNT, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbCompanyDayQuarterlyFinancialObservationRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("company_id", Self::VT_COMPANY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<i64>("income_known_sum_minor_units", Self::VT_INCOME_KNOWN_SUM_MINOR_UNITS, false)?
+                    .visit_field::<u32>("income_source_count", Self::VT_INCOME_SOURCE_COUNT, false)?
+                    .visit_field::<u32>("income_present_source_count", Self::VT_INCOME_PRESENT_SOURCE_COUNT, false)?
+                    .visit_field::<i64>("upkeep_known_sum_minor_units", Self::VT_UPKEEP_KNOWN_SUM_MINOR_UNITS, false)?
+                    .visit_field::<u32>("upkeep_source_count", Self::VT_UPKEEP_SOURCE_COUNT, false)?
+                    .visit_field::<u32>("upkeep_present_source_count", Self::VT_UPKEEP_PRESENT_SOURCE_COUNT, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbCompanyDayQuarterlyFinancialObservationRequestV1Args<'a> {
+            pub company_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub income_known_sum_minor_units: i64,
+            pub income_source_count: u32,
+            pub income_present_source_count: u32,
+            pub upkeep_known_sum_minor_units: i64,
+            pub upkeep_source_count: u32,
+            pub upkeep_present_source_count: u32,
+        }
+
+        impl<'a> Default for SxbCompanyDayQuarterlyFinancialObservationRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbCompanyDayQuarterlyFinancialObservationRequestV1Args {
+                    company_id: None,
+                    instrument_id: None,
+                    income_known_sum_minor_units: 0,
+                    income_source_count: 0,
+                    income_present_source_count: 0,
+                    upkeep_known_sum_minor_units: 0,
+                    upkeep_source_count: 0,
+                    upkeep_present_source_count: 0,
+                }
+            }
+        }
+
+        pub struct SxbCompanyDayQuarterlyFinancialObservationRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbCompanyDayQuarterlyFinancialObservationRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_company_id(&mut self, company_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyDayQuarterlyFinancialObservationRequestV1::VT_COMPANY_ID, company_id);
+            }
+
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyDayQuarterlyFinancialObservationRequestV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_income_known_sum_minor_units(&mut self, income_known_sum_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbCompanyDayQuarterlyFinancialObservationRequestV1::VT_INCOME_KNOWN_SUM_MINOR_UNITS, income_known_sum_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_income_source_count(&mut self, income_source_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbCompanyDayQuarterlyFinancialObservationRequestV1::VT_INCOME_SOURCE_COUNT, income_source_count, 0);
+            }
+
+            #[inline]
+            pub fn add_income_present_source_count(&mut self, income_present_source_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbCompanyDayQuarterlyFinancialObservationRequestV1::VT_INCOME_PRESENT_SOURCE_COUNT, income_present_source_count, 0);
+            }
+
+            #[inline]
+            pub fn add_upkeep_known_sum_minor_units(&mut self, upkeep_known_sum_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbCompanyDayQuarterlyFinancialObservationRequestV1::VT_UPKEEP_KNOWN_SUM_MINOR_UNITS, upkeep_known_sum_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_upkeep_source_count(&mut self, upkeep_source_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbCompanyDayQuarterlyFinancialObservationRequestV1::VT_UPKEEP_SOURCE_COUNT, upkeep_source_count, 0);
+            }
+
+            #[inline]
+            pub fn add_upkeep_present_source_count(&mut self, upkeep_present_source_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbCompanyDayQuarterlyFinancialObservationRequestV1::VT_UPKEEP_PRESENT_SOURCE_COUNT, upkeep_present_source_count, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyDayQuarterlyFinancialObservationRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbCompanyDayQuarterlyFinancialObservationRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbCompanyDayQuarterlyFinancialObservationRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbCompanyDayQuarterlyFinancialObservationRequestV1");
+                ds.field("company_id", &self.company_id());
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("income_known_sum_minor_units", &self.income_known_sum_minor_units());
+                ds.field("income_source_count", &self.income_source_count());
+                ds.field("income_present_source_count", &self.income_present_source_count());
+                ds.field("upkeep_known_sum_minor_units", &self.upkeep_known_sum_minor_units());
+                ds.field("upkeep_source_count", &self.upkeep_source_count());
+                ds.field("upkeep_present_source_count", &self.upkeep_present_source_count());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbCompanyDayQuarterlyFinancialObservationRequestV1T {
+            pub company_id: Option<alloc::string::String>,
+            pub instrument_id: Option<alloc::string::String>,
+            pub income_known_sum_minor_units: i64,
+            pub income_source_count: u32,
+            pub income_present_source_count: u32,
+            pub upkeep_known_sum_minor_units: i64,
+            pub upkeep_source_count: u32,
+            pub upkeep_present_source_count: u32,
+        }
+
+        impl Default for SxbCompanyDayQuarterlyFinancialObservationRequestV1T {
+            fn default() -> Self {
+                Self {
+                    company_id: None,
+                    instrument_id: None,
+                    income_known_sum_minor_units: 0,
+                    income_source_count: 0,
+                    income_present_source_count: 0,
+                    upkeep_known_sum_minor_units: 0,
+                    upkeep_source_count: 0,
+                    upkeep_present_source_count: 0,
+                }
+            }
+        }
+
+        impl SxbCompanyDayQuarterlyFinancialObservationRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1<'b>> {
+                let company_id = self.company_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let income_known_sum_minor_units = self.income_known_sum_minor_units;
+                let income_source_count = self.income_source_count;
+                let income_present_source_count = self.income_present_source_count;
+                let upkeep_known_sum_minor_units = self.upkeep_known_sum_minor_units;
+                let upkeep_source_count = self.upkeep_source_count;
+                let upkeep_present_source_count = self.upkeep_present_source_count;
+                SxbCompanyDayQuarterlyFinancialObservationRequestV1::create(_fbb, &SxbCompanyDayQuarterlyFinancialObservationRequestV1Args{
+                    company_id,
+                    instrument_id,
+                    income_known_sum_minor_units,
+                    income_source_count,
+                    income_present_source_count,
+                    upkeep_known_sum_minor_units,
+                    upkeep_source_count,
+                    upkeep_present_source_count,
                 })
             }
         }
@@ -70707,6 +71055,242 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbCompanyValuationQuarterFinancialBarViewV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbCompanyValuationQuarterFinancialBarViewV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbCompanyValuationQuarterFinancialBarViewV1<'a> {
+            type Inner = SxbCompanyValuationQuarterFinancialBarViewV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbCompanyValuationQuarterFinancialBarViewV1<'a> {
+            pub const VT_QUARTER_INDEX: ::flatbuffers::VOffsetT = 4;
+            pub const VT_AS_OF_GAME_DAY: ::flatbuffers::VOffsetT = 6;
+            pub const VT_INCOME_COMPLETE_SUM_MINOR_UNITS: ::flatbuffers::VOffsetT = 8;
+            pub const VT_UPKEEP_COMPLETE_SUM_MINOR_UNITS: ::flatbuffers::VOffsetT = 10;
+            pub const VT_OPERATING_RESULT_MINOR_UNITS: ::flatbuffers::VOffsetT = 12;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbCompanyValuationQuarterFinancialBarViewV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbCompanyValuationQuarterFinancialBarViewV1Args
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyValuationQuarterFinancialBarViewV1<'bldr>> {
+                let mut builder = SxbCompanyValuationQuarterFinancialBarViewV1Builder::new(_fbb);
+                builder.add_operating_result_minor_units(args.operating_result_minor_units);
+                builder.add_upkeep_complete_sum_minor_units(args.upkeep_complete_sum_minor_units);
+                builder.add_income_complete_sum_minor_units(args.income_complete_sum_minor_units);
+                builder.add_as_of_game_day(args.as_of_game_day);
+                builder.add_quarter_index(args.quarter_index);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbCompanyValuationQuarterFinancialBarViewV1T {
+                let quarter_index = self.quarter_index();
+                let as_of_game_day = self.as_of_game_day();
+                let income_complete_sum_minor_units = self.income_complete_sum_minor_units();
+                let upkeep_complete_sum_minor_units = self.upkeep_complete_sum_minor_units();
+                let operating_result_minor_units = self.operating_result_minor_units();
+                SxbCompanyValuationQuarterFinancialBarViewV1T {
+                    quarter_index,
+                    as_of_game_day,
+                    income_complete_sum_minor_units,
+                    upkeep_complete_sum_minor_units,
+                    operating_result_minor_units,
+                }
+            }
+
+            #[inline]
+            pub fn quarter_index(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbCompanyValuationQuarterFinancialBarViewV1::VT_QUARTER_INDEX, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn as_of_game_day(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbCompanyValuationQuarterFinancialBarViewV1::VT_AS_OF_GAME_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn income_complete_sum_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbCompanyValuationQuarterFinancialBarViewV1::VT_INCOME_COMPLETE_SUM_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn upkeep_complete_sum_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbCompanyValuationQuarterFinancialBarViewV1::VT_UPKEEP_COMPLETE_SUM_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn operating_result_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbCompanyValuationQuarterFinancialBarViewV1::VT_OPERATING_RESULT_MINOR_UNITS, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbCompanyValuationQuarterFinancialBarViewV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u64>("quarter_index", Self::VT_QUARTER_INDEX, false)?
+                    .visit_field::<u64>("as_of_game_day", Self::VT_AS_OF_GAME_DAY, false)?
+                    .visit_field::<i64>("income_complete_sum_minor_units", Self::VT_INCOME_COMPLETE_SUM_MINOR_UNITS, false)?
+                    .visit_field::<i64>("upkeep_complete_sum_minor_units", Self::VT_UPKEEP_COMPLETE_SUM_MINOR_UNITS, false)?
+                    .visit_field::<i64>("operating_result_minor_units", Self::VT_OPERATING_RESULT_MINOR_UNITS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbCompanyValuationQuarterFinancialBarViewV1Args {
+            pub quarter_index: u64,
+            pub as_of_game_day: u64,
+            pub income_complete_sum_minor_units: i64,
+            pub upkeep_complete_sum_minor_units: i64,
+            pub operating_result_minor_units: i64,
+        }
+
+        impl<'a> Default for SxbCompanyValuationQuarterFinancialBarViewV1Args {
+            #[inline]
+            fn default() -> Self {
+                SxbCompanyValuationQuarterFinancialBarViewV1Args {
+                    quarter_index: 0,
+                    as_of_game_day: 0,
+                    income_complete_sum_minor_units: 0,
+                    upkeep_complete_sum_minor_units: 0,
+                    operating_result_minor_units: 0,
+                }
+            }
+        }
+
+        pub struct SxbCompanyValuationQuarterFinancialBarViewV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbCompanyValuationQuarterFinancialBarViewV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_quarter_index(&mut self, quarter_index: u64) {
+                self.fbb_.push_slot::<u64>(SxbCompanyValuationQuarterFinancialBarViewV1::VT_QUARTER_INDEX, quarter_index, 0);
+            }
+
+            #[inline]
+            pub fn add_as_of_game_day(&mut self, as_of_game_day: u64) {
+                self.fbb_.push_slot::<u64>(SxbCompanyValuationQuarterFinancialBarViewV1::VT_AS_OF_GAME_DAY, as_of_game_day, 0);
+            }
+
+            #[inline]
+            pub fn add_income_complete_sum_minor_units(&mut self, income_complete_sum_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbCompanyValuationQuarterFinancialBarViewV1::VT_INCOME_COMPLETE_SUM_MINOR_UNITS, income_complete_sum_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_upkeep_complete_sum_minor_units(&mut self, upkeep_complete_sum_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbCompanyValuationQuarterFinancialBarViewV1::VT_UPKEEP_COMPLETE_SUM_MINOR_UNITS, upkeep_complete_sum_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_operating_result_minor_units(&mut self, operating_result_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbCompanyValuationQuarterFinancialBarViewV1::VT_OPERATING_RESULT_MINOR_UNITS, operating_result_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyValuationQuarterFinancialBarViewV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbCompanyValuationQuarterFinancialBarViewV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbCompanyValuationQuarterFinancialBarViewV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbCompanyValuationQuarterFinancialBarViewV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbCompanyValuationQuarterFinancialBarViewV1");
+                ds.field("quarter_index", &self.quarter_index());
+                ds.field("as_of_game_day", &self.as_of_game_day());
+                ds.field("income_complete_sum_minor_units", &self.income_complete_sum_minor_units());
+                ds.field("upkeep_complete_sum_minor_units", &self.upkeep_complete_sum_minor_units());
+                ds.field("operating_result_minor_units", &self.operating_result_minor_units());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbCompanyValuationQuarterFinancialBarViewV1T {
+            pub quarter_index: u64,
+            pub as_of_game_day: u64,
+            pub income_complete_sum_minor_units: i64,
+            pub upkeep_complete_sum_minor_units: i64,
+            pub operating_result_minor_units: i64,
+        }
+
+        impl Default for SxbCompanyValuationQuarterFinancialBarViewV1T {
+            fn default() -> Self {
+                Self {
+                    quarter_index: 0,
+                    as_of_game_day: 0,
+                    income_complete_sum_minor_units: 0,
+                    upkeep_complete_sum_minor_units: 0,
+                    operating_result_minor_units: 0,
+                }
+            }
+        }
+
+        impl SxbCompanyValuationQuarterFinancialBarViewV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbCompanyValuationQuarterFinancialBarViewV1<'b>> {
+                let quarter_index = self.quarter_index;
+                let as_of_game_day = self.as_of_game_day;
+                let income_complete_sum_minor_units = self.income_complete_sum_minor_units;
+                let upkeep_complete_sum_minor_units = self.upkeep_complete_sum_minor_units;
+                let operating_result_minor_units = self.operating_result_minor_units;
+                SxbCompanyValuationQuarterFinancialBarViewV1::create(_fbb, &SxbCompanyValuationQuarterFinancialBarViewV1Args{
+                    quarter_index,
+                    as_of_game_day,
+                    income_complete_sum_minor_units,
+                    upkeep_complete_sum_minor_units,
+                    operating_result_minor_units,
+                })
+            }
+        }
+
         pub enum SxbCompanyValuationFinancialProjectionViewV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -70747,6 +71331,7 @@ pub mod sxb {
             pub const VT_SCALED_PERMANENT_DAMAGE_MINOR_UNITS: ::flatbuffers::VOffsetT = 44;
             pub const VT_HAS_SCALED_RESTART_COST_MINOR_UNITS: ::flatbuffers::VOffsetT = 46;
             pub const VT_SCALED_RESTART_COST_MINOR_UNITS: ::flatbuffers::VOffsetT = 48;
+            pub const VT_QUARTERLY_BARS: ::flatbuffers::VOffsetT = 50;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -70769,6 +71354,7 @@ pub mod sxb {
                 builder.add_asset_base_minor_units(args.asset_base_minor_units);
                 builder.add_market_cap_minor_units(args.market_cap_minor_units);
                 builder.add_operating_result_minor_units(args.operating_result_minor_units);
+                if let Some(x) = args.quarterly_bars { builder.add_quarterly_bars(x); }
                 if let Some(x) = args.upkeep { builder.add_upkeep(x); }
                 if let Some(x) = args.income { builder.add_income(x); }
                 builder.add_has_scaled_restart_cost_minor_units(args.has_scaled_restart_cost_minor_units);
@@ -70813,6 +71399,9 @@ pub mod sxb {
                 let scaled_permanent_damage_minor_units = self.scaled_permanent_damage_minor_units();
                 let has_scaled_restart_cost_minor_units = self.has_scaled_restart_cost_minor_units();
                 let scaled_restart_cost_minor_units = self.scaled_restart_cost_minor_units();
+                let quarterly_bars = self.quarterly_bars().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
                 SxbCompanyValuationFinancialProjectionViewV1T {
                     income,
                     upkeep,
@@ -70837,6 +71426,7 @@ pub mod sxb {
                     scaled_permanent_damage_minor_units,
                     has_scaled_restart_cost_minor_units,
                     scaled_restart_cost_minor_units,
+                    quarterly_bars,
                 }
             }
 
@@ -71023,6 +71613,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<i64>(SxbCompanyValuationFinancialProjectionViewV1::VT_SCALED_RESTART_COST_MINOR_UNITS, Some(0)).unwrap()}
             }
+
+            #[inline]
+            pub fn quarterly_bars(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyValuationQuarterFinancialBarViewV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyValuationQuarterFinancialBarViewV1>>>>(SxbCompanyValuationFinancialProjectionViewV1::VT_QUARTERLY_BARS, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbCompanyValuationFinancialProjectionViewV1<'_> {
@@ -71054,6 +71652,7 @@ pub mod sxb {
                     .visit_field::<i64>("scaled_permanent_damage_minor_units", Self::VT_SCALED_PERMANENT_DAMAGE_MINOR_UNITS, false)?
                     .visit_field::<bool>("has_scaled_restart_cost_minor_units", Self::VT_HAS_SCALED_RESTART_COST_MINOR_UNITS, false)?
                     .visit_field::<i64>("scaled_restart_cost_minor_units", Self::VT_SCALED_RESTART_COST_MINOR_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyValuationQuarterFinancialBarViewV1>>>>("quarterly_bars", Self::VT_QUARTERLY_BARS, false)?
                     .finish();
                 Ok(())
             }
@@ -71083,6 +71682,7 @@ pub mod sxb {
             pub scaled_permanent_damage_minor_units: i64,
             pub has_scaled_restart_cost_minor_units: bool,
             pub scaled_restart_cost_minor_units: i64,
+            pub quarterly_bars: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyValuationQuarterFinancialBarViewV1<'a>>>>>,
         }
 
         impl<'a> Default for SxbCompanyValuationFinancialProjectionViewV1Args<'a> {
@@ -71112,6 +71712,7 @@ pub mod sxb {
                     scaled_permanent_damage_minor_units: 0,
                     has_scaled_restart_cost_minor_units: false,
                     scaled_restart_cost_minor_units: 0,
+                    quarterly_bars: None,
                 }
             }
         }
@@ -71238,6 +71839,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_quarterly_bars(&mut self, quarterly_bars: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyValuationQuarterFinancialBarViewV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyValuationFinancialProjectionViewV1::VT_QUARTERLY_BARS, quarterly_bars);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyValuationFinancialProjectionViewV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbCompanyValuationFinancialProjectionViewV1Builder {
@@ -71279,6 +71885,7 @@ pub mod sxb {
                 ds.field("scaled_permanent_damage_minor_units", &self.scaled_permanent_damage_minor_units());
                 ds.field("has_scaled_restart_cost_minor_units", &self.has_scaled_restart_cost_minor_units());
                 ds.field("scaled_restart_cost_minor_units", &self.scaled_restart_cost_minor_units());
+                ds.field("quarterly_bars", &self.quarterly_bars());
                 ds.finish()
             }
         }
@@ -71309,6 +71916,7 @@ pub mod sxb {
             pub scaled_permanent_damage_minor_units: i64,
             pub has_scaled_restart_cost_minor_units: bool,
             pub scaled_restart_cost_minor_units: i64,
+            pub quarterly_bars: Option<alloc::vec::Vec<SxbCompanyValuationQuarterFinancialBarViewV1T>>,
         }
 
         impl Default for SxbCompanyValuationFinancialProjectionViewV1T {
@@ -71337,6 +71945,7 @@ pub mod sxb {
                     scaled_permanent_damage_minor_units: 0,
                     has_scaled_restart_cost_minor_units: false,
                     scaled_restart_cost_minor_units: 0,
+                    quarterly_bars: None,
                 }
             }
         }
@@ -71373,6 +71982,9 @@ pub mod sxb {
                 let scaled_permanent_damage_minor_units = self.scaled_permanent_damage_minor_units;
                 let has_scaled_restart_cost_minor_units = self.has_scaled_restart_cost_minor_units;
                 let scaled_restart_cost_minor_units = self.scaled_restart_cost_minor_units;
+                let quarterly_bars = self.quarterly_bars.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
                 SxbCompanyValuationFinancialProjectionViewV1::create(_fbb, &SxbCompanyValuationFinancialProjectionViewV1Args{
                     income,
                     upkeep,
@@ -71397,6 +72009,7 @@ pub mod sxb {
                     scaled_permanent_damage_minor_units,
                     has_scaled_restart_cost_minor_units,
                     scaled_restart_cost_minor_units,
+                    quarterly_bars,
                 })
             }
         }
@@ -100006,6 +100619,7 @@ pub mod sxb {
             pub const VT_POLICY: ::flatbuffers::VOffsetT = 10;
             pub const VT_SHUTDOWN_EVIDENCE: ::flatbuffers::VOffsetT = 12;
             pub const VT_MOBILE_OPERATING_OBSERVATIONS: ::flatbuffers::VOffsetT = 14;
+            pub const VT_QUARTERLY_FINANCIAL_OBSERVATIONS: ::flatbuffers::VOffsetT = 16;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -100019,6 +100633,7 @@ pub mod sxb {
             ) -> ::flatbuffers::WIPOffset<SxbEconomyObservationAssemblyCompanyDayObservationViewV1<'bldr>> {
                 let mut builder = SxbEconomyObservationAssemblyCompanyDayObservationViewV1Builder::new(_fbb);
                 builder.add_game_day(args.game_day);
+                if let Some(x) = args.quarterly_financial_observations { builder.add_quarterly_financial_observations(x); }
                 if let Some(x) = args.mobile_operating_observations { builder.add_mobile_operating_observations(x); }
                 if let Some(x) = args.shutdown_evidence { builder.add_shutdown_evidence(x); }
                 if let Some(x) = args.policy { builder.add_policy(x); }
@@ -100044,6 +100659,9 @@ pub mod sxb {
                 let mobile_operating_observations = self.mobile_operating_observations().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
+                let quarterly_financial_observations = self.quarterly_financial_observations().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
                 SxbEconomyObservationAssemblyCompanyDayObservationViewV1T {
                     game_day,
                     catalog_snapshot,
@@ -100051,6 +100669,7 @@ pub mod sxb {
                     policy,
                     shutdown_evidence,
                     mobile_operating_observations,
+                    quarterly_financial_observations,
                 }
             }
 
@@ -100101,6 +100720,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1>>>>(SxbEconomyObservationAssemblyCompanyDayObservationViewV1::VT_MOBILE_OPERATING_OBSERVATIONS, None)}
             }
+
+            #[inline]
+            pub fn quarterly_financial_observations(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1>>>>(SxbEconomyObservationAssemblyCompanyDayObservationViewV1::VT_QUARTERLY_FINANCIAL_OBSERVATIONS, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbEconomyObservationAssemblyCompanyDayObservationViewV1<'_> {
@@ -100115,6 +100742,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyCompanyLifecyclePolicyViewV1>>("policy", Self::VT_POLICY, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyShutdownEvidenceViewV1>>>>("shutdown_evidence", Self::VT_SHUTDOWN_EVIDENCE, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1>>>>("mobile_operating_observations", Self::VT_MOBILE_OPERATING_OBSERVATIONS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1>>>>("quarterly_financial_observations", Self::VT_QUARTERLY_FINANCIAL_OBSERVATIONS, false)?
                     .finish();
                 Ok(())
             }
@@ -100127,6 +100755,7 @@ pub mod sxb {
             pub policy: Option<::flatbuffers::WIPOffset<SxbEconomyObservationAssemblyCompanyLifecyclePolicyViewV1<'a>>>,
             pub shutdown_evidence: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbEconomyObservationAssemblyShutdownEvidenceViewV1<'a>>>>>,
             pub mobile_operating_observations: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'a>>>>>,
+            pub quarterly_financial_observations: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1<'a>>>>>,
         }
 
         impl<'a> Default for SxbEconomyObservationAssemblyCompanyDayObservationViewV1Args<'a> {
@@ -100139,6 +100768,7 @@ pub mod sxb {
                     policy: None,
                     shutdown_evidence: None,
                     mobile_operating_observations: None,
+                    quarterly_financial_observations: None,
                 }
             }
         }
@@ -100180,6 +100810,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_quarterly_financial_observations(&mut self, quarterly_financial_observations: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblyCompanyDayObservationViewV1::VT_QUARTERLY_FINANCIAL_OBSERVATIONS, quarterly_financial_observations);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbEconomyObservationAssemblyCompanyDayObservationViewV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbEconomyObservationAssemblyCompanyDayObservationViewV1Builder {
@@ -100204,6 +100839,7 @@ pub mod sxb {
                 ds.field("policy", &self.policy());
                 ds.field("shutdown_evidence", &self.shutdown_evidence());
                 ds.field("mobile_operating_observations", &self.mobile_operating_observations());
+                ds.field("quarterly_financial_observations", &self.quarterly_financial_observations());
                 ds.finish()
             }
         }
@@ -100217,6 +100853,7 @@ pub mod sxb {
             pub policy: Option<alloc::boxed::Box<SxbEconomyObservationAssemblyCompanyLifecyclePolicyViewV1T>>,
             pub shutdown_evidence: Option<alloc::vec::Vec<SxbEconomyObservationAssemblyShutdownEvidenceViewV1T>>,
             pub mobile_operating_observations: Option<alloc::vec::Vec<SxbCompanyDayMobileOperatingObservationRequestV1T>>,
+            pub quarterly_financial_observations: Option<alloc::vec::Vec<SxbCompanyDayQuarterlyFinancialObservationRequestV1T>>,
         }
 
         impl Default for SxbEconomyObservationAssemblyCompanyDayObservationViewV1T {
@@ -100228,6 +100865,7 @@ pub mod sxb {
                     policy: None,
                     shutdown_evidence: None,
                     mobile_operating_observations: None,
+                    quarterly_financial_observations: None,
                 }
             }
         }
@@ -100253,6 +100891,9 @@ pub mod sxb {
                 let mobile_operating_observations = self.mobile_operating_observations.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
+                let quarterly_financial_observations = self.quarterly_financial_observations.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
                 SxbEconomyObservationAssemblyCompanyDayObservationViewV1::create(_fbb, &SxbEconomyObservationAssemblyCompanyDayObservationViewV1Args{
                     game_day,
                     catalog_snapshot,
@@ -100260,6 +100901,7 @@ pub mod sxb {
                     policy,
                     shutdown_evidence,
                     mobile_operating_observations,
+                    quarterly_financial_observations,
                 })
             }
         }
@@ -166401,6 +167043,7 @@ pub mod sxb {
             pub const VT_POLICY: ::flatbuffers::VOffsetT = 10;
             pub const VT_SHUTDOWN_EVIDENCE: ::flatbuffers::VOffsetT = 12;
             pub const VT_MOBILE_OPERATING_OBSERVATIONS: ::flatbuffers::VOffsetT = 14;
+            pub const VT_QUARTERLY_FINANCIAL_OBSERVATIONS: ::flatbuffers::VOffsetT = 16;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -166414,6 +167057,7 @@ pub mod sxb {
             ) -> ::flatbuffers::WIPOffset<SxbMarketAdvanceCompanyDayObservationDtoV1<'bldr>> {
                 let mut builder = SxbMarketAdvanceCompanyDayObservationDtoV1Builder::new(_fbb);
                 builder.add_game_day(args.game_day);
+                if let Some(x) = args.quarterly_financial_observations { builder.add_quarterly_financial_observations(x); }
                 if let Some(x) = args.mobile_operating_observations { builder.add_mobile_operating_observations(x); }
                 if let Some(x) = args.shutdown_evidence { builder.add_shutdown_evidence(x); }
                 if let Some(x) = args.policy { builder.add_policy(x); }
@@ -166439,6 +167083,9 @@ pub mod sxb {
                 let mobile_operating_observations = self.mobile_operating_observations().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
+                let quarterly_financial_observations = self.quarterly_financial_observations().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
                 SxbMarketAdvanceCompanyDayObservationDtoV1T {
                     game_day,
                     catalog_snapshot,
@@ -166446,6 +167093,7 @@ pub mod sxb {
                     policy,
                     shutdown_evidence,
                     mobile_operating_observations,
+                    quarterly_financial_observations,
                 }
             }
 
@@ -166496,6 +167144,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1>>>>(SxbMarketAdvanceCompanyDayObservationDtoV1::VT_MOBILE_OPERATING_OBSERVATIONS, None)}
             }
+
+            #[inline]
+            pub fn quarterly_financial_observations(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1>>>>(SxbMarketAdvanceCompanyDayObservationDtoV1::VT_QUARTERLY_FINANCIAL_OBSERVATIONS, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbMarketAdvanceCompanyDayObservationDtoV1<'_> {
@@ -166510,6 +167166,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1>>("policy", Self::VT_POLICY, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayShutdownFacilityRequestV1>>>>("shutdown_evidence", Self::VT_SHUTDOWN_EVIDENCE, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1>>>>("mobile_operating_observations", Self::VT_MOBILE_OPERATING_OBSERVATIONS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1>>>>("quarterly_financial_observations", Self::VT_QUARTERLY_FINANCIAL_OBSERVATIONS, false)?
                     .finish();
                 Ok(())
             }
@@ -166522,6 +167179,7 @@ pub mod sxb {
             pub policy: Option<::flatbuffers::WIPOffset<SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1<'a>>>,
             pub shutdown_evidence: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayShutdownFacilityRequestV1<'a>>>>>,
             pub mobile_operating_observations: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'a>>>>>,
+            pub quarterly_financial_observations: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1<'a>>>>>,
         }
 
         impl<'a> Default for SxbMarketAdvanceCompanyDayObservationDtoV1Args<'a> {
@@ -166534,6 +167192,7 @@ pub mod sxb {
                     policy: None,
                     shutdown_evidence: None,
                     mobile_operating_observations: None,
+                    quarterly_financial_observations: None,
                 }
             }
         }
@@ -166575,6 +167234,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_quarterly_financial_observations(&mut self, quarterly_financial_observations: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbMarketAdvanceCompanyDayObservationDtoV1::VT_QUARTERLY_FINANCIAL_OBSERVATIONS, quarterly_financial_observations);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbMarketAdvanceCompanyDayObservationDtoV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbMarketAdvanceCompanyDayObservationDtoV1Builder {
@@ -166599,6 +167263,7 @@ pub mod sxb {
                 ds.field("policy", &self.policy());
                 ds.field("shutdown_evidence", &self.shutdown_evidence());
                 ds.field("mobile_operating_observations", &self.mobile_operating_observations());
+                ds.field("quarterly_financial_observations", &self.quarterly_financial_observations());
                 ds.finish()
             }
         }
@@ -166612,6 +167277,7 @@ pub mod sxb {
             pub policy: Option<alloc::boxed::Box<SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1T>>,
             pub shutdown_evidence: Option<alloc::vec::Vec<SxbCompanyDayShutdownFacilityRequestV1T>>,
             pub mobile_operating_observations: Option<alloc::vec::Vec<SxbCompanyDayMobileOperatingObservationRequestV1T>>,
+            pub quarterly_financial_observations: Option<alloc::vec::Vec<SxbCompanyDayQuarterlyFinancialObservationRequestV1T>>,
         }
 
         impl Default for SxbMarketAdvanceCompanyDayObservationDtoV1T {
@@ -166623,6 +167289,7 @@ pub mod sxb {
                     policy: None,
                     shutdown_evidence: None,
                     mobile_operating_observations: None,
+                    quarterly_financial_observations: None,
                 }
             }
         }
@@ -166648,6 +167315,9 @@ pub mod sxb {
                 let mobile_operating_observations = self.mobile_operating_observations.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
+                let quarterly_financial_observations = self.quarterly_financial_observations.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
                 SxbMarketAdvanceCompanyDayObservationDtoV1::create(_fbb, &SxbMarketAdvanceCompanyDayObservationDtoV1Args{
                     game_day,
                     catalog_snapshot,
@@ -166655,6 +167325,7 @@ pub mod sxb {
                     policy,
                     shutdown_evidence,
                     mobile_operating_observations,
+                    quarterly_financial_observations,
                 })
             }
         }
@@ -314746,6 +315417,7 @@ pub mod sxb {
             pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 16;
             pub const VT_SHUTDOWN_EVIDENCE: ::flatbuffers::VOffsetT = 18;
             pub const VT_MOBILE_OPERATING_OBSERVATIONS: ::flatbuffers::VOffsetT = 20;
+            pub const VT_QUARTERLY_FINANCIAL_OBSERVATIONS: ::flatbuffers::VOffsetT = 22;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -314760,6 +315432,7 @@ pub mod sxb {
                 let mut builder = SxbOp116ObserveCompanyDayRequestV1Builder::new(_fbb);
                 builder.add_game_day(args.game_day);
                 builder.add_expected_sequence(args.expected_sequence);
+                if let Some(x) = args.quarterly_financial_observations { builder.add_quarterly_financial_observations(x); }
                 if let Some(x) = args.mobile_operating_observations { builder.add_mobile_operating_observations(x); }
                 if let Some(x) = args.shutdown_evidence { builder.add_shutdown_evidence(x); }
                 if let Some(x) = args.policy { builder.add_policy(x); }
@@ -314792,6 +315465,9 @@ pub mod sxb {
                 let mobile_operating_observations = self.mobile_operating_observations().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
+                let quarterly_financial_observations = self.quarterly_financial_observations().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
                 SxbOp116ObserveCompanyDayRequestV1T {
                     expected_generation,
                     expected_sequence,
@@ -314802,6 +315478,7 @@ pub mod sxb {
                     game_day,
                     shutdown_evidence,
                     mobile_operating_observations,
+                    quarterly_financial_observations,
                 }
             }
 
@@ -314876,6 +315553,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1>>>>(SxbOp116ObserveCompanyDayRequestV1::VT_MOBILE_OPERATING_OBSERVATIONS, None)}
             }
+
+            #[inline]
+            pub fn quarterly_financial_observations(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1>>>>(SxbOp116ObserveCompanyDayRequestV1::VT_QUARTERLY_FINANCIAL_OBSERVATIONS, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbOp116ObserveCompanyDayRequestV1<'_> {
@@ -314893,6 +315578,7 @@ pub mod sxb {
                     .visit_field::<u64>("game_day", Self::VT_GAME_DAY, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayShutdownFacilityRequestV1>>>>("shutdown_evidence", Self::VT_SHUTDOWN_EVIDENCE, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1>>>>("mobile_operating_observations", Self::VT_MOBILE_OPERATING_OBSERVATIONS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1>>>>("quarterly_financial_observations", Self::VT_QUARTERLY_FINANCIAL_OBSERVATIONS, false)?
                     .finish();
                 Ok(())
             }
@@ -314908,6 +315594,7 @@ pub mod sxb {
             pub game_day: u64,
             pub shutdown_evidence: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayShutdownFacilityRequestV1<'a>>>>>,
             pub mobile_operating_observations: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayMobileOperatingObservationRequestV1<'a>>>>>,
+            pub quarterly_financial_observations: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1<'a>>>>>,
         }
 
         impl<'a> Default for SxbOp116ObserveCompanyDayRequestV1Args<'a> {
@@ -314923,6 +315610,7 @@ pub mod sxb {
                     game_day: 0,
                     shutdown_evidence: None,
                     mobile_operating_observations: None,
+                    quarterly_financial_observations: None,
                 }
             }
         }
@@ -314979,6 +315667,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_quarterly_financial_observations(&mut self, quarterly_financial_observations: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbCompanyDayQuarterlyFinancialObservationRequestV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp116ObserveCompanyDayRequestV1::VT_QUARTERLY_FINANCIAL_OBSERVATIONS, quarterly_financial_observations);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp116ObserveCompanyDayRequestV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbOp116ObserveCompanyDayRequestV1Builder {
@@ -315006,6 +315699,7 @@ pub mod sxb {
                 ds.field("game_day", &self.game_day());
                 ds.field("shutdown_evidence", &self.shutdown_evidence());
                 ds.field("mobile_operating_observations", &self.mobile_operating_observations());
+                ds.field("quarterly_financial_observations", &self.quarterly_financial_observations());
                 ds.finish()
             }
         }
@@ -315022,6 +315716,7 @@ pub mod sxb {
             pub game_day: u64,
             pub shutdown_evidence: Option<alloc::vec::Vec<SxbCompanyDayShutdownFacilityRequestV1T>>,
             pub mobile_operating_observations: Option<alloc::vec::Vec<SxbCompanyDayMobileOperatingObservationRequestV1T>>,
+            pub quarterly_financial_observations: Option<alloc::vec::Vec<SxbCompanyDayQuarterlyFinancialObservationRequestV1T>>,
         }
 
         impl Default for SxbOp116ObserveCompanyDayRequestV1T {
@@ -315036,6 +315731,7 @@ pub mod sxb {
                     game_day: 0,
                     shutdown_evidence: None,
                     mobile_operating_observations: None,
+                    quarterly_financial_observations: None,
                 }
             }
         }
@@ -315066,6 +315762,9 @@ pub mod sxb {
                 let mobile_operating_observations = self.mobile_operating_observations.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
+                let quarterly_financial_observations = self.quarterly_financial_observations.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
                 SxbOp116ObserveCompanyDayRequestV1::create(_fbb, &SxbOp116ObserveCompanyDayRequestV1Args{
                     expected_generation,
                     expected_sequence,
@@ -315076,6 +315775,7 @@ pub mod sxb {
                     game_day,
                     shutdown_evidence,
                     mobile_operating_observations,
+                    quarterly_financial_observations,
                 })
             }
         }

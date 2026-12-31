@@ -162,6 +162,21 @@ pub struct CompanyValuationDisruptionV1 {
 }
 
 impl CompanyValuationDisruptionV1 {
+    /// 返回没有任何停产暴露的空事实，供不涉及停产的纯财务投影复用同一缩放公式。
+    #[must_use]
+    pub const fn empty() -> Self {
+        Self {
+            fully_complete: false,
+            known_total_exposure_minor_units: None,
+            known_current_remaining_loss_minor_units: None,
+            known_one_day_income_loss_minor_units: None,
+            known_sixty_day_income_loss_minor_units: None,
+            known_one_hundred_twenty_day_income_loss_minor_units: None,
+            known_permanent_damage_minor_units: None,
+            known_restart_cost_minor_units: None,
+        }
+    }
+
     /// 创建经非负范围校验的停产原始投影。
     #[allow(clippy::too_many_arguments)]
     pub fn new(

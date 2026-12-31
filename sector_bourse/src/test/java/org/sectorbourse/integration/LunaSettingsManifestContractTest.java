@@ -60,6 +60,7 @@ class LunaSettingsManifestContractTest {
                 "sxb_showParticipantAttribution",
                 "sxb_stopLossPercent",
                 "sxb_stopProtectionPercent",
+                "sxb_themeMode",
                 "sxb_walletDepositCredits",
                 "sxb_walletWithdrawalCredits"));
     assertEquals(expected, identifiers);
@@ -74,6 +75,7 @@ class LunaSettingsManifestContractTest {
     assertTrue(identifiers.contains("sxb_marginLongEnabled"));
     assertTrue(identifiers.contains("sxb_shortSellingEnabled"));
     assertTrue(identifiers.contains("sxb_developerMode"));
+    assertTrue(identifiers.contains("sxb_themeMode"));
     assertTrue(identifiers.contains("sxb_marketDatasetRecordingEnabled"));
     assertTrue(registrar.contains("String diagnostics = text.tab(\"Diagnostics\", \"诊断\");"));
     assertTrue(registrar.contains("Record training datasets"));

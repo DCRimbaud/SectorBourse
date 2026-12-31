@@ -204,8 +204,8 @@ pub use company_contract_rules::{
     CompanyContractRuleErrorV1,
 };
 pub use company_financial_projection::{
-    company_financial_projection, model_monthly_income_minor_units, CompanyFinancialMetricV1,
-    CompanyFinancialProjectionV1,
+    company_financial_projection, company_financial_quarter_bars, model_monthly_income_minor_units,
+    CompanyFinancialMetricV1, CompanyFinancialProjectionV1, CompanyFinancialQuarterBarV1,
 };
 pub use company_lifecycle_terminal_status::{
     company_lifecycle_terminal_status, CompanyLifecycleTerminalStatusErrorV1,

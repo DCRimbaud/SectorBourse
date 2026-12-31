@@ -1908,6 +1908,22 @@
       "text": "指数",
       "maxLength": 12
     },
+    "sxb.ui.header.net_assets": {
+      "text": "净资产",
+      "maxLength": 18
+    },
+    "sxb.ui.header.cash": {
+      "text": "现金余额",
+      "maxLength": 12
+    },
+    "sxb.ui.header.debt": {
+      "text": "总负债",
+      "maxLength": 12
+    },
+    "sxb.ui.header.available_margin": {
+      "text": "可用保证金",
+      "maxLength": 18
+    },
     "sxb.ui.sector.agriculture": {
       "text": "农业",
       "maxLength": 24
@@ -2091,6 +2107,114 @@
     "sxb.ui.porthole.caption": {
       "text": "当前星区 · 实时实景",
       "maxLength": 48
+    },
+    "sxb.ui.porthole.book": {
+      "text": "持仓",
+      "maxLength": 16
+    },
+    "sxb.ui.porthole.unknown_location": {
+      "text": "未知星区",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.local_market_open": {
+      "text": "本地市场正常交易",
+      "maxLength": 48
+    },
+    "sxb.ui.porthole.dynamic_light": {
+      "text": "动态光影 开启",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.glass_reflection": {
+      "text": "玻璃反光",
+      "maxLength": 16
+    },
+    "sxb.ui.porthole.dynamic_light_off": {
+      "text": "动态光影 关闭",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.controls.title": {
+      "text": "观景控制",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.controls.mode": {
+      "text": "舷窗模式",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.controls.glass_reflection": {
+      "text": "玻璃反光",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.controls.flow_speed": {
+      "text": "流光速度",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.controls.dynamic_light": {
+      "text": "动态光影",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.controls.frame_highlight": {
+      "text": "窗框高光",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.environment.title": {
+      "text": "环境",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.environment.system": {
+      "text": "星系",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.environment.dock": {
+      "text": "停泊点",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.environment.market_status": {
+      "text": "市场状态",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.environment.ambient": {
+      "text": "环境光",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.tint.title": {
+      "text": "玻璃色调",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.tint.cool": {
+      "text": "冷白",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.tint.warm": {
+      "text": "暖金",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.tint.indigo": {
+      "text": "靛蓝",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.tint.selected": {
+      "text": "选中",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.tint.preset": {
+      "text": "预设",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.status.system": {
+      "text": "当前星系",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.status.market": {
+      "text": "本地市场",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.status.time": {
+      "text": "游戏时间",
+      "maxLength": 32
+    },
+    "sxb.ui.porthole.return": {
+      "text": "返回交易终端",
+      "maxLength": 32
     },
     "sxb.ui.command.preview.accessibility": {
       "text": "预览当前订单票据",
@@ -2613,7 +2737,7 @@
       "maxLength": 8
     },
     "sxb.ui.workstation.market_watch": {
-      "text": "行情监控",
+      "text": "自选行情",
       "maxLength": 24
     },
     "sxb.ui.workstation.week_change": {
@@ -2717,7 +2841,7 @@
       "maxLength": 72
     },
     "sxb.ui.action.failed": {
-      "text": "界面操作失败，未提交任何订单。",
+      "text": "界面操作未完成，未提交任何交易操作。请重试。",
       "maxLength": 80
     },
     "sxb.ui.action.unhandled": {
@@ -2819,6 +2943,18 @@
     "sxb.ui.account.unrealized_pl": {
       "text": "浮动盈亏",
       "maxLength": 28
+    },
+    "sxb.ui.account.today_pl": {
+      "text": "今日盈亏",
+      "maxLength": 28
+    },
+    "sxb.ui.account.asset_mix": {
+      "text": "资产构成",
+      "maxLength": 24
+    },
+    "sxb.ui.account.margin": {
+      "text": "保证金",
+      "maxLength": 24
     },
     "sxb.ui.account.activity": {
       "text": "账户活动",
@@ -3663,6 +3799,250 @@
     "sxb.ui.company.market_name_unavailable": {
       "text": "市场详情不可用",
       "maxLength": 32
+    },
+    "sxb.ui.company.dashboard.asset_to_market_cap": {
+      "text": "资产/市值",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.bearish_share": {
+      "text": "空",
+      "maxLength": 8
+    },
+    "sxb.ui.company.dashboard.bullish_share": {
+      "text": "多",
+      "maxLength": 8
+    },
+    "sxb.ui.company.dashboard.catalog_evidence": {
+      "text": "市场证据",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.catalog_status": {
+      "text": "上市状态",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.coverage_evidence": {
+      "text": "覆盖来源",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.coverage_title": {
+      "text": "经营覆盖",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.covered_markets_stat": {
+      "text": "覆盖市场",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.direct_scale": {
+      "text": "直接尺度",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.dividend_estimate": {
+      "text": "月度股息预估",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.dividend_unavailable": {
+      "text": "暂无预估",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.equity_evidence": {
+      "text": "股本证据",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.financial_evidence": {
+      "text": "财务证据",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.financials_subtitle": {
+      "text": "收入、成本与利润率趋势",
+      "maxLength": 64
+    },
+    "sxb.ui.company.dashboard.holding_detail": {
+      "text": "持股明细",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.income_coverage": {
+      "text": "收入覆盖",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.key_snapshot": {
+      "text": "关键摘要",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.major_holders": {
+      "text": "主要股东与股息证据",
+      "maxLength": 32
+    },
+    "sxb.ui.company.dashboard.market_active": {
+      "text": "活跃",
+      "maxLength": 16
+    },
+    "sxb.ui.company.dashboard.market_cap_model": {
+      "text": "市值模型缩放",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.market_coverage": {
+      "text": "市场覆盖",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.market_evidence": {
+      "text": "上市市场证据",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.market_footprint": {
+      "text": "设施与市场分布",
+      "maxLength": 32
+    },
+    "sxb.ui.company.dashboard.market_readable": {
+      "text": "可读",
+      "maxLength": 16
+    },
+    "sxb.ui.company.dashboard.market_unobserved": {
+      "text": "未观测",
+      "maxLength": 16
+    },
+    "sxb.ui.company.dashboard.monthly_dividend": {
+      "text": "月股息",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.monthly_operating_income": {
+      "text": "月经营收入",
+      "maxLength": 32
+    },
+    "sxb.ui.company.dashboard.observation_windows_stat": {
+      "text": "观察窗口",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.operating_evidence": {
+      "text": "经营证据",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.operating_income": {
+      "text": "经营收入",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.operating_margin": {
+      "text": "经营利润率",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.quarterly_operating_profit": {
+      "text": "季度经营利润",
+      "maxLength": 32
+    },
+    "sxb.ui.company.dashboard.quarterly_trend": {
+      "text": "季度趋势",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.operations_subtitle": {
+      "text": "产能、设施利用率与供给覆盖",
+      "maxLength": 64
+    },
+    "sxb.ui.company.dashboard.ownership_subtitle": {
+      "text": "股本结构、主要股东与我的持股",
+      "maxLength": 64
+    },
+    "sxb.ui.company.dashboard.recent_news": {
+      "text": "近期资讯",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.signal_title": {
+      "text": "当前经营与估值信号",
+      "maxLength": 40
+    },
+    "sxb.ui.company.dashboard.supply_coverage": {
+      "text": "供给与覆盖",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.upkeep_coverage": {
+      "text": "维护覆盖",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.valuation_detail": {
+      "text": "估值与财务明细",
+      "maxLength": 32
+    },
+    "sxb.ui.company.dashboard.view_all": {
+      "text": "查看全部  >",
+      "maxLength": 24
+    },
+    "sxb.ui.company.dashboard.view_all_news": {
+      "text": "查看全部公告",
+      "maxLength": 24
+    },
+    "sxb.ui.company.inspector.average_cost": {
+      "text": "成本",
+      "maxLength": 16
+    },
+    "sxb.ui.company.inspector.catalog_source": {
+      "text": "目录来源",
+      "maxLength": 24
+    },
+    "sxb.ui.company.inspector.company_id": {
+      "text": "公司",
+      "maxLength": 16
+    },
+    "sxb.ui.company.inspector.coverage_breakdown": {
+      "text": "覆盖明细",
+      "maxLength": 24
+    },
+    "sxb.ui.company.inspector.holding_title": {
+      "text": "我的持仓",
+      "maxLength": 24
+    },
+    "sxb.ui.company.inspector.lifecycle": {
+      "text": "生命周期",
+      "maxLength": 24
+    },
+    "sxb.ui.company.inspector.market_value": {
+      "text": "市值",
+      "maxLength": 16
+    },
+    "sxb.ui.company.inspector.no_position": {
+      "text": "未持有",
+      "maxLength": 16
+    },
+    "sxb.ui.company.inspector.quote_title": {
+      "text": "交易快照",
+      "maxLength": 24
+    },
+    "sxb.ui.company.inspector.status_title": {
+      "text": "公司状态",
+      "maxLength": 24
+    },
+    "sxb.ui.company.inspector.tick": {
+      "text": "市场时点",
+      "maxLength": 16
+    },
+    "sxb.ui.company.inspector.ticker": {
+      "text": "代码",
+      "maxLength": 16
+    },
+    "sxb.ui.company.inspector.unrealized_pnl": {
+      "text": "浮盈",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_filter.all": {
+      "text": "全部",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_filter.corporate": {
+      "text": "公司行动",
+      "maxLength": 24
+    },
+    "sxb.ui.company.news_filter.empty": {
+      "text": "当前分类没有可显示的资讯。",
+      "maxLength": 64
+    },
+    "sxb.ui.company.news_filter.operations": {
+      "text": "经营",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_filter.risk": {
+      "text": "风险",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_period_current": {
+      "text": "本月",
+      "maxLength": 24
     },
     "sxb.ui.company.news_title": {
       "text": "公开资讯",
@@ -4556,6 +4936,79 @@
       "text": "本次会话还没有成交。",
       "maxLength": 48
     },
+    "sxb.ui.orders.baseline.cancellable": {"text": "可撤", "maxLength": 40},
+    "sxb.ui.orders.baseline.expired": {"text": "已过期", "maxLength": 40},
+    "sxb.ui.orders.baseline.notional": {"text": "成交额", "maxLength": 40},
+    "sxb.ui.orders.baseline.read_only": {"text": "只读", "maxLength": 40},
+    "sxb.ui.orders.baseline.released": {"text": "已释放", "maxLength": 40},
+    "sxb.ui.orders.baseline.reserved": {"text": "订单预占", "maxLength": 40},
+    "sxb.ui.orders.baseline.settled": {"text": "已结算", "maxLength": 40},
+    "sxb.ui.orders.baseline.trigger": {"text": "价格触发", "maxLength": 40},
+    "sxb.ui.orders.basic_stop_short": {"text": "基础止损", "maxLength": 48},
+    "sxb.ui.orders.batch_execution": {"text": "分批执行", "maxLength": 48},
+    "sxb.ui.orders.batch_remaining": {"text": "剩余", "maxLength": 40},
+    "sxb.ui.orders.count_unit": {"text": "笔", "maxLength": 24},
+    "sxb.ui.orders.current_price": {"text": "现价", "maxLength": 40},
+    "sxb.ui.orders.details": {"text": "委托详情", "maxLength": 48},
+    "sxb.ui.orders.distance_to_order": {"text": "距委托价", "maxLength": 48},
+    "sxb.ui.orders.execution_constraints": {"text": "执行约束", "maxLength": 64},
+    "sxb.ui.orders.execution_empty": {"text": "选择一笔活动委托查看执行节奏。", "maxLength": 96},
+    "sxb.ui.orders.execution_result": {"text": "成交结果", "maxLength": 48},
+    "sxb.ui.orders.expected": {"text": "预计", "maxLength": 40},
+    "sxb.ui.orders.fee_short": {"text": "费", "maxLength": 24},
+    "sxb.ui.orders.field.available_margin": {"text": "可用保证金", "maxLength": 64},
+    "sxb.ui.orders.field.avg_price": {"text": "成交均价", "maxLength": 48},
+    "sxb.ui.orders.field.daily_remaining": {"text": "今日剩余额度", "maxLength": 64},
+    "sxb.ui.orders.field.fee": {"text": "预计费用", "maxLength": 48},
+    "sxb.ui.orders.field.filled_notional": {"text": "成交金额", "maxLength": 64},
+    "sxb.ui.orders.field.filled_qty": {"text": "成交数量", "maxLength": 48},
+    "sxb.ui.orders.field.final": {"text": "终态", "maxLength": 40},
+    "sxb.ui.orders.field.price": {"text": "委托价", "maxLength": 40},
+    "sxb.ui.orders.field.quantity": {"text": "委托数量", "maxLength": 48},
+    "sxb.ui.orders.field.remaining": {"text": "剩余数量", "maxLength": 48},
+    "sxb.ui.orders.field.reserved": {"text": "冻结", "maxLength": 40},
+    "sxb.ui.orders.field.reserved_funds": {"text": "冻结资金", "maxLength": 64},
+    "sxb.ui.orders.field.risk_check": {"text": "风险检查", "maxLength": 48},
+    "sxb.ui.orders.field.tif": {"text": "有效期", "maxLength": 40},
+    "sxb.ui.orders.filled_notional_short": {"text": "成交", "maxLength": 32},
+    "sxb.ui.orders.filled_state": {"text": "已成交", "maxLength": 32},
+    "sxb.ui.orders.filter.all": {"text": "全部", "maxLength": 40},
+    "sxb.ui.orders.filter.attention": {"text": "异常", "maxLength": 40},
+    "sxb.ui.orders.filter.batched": {"text": "分批", "maxLength": 40},
+    "sxb.ui.orders.filter.cancellable": {"text": "可撤", "maxLength": 48},
+    "sxb.ui.orders.filter.cancelled": {"text": "已撤销", "maxLength": 48},
+    "sxb.ui.orders.filter.completed": {"text": "已成交", "maxLength": 48},
+    "sxb.ui.orders.filter.expired": {"text": "已过期", "maxLength": 48},
+    "sxb.ui.orders.filter.pending_trigger": {"text": "待触发", "maxLength": 64},
+    "sxb.ui.orders.frozen_short": {"text": "冻结", "maxLength": 32},
+    "sxb.ui.orders.hover_hint": {"text": "悬停查看详情", "maxLength": 64},
+    "sxb.ui.orders.metric.attention": {"text": "需要关注", "maxLength": 48},
+    "sxb.ui.orders.metric.cancelled": {"text": "已撤销", "maxLength": 48},
+    "sxb.ui.orders.metric.completed": {"text": "已完成", "maxLength": 48},
+    "sxb.ui.orders.metric.expired": {"text": "已过期", "maxLength": 48},
+    "sxb.ui.orders.metric.history": {"text": "历史委托", "maxLength": 48},
+    "sxb.ui.orders.metric.today_fills": {"text": "今日成交", "maxLength": 48},
+    "sxb.ui.orders.no_distance": {"text": "无可比价格", "maxLength": 64},
+    "sxb.ui.orders.price_path": {"text": "价格路径", "maxLength": 48},
+    "sxb.ui.orders.progress": {"text": "已执行", "maxLength": 40},
+    "sxb.ui.orders.read_only_action": {"text": "只读", "maxLength": 40},
+    "sxb.ui.orders.read_only_hint": {"text": "只读", "maxLength": 40},
+    "sxb.ui.orders.remaining": {"text": "剩余", "maxLength": 40},
+    "sxb.ui.orders.remaining_state": {"text": "剩余", "maxLength": 40},
+    "sxb.ui.orders.search_placeholder": {"text": "搜索公司 / 类型", "maxLength": 64},
+    "sxb.ui.orders.share_unit": {"text": "股", "maxLength": 24},
+    "sxb.ui.orders.slice.filled": {"text": "已成交", "maxLength": 40},
+    "sxb.ui.orders.slices": {"text": "切片记录", "maxLength": 48},
+    "sxb.ui.orders.sort.oldest": {"text": "最早", "maxLength": 40},
+    "sxb.ui.orders.sort.recent": {"text": "最近", "maxLength": 40},
+    "sxb.ui.orders.tab.active": {"text": "活动", "maxLength": 40},
+    "sxb.ui.orders.tab.history": {"text": "历史", "maxLength": 40},
+    "sxb.ui.orders.timeline.filled": {"text": "已成交", "maxLength": 40},
+    "sxb.ui.orders.timeline.pending": {"text": "待执行", "maxLength": 40},
+    "sxb.ui.orders.tooltip.price": {"text": "价格", "maxLength": 40},
+    "sxb.ui.orders.tooltip.remaining": {"text": "剩余", "maxLength": 40},
+    "sxb.ui.orders.unfilled_short": {"text": "未成交", "maxLength": 32},
+    "sxb.ui.orders.view_company": {"text": "查看公司", "maxLength": 48},
     "sxb.ui.order.status.pending_trigger": {
       "text": "等待触发",
       "maxLength": 24
@@ -5607,6 +6060,112 @@
     "sxb.ui.risk.timeline.title": {
       "text": "风险与订单事件",
       "maxLength": 40
-    }
+    },
+    "sxb.ui.positions.side": {"text": "方向", "maxLength": 16},
+    "sxb.ui.account.weight": {"text": "占比", "maxLength": 16},
+    "sxb.ui.account.position_count_unit": {"text": "项", "maxLength": 12},
+    "sxb.ui.account.positions.view_all": {"text": "查看全部 →", "maxLength": 24},
+    "sxb.ui.risk.liquidation_short": {"text": "强平", "maxLength": 12},
+    "sxb.ui.risk.maintenance_short": {"text": "维持", "maxLength": 12},
+    "sxb.ui.risk.warning_short": {"text": "预警", "maxLength": 12},
+    "sxb.ui.risk.status": {"text": "风险状态", "maxLength": 24},
+    "sxb.ui.risk.scale": {"text": "风险刻度", "maxLength": 24},
+    "sxb.ui.risk.max_buy": {"text": "最大可买", "maxLength": 20},
+    "sxb.ui.account.allocation.cash": {"text": "可用现金", "maxLength": 24},
+    "sxb.ui.account.allocation.frozen": {"text": "冻结/应付", "maxLength": 24},
+    "sxb.ui.account.month_to_date": {"text": "本月", "maxLength": 16},
+    "sxb.ui.account.net_exposure": {"text": "净敞口", "maxLength": 20},
+    "sxb.ui.account.today": {"text": "当日", "maxLength": 16},
+    "sxb.ui.account.period.month": {"text": "本月", "maxLength": 16},
+    "sxb.ui.account.period.all": {"text": "全部", "maxLength": 16},
+    "sxb.ui.account.fill_count": {"text": "共 %d 笔", "maxLength": 24},
+    "sxb.ui.orders.time": {"text": "时间", "maxLength": 16},
+    "sxb.ui.orders.type": {"text": "类型", "maxLength": 16},
+    "sxb.ui.orders.description": {"text": "说明", "maxLength": 16},
+    "sxb.ui.orders.status": {"text": "状态", "maxLength": 16},
+    "sxb.ui.orders.price": {"text": "价格", "maxLength": 16},
+    "sxb.ui.orders.realized": {"text": "已实现盈亏", "maxLength": 24},
+    "sxb.ui.account.activity.empty": {"text": "暂无记录", "maxLength": 32},
+    "sxb.ui.account.ledger.type.trade": {"text": "成交", "maxLength": 16},
+    "sxb.ui.account.ledger.type.dividend": {"text": "股息", "maxLength": 16},
+    "sxb.ui.account.ledger.type.interest": {"text": "利息", "maxLength": 16},
+    "sxb.ui.account.ledger.type.borrow": {"text": "借券", "maxLength": 16},
+    "sxb.ui.account.status.settled": {"text": "已结算", "maxLength": 16},
+    "sxb.ui.account.status.posted": {"text": "已入账", "maxLength": 16},
+    "sxb.ui.account.status.charged": {"text": "已扣款", "maxLength": 16},
+    "sxb.ui.account.status.debited": {"text": "已扣账", "maxLength": 16},
+    "sxb.ui.account.status.recorded": {"text": "已记账", "maxLength": 16},
+    "sxb.ui.account.shares_short": {"text": "股", "maxLength": 8},
+    "sxb.ui.account.calendar.year_title": {"text": "%s 年", "maxLength": 24},
+    "sxb.ui.account.calendar.month": {"text": "月历", "maxLength": 16},
+    "sxb.ui.account.calendar.year": {"text": "年历", "maxLength": 16},
+    "sxb.ui.account.calendar.amount": {"text": "金额", "maxLength": 16},
+    "sxb.ui.account.calendar.percent": {"text": "百分比", "maxLength": 20},
+    "sxb.ui.account.calendar.today_short": {"text": "今", "maxLength": 8},
+    "sxb.ui.account.calendar.up_short": {"text": "盈", "maxLength": 8},
+    "sxb.ui.account.calendar.down_short": {"text": "亏", "maxLength": 8},
+    "sxb.ui.account.calendar.cumulative": {"text": "月度累计盈亏", "maxLength": 28},
+    "sxb.ui.account.calendar.distribution": {"text": "日盈亏分布", "maxLength": 24},
+    "sxb.ui.account.calendar.month_short": {"text": "%s 月", "maxLength": 16},
+    "sxb.ui.account.calendar.year_pl": {"text": "年度盈亏", "maxLength": 20},
+    "sxb.ui.account.calendar.up_days": {"text": "盈利交易日", "maxLength": 20},
+    "sxb.ui.account.calendar.down_days": {"text": "亏损交易日", "maxLength": 20},
+    "sxb.ui.account.calendar.month_win_rate": {"text": "月度胜率", "maxLength": 20},
+    "sxb.ui.account.calendar.no_activity_short": {"text": "无交易", "maxLength": 16},
+    "sxb.ui.account.calendar.profit": {"text": "盈利", "maxLength": 16},
+    "sxb.ui.account.calendar.loss": {"text": "亏损", "maxLength": 16},
+    "sxb.ui.account.calendar.flat": {"text": "持平", "maxLength": 16},
+    "sxb.ui.account.calendar.equals": {"text": "折合", "maxLength": 16},
+    "sxb.ui.account.calendar.daily_return": {"text": "当日收益率", "maxLength": 20},
+    "sxb.ui.account.calendar.realized_pl": {"text": "已实现盈亏", "maxLength": 24},
+    "sxb.ui.account.calendar.dividend_income": {"text": "股息收入", "maxLength": 20},
+    "sxb.ui.account.calendar.fees_borrow": {"text": "费用与借券", "maxLength": 20},
+    "sxb.ui.account.calendar.fills": {"text": "成交笔数", "maxLength": 20},
+    "sxb.ui.account.calendar.selected_day": {"text": "选中日期", "maxLength": 20},
+    "sxb.ui.account.calendar.day_number": {"text": "第 %d 个游戏日", "maxLength": 28},
+    "sxb.ui.account.calendar.up_days_short": {"text": "盈利日", "maxLength": 16},
+    "sxb.ui.account.calendar.down_days_short": {"text": "亏损日", "maxLength": 16},
+    "sxb.ui.account.calendar.days_unit": {"text": "天", "maxLength": 8},
+    "sxb.ui.account.calendar.best_day": {"text": "最佳单日", "maxLength": 20},
+    "sxb.ui.account.calendar.worst_day": {"text": "最差单日", "maxLength": 20},
+    "sxb.ui.account.calendar.month_summary": {"text": "月度摘要", "maxLength": 20},
+    "sxb.ui.account.calendar.day_events": {"text": "当日动态", "maxLength": 20},
+    "sxb.ui.account.calendar.title_short": {"text": "交易日历", "maxLength": 24},
+    "sxb.ui.account.calendar.today": {"text": "今天", "maxLength": 12},
+    "sxb.ui.account.calendar.close_settlement": {"text": "收市结算", "maxLength": 20},
+    "sxb.ui.account.calendar.monthly_dividend": {"text": "月度股息", "maxLength": 20},
+    "sxb.ui.account.calendar.estimated": {"text": "预估", "maxLength": 12},
+    "sxb.ui.account.calendar.open_full": {"text": "打开交易日历", "maxLength": 24},
+    "sxb.ui.account.calendar.tomorrow": {"text": "明日", "maxLength": 12},
+    "sxb.ui.account.calendar.title": {"text": "交易日历", "maxLength": 24},
+    "sxb.ui.account.calendar.year_total": {"text": "年度累计", "maxLength": 20},
+    "sxb.ui.account.calendar.month_total": {"text": "本月累计", "maxLength": 20},
+    "sxb.ui.account.calendar.year_scope_detail": {"text": "12 个月", "maxLength": 16},
+    "sxb.ui.account.calendar.month_scope_detail": {"text": "30 日", "maxLength": 16},
+    "sxb.ui.account.calendar.win_rate_short": {"text": "胜率", "maxLength": 12},
+    "sxb.ui.account.obligation.order_reserve": {"text": "订单冻结", "maxLength": 20},
+    "sxb.ui.account.obligation.margin_loan": {"text": "融资借款", "maxLength": 20},
+    "sxb.ui.account.obligation.payable": {"text": "应付费用", "maxLength": 20},
+    "sxb.ui.account.obligation.next_charge": {"text": "下次扣费", "maxLength": 20},
+    "sxb.ui.account.obligations": {"text": "结算待办", "maxLength": 24},
+    "sxb.ui.weekday.short.0": {"text": "日", "maxLength": 4},
+    "sxb.ui.weekday.short.1": {"text": "一", "maxLength": 4},
+    "sxb.ui.weekday.short.2": {"text": "二", "maxLength": 4},
+    "sxb.ui.weekday.short.3": {"text": "三", "maxLength": 4},
+    "sxb.ui.weekday.short.4": {"text": "四", "maxLength": 4},
+    "sxb.ui.weekday.short.5": {"text": "五", "maxLength": 4},
+    "sxb.ui.weekday.short.6": {"text": "六", "maxLength": 4},
+    "sxb.ui.wallet.available_to_withdraw_short": {"text": "可提", "maxLength": 16},
+    "sxb.ui.unit.credit_short": {"text": "cr", "maxLength": 8},
+    "sxb.ui.accounts.all": {"text": "全部", "maxLength": 12},
+    "sxb.ui.risk.initial_margin_short": {"text": "初始", "maxLength": 12},
+    "sxb.ui.risk.maintenance_margin_short": {"text": "维持", "maxLength": 12},
+    "sxb.ui.wallet.repay_overflow": {"text": "未清负债金额超出支持范围。", "maxLength": 48},
+    "sxb.ui.position.long_short": {"text": "多", "maxLength": 8},
+    "sxb.ui.position.short_short": {"text": "空", "maxLength": 8},
+    "sxb.ui.risk.margin_ratio_short": {"text": "保证金", "maxLength": 16},
+    "sxb.ui.account.positions.filter.all": {"text": "全部", "maxLength": 16},
+    "sxb.ui.account.positions.filter.long": {"text": "多头", "maxLength": 16},
+    "sxb.ui.account.positions.filter.short": {"text": "空头", "maxLength": 16}
   }
 }

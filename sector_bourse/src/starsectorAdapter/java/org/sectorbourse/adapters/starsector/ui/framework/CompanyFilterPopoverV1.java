@@ -58,13 +58,10 @@ public final class CompanyFilterPopoverV1 extends UiContainer {
   private final ScrollView scrollView;
   private final List<Button> optionButtons;
   private final Button initialFocus;
+  private boolean revealInitialFocusPending = true;
 
   public CompanyFilterPopoverV1(
-      int width,
-      int height,
-      String title,
-      String bindingId,
-      List<OptionV1> options) {
+      int width, int height, String title, String bindingId, List<OptionV1> options) {
     super(UiStyle.fixed(width, height));
     if (width <= 0 || height <= 0) {
       throw new IllegalArgumentException("filter popover requires positive width and height");
@@ -124,7 +121,8 @@ public final class CompanyFilterPopoverV1 extends UiContainer {
 
   @SuppressFBWarnings(
       value = "EI_EXPOSE_REP",
-      justification = "The popover owns retained option buttons and focus registration is explicit.")
+      justification =
+          "The popover owns retained option buttons and focus registration is explicit.")
   public List<Button> optionButtons() {
     return optionButtons;
   }
@@ -149,15 +147,19 @@ public final class CompanyFilterPopoverV1 extends UiContainer {
     int innerY = Math.round(assignedBounds.y()) + PADDING;
     int innerWidth = Math.max(1, Math.round(assignedBounds.width()) - PADDING * 2);
     int innerHeight = Math.max(1, Math.round(assignedBounds.height()) - PADDING * 2);
-    UiLayoutPass.layoutChild(titleText, UiRect.of(innerX, innerY, innerWidth, TITLE_HEIGHT), context);
+    UiLayoutPass.layoutChild(
+        titleText, UiRect.of(innerX, innerY, innerWidth, TITLE_HEIGHT), context);
     int scrollY = innerY + TITLE_HEIGHT + TITLE_GAP;
     int scrollHeight = Math.max(0, innerHeight - TITLE_HEIGHT - TITLE_GAP);
     if (scrollHeight <= 0) {
       UiLayoutPass.layoutChild(scrollView, UiRect.EMPTY, context);
       return;
     }
+    // ScrollView 溢出时会自行预留滚动条槽位并拥有指针捕获；浮窗不得再画第二套轨道，
+    // 否则正文宽度和拖动位置会分别受两套状态驱动。
     UiLayoutPass.layoutChild(
         scrollView, UiRect.of(innerX, scrollY, innerWidth, scrollHeight), context);
+    revealInitialFocusIfNeeded();
   }
 
   @Override
@@ -173,42 +175,48 @@ public final class CompanyFilterPopoverV1 extends UiContainer {
     UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.focus(), 0.82f, 1.2f, radius);
     context.fillRounded(
         UiRect.of(
-            bounds().x() + 8f,
-            bounds().y() + 1.5f,
-            Math.max(1f, bounds().width() - 16f),
-            1.5f),
+            bounds().x() + 8f, bounds().y() + 1.5f, Math.max(1f, bounds().width() - 16f), 1.5f),
         0.75f,
-        0xffffffff,
-        0.32f);
+        colors.focus(),
+        0.38f);
     super.paint(context);
-    paintScrollbar(context);
   }
 
-  private void paintScrollbar(UiRenderContext context) {
-    UiRect viewport = scrollView.contentViewport();
-    int contentHeight = scrollView.contentHeight();
-    int viewportHeight = Math.max(1, Math.round(viewport.height()));
-    if (!viewport.isPositive() || contentHeight <= viewportHeight) {
+  @Override
+  public boolean handleInput(UiInputEventV1 event) {
+    Objects.requireNonNull(event, "event");
+    if (event.kind() == UiInputEventV1.Kind.WHEEL && bounds().contains(event.x(), event.y())) {
+      // 标题区或 ScrollView 内部都统一换算成选项行数，防止 ±120 档位一次跨过多项。
+      int rows = UiScrollbarV1.wheelRows(event.wheelDelta(), 1);
+      int pixels = rows * (OPTION_HEIGHT + OPTION_GAP);
+      if (pixels != 0) {
+        scrollView.scrollBy(pixels);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  private void revealInitialFocusIfNeeded() {
+    if (!revealInitialFocusPending || !scrollable()) {
+      revealInitialFocusPending = false;
       return;
     }
-    float trackHeight = Math.max(1f, viewport.height() - 4f);
-    float ratio = Math.max(0.12f, viewportHeight / (float) contentHeight);
-    float thumbHeight = Math.max(18f, Math.min(trackHeight, trackHeight * ratio));
-    int maximumScroll = Math.max(1, contentHeight - viewportHeight);
-    float offset =
-        Math.max(0f, Math.min(1f, scrollView.scrollY() / (float) maximumScroll));
-    float trackX = viewport.right() - 4f;
-    float trackY = viewport.y() + 2f;
-    context.fillRounded(
-        UiRect.of(trackX, trackY, 3f, trackHeight),
-        1.5f,
-        context.theme().colors().border(),
-        0.34f);
-    context.fillRounded(
-        UiRect.of(trackX, trackY + (trackHeight - thumbHeight) * offset, 3f, thumbHeight),
-        1.5f,
-        context.theme().colors().mutedText(),
-        0.72f);
+    UiRect viewport = scrollView.contentViewport();
+    UiRect focus = initialFocus.bounds();
+    if (!viewport.isPositive() || !focus.isPositive()) {
+      return;
+    }
+    int viewportCenter = Math.round(viewport.y() + viewport.height() * 0.5f);
+    int focusCenter = Math.round(focus.y() + focus.height() * 0.5f);
+    // scrollY 增大时子树上移；要让已选项中心落到视口中心，必须滚动的正是 focus - viewport。
+    scrollView.scrollBy(focusCenter - viewportCenter);
+    revealInitialFocusPending = false;
+  }
+
+  private boolean scrollable() {
+    UiRect viewport = scrollView.contentViewport();
+    return viewport.isPositive() && scrollView.contentHeight() > Math.round(viewport.height());
   }
 
   private static String requireText(String value, String label) {

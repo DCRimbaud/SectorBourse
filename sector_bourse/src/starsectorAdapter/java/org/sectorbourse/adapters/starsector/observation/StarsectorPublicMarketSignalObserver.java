@@ -217,7 +217,7 @@ public final class StarsectorPublicMarketSignalObserver {
   }
 
   private static boolean isMarketMovingEvent(String eventType) {
-    String value = eventType == null ? "" : eventType.toLowerCase();
+    String value = eventType == null ? "" : eventType.toLowerCase(java.util.Locale.ROOT);
     for (String token :
         new String[] {
           "hostility",

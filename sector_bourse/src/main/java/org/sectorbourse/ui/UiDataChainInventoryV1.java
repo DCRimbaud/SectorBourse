@@ -336,6 +336,7 @@ public final class UiDataChainInventoryV1 {
     return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"";
   }
 
+  /** 数据链条目类型，区分动态字段、交互控件与装饰常量。 */
   public enum Kind {
     DYNAMIC_FIELD,
     INTERACTIVE_CONTROL,
@@ -515,6 +516,7 @@ public final class UiDataChainInventoryV1 {
     }
   }
 
+  /** 单条数据链清单校验失败及其关联条目路径。 */
   public static final class Violation {
     public final String code;
     public final String entryId;
@@ -527,6 +529,7 @@ public final class UiDataChainInventoryV1 {
     }
   }
 
+  /** 一次 UI 数据链清单校验的不可变结果汇总。 */
   public static final class Report {
     public final List<Violation> violations;
     private final int entryCount;

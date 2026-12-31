@@ -13,9 +13,12 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.sectorbourse.adapters.starsector.ui.framework.MarketRankingOverlayPanelV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.TradingModalScrimV1;
+import org.sectorbourse.adapters.starsector.ui.framework.UiLayerKindV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
@@ -40,6 +43,49 @@ final class PreviewMarketScreenerV1 {
       root.paint(context);
     } finally {
       viewGraphics.dispose();
+    }
+  }
+
+  /** 使用生产排行 Modal 绘制离线场景，保证遮罩、卡片和全量表格不出现预览第二实现。 */
+  static void drawRankingOverlay(
+      Graphics2D graphics, float rootWidth, float rootHeight, MarketScreenerContentV1 content) {
+    int panelWidth = MarketRankingOverlayPanelV1.widthFor(rootWidth);
+    int panelHeight = MarketRankingOverlayPanelV1.heightFor(rootHeight, content.rows().size());
+    MarketRankingOverlayPanelV1 overlay =
+        new MarketRankingOverlayPanelV1(
+            panelWidth,
+            panelHeight,
+            content,
+            "关闭",
+            PreviewMarketScreenerV1::noOp,
+            PreviewMarketScreenerV1::noOp);
+    UiRoot root = new UiRoot(new TradingModalScrimV1());
+    Graphics2D clipped = (Graphics2D) graphics.create();
+    try {
+      UiRect viewport = UiRect.viewport(rootWidth, rootHeight);
+      Java2DUiRenderContext context = new Java2DUiRenderContext(clipped, 0L);
+      root.layout(viewport, context);
+      root.openLayer(
+          UiLayerKindV1.MODAL,
+          overlay,
+          UiRect.hostBounds(
+              (rootWidth - panelWidth) * 0.5f,
+              (rootHeight - panelHeight) * 0.5f,
+              panelWidth,
+              panelHeight),
+          null);
+      // 运行时宿主会在 openLayer 后由 RetainedOverlayHostPlugin.render 再执行一次带真实主题字体的
+      // UiRoot.layout；这里不能停在 openLayer 的 FALLBACK 预布局，否则中文源串在布局阶段按假宽度
+      // 单行排完，绘制阶段翻成英文后才发现越界。复跑同一 context 即与运行时首帧一致。
+      root.layout(viewport, context);
+      for (org.sectorbourse.adapters.starsector.ui.framework.UiNode target :
+          overlay.focusTargets()) {
+        root.registerFocusTarget(target);
+      }
+      root.requestFocus(overlay.closeButton());
+      root.paint(context);
+    } finally {
+      clipped.dispose();
     }
   }
 
@@ -130,10 +176,10 @@ final class PreviewMarketScreenerV1 {
     List<ReadOnlyDataContentV1.ActionV1> actions = new ArrayList<ReadOnlyDataContentV1.ActionV1>();
     actions.add(
         new ReadOnlyDataContentV1.ActionV1(
-            "preview-market-enter-trade", "进入交易", true, false, PreviewMarketScreenerV1::noOp));
+            "market-enter-trade", "进入交易", true, false, PreviewMarketScreenerV1::noOp));
     actions.add(
         new ReadOnlyDataContentV1.ActionV1(
-            "preview-market-watchlist", "加入自选", true, false, PreviewMarketScreenerV1::noOp));
+            "market-watchlist", "加入自选", true, false, PreviewMarketScreenerV1::noOp));
     blocks.add(ReadOnlyDataContentV1.actionList("", actions));
     return new ReadOnlyDataContentV1(
         java.util.Collections.<String>emptyList(),
@@ -144,7 +190,7 @@ final class PreviewMarketScreenerV1 {
         null);
   }
 
-  private static MarketScreenerContentV1 marketContent(int viewWidth, int viewHeight) {
+  static MarketScreenerContentV1 marketContent(int viewWidth, int viewHeight) {
     boolean heatmap =
         "heatmap".equalsIgnoreCase(System.getProperty("sxb.preview.marketView", "list"));
     boolean companyHeatmap =
@@ -158,6 +204,10 @@ final class PreviewMarketScreenerV1 {
     if (heatmap) {
       toolbar.add(action("preview-heat-scope-industry", "行业", !companyHeatmap));
       toolbar.add(action("preview-heat-scope-company", "公司", companyHeatmap));
+      if (companyHeatmap) {
+        toolbar.add(action("market-industry-filter", "行业筛选", false));
+      }
+      toolbar.add(action("market-open-ranking", companyHeatmap ? "公司排行" : "板块排行", false));
     }
     toolbar.add(action("preview-market-sort-change", "涨跌", true));
     toolbar.add(action("preview-market-sort-cap", "市值", false));
@@ -171,6 +221,7 @@ final class PreviewMarketScreenerV1 {
                 "82 家上市公司   上涨 51   下跌 27   平盘 4   待历史 0",
                 "观察周期 周涨跌   板块表现  消费品 -2.10%   防务 +1.40%   采矿 +0.70%   "
                     + "商业服务 -0.70%   能源加工 -0.60%   重工业 -0.59%")
+            .breadth(51, 27, 4)
             .emptyMessage("当前筛选没有可比较的公司。");
     if (companyHeatmap) {
       // 公司模式展示完整样本集合；正式运行同样一次传入全部筛选结果并交给外层 ScrollView。

@@ -83,8 +83,6 @@ final class StarsectorCampaignSessionV1 {
       WalletRecoverySnapshotV1.unavailable("wallet-session-unavailable");
 
   /** UI 读取空 authority 时的重绑节流与终态一次性日志标记。 */
-  long lastUiAuthorityRebindNanos = Long.MIN_VALUE;
-
   boolean rustAuthorityRebindTerminal;
 
   boolean rustAuthorityTerminalLogged;

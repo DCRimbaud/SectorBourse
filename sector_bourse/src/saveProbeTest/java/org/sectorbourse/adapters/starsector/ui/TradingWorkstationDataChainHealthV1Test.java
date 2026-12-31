@@ -7,6 +7,7 @@ package org.sectorbourse.adapters.starsector.ui;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -75,6 +76,9 @@ class TradingWorkstationDataChainHealthV1Test {
   }
 
   @Test
+  @SuppressFBWarnings(
+      value = "DP_DO_INSIDE_DO_PRIVILEGED",
+      justification = "离线测试只反射读取本模组编译期常量类，不加载或调用外部不可信代码。")
   void explicitActionPatternsCoverEveryProductionOptionConstant() throws Exception {
     int checked = 0;
     for (Field field : TradingTerminalSessionStateV1.class.getDeclaredFields()) {
@@ -166,10 +170,8 @@ class TradingWorkstationDataChainHealthV1Test {
                             true,
                             false,
                             TradingFormContentV1.ToneV1.POSITIVE,
-                            () -> {
-                              // 模拟点击后没有更新任何 committed ViewModel 字段。
-                              clicked.get();
-                            }),
+                            // 模拟点击后没有更新任何 committed ViewModel 字段。
+                            () -> {}),
                         1f,
                         96))));
     TradingTicketViewV1 view =

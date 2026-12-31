@@ -126,6 +126,22 @@ public final class AccountCalendarWindowV1 {
     return new AccountCalendarWindowV1(normalized.cycle, normalized.month, day);
   }
 
+  /**
+   * 在全历范围内点选任意一个已经发生的游戏日，并把月份窗口同步到该日所在周期。
+   *
+   * <p>{@link #select(long, long)} 只服务于当前月份网格的命中校验，因此不能直接承接年历中
+   * 跨月或跨年的日期格。这里先由被点日期反推出真实周期与月份，再交给同一套归一化和未来日期 校验，既不生成不存在的月份，也保证月历与年历选择状态最终落在同一个合法窗口。
+   */
+  public AccountCalendarWindowV1 selectAcrossMonths(long day, long todayGameDay) {
+    if (day == UNINITIALIZED_DAY || day < 0L || (todayGameDay >= 0L && day > todayGameDay)) {
+      return normalize(cycle, month, selectedDay, todayGameDay);
+    }
+    long targetCycle = day / DAYS_PER_YEAR;
+    int targetMonth = (int) ((day % DAYS_PER_YEAR) / DAYS_PER_MONTH) + 1;
+    return normalize(targetCycle, targetMonth, UNINITIALIZED_DAY, todayGameDay)
+        .select(day, todayGameDay);
+  }
+
   public boolean canShiftPrevious() {
     return cycle > 0L || month > 1;
   }

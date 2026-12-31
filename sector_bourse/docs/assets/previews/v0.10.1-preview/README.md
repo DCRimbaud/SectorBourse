@@ -6,10 +6,11 @@
 
 - 视觉方向：交易终端先保证扫描和操作，行情、图表、票据与表格使用干净的圆角功能面板；外壳与顶部命令栏采用冷白轨道复合装甲、深海军蓝结构缝、少量功能切割，以及集中在当前选中组件上的冰蓝局部光源。不绘制旧化污渍、编织纹、斜纹、点阵或全息覆盖层。
 - 导航层级：顶部保留交易、行情、订单、账户、公司五个主工作区；交易总监与指数只作禁用占位，舷窗是独立观景台工作区入口，不再占用账户/订单页面的剩余空间。
+- 观景台：左侧为占据主体的连续透明大舷窗，右侧的真实设置卡控制玻璃反光、流光速度、动态光影、窗框高光与冷白/暖金/靛蓝玻璃色调，并显示当前星系、停泊点、市场状态与环境光；底部保留当前星系/本地市场/游戏时间与返回交易终端。离线预览在开口内绘制明确标注的模拟星空，实机则透出 Campaign 星图。
 - 语义色：方向色由 `UiTheme` 统一提供并跟随 LunaLib 的涨跌配色约定；显式选择中国/国际模式时优先于界面语言，`AUTO` 才按区域默认。大面积方向块使用 `#2fa275` / `#e85550` 的中等饱和实色三档平涂，不做浅粉浅绿或连续渐变，深色中性字保持足够对比度；热力块不叠加公司势力色。预览默认 `AUTO`，可用 `sxb.preview.directionColorConvention` 模拟 LunaLib 显式覆盖。
 - 热力图层级：热力图支持“行业 / 公司”切换，使用 squarified treemap 按真实市值权重分配矩形面积，大公司/大行业面积更大，不设会歪曲比例的最小面积。公司和行业权重在每个游戏月首次需要时取样，月内保持色块面积不变；涨跌幅、方向色、选中态和排行仍随已提交快照刷新。公司模式一次放入全部筛选结果，内容高度随公司数量增长并由外层 `ScrollView` 上下滚动；下方排行属于同一滚动内容，不是粘性底栏。放不下完整名称的色块只保留颜色，中文按汉字均衡换行，英文按单词换行，绝不以省略号冒充完整名称；家数、领涨公司和完整字段继续放在排行表与右侧检查器。
-- 历法与边界：交易日历按游戏每年 12 个月、每月 30 日渲染为 6×5 网格，不借用公历星期或 31 日；它与其他账户活动共用生产 retained 页签。当前实机只展示有已提交数据的月份并显示每日净额，未来日期禁用，不提供离线预览独有的年历或百分比模式。
-- 页面矩阵：每个语言 25 张，覆盖交易、行情（行业与公司热力图）、订单、账户、公司、公司迁移、输入与退出计划、观景台；内部诊断页只留给开发者模式，不生成玩家预览；中英文使用同一份渲染清单。
+- 历法与边界：交易日历按游戏每年 12 个月、每月 30 日渲染为 6×5 网格，不借用公历星期或 31 日；它与其他账户活动共用生产 retained 页签。月历/年历与金额/百分比均可切换，未来日期禁用；无已提交数据的日期显示占位，不伪造金额。
+- 页面矩阵：每个语言 31 张，覆盖交易、行情（行业与公司热力图、板块与公司排行）、订单、账户（总览、成交、风险与月历/年历金额与百分比）、公司（概览、经营资产、财务、股东、资讯、详情弹窗与筛选浮窗）、公司迁移、输入与退出计划、观景台；内部诊断页只留给开发者模式，不生成玩家预览；中英文使用同一份渲染清单。
 - 自动检查：`PreviewScenarioCatalogV1` 是唯一场景注册表，`tools/render-redesign-preview.ps1` 从它读取任务并自动渲染中英文两套图；出现 `MISSING_PREVIEW_COPY` 或 `TRUNCATED_PREVIEW_TEXT` 会失败并写入 `preview-diagnostics.log`。`previewScenarioCatalogSelfTest` 与 `verifyUiPreviewArtifacts` 会核验全部玩家页面/页签覆盖、双语 PNG、本 README 链接和 `DIAGNOSTIC_COUNT=0`。
 - 证据边界：图片由 Java2D 离线夹具渲染，不是游戏内实机截图，不替代真实 Campaign、GL 裁剪、BMFont、DPI、输入命中与性能验收。
 - 实机截图：本版 UI 接入游戏后，README 首页、行情热力图、公司页和大舷窗必须重新拍摄并绑定新版本；不要沿用 `v0.9.51-preview` 的旧实机图。
@@ -46,6 +47,12 @@
 ### 公司热力图
 ![公司热力图](zh-Hans/markets-heatmap-companies.png)
 
+### 板块排行浮层
+![板块排行浮层](zh-Hans/markets-ranking-sectors.png)
+
+### 公司排行浮层
+![公司排行浮层](zh-Hans/markets-ranking-companies.png)
+
 </details>
 
 <details>
@@ -67,7 +74,13 @@
 ![风险事件](zh-Hans/account-risk-events.png)
 
 ### 交易日历
-![交易日历](zh-Hans/account-calendar-month.png)
+![月历金额](zh-Hans/account-calendar-month-amount.png)
+
+![月历百分比](zh-Hans/account-calendar-month-percent.png)
+
+![年历金额](zh-Hans/account-calendar-year-amount.png)
+
+![年历百分比](zh-Hans/account-calendar-year-percent.png)
 
 </details>
 
@@ -88,6 +101,11 @@
 
 ### 公司资讯
 ![公司资讯](zh-Hans/company-news.png)
+
+### 公司新闻详情
+![公司新闻详情](zh-Hans/company-news-detail.png)
+
+英文：![Company news detail](en-US/company-news-detail.png)
 
 ### 候选公司
 ![候选公司](zh-Hans/company-candidate.png)
@@ -143,6 +161,12 @@
 ### Company heatmap
 ![Company heatmap](en-US/markets-heatmap-companies.png)
 
+### Sector ranking overlay
+![Sector ranking overlay](en-US/markets-ranking-sectors.png)
+
+### Company ranking overlay
+![Company ranking overlay](en-US/markets-ranking-companies.png)
+
 </details>
 
 <details>
@@ -164,7 +188,13 @@
 ![Risk events](en-US/account-risk-events.png)
 
 ### Trading calendar
-![Trading calendar](en-US/account-calendar-month.png)
+![Calendar month amount](en-US/account-calendar-month-amount.png)
+
+![Calendar month percent](en-US/account-calendar-month-percent.png)
+
+![Calendar year amount](en-US/account-calendar-year-amount.png)
+
+![Calendar year percent](en-US/account-calendar-year-percent.png)
 
 </details>
 
@@ -185,6 +215,11 @@
 
 ### Company news
 ![Company news](en-US/company-news.png)
+
+### Company news detail
+![Company news detail](en-US/company-news-detail.png)
+
+中文：![公司新闻详情](zh-Hans/company-news-detail.png)
 
 ### Candidate company
 ![Candidate company](en-US/company-candidate.png)

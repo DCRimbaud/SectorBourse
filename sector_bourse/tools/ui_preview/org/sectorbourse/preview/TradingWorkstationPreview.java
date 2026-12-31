@@ -21,19 +21,28 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import javax.imageio.ImageIO;
 import org.sectorbourse.adapters.starsector.ui.framework.Button;
+import org.sectorbourse.adapters.starsector.ui.framework.CompanyNewsDetailOverlayV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.ContextHeaderContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.OrdersDashboardViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.OrdersInspectorViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.SectorBreadthTableViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingNavigationViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingWorkstationHeaderViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.UiLayerKindV1;
+import org.sectorbourse.adapters.starsector.ui.framework.UiNode;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.ui.AccountActivityModeV1;
 import org.sectorbourse.ui.CompanyResearchSectionV1;
+import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TradingWorkstationChromeV1;
 import org.sectorbourse.ui.TradingWorkstationContrastV1;
 import org.sectorbourse.ui.TradingWorkstationHeaderLayoutV1;
@@ -111,11 +120,13 @@ public final class TradingWorkstationPreview {
   private static final Color MUTED = new Color(TradingWorkstationPaletteV1.MUTED_TEXT, true);
   private static final Color ACCENT = new Color(TradingWorkstationPaletteV1.ACCENT, true);
   private static final Color INFO = new Color(TradingWorkstationPaletteV1.INFO, true);
-  private static final Color WARM = new Color(0xffefb866, true);
+  private static final Color WARM = new Color(TradingWorkstationPaletteV1.CHART_WARM, true);
   private static final int MASTER_SUPERSAMPLE = 2;
   private static final boolean REDESIGN_PREVIEW = Boolean.getBoolean("sxb.preview.redesign");
   private static final CompanyResearchSectionV1 COMPANY_RESEARCH_SECTION =
       parseCompanyResearchSection(System.getProperty("sxb.preview.companySection", "overview"));
+  private static final boolean COMPANY_NEWS_DETAIL =
+      Boolean.getBoolean("sxb.preview.companyNewsDetail");
 
   private TradingWorkstationPreview() {}
 
@@ -154,8 +165,11 @@ public final class TradingWorkstationPreview {
             && "grouped".equalsIgnoreCase(args[4]);
     boolean drawerClosed = args.length == 5 && "drawer-closed".equalsIgnoreCase(args[4]);
     boolean showStaleInspector = args.length == 5 && "stale-inspector".equalsIgnoreCase(args[4]);
+    // 场景注册表通过属性传递“历史订单”；命令行 extra 仅保留兼容，两套入口必须落同一状态。
     boolean orderHistory =
-        workspace == Workspace.ORDERS && args.length == 5 && "history".equalsIgnoreCase(args[4]);
+        workspace == Workspace.ORDERS
+            && (Boolean.getBoolean("sxb.preview.ordersHistory")
+                || (args.length == 5 && "history".equalsIgnoreCase(args[4])));
     File parent = output.getParentFile();
     if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
       throw new IOException("could not create output directory: " + parent);
@@ -314,6 +328,9 @@ public final class TradingWorkstationPreview {
           PreviewCompanyCatalogMigrationV1.draw(
               shell, layout, companyMigrationPreviewState(workspace), frameTimeNanos);
         }
+        if (marketRankingPreviewActive(workspace)) {
+          drawMarketRankingPreview(shell, layout);
+        }
       } finally {
         shell.dispose();
       }
@@ -346,6 +363,9 @@ public final class TradingWorkstationPreview {
           if (isCompanyMigrationWorkspace(workspace)) {
             PreviewCompanyCatalogMigrationV1.draw(
                 baselineShell, layout, companyMigrationPreviewState(workspace), frameTimeNanos);
+          }
+          if (marketRankingPreviewActive(workspace)) {
+            drawMarketRankingPreview(baselineShell, layout);
           }
         } finally {
           baselineShell.dispose();
@@ -436,9 +456,8 @@ public final class TradingWorkstationPreview {
       boolean hoverChart) {
     fillWindowBackground(graphics, layout, decorations, frameTimeNanos);
     if (REDESIGN_PREVIEW) {
-      // 生产 HeaderView 只负责文字、导航槽和焦点；命令栏的冷白装甲底板与时间/账户/关闭
-      // 小卡片由宿主壳层先画。这里复刻生产 drawHeaderSegments 的层级，避免深色正文落到
-      // 深色底盘上而看不见。
+      // 生产 HeaderView 负责所有内部卡片、凹槽、文字和切角按钮；预览壳层只补外圈复合装甲，
+      // 与实机 drawHeaderSegments 承担相同职责，不再手绘时间/账户/关闭小卡片。
       TradingWorkstationLayoutV1.Bounds header = layout.header();
       PreviewRedesignPrimitivesV1.armorPanel(
           graphics,
@@ -448,29 +467,6 @@ public final class TradingWorkstationPreview {
           Math.max(1f, header.height() - 2f),
           PreviewRedesignPrimitivesV1.CARD_ALT,
           PreviewRedesignPrimitivesV1.LINE);
-      TradingWorkstationHeaderLayoutV1 segments =
-          TradingWorkstationHeaderLayoutV1.resolve(header.width(), header.height());
-      fillRoundedPanelSolid(
-          graphics,
-          PreviewRedesignPrimitivesV1.CARD,
-          segments.time(),
-          1f,
-          TradingWorkstationChromeV1.HEADER_RADIUS,
-          true);
-      fillRoundedPanelSolid(
-          graphics,
-          PreviewRedesignPrimitivesV1.CARD,
-          segments.account(),
-          1f,
-          TradingWorkstationChromeV1.HEADER_RADIUS,
-          true);
-      fillRoundedPanelSolid(
-          graphics,
-          PreviewRedesignPrimitivesV1.CARD,
-          segments.close(),
-          1f,
-          TradingWorkstationChromeV1.HEADER_RADIUS,
-          true);
     } else {
       drawHeaderPanelFills(graphics, layout.header(), hoverNavigation);
     }
@@ -482,7 +478,8 @@ public final class TradingWorkstationPreview {
             layout.marketWatch(),
             1f,
             TradingWorkstationChromeV1.PANEL_RADIUS,
-            true);
+            true,
+            frameTimeNanos);
       } else {
         fillRoundedPanel(
             graphics,
@@ -490,7 +487,8 @@ public final class TradingWorkstationPreview {
             layout.marketWatch(),
             TradingWorkstationSurfaceV1.MARKET,
             TradingWorkstationChromeV1.PANEL_RADIUS,
-            decorations);
+            decorations,
+            frameTimeNanos);
       }
     }
     if (REDESIGN_PREVIEW) {
@@ -500,14 +498,16 @@ public final class TradingWorkstationPreview {
           layout.quote(),
           1f,
           TradingWorkstationChromeV1.PANEL_RADIUS,
-          true);
+          true,
+          frameTimeNanos);
       fillRoundedPanelSolid(
           graphics,
           PreviewRedesignPrimitivesV1.CARD,
           layout.chart(),
           1f,
           TradingWorkstationChromeV1.PANEL_RADIUS,
-          true);
+          true,
+          frameTimeNanos);
     } else {
       fillRoundedPanel(
           graphics,
@@ -515,14 +515,16 @@ public final class TradingWorkstationPreview {
           layout.quote(),
           TradingWorkstationSurfaceV1.INFO_STRIP,
           TradingWorkstationChromeV1.PANEL_RADIUS,
-          decorations);
+          decorations,
+          frameTimeNanos);
       fillRoundedPanel(
           graphics,
           CHART,
           layout.chart(),
           TradingWorkstationSurfaceV1.CHART,
           TradingWorkstationChromeV1.PANEL_RADIUS,
-          decorations);
+          decorations,
+          frameTimeNanos);
     }
     if (decorations && hoverChart) {
       Graphics2D chrome = (Graphics2D) graphics.create();
@@ -560,7 +562,8 @@ public final class TradingWorkstationPreview {
               inspectorBounds,
               1f,
               TradingWorkstationChromeV1.PANEL_RADIUS,
-              true);
+              true,
+              frameTimeNanos);
         } else {
           fillRoundedPanelSolid(
               graphics,
@@ -570,7 +573,8 @@ public final class TradingWorkstationPreview {
                   ? TradingWorkstationSurfaceV1.OVERLAY
                   : TradingWorkstationSurfaceV1.TICKET,
               TradingWorkstationChromeV1.PANEL_RADIUS,
-              decorations);
+              decorations,
+              frameTimeNanos);
         }
         if (showStaleInspector) {
           PreviewReadOnlyDataV1.drawStaleInspector(graphics, inspectorBounds);
@@ -582,11 +586,12 @@ public final class TradingWorkstationPreview {
         PreviewTradingControlsV1.drawNumericInputModal(graphics, layout, frameTimeNanos);
       }
     } else {
-      PreviewContextHeaderV1.draw(
-          graphics,
-          layout.quote(),
-          PreviewContextHeaderV1.contentFor(workspace.name(), orderHistory),
-          frameTimeNanos);
+      ContextHeaderContentV1 secondaryHeader =
+          workspace == Workspace.ACCOUNT && previewAccountCalendarActive()
+              ? PreviewAccountContentV1.calendarHeader(
+                  previewAccountCalendarYear(), previewAccountCalendarPercent())
+              : PreviewContextHeaderV1.contentFor(workspace.name(), orderHistory);
+      PreviewContextHeaderV1.draw(graphics, layout.quote(), secondaryHeader, frameTimeNanos);
       drawSecondaryMain(
           graphics, workspace, layout.chart(), inspectorBounds, orderHistory, frameTimeNanos);
       if (inspectorVisible && inspectorBounds != null) {
@@ -597,7 +602,8 @@ public final class TradingWorkstationPreview {
               inspectorBounds,
               1f,
               TradingWorkstationChromeV1.PANEL_RADIUS,
-              true);
+              true,
+              frameTimeNanos);
         } else {
           fillRoundedPanelSolid(
               graphics,
@@ -607,7 +613,8 @@ public final class TradingWorkstationPreview {
                   ? TradingWorkstationSurfaceV1.OVERLAY
                   : TradingWorkstationSurfaceV1.TICKET,
               TradingWorkstationChromeV1.PANEL_RADIUS,
-              decorations);
+              decorations,
+              frameTimeNanos);
         }
         drawSecondaryTicket(graphics, workspace, inspectorBounds, orderHistory, frameTimeNanos);
       }
@@ -895,6 +902,23 @@ public final class TradingWorkstationPreview {
         || workspace == Workspace.COMPANY_MIGRATION_FAILED;
   }
 
+  /** 仅行情工作区可通过预览属性调出生产排行 Modal，用于固定离线证据。 */
+  private static boolean marketRankingPreviewActive(Workspace workspace) {
+    return workspace == Workspace.MARKETS
+        && !System.getProperty("sxb.preview.marketRanking", "").trim().isEmpty();
+  }
+
+  /** 排行浮层直接复用当前行情内容与生产面板，不在预览侧重画表头、行高或遮罩。 */
+  private static void drawMarketRankingPreview(
+      Graphics2D shell, TradingWorkstationLayoutV1 layout) {
+    MarketScreenerContentV1 content =
+        PreviewMarketScreenerV1.marketContent(
+            Math.round(TradingWorkstationLayoutV1.BASE_WIDTH),
+            Math.round(TradingWorkstationLayoutV1.BASE_HEIGHT));
+    PreviewMarketScreenerV1.drawRankingOverlay(
+        shell, layout.header().width(), layout.windowHeight(), content);
+  }
+
   private static PreviewCompanyCatalogMigrationV1.State companyMigrationPreviewState(
       Workspace workspace) {
     if (workspace == Workspace.COMPANY_MIGRATION_BLOCKED) {
@@ -1130,7 +1154,7 @@ public final class TradingWorkstationPreview {
       PreviewCopyV1.t("行情"),
       PreviewCopyV1.t("订单"),
       PreviewCopyV1.t("账户"),
-      PreviewCopyV1.t("公司")
+      PreviewCopyV1.english() ? "Firms" : "公司"
     };
     for (int index = 0; index < order.length; index++) {
       WorkspaceId item = order[index];
@@ -1172,7 +1196,9 @@ public final class TradingWorkstationPreview {
             new SectorBreadthTableViewV1.EntryV1(
                 PreviewCopyV1.t("重工业"), "-0.44%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
             new SectorBreadthTableViewV1.EntryV1(
-                PreviewCopyV1.t("消费品"), "+0.18%", SectorBreadthTableViewV1.ToneV1.POSITIVE));
+                PreviewCopyV1.t("消费品"), "+0.18%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+            new SectorBreadthTableViewV1.EntryV1(
+                PreviewCopyV1.t("服务"), "-0.03%", SectorBreadthTableViewV1.ToneV1.NEGATIVE));
     TradingWorkstationHeaderViewV1.Content content =
         new TradingWorkstationHeaderViewV1.Content(
             PreviewCopyV1.t("3月 26日, 206"),
@@ -1181,12 +1207,12 @@ public final class TradingWorkstationPreview {
                 new TradingWorkstationHeaderViewV1.FundsMetricV1(
                     PreviewCopyV1.t("净资产"), "1.24M cr"),
                 new TradingWorkstationHeaderViewV1.FundsMetricV1(
-                    PreviewCopyV1.t("现金余额"), "824.20K cr"),
+                    PreviewCopyV1.english() ? "Cash" : "现金余额", "824.20K cr"),
                 new TradingWorkstationHeaderViewV1.FundsMetricV1(
-                    PreviewCopyV1.t("总负债"), "428.60K cr"),
+                    PreviewCopyV1.english() ? "Debt" : "总负债", "428.60K cr"),
                 new TradingWorkstationHeaderViewV1.FundsMetricV1(
                     PreviewCopyV1.t("可用保证金"), "612.40K cr")),
-            PreviewCopyV1.t("关闭"),
+            PreviewCopyV1.english() ? "Close [ESC]" : "关闭 [ESC]",
             () -> previewNoOp(),
             new TradingWorkstationHeaderViewV1.Navigation(
                 primaryItems, porthole, tradeDirector, index, sectorEntries));
@@ -1201,6 +1227,9 @@ public final class TradingWorkstationPreview {
     UiRoot root = new UiRoot(view);
     for (Button button : view.navigationView().buttons()) {
       root.registerFocusTarget(button);
+    }
+    if (view.portholeButton() != null) {
+      root.registerFocusTarget(view.portholeButton());
     }
     root.registerFocusTarget(view.closeButton());
     Graphics2D headerGraphics = (Graphics2D) graphics.create();
@@ -1222,11 +1251,47 @@ public final class TradingWorkstationPreview {
    */
   private static AccountActivityModeV1 previewAccountActivityMode() {
     String requested = System.getProperty("sxb.preview.accountTab", "ledger").trim();
+    if ("calendar".equalsIgnoreCase(requested)) {
+      requested = "ledger";
+    }
     AccountActivityModeV1 mode = AccountActivityModeV1.fromId(requested);
     if (mode == null) {
       throw new IllegalArgumentException("unknown account preview tab: " + requested);
     }
     return mode;
+  }
+
+  private static boolean previewAccountCalendarActive() {
+    return !previewAccountCalendarScope().isEmpty();
+  }
+
+  private static boolean previewAccountCalendarYear() {
+    return "year".equals(previewAccountCalendarScope());
+  }
+
+  private static String previewAccountCalendarScope() {
+    String value =
+        System.getProperty("sxb.preview.accountCalendar", "")
+            .trim()
+            .toLowerCase(java.util.Locale.ROOT);
+    if (value.isEmpty() || "month".equals(value) || "year".equals(value)) {
+      return value;
+    }
+    throw new IllegalArgumentException("unknown account calendar scope: " + value);
+  }
+
+  private static boolean previewAccountCalendarPercent() {
+    String value =
+        System.getProperty("sxb.preview.calendarMetric", "amount")
+            .trim()
+            .toLowerCase(java.util.Locale.ROOT);
+    if ("amount".equals(value)) {
+      return false;
+    }
+    if ("percent".equals(value)) {
+      return true;
+    }
+    throw new IllegalArgumentException("unknown account calendar metric: " + value);
   }
 
   private static WorkspaceId previewWorkspaceId(Workspace workspace) {
@@ -1281,30 +1346,31 @@ public final class TradingWorkstationPreview {
               clipped, area.x(), area.y(), Math.max(1f, contentRight - area.x()), area.height());
           return;
         case ORDERS:
-          // 活动/历史委托均由运行时同一 ReadOnlyDataViewV1 表、工具栏和选中行承载；
-          // ordersContent 只切换确定性样本，不在预览侧重画委托卡片。
-          PreviewReadOnlyDataV1.draw(
-              clipped,
-              area.x(),
-              area.y(),
-              Math.max(1f, contentRight - area.x()),
-              area.height(),
-              PreviewReadOnlyDataV1.ordersContent(orderHistory),
-              true,
-              frameTimeNanos);
+          drawOrdersDashboard(
+              clipped, area, Math.max(1f, contentRight - area.x()), orderHistory, frameTimeNanos);
           return;
         case ACCOUNT:
-          // 账户四类活动页签共用同一 retained 页面；sxb.preview.accountTab 选择业务枚举，
-          // 而不是切换另一套手绘账户布局。
-          PreviewReadOnlyDataV1.draw(
-              clipped,
-              area.x(),
-              area.y(),
-              Math.max(1f, contentRight - area.x()),
-              area.height(),
-              PreviewReadOnlyDataV1.accountContent(previewAccountActivityMode()),
-              true,
-              frameTimeNanos);
+          if (previewAccountCalendarActive()) {
+            PreviewReadOnlyDataV1.drawAccountCalendar(
+                clipped,
+                area.x(),
+                area.y(),
+                Math.max(1f, contentRight - area.x()),
+                area.height(),
+                previewAccountCalendarYear(),
+                previewAccountCalendarPercent(),
+                frameTimeNanos);
+          } else {
+            // 账户页使用与生产相同的仪表盘 retained 视图；活动页签由同一内容模型切换。
+            PreviewReadOnlyDataV1.drawAccountDashboard(
+                clipped,
+                area.x(),
+                area.y(),
+                Math.max(1f, contentRight - area.x()),
+                area.height(),
+                previewAccountActivityMode(),
+                frameTimeNanos);
+          }
           return;
         case DIAGNOSTICS:
           PreviewReadOnlyDataV1.draw(
@@ -1318,18 +1384,9 @@ public final class TradingWorkstationPreview {
               frameTimeNanos);
           return;
         case PORTHOLE:
-          // 观景台沿用生产 ReadOnlyDataViewV1 + "porthole" 数据链表面提示：指标条位于顶部，
-          // 其余高度交给透明舷窗，并保留和运行时一致的 portholeBounds() 几何。
-          PreviewReadOnlyDataV1.draw(
-              clipped,
-              area.x(),
-              area.y(),
-              Math.max(1f, contentRight - area.x()),
-              area.height(),
-              PreviewReadOnlyDataV1.portholeContent(),
-              true,
-              "porthole",
-              frameTimeNanos);
+          // 观景台使用生产 PortholeDeckViewV1 + 同一套右侧控制卡与状态条；离线层只在
+          // 测量出的透明大开口内绘制模拟星图，右侧控件和命中边界没有第二套实现。
+          PreviewPortholeDeckV1.draw(clipped, area, frameTimeNanos);
           return;
         default:
           throw new IllegalArgumentException("workspace has no secondary main: " + workspace.id);
@@ -1358,6 +1415,35 @@ public final class TradingWorkstationPreview {
       Java2DUiRenderContext context =
           new Java2DUiRenderContext(companyGraphics, animationTimeNanos);
       root.layout(UiRect.viewport(viewWidth, viewHeight), context);
+      if (COMPANY_NEWS_DETAIL) {
+        CompanyResearchContentV1.NewsCardV1 detail = view.findNewsCard("q1").orElse(null);
+        if (detail != null) {
+          int panelWidth = CompanyNewsDetailOverlayV1.widthFor(viewWidth);
+          int panelHeight = CompanyNewsDetailOverlayV1.heightFor(viewHeight);
+          CompanyNewsDetailOverlayV1 overlay =
+              new CompanyNewsDetailOverlayV1(
+                  panelWidth,
+                  panelHeight,
+                  detail,
+                  PreviewCopyV1.t("关闭"),
+                  TradingWorkstationPreview::previewNoOp);
+          root.openLayer(
+              UiLayerKindV1.MODAL,
+              overlay,
+              UiRect.hostBounds(
+                  (viewWidth - panelWidth) * 0.5f,
+                  (viewHeight - panelHeight) * 0.5f,
+                  panelWidth,
+                  panelHeight),
+              null);
+          for (UiNode target : overlay.focusTargets()) {
+            root.registerFocusTarget(target);
+          }
+          // openLayer 的首次布局使用后备文本度量；预览随后用 Java2D 上下文重排，
+          // 才能与生产宿主拿到同样的文本边界证据。
+          root.layout(UiRect.viewport(viewWidth, viewHeight), context);
+        }
+      }
       root.paint(context);
       PreviewReadOnlyDataV1.paintPorthole(
           companyGraphics, view.portholeBounds(), animationTimeNanos);
@@ -1366,427 +1452,612 @@ public final class TradingWorkstationPreview {
     }
   }
 
+  /**
+   * 新公司页预览：只构造共享 CompanyResearchContentV1，实际像素由生产 retained 视图绘制。
+   *
+   * <p>样本中的四类页面分别覆盖仪表盘、分栏明细、新闻筛选列表和空候选状态；所有文案在 传入内容模型前完成当前语言解析，确保英文预览测到真实宽度而不是事后逐字替换。
+   */
   private static CompanyResearchContentV1 previewCompanyResearchContent(
       boolean candidate, int viewHeight) {
     List<String> labels = new java.util.ArrayList<String>();
     for (CompanyResearchSectionV1 section : CompanyResearchSectionV1.ordered()) {
       labels.add(companyResearchSectionLabel(section));
     }
-    List<CompanyResearchContentV1.BlockV1> blocks = new java.util.ArrayList<>();
-    CompanyResearchContentV1.PagerV1 pager = null;
+    int selected = COMPANY_RESEARCH_SECTION.index();
     if (candidate) {
-      if (COMPANY_RESEARCH_SECTION != CompanyResearchSectionV1.OVERVIEW) {
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.SECTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                companyResearchSectionLabel(COMPANY_RESEARCH_SECTION)));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.BODY,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "该页签暂无可验证的数据。"));
-      } else {
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.SECTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "目录公司档案"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.BODY,
-                CompanyResearchContentV1.ToneV1.INFO,
-                "结构 目录候选   上市状态 " + PreviewCatalogSampleV1.CANDIDATE_SHORT_STATUS));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.BODY,
-                CompanyResearchContentV1.ToneV1.TEXT,
-                "所属势力 "
-                    + PreviewCatalogSampleV1.CANDIDATE_FACTION
-                    + "   行业 "
-                    + PreviewCatalogSampleV1.CANDIDATE_CATEGORY
-                    + "   目录状态 "
-                    + PreviewCatalogSampleV1.CANDIDATE_CATALOG_STATUS));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.SECTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "行业与主要供给商品"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.BODY,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "当前存档没有相关运营市场。"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.BODY,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "该公司尚未上市。"));
-      }
-      return new CompanyResearchContentV1(labels, COMPANY_RESEARCH_SECTION.index(), blocks, null);
+      CompanyResearchContentV1.MetricsBlockV1 metrics =
+          CompanyResearchContentV1.metrics(
+              "",
+              Arrays.asList(
+                  new CompanyResearchContentV1.MetricV1(
+                      t("上市状态"),
+                      t(PreviewCatalogSampleV1.CANDIDATE_SHORT_STATUS),
+                      "",
+                      CompanyResearchContentV1.ToneV1.INFO),
+                  new CompanyResearchContentV1.MetricV1(
+                      t("势力"),
+                      t(PreviewCatalogSampleV1.CANDIDATE_FACTION),
+                      "AAB",
+                      CompanyResearchContentV1.ToneV1.TEXT),
+                  new CompanyResearchContentV1.MetricV1(
+                      t("行业"),
+                      t(PreviewCatalogSampleV1.CANDIDATE_CATEGORY),
+                      "",
+                      CompanyResearchContentV1.ToneV1.TEXT),
+                  new CompanyResearchContentV1.MetricV1(
+                      t("市场证据"),
+                      t("N/A"),
+                      t(PreviewCatalogSampleV1.CANDIDATE_CATALOG_STATUS),
+                      CompanyResearchContentV1.ToneV1.MUTED)));
+      CompanyResearchContentV1.SignalPanelV1 signal =
+          new CompanyResearchContentV1.SignalPanelV1(
+              t("当前经营与估值信号"),
+              t("中性"),
+              CompanyResearchContentV1.ToneV1.MUTED,
+              0L,
+              0L,
+              t("N/A"),
+              t("N/A"),
+              Collections.singletonList(
+                  new CompanyResearchContentV1.ProgressItemV1(
+                      t("上市市场证据"), t("N/A"), 0f, CompanyResearchContentV1.ToneV1.MUTED)),
+              Collections.<CompanyResearchContentV1.ProgressItemV1>emptyList(),
+              "",
+              t("该公司尚未上市。"));
+      CompanyResearchContentV1.CoveragePanelV1 coverage =
+          new CompanyResearchContentV1.CoveragePanelV1(
+              t("研究覆盖"),
+              t("N/A"),
+              0f,
+              Arrays.asList(
+                  new CompanyResearchContentV1.StatV1(t("覆盖市场"), "0"),
+                  new CompanyResearchContentV1.StatV1(t("观察窗口"), "0")),
+              t("行业与主要供给商品"),
+              t("N/A"),
+              t("覆盖市场"),
+              Collections.<String>emptyList(),
+              t("覆盖来源"),
+              Collections.<CompanyResearchContentV1.ProgressItemV1>emptyList());
+      CompanyResearchContentV1.NewsFeedBlockV1 news =
+          CompanyResearchContentV1.newsFeed(
+              t("近期资讯"), "", null, Collections.<CompanyResearchContentV1.NewsCardV1>emptyList());
+      return new CompanyResearchContentV1(
+          labels,
+          selected,
+          Collections.<CompanyResearchContentV1.BlockV1>singletonList(
+              CompanyResearchContentV1.overview(metrics, signal, coverage, news)),
+          null);
     }
     switch (COMPANY_RESEARCH_SECTION) {
-      case OVERVIEW:
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.SECTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "公司详情"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.BODY,
-                CompanyResearchContentV1.ToneV1.INFO,
-                "公司结构 行业财团   上市状态 已上市   有效观察期 12   数据覆盖率 92.4%"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.SECTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "经营概况（估算）"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.BODY,
-                CompanyResearchContentV1.ToneV1.TEXT,
-                "当前市值 13.68B cr   公司资产（估算） 8.21B cr   月经营收入（估算） 513.00M cr   " + "覆盖市场 6"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.SECTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "当前经营与估值信号"));
-        blocks.add(previewSignalBalance());
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.BODY,
-                CompanyResearchContentV1.ToneV1.INFO,
-                "经营快报 偏多 (+171.00M cr)   估值空间 偏多 (+10.2%, 基本面参考价 1,688.00, 单日收敛 +0.51%)"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.CAPTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "事件按来源权重、估值按每日 5％ 基本面收敛汇总；经营结果已计入参考价，不重复相加。"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.SECTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "行业与主要供给商品"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.BODY,
-                CompanyResearchContentV1.ToneV1.INFO,
-                "行业 采矿   主要供给商品 铁矿石、精炼金属、重型机械、稀土、精炼燃料、合金、舰船部件、精密仪器"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.CAPTION,
-                CompanyResearchContentV1.ToneV1.INFO,
-                "最近观察 206-03-07   数据限制 无"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.SECTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "覆盖市场"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.BODY,
-                CompanyResearchContentV1.ToneV1.INFO,
-                "阿斯克尼亚、深锚站、奥斯提亚港、风蚀中枢、晨星港、赫拉特站"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.SECTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "公开资讯"));
-        blocks.add(
-            companyNewsTable(
-                java.util.Arrays.asList(
-                    new String[] {"206-03-05", "偏多", "工业投产", "+0.0195%", "深锚站"},
-                    new String[] {"206-03-02", "偏空", "势力敌对", "-0.0252%", "风蚀中枢"}),
-                new CompanyResearchContentV1.ToneV1[] {
-                  CompanyResearchContentV1.ToneV1.POSITIVE, CompanyResearchContentV1.ToneV1.NEGATIVE
-                }));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.CAPTION,
-                CompanyResearchContentV1.ToneV1.INFO,
-                "22 条未显示   资讯"));
-        break;
       case OPERATIONS_ASSETS:
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.SECTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "经营资产"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.BODY,
-                CompanyResearchContentV1.ToneV1.TEXT,
-                "当前市值 13.68B cr   公司资产（估算） 8.21B cr   月经营收入（估算） 513.00M cr   " + "覆盖市场 6"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.SECTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "当前经营与估值信号"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.BODY,
-                CompanyResearchContentV1.ToneV1.INFO,
-                "经营快报 偏多 (+171.00M cr)   估值空间 偏多 (+10.2%, 基本面参考价 1,688.00, 单日收敛 +0.51%)"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.SECTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "行业与主要供给商品"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.BODY,
-                CompanyResearchContentV1.ToneV1.INFO,
-                "行业 采矿   主要供给商品 铁矿石、精炼金属、重型机械、稀土、精炼燃料、合金、舰船部件、精密仪器、基础化工、消费品、农产、电子元件"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.CAPTION,
-                CompanyResearchContentV1.ToneV1.INFO,
-                "最近观察 206-03-07   数据限制 无"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.SECTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "覆盖市场"));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.BODY,
-                CompanyResearchContentV1.ToneV1.INFO,
-                "阿斯克尼亚、深锚站、奥斯提亚港、风蚀中枢、晨星港、赫拉特站"));
-        break;
+        return new CompanyResearchContentV1(
+            labels,
+            selected,
+            Collections.<CompanyResearchContentV1.BlockV1>singletonList(
+                CompanyResearchContentV1.breakdown(
+                    t("经营资产"),
+                    t("产能、设施利用率与供给覆盖"),
+                    Arrays.asList(
+                        previewMetric(
+                            t("产线数量"), "8", t("6 个来源"), CompanyResearchContentV1.ToneV1.TEXT),
+                        previewMetric(
+                            t("设施利用率"), "78%", t("较上月 +3%"), CompanyResearchContentV1.ToneV1.FOCUS),
+                        previewMetric(
+                            t("覆盖市场"), "6", t("观察窗口 12"), CompanyResearchContentV1.ToneV1.TEXT)),
+                    t("设施利用率"),
+                    Arrays.asList(
+                        previewProgress(
+                            t("采矿设施"), "84%", 0.84f, CompanyResearchContentV1.ToneV1.INFO),
+                        previewProgress(
+                            t("精炼设施"), "72%", 0.72f, CompanyResearchContentV1.ToneV1.INFO),
+                        previewProgress(
+                            t("物流码头"), "61%", 0.61f, CompanyResearchContentV1.ToneV1.INFO),
+                        previewProgress(
+                            t("重型机械"), "68%", 0.68f, CompanyResearchContentV1.ToneV1.INFO)),
+                    t("供给与覆盖"),
+                    Arrays.asList(t("铁矿石"), t("精炼金属"), t("重型机械")),
+                    t("覆盖市场 6 · 观察窗口 12"),
+                    0.924f,
+                    "92.4%",
+                    t("设施分布"),
+                    Arrays.asList(
+                        previewDetail(
+                            t("阿克斯尼亚"), "84%", t("4 条产线"), CompanyResearchContentV1.ToneV1.FOCUS),
+                        previewDetail(
+                            t("深锚站"), "78%", t("3 条产线"), CompanyResearchContentV1.ToneV1.FOCUS),
+                        previewDetail(
+                            t("奥斯提亚港"), "61%", t("2 条产线"), CompanyResearchContentV1.ToneV1.FOCUS),
+                        previewDetail(
+                            t("风蚀中枢"), "68%", t("2 条产线"), CompanyResearchContentV1.ToneV1.FOCUS),
+                        previewDetail(
+                            t("其他市场"), "92.4%", t("6 个市场"), CompanyResearchContentV1.ToneV1.FOCUS)),
+                    t("关键摘要"),
+                    Arrays.asList(
+                        previewKeyValue(t("产线数量"), "8"),
+                        previewKeyValue(t("设施利用率"), "78%"),
+                        previewKeyValue(t("覆盖市场"), "6"),
+                        previewKeyValue(t("观察窗口"), "12")))),
+            null);
       case FINANCIALS:
-        blocks.add(
-            companyTable(
-                "公司财务",
-                previewColumns(
-                    new String[] {"指标", "数值", "说明"},
-                    new float[] {0.34f, 0.28f, 0.38f},
-                    new int[] {110, 90, 150},
-                    new org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment[] {
-                      org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment.LEFT,
-                      org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment.RIGHT,
-                      org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment.LEFT
-                    }),
-                previewRows(
-                    new String[][] {
-                      {"当前市值", "13.68B cr", "当前价 × 总股本"},
-                      {"公司资产", "8.21B cr", "市值 60%"},
-                      {"估值空间", "+10.2%", "参考价 1,688.00"},
-                      {"月经营收入", "513.00M cr", "6/6 项"},
-                      {"月经营维护", "342.00M cr", "6/6 项"},
-                      {"月经营结果", "+171.00M cr", "完整"},
-                      {"剩余停产现金流损失", "9.77M cr (部分覆盖)", "1/2 个设施"},
-                      {"1 日停产暴露", "162.86K cr (部分覆盖)", "1/2 个设施"},
-                      {"60 日停产暴露", "9.77M cr (部分覆盖)", "1/2 个设施"},
-                      {"120 日停产暴露", "19.54M cr (部分覆盖)", "1/2 个设施"},
-                      {"永久损伤", "N/A", "1/2 个设施"},
-                      {"重启成本", "N/A", "1/2 个设施"}
-                    },
-                    new CompanyResearchContentV1.ToneV1[] {
-                      CompanyResearchContentV1.ToneV1.INFO,
-                      CompanyResearchContentV1.ToneV1.TEXT,
-                      CompanyResearchContentV1.ToneV1.POSITIVE,
-                      CompanyResearchContentV1.ToneV1.INFO,
-                      CompanyResearchContentV1.ToneV1.TEXT,
-                      CompanyResearchContentV1.ToneV1.POSITIVE,
-                      CompanyResearchContentV1.ToneV1.NEGATIVE,
-                      CompanyResearchContentV1.ToneV1.NEGATIVE,
-                      CompanyResearchContentV1.ToneV1.NEGATIVE,
-                      CompanyResearchContentV1.ToneV1.NEGATIVE,
-                      CompanyResearchContentV1.ToneV1.NEGATIVE,
-                      CompanyResearchContentV1.ToneV1.NEGATIVE
-                    })));
-        break;
+        return new CompanyResearchContentV1(
+            labels,
+            selected,
+            Collections.<CompanyResearchContentV1.BlockV1>singletonList(
+                CompanyResearchContentV1.breakdown(
+                    t("财务"),
+                    t("收入、成本与利润率趋势"),
+                    Arrays.asList(
+                        previewMetric(
+                            t("月营业收入"),
+                            "513.00M",
+                            t("同比 +4.8%"),
+                            CompanyResearchContentV1.ToneV1.TEXT),
+                        previewMetric(
+                            t("经营维护"),
+                            "342.00M",
+                            t("同比 +1.2%"),
+                            CompanyResearchContentV1.ToneV1.TEXT),
+                        previewMetric(
+                            t("经营利润"),
+                            "171.00M",
+                            t("利润率 33.3%"),
+                            CompanyResearchContentV1.ToneV1.TEXT)),
+                    t("季度趋势"),
+                    Arrays.asList(
+                        previewProgress(
+                            t("收入"), "92%", 0.92f, CompanyResearchContentV1.ToneV1.FOCUS),
+                        previewProgress(
+                            t("经营维护"), "61%", 0.61f, CompanyResearchContentV1.ToneV1.INFO),
+                        previewProgress(
+                            t("经营利润"), "33%", 0.33f, CompanyResearchContentV1.ToneV1.INFO),
+                        previewProgress(
+                            t("利润率"), "74%", 0.74f, CompanyResearchContentV1.ToneV1.INFO)),
+                    t("覆盖证据"),
+                    Arrays.asList(t("本季 +4.8%"), t("近四季稳定"), t("覆盖 6/6")),
+                    t("收入覆盖 6/6 · 维护覆盖 6/6"),
+                    0.924f,
+                    "92.4%",
+                    t("季度进展"),
+                    Arrays.asList(
+                        previewDetail(
+                            "Q1", "148.00M", "+3.2%", CompanyResearchContentV1.ToneV1.POSITIVE),
+                        previewDetail(
+                            "Q2", "154.00M", "+4.1%", CompanyResearchContentV1.ToneV1.POSITIVE),
+                        previewDetail(
+                            "Q3", "159.00M", "+5.0%", CompanyResearchContentV1.ToneV1.POSITIVE),
+                        previewDetail(
+                            "Q4", "171.00M", "+7.5%", CompanyResearchContentV1.ToneV1.POSITIVE),
+                        previewDetail(
+                            t("滚动四季"),
+                            "617.00M",
+                            "+8.2%",
+                            CompanyResearchContentV1.ToneV1.POSITIVE)),
+                    t("关键摘要"),
+                    Arrays.asList(
+                        previewKeyValue(t("月营业收入"), "513.00M"),
+                        previewKeyValue(t("经营维护"), "342.00M"),
+                        previewKeyValue(t("经营利润"), "171.00M"),
+                        previewKeyValue(t("利润率"), "33.3%")))),
+            null);
       case OWNERSHIP:
-        blocks.add(
-            companyTable(
-                "股本资料",
-                previewColumns(
-                    new String[] {"指标", "数值", "说明"},
-                    new float[] {0.40f, 0.24f, 0.36f},
-                    new int[] {130, 80, 140},
-                    new org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment[] {
-                      org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment.LEFT,
-                      org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment.RIGHT,
-                      org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment.LEFT
-                    }),
-                previewRows(
-                    new String[][] {
-                      {"总股本", "10.00M 股", "总股本"},
-                      {"当前市值", "13.68B cr", "当前价 × 总股本"},
-                      {"自由流通股本", "暂无", "暂无股东名册"}
-                    },
-                    new CompanyResearchContentV1.ToneV1[] {
-                      CompanyResearchContentV1.ToneV1.INFO,
-                      CompanyResearchContentV1.ToneV1.TEXT,
-                      CompanyResearchContentV1.ToneV1.MUTED
-                    })));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.BODY,
-                CompanyResearchContentV1.ToneV1.INFO,
-                "覆盖市场 6   数据限制 无"));
-        break;
+        return new CompanyResearchContentV1(
+            labels,
+            selected,
+            Collections.<CompanyResearchContentV1.BlockV1>singletonList(
+                CompanyResearchContentV1.breakdown(
+                    t("股东股本"),
+                    t("股本结构、主要股东与我的持股"),
+                    Arrays.asList(
+                        previewMetric(
+                            t("总股本"), "10.00M", t("冻结于上市日"), CompanyResearchContentV1.ToneV1.TEXT),
+                        previewMetric(
+                            t("我的持股"),
+                            "120",
+                            t("占比 0.0012%"),
+                            CompanyResearchContentV1.ToneV1.TEXT),
+                        previewMetric(
+                            t("月股息"), "184.00", t("预估"), CompanyResearchContentV1.ToneV1.TEXT)),
+                    t("股本结构"),
+                    Arrays.asList(
+                        previewProgress(
+                            t("创始团队"), "52%", 0.52f, CompanyResearchContentV1.ToneV1.FOCUS),
+                        previewProgress(
+                            t("机构持股"), "28%", 0.28f, CompanyResearchContentV1.ToneV1.FOCUS),
+                        previewProgress(
+                            t("自由流通"), "20%", 0.20f, CompanyResearchContentV1.ToneV1.INFO),
+                        previewProgress(
+                            t("我的持股"), "2%", 0.02f, CompanyResearchContentV1.ToneV1.INFO)),
+                    t("主要股东"),
+                    Arrays.asList(t("创始 52%"), t("机构 28%"), t("流通 20%")),
+                    t("我的持股 120 · 月股息预估 184.00"),
+                    0.924f,
+                    "92.4%",
+                    t("持股明细"),
+                    Arrays.asList(
+                        previewDetail(
+                            t("创始团队"), "5.20M sh", "52.0%", CompanyResearchContentV1.ToneV1.FOCUS),
+                        previewDetail(
+                            t("机构持股"), "2.80M sh", "28.0%", CompanyResearchContentV1.ToneV1.FOCUS),
+                        previewDetail(
+                            t("自由流通"), "2.00M sh", "20.0%", CompanyResearchContentV1.ToneV1.INFO),
+                        previewDetail(
+                            t("我的持股"), "120 sh", "0.0012%", CompanyResearchContentV1.ToneV1.INFO),
+                        previewDetail(
+                            t("合计"), "10.00M sh", "100.0%", CompanyResearchContentV1.ToneV1.FOCUS)),
+                    t("关键摘要"),
+                    Arrays.asList(
+                        previewKeyValue(t("总股本"), "10.00M"),
+                        previewKeyValue(t("我的持股"), "120"),
+                        previewKeyValue(t("自由流通"), "20.0%"),
+                        previewKeyValue(t("月股息"), "184.00")))),
+            null);
       case NEWS:
-        String[][] sampleNews = {
-          {"206-03-05", "偏多", "工业投产", "+0.0195%", "深锚站"},
-          {"206-03-03", "-", "公司上市", "-", "公司"},
-          {"206-03-02", "偏空", "势力敌对", "-0.0252%", "风蚀中枢"},
-          {"206-03-01", "偏多", "贸易中断恢复", "+0.0040%", "阿斯克尼亚"},
-          {"206-02-25", "偏空", "食品短缺", "-0.0072%", "奥斯提亚港"},
-          {"206-02-18", "偏空", "设施停产延长", "-0.0108%", "晨星港"}
-        };
-        int capacity = CompanyResearchViewV1.newsPageCapacity(viewHeight);
-        int visible = Math.min(capacity, sampleNews.length);
-        String[][] visibleRows = new String[visible][];
-        System.arraycopy(sampleNews, 0, visibleRows, 0, visible);
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.SECTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "资讯"));
-        blocks.add(previewSignalBalance());
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.CAPTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "事件按来源权重、估值按每日 5％ 基本面收敛汇总；经营结果已计入参考价，不重复相加。"));
-        blocks.add(previewFundamentalDriversTable());
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.SECTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "公开事件"));
-        blocks.add(
-            companyNewsTable(
-                java.util.Arrays.asList(visibleRows),
-                new CompanyResearchContentV1.ToneV1[] {
-                  CompanyResearchContentV1.ToneV1.POSITIVE,
-                  CompanyResearchContentV1.ToneV1.INFO,
-                  CompanyResearchContentV1.ToneV1.NEGATIVE,
-                  CompanyResearchContentV1.ToneV1.POSITIVE,
-                  CompanyResearchContentV1.ToneV1.NEGATIVE,
-                  CompanyResearchContentV1.ToneV1.NEGATIVE
-                }));
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.CAPTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "公开事件压力已按来源权重折算，不含估值收敛。"));
-        int pageCount =
-            Math.max(1, (sampleNews.length + Math.max(1, capacity) - 1) / Math.max(1, capacity));
-        int remaining = sampleNews.length - visible;
-        blocks.add(
-            companyText(
-                CompanyResearchContentV1.TextRoleV1.CAPTION,
-                CompanyResearchContentV1.ToneV1.MUTED,
-                "页 1/"
-                    + pageCount
-                    + "   "
-                    + sampleNews.length
-                    + " 条事件"
-                    + (remaining > 0 ? "   " + remaining + " 条未显示" : "")));
-        if (pageCount > 1) {
-          pager =
-              new CompanyResearchContentV1.PagerV1(
-                  "页 1/" + pageCount,
-                  "上一页",
-                  "下一页",
-                  false,
-                  true,
-                  () -> previewNoOp(),
-                  () -> previewNoOp());
-        }
-        break;
+        return previewCompanyNewsBoard(labels, selected, viewHeight);
+      case OVERVIEW:
       default:
-        throw new IllegalArgumentException(
-            "unsupported company preview section: " + COMPANY_RESEARCH_SECTION);
+        return previewCompanyOverview(labels, selected);
     }
-    return new CompanyResearchContentV1(labels, COMPANY_RESEARCH_SECTION.index(), blocks, pager);
   }
 
-  private static CompanyResearchContentV1.TextBlockV1 companyText(
-      CompanyResearchContentV1.TextRoleV1 role, CompanyResearchContentV1.ToneV1 tone, String text) {
-    return CompanyResearchContentV1.text(role, tone, text);
+  private static CompanyResearchContentV1 previewCompanyOverview(
+      List<String> labels, int selected) {
+    CompanyResearchContentV1.MetricsBlockV1 metrics =
+        CompanyResearchContentV1.metrics(
+            "",
+            Arrays.asList(
+                new CompanyResearchContentV1.MetricV1(
+                    t("最新价"),
+                    "1,367.70",
+                    t("↑ 0.09% 当日"),
+                    CompanyResearchContentV1.ToneV1.POSITIVE,
+                    new float[] {1348f, 1352f, 1349f, 1358f, 1363f, 1361f, 1367.70f}),
+                new CompanyResearchContentV1.MetricV1(
+                    t("市值"),
+                    "13.68B",
+                    t("总股本 1,000 万股"),
+                    CompanyResearchContentV1.ToneV1.TEXT,
+                    new float[] {13.48f, 13.52f, 13.49f, 13.58f, 13.63f, 13.61f, 13.68f}),
+                previewMetric(
+                    t("月营业收入"),
+                    "513.00M",
+                    t("月经营结果（估算） +171.00M"),
+                    CompanyResearchContentV1.ToneV1.POSITIVE),
+                previewMetric(
+                    t("基本面参考"),
+                    "1,688.00",
+                    t("↑ 23.4% 空间"),
+                    CompanyResearchContentV1.ToneV1.FOCUS)));
+    CompanyResearchContentV1.SignalPanelV1 signal =
+        new CompanyResearchContentV1.SignalPanelV1(
+            t("当前经营与估值信号"),
+            t("偏多"),
+            CompanyResearchContentV1.ToneV1.POSITIVE,
+            533_500L,
+            43_200L,
+            t("多 92.5%"),
+            t("空 7.5%"),
+            Arrays.asList(
+                previewProgress(
+                    t("经营快报"), "+171.00M", 0.82f, CompanyResearchContentV1.ToneV1.POSITIVE),
+                previewProgress(t("估值空间"), "+10.2%", 0.62f, CompanyResearchContentV1.ToneV1.FOCUS),
+                previewProgress(t("经营利润率"), "33.3%", 0.66f, CompanyResearchContentV1.ToneV1.INFO)),
+            Arrays.asList(
+                previewProgress("Q1", "128", 0.75f, CompanyResearchContentV1.ToneV1.INFO),
+                previewProgress("Q2", "145", 0.85f, CompanyResearchContentV1.ToneV1.INFO),
+                previewProgress("Q3", "155", 0.91f, CompanyResearchContentV1.ToneV1.INFO),
+                previewProgress("Q4", "171", 1f, CompanyResearchContentV1.ToneV1.FOCUS)),
+            t("季度经营利润"),
+            t("经营利润率 33.3% · 6/6 来源"));
+    CompanyResearchContentV1.CoveragePanelV1 coverage =
+        new CompanyResearchContentV1.CoveragePanelV1(
+            t("经营覆盖"),
+            "92.4%",
+            0.924f,
+            Arrays.asList(
+                new CompanyResearchContentV1.StatV1(t("覆盖市场"), "6"),
+                new CompanyResearchContentV1.StatV1(t("观察窗口"), "12")),
+            t("主要供给"),
+            t("铁矿石、精炼金属、重型机械"),
+            t("覆盖市场"),
+            Arrays.asList(t("阿克斯尼亚"), t("深锚站"), t("奥斯提亚港")),
+            t("覆盖来源"),
+            Arrays.asList(
+                previewProgress(t("经营记录"), "96%", 0.96f, CompanyResearchContentV1.ToneV1.FOCUS),
+                previewProgress(t("市场需求"), "91%", 0.91f, CompanyResearchContentV1.ToneV1.FOCUS),
+                previewProgress(t("成本资料"), "89%", 0.89f, CompanyResearchContentV1.ToneV1.FOCUS)));
+    CompanyResearchContentV1.NewsFeedBlockV1 news =
+        CompanyResearchContentV1.newsFeed(
+            t("近期资讯"),
+            t("查看全部 →"),
+            TradingWorkstationPreview::previewNoOp,
+            previewNewsCards(false).subList(0, 3));
+    return new CompanyResearchContentV1(
+        labels,
+        selected,
+        Collections.<CompanyResearchContentV1.BlockV1>singletonList(
+            CompanyResearchContentV1.overview(metrics, signal, coverage, news)),
+        null);
   }
 
-  private static CompanyResearchContentV1.SignalBalanceBlockV1 previewSignalBalance() {
-    return CompanyResearchContentV1.signalBalance(533_500L, 43_200L);
+  private static CompanyResearchContentV1 previewCompanyNewsBoard(
+      List<String> labels, int selected, int viewHeight) {
+    List<CompanyResearchContentV1.NewsFilterV1> filters =
+        Arrays.asList(
+            previewNewsFilter("all", t("全部"), 0),
+            previewNewsFilter("operations", t("经营"), 0),
+            previewNewsFilter("risk", t("风险"), 0),
+            previewNewsFilter("corporate", t("公司行动"), 0));
+    int pageSize = CompanyResearchViewV1.newsPageCapacity(viewHeight);
+    List<CompanyResearchContentV1.NewsCardV1> all = previewNewsCards(true);
+    int pageCount = Math.max(1, (all.size() + pageSize - 1) / pageSize);
+    List<CompanyResearchContentV1.NewsCardV1> pageCards =
+        all.size() <= pageSize ? all : all.subList(0, pageSize);
+    CompanyResearchContentV1.NewsBoardBlockV1 board =
+        CompanyResearchContentV1.newsBoard(
+            t("公司资讯"), filters, t("本月"), pageCards, t("当前分类没有可显示的资讯。"));
+    CompanyResearchContentV1.PagerV1 pager =
+        pageCount <= 1
+            ? null
+            : new CompanyResearchContentV1.PagerV1(
+                t("页") + " 1/" + pageCount,
+                t("上一页"),
+                t("下一页"),
+                false,
+                true,
+                TradingWorkstationPreview::previewNoOp,
+                TradingWorkstationPreview::previewNoOp);
+    return new CompanyResearchContentV1(
+        labels,
+        selected,
+        Collections.<CompanyResearchContentV1.BlockV1>singletonList(board),
+        pager);
   }
 
-  private static CompanyResearchContentV1.TableBlockV1 previewFundamentalDriversTable() {
-    return companyTable(
-        "当前经营与估值信号",
-        previewColumns(
-            new String[] {"事件", "方向", "数值", "数据覆盖"},
-            new float[] {0.16f, 0.12f, 0.20f, 0.52f},
-            new int[] {72, 60, 90, 200},
-            new org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment[] {
-              org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment.LEFT,
-              org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment.LEFT,
-              org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment.RIGHT,
-              org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment.LEFT
-            }),
-        previewRows(
-            new String[][] {
-              {"经营快报", "偏多", "+171.00M cr", "经营收入 513.00M cr · 经营维护 342.00M cr · 6/6 个来源"},
-              {"估值空间", "偏多", "+10.2%", "基本面参考价 1,688.00 · 单日收敛 +0.51%"}
-            },
-            new CompanyResearchContentV1.ToneV1[] {
-              CompanyResearchContentV1.ToneV1.POSITIVE, CompanyResearchContentV1.ToneV1.POSITIVE
-            }));
+  private static CompanyResearchContentV1.NewsFilterV1 previewNewsFilter(
+      String id, String label, int selectedIndex) {
+    int index = id.equals("all") ? 0 : id.equals("operations") ? 1 : id.equals("risk") ? 2 : 3;
+    return new CompanyResearchContentV1.NewsFilterV1(
+        id, label, selectedIndex == index, true, TradingWorkstationPreview::previewNoOp);
   }
 
-  private static List<CompanyResearchContentV1.ColumnV1> previewColumns(
-      String[] headers,
-      float[] weights,
-      int[] minimumWidths,
-      org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment[] alignments) {
-    List<CompanyResearchContentV1.ColumnV1> result = new java.util.ArrayList<>();
-    for (int index = 0; index < headers.length; index++) {
-      result.add(
-          new CompanyResearchContentV1.ColumnV1(
-              headers[index], weights[index], minimumWidths[index], alignments[index]));
+  private static List<CompanyResearchContentV1.NewsCardV1> previewNewsCards(boolean full) {
+    List<CompanyResearchContentV1.NewsCardV1> cards =
+        new java.util.ArrayList<CompanyResearchContentV1.NewsCardV1>();
+    cards.add(
+        previewNewsCard(
+            "q1",
+            "03-26",
+            t("经营报告"),
+            CompanyResearchContentV1.NewsCategoryV1.CORPORATE,
+            t("科尔文材料集团2026年第一季度经营快报：盈利"),
+            t("公司目前覆盖 6 个市场，整体数据覆盖率 92.4%；经营收入与产能利用率同步改善。"),
+            t("经营收入保持增长，资产基础与总股本数据已更新。"),
+            t("2026 年第一季度"),
+            t("盈利"),
+            CompanyResearchContentV1.ToneV1.POSITIVE,
+            PlayerFactionColorPresetV1.PURPLE.argb()));
+    cards.add(
+        previewNewsCard(
+            "risk-1",
+            "03-24",
+            t("风险"),
+            CompanyResearchContentV1.NewsCategoryV1.RISK,
+            t("红条誓言者集结舰队，目标指向阿克斯尼亚"),
+            t("远征进入准备阶段，目标市场及其产业链公司风险敞口上升。"),
+            t("远征车队正在准备封锁并尝试占领目标星球，目标市场与当地产业链公司面临风险敞口；行动仍可能被防御力量或谈判中止。"),
+            t("阿克斯尼亚"),
+            t("偏空 -0.0108%"),
+            CompanyResearchContentV1.ToneV1.NEGATIVE,
+            PlayerFactionColorPresetV1.AMBER.argb()));
+    cards.add(
+        previewNewsCard(
+            "corp-1",
+            "03-22",
+            t("公司行动"),
+            CompanyResearchContentV1.NewsCategoryV1.CORPORATE,
+            t("科尔文材料集团完成第二轮上市观察"),
+            t("公司完成两轮完整观察并进入挂牌交易状态，后续交易与披露按上市规则执行。"),
+            t("公司完成两轮完整观察并进入挂牌交易状态。上市状态变化会先反映到公司新闻与覆盖权重，实际经营影响仍需后续财务数据确认。"),
+            t("公司"),
+            t("中性"),
+            CompanyResearchContentV1.ToneV1.INFO,
+            PlayerFactionColorPresetV1.BLUE.argb()));
+    if (full) {
+      cards.add(
+          previewNewsCard(
+              "ops-1",
+              "03-20",
+              t("经营"),
+              CompanyResearchContentV1.NewsCategoryV1.OPERATIONS,
+              t("阿克斯尼亚重型机械产线完成升级"),
+              t("产线升级提高了单位产出效率，市场将关注后续产能利用率与订单兑现。"),
+              t("产线升级提高了单位产出效率，市场将关注后续产能利用率与订单兑现。对相关材料公司而言，设备投资能否转化为持续现金流比单日涨幅更重要。"),
+              t("阿克斯尼亚"),
+              t("偏多 +0.0160%"),
+              CompanyResearchContentV1.ToneV1.POSITIVE,
+              PlayerFactionColorPresetV1.CYAN.argb()));
+      cards.add(
+          previewNewsCard(
+              "risk-2",
+              "03-18",
+              t("风险"),
+              CompanyResearchContentV1.NewsCategoryV1.RISK,
+              t("风蚀中枢护航费率上升，物流成本承压"),
+              t("区域冲突提高了运输与保险成本，相关商品交付周期可能拉长。"),
+              t("区域冲突提高了运输与保险成本，相关商品交付周期可能拉长。价格和成交会先于财报反映压力，后续仍需核对库存、航线与公司披露。"),
+              t("风蚀中枢"),
+              t("偏空 -0.0252%"),
+              CompanyResearchContentV1.ToneV1.NEGATIVE,
+              PlayerFactionColorPresetV1.AMBER.argb()));
+      cards.add(
+          previewNewsCard(
+              "ops-2",
+              "03-15",
+              t("经营"),
+              CompanyResearchContentV1.NewsCategoryV1.OPERATIONS,
+              t("深锚站至阿克斯尼亚航线恢复"),
+              t("航线恢复缩短运输周期并带动补库需求，沿线市场的供给预期随之改善。"),
+              t("航线恢复缩短运输周期并带动补库需求，沿线市场的供给预期随之改善。市场将观察实际成交能否维持，以及库存回补是否转化为持续订单。"),
+              t("深锚站"),
+              t("偏多 +0.0122%"),
+              CompanyResearchContentV1.ToneV1.POSITIVE,
+              PlayerFactionColorPresetV1.CYAN.argb()));
+      cards.add(
+          previewNewsCard(
+              "corp-2",
+              "03-12",
+              t("公司行动"),
+              CompanyResearchContentV1.NewsCategoryV1.CORPORATE,
+              t("科尔文材料集团确定本期股权登记日"),
+              t("本期股息登记日已经确定，持有 120 股的投资者预计对应 184.00 信用点。"),
+              t("本期股息登记日已经确定，持有 120 股的投资者预计对应 184.00 信用点。登记与派息安排会进入公司行动档案，实际金额以结算记录为准。"),
+              t("公司"),
+              t("中性"),
+              CompanyResearchContentV1.ToneV1.INFO,
+              PlayerFactionColorPresetV1.BLUE.argb()));
+      cards.add(
+          previewNewsCard(
+              "risk-3",
+              "03-10",
+              t("风险"),
+              CompanyResearchContentV1.NewsCategoryV1.RISK,
+              t("主力精炼设施维护成本上升"),
+              t("阿克斯尼亚精炼设施维护支出增加，市场下调了季度利润率预期。"),
+              t("阿克斯尼亚精炼设施维护支出增加，市场下调了季度利润率预期。后续需要关注停工时长、替代供给和公司是否调整产量或售价。"),
+              t("阿克斯尼亚"),
+              t("偏空 -0.0084%"),
+              CompanyResearchContentV1.ToneV1.NEGATIVE,
+              PlayerFactionColorPresetV1.AMBER.argb()));
     }
-    return result;
+    return cards;
   }
 
-  private static List<CompanyResearchContentV1.RowV1> previewRows(
-      String[][] rows, CompanyResearchContentV1.ToneV1[] tones) {
-    List<CompanyResearchContentV1.RowV1> result = new java.util.ArrayList<>();
-    for (int index = 0; index < rows.length; index++) {
-      result.add(
-          new CompanyResearchContentV1.RowV1(
-              "preview-" + index,
-              java.util.Arrays.asList(rows[index]),
-              index < tones.length ? tones[index] : CompanyResearchContentV1.ToneV1.TEXT));
-    }
-    return result;
-  }
-
-  private static CompanyResearchContentV1.TableBlockV1 companyNewsTable(
-      List<String[]> rows, CompanyResearchContentV1.ToneV1[] tones) {
-    return companyTable(
-        "",
-        previewColumns(
-            new String[] {"日期", "方向", "事件", "有效压力", "市场"},
-            new float[] {0.14f, 0.12f, 0.28f, 0.16f, 0.30f},
-            new int[] {70, 64, 120, 82, 150},
-            new org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment[] {
-              org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment.LEFT,
-              org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment.LEFT,
-              org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment.LEFT,
-              org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment.RIGHT,
-              org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment.LEFT
-            }),
-        previewRows(rows.toArray(new String[rows.size()][]), tones));
-  }
-
-  private static CompanyResearchContentV1.TableBlockV1 companyTable(
+  private static CompanyResearchContentV1.NewsCardV1 previewNewsCard(
+      String id,
+      String date,
+      String category,
+      CompanyResearchContentV1.NewsCategoryV1 kind,
       String title,
-      List<CompanyResearchContentV1.ColumnV1> columns,
-      List<CompanyResearchContentV1.RowV1> rows) {
-    return CompanyResearchContentV1.table(title, columns, rows);
+      String summary,
+      String body,
+      String market,
+      String bias,
+      CompanyResearchContentV1.ToneV1 tone,
+      int companyColor) {
+    return new CompanyResearchContentV1.NewsCardV1(
+        id,
+        date,
+        category,
+        kind,
+        title,
+        summary,
+        // 生产正文以导语段开头，详情弹窗会把它去掉重复前缀后作为唯一摘要展示；
+        // 预览也必须保持同样的“导语 + 展开 + 背景解读”顺序，避免详情里出现两遍导语。
+        summary
+            + "\n\n"
+            + body
+            + "\n\n"
+            + t("后续仍需结合市场成交、产能变化、库存与公司披露继续核验。本页展示的是当前已提交快照，不会替代后续财报与结算记录。")
+            + "\n\n"
+            + t("阅读这类资讯时，应区分已经兑现的经营结果、正在发生的市场事件和仍停留在计划阶段的安排，避免把单一事件直接等同于长期现金流。"),
+        market,
+        bias,
+        tone,
+        Arrays.asList(
+            new CompanyResearchContentV1.NewsHighlightV1(
+                PreviewCatalogSampleV1.DEFAULT_COMPANY, companyColor),
+            new CompanyResearchContentV1.NewsHighlightV1(
+                t("风险"), CompanyResearchContentV1.ToneV1.WARNING),
+            new CompanyResearchContentV1.NewsHighlightV1(bias, tone)),
+        TradingWorkstationPreview::previewNoOp);
+  }
+
+  private static CompanyResearchContentV1.MetricV1 previewMetric(
+      String label, String value, String caption, CompanyResearchContentV1.ToneV1 tone) {
+    return new CompanyResearchContentV1.MetricV1(label, value, caption, tone);
+  }
+
+  private static CompanyResearchContentV1.MetricV1 previewMetricWithTone(
+      String label, String value, String caption, CompanyResearchContentV1.ToneV1 tone) {
+    return new CompanyResearchContentV1.MetricV1(label, value, caption, tone);
+  }
+
+  private static CompanyResearchContentV1.ProgressItemV1 previewProgress(
+      String label, String value, float progress, CompanyResearchContentV1.ToneV1 tone) {
+    return new CompanyResearchContentV1.ProgressItemV1(label, value, progress, tone);
+  }
+
+  private static CompanyResearchContentV1.DetailRowV1 previewDetail(
+      String label, String value, String trailing, CompanyResearchContentV1.ToneV1 tone) {
+    return new CompanyResearchContentV1.DetailRowV1(label, value, trailing, tone);
+  }
+
+  private static CompanyResearchContentV1.KeyValueV1 previewKeyValue(String label, String value) {
+    return new CompanyResearchContentV1.KeyValueV1(label, value);
+  }
+
+  private static String t(String value) {
+    return PreviewCopyV1.t(value);
+  }
+
+  /**
+   * 使用生产 OrdersDashboardViewV1 绘制订单主页，并在 retained 树之后清理舷窗开口。
+   *
+   * <p>样本只设置预览悬停订单 ID；组件结构、卡片滚动、指标与分批面板均由生产 View 构造。
+   */
+  private static void drawOrdersDashboard(
+      Graphics2D graphics,
+      TradingWorkstationLayoutV1.Bounds area,
+      float width,
+      boolean history,
+      long frameTimeNanos) {
+    int viewWidth = Math.max(1, Math.round(width));
+    int viewHeight = Math.max(1, Math.round(area.height()));
+    OrdersDashboardViewV1 view =
+        new OrdersDashboardViewV1(viewWidth, viewHeight, PreviewOrdersContentV1.dashboard(history));
+    if (!history) {
+      view.setPreviewHoveredCardId("preview-order-0");
+    }
+    UiRoot root = new UiRoot(view);
+    for (UiNode target : view.focusTargets()) {
+      root.registerFocusTarget(target);
+    }
+    Graphics2D viewGraphics = (Graphics2D) graphics.create();
+    try {
+      viewGraphics.translate(Math.round(area.x()), Math.round(area.y()));
+      viewGraphics.clipRect(0, 0, viewWidth, viewHeight);
+      Java2DUiRenderContext context = new Java2DUiRenderContext(viewGraphics, frameTimeNanos);
+      root.layout(UiRect.viewport(viewWidth, viewHeight), context);
+      root.paint(context);
+      for (UiRect hole : view.portholeBoundsList()) {
+        PreviewReadOnlyDataV1.paintPorthole(viewGraphics, hole, frameTimeNanos);
+      }
+    } finally {
+      viewGraphics.dispose();
+    }
+  }
+
+  /** 订单检查器预览直接实例化生产 OrdersInspectorViewV1。 */
+  private static void drawOrdersInspector(
+      Graphics2D graphics, TradingWorkstationLayoutV1.Bounds ticket, boolean history) {
+    int viewWidth = Math.max(1, Math.round(ticket.width()));
+    int viewHeight = Math.max(1, Math.round(ticket.height()));
+    OrdersInspectorViewV1 view =
+        new OrdersInspectorViewV1(viewWidth, viewHeight, PreviewOrdersContentV1.inspector(history));
+    UiRoot root = new UiRoot(view);
+    for (UiNode target : view.focusTargets()) {
+      root.registerFocusTarget(target);
+    }
+    Graphics2D viewGraphics = (Graphics2D) graphics.create();
+    try {
+      viewGraphics.translate(Math.round(ticket.x()), Math.round(ticket.y()));
+      viewGraphics.clipRect(0, 0, viewWidth, viewHeight);
+      Java2DUiRenderContext context = new Java2DUiRenderContext(viewGraphics, 0L);
+      root.layout(UiRect.viewport(viewWidth, viewHeight), context);
+      root.paint(context);
+    } finally {
+      viewGraphics.dispose();
+    }
   }
 
   private static void previewNoOp() {
@@ -1817,11 +2088,21 @@ public final class TradingWorkstationPreview {
       boolean orderHistory,
       long animationTimeNanos) {
     if (workspace == Workspace.ORDERS) {
-      PreviewTradingControlsV1.drawOrderSide(graphics, ticket, orderHistory, animationTimeNanos);
+      drawOrdersInspector(graphics, ticket, orderHistory);
       return;
     }
     if (workspace == Workspace.ACCOUNT) {
-      PreviewTradingControlsV1.drawWalletTicket(graphics, ticket, animationTimeNanos);
+      if (previewAccountCalendarActive()) {
+        PreviewTradingControlsV1.drawAccountInspector(
+            graphics,
+            ticket,
+            true,
+            previewAccountCalendarYear(),
+            previewAccountCalendarPercent(),
+            animationTimeNanos);
+      } else {
+        PreviewTradingControlsV1.drawWalletTicket(graphics, ticket, animationTimeNanos);
+      }
       return;
     }
     if (workspace == Workspace.MARKETS) {
@@ -1831,12 +2112,19 @@ public final class TradingWorkstationPreview {
           ticket.y(),
           ticket.width(),
           ticket.height(),
-          PreviewMarketScreenerV1.inspectorContent());
+          PreviewMarketScreenerV1.inspectorContent(),
+          false,
+          "market",
+          animationTimeNanos);
       return;
     }
     if (workspace == Workspace.COMPANY || workspace == Workspace.COMPANY_CANDIDATE) {
       PreviewSecondarySidePanelsV1.drawCompany(
-          graphics, ticket, workspace == Workspace.COMPANY_CANDIDATE, animationTimeNanos);
+          graphics,
+          ticket,
+          workspace == Workspace.COMPANY_CANDIDATE,
+          COMPANY_RESEARCH_SECTION == CompanyResearchSectionV1.NEWS,
+          animationTimeNanos);
       return;
     }
     if (workspace == Workspace.DIAGNOSTICS) {
@@ -1962,8 +2250,9 @@ public final class TradingWorkstationPreview {
       TradingWorkstationLayoutV1.Bounds bounds,
       float alpha,
       float radius,
-      boolean outline) {
-    fillRoundedPanel(graphics, color, bounds, alpha, radius, true, outline);
+      boolean outline,
+      long animationTimeNanos) {
+    fillRoundedPanel(graphics, color, bounds, alpha, radius, true, outline, animationTimeNanos);
   }
 
   private static void fillRoundedPanelSolid(
@@ -1972,8 +2261,9 @@ public final class TradingWorkstationPreview {
       TradingWorkstationLayoutV1.Bounds bounds,
       float alpha,
       float radius,
-      boolean outline) {
-    fillRoundedPanel(graphics, color, bounds, alpha, radius, false, outline);
+      boolean outline,
+      long animationTimeNanos) {
+    fillRoundedPanel(graphics, color, bounds, alpha, radius, false, outline, animationTimeNanos);
   }
 
   private static void fillRoundedPanel(
@@ -1983,7 +2273,8 @@ public final class TradingWorkstationPreview {
       float alpha,
       float radius,
       boolean gradient,
-      boolean outline) {
+      boolean outline,
+      long animationTimeNanos) {
     if (bounds.width() <= 0f || bounds.height() <= 0f) {
       return;
     }
@@ -1998,6 +2289,7 @@ public final class TradingWorkstationPreview {
           bounds.height(),
           color,
           PreviewRedesignPrimitivesV1.LINE);
+      drawPanelLightBeams(graphics, bounds, alpha, animationTimeNanos);
       return;
     }
     java.awt.Shape shape = roundedPanelShape(bounds, radius);
@@ -2021,6 +2313,44 @@ public final class TradingWorkstationPreview {
     graphics.fill(shape);
     if (outline) {
       strokeGlassRim(graphics, bounds, radius, 1f, 1f);
+    }
+    drawPanelLightBeams(graphics, bounds, alpha, animationTimeNanos);
+  }
+
+  /** 按共享 Chrome 计划在当前面板上叠冷色顶光，保持与运行时 GL 同一方向、宽度和透明度。 */
+  private static void drawPanelLightBeams(
+      Graphics2D graphics,
+      TradingWorkstationLayoutV1.Bounds bounds,
+      float surfaceAlpha,
+      long animationTimeNanos) {
+    float[] beams = new float[TradingWorkstationChromeV1.PANEL_LIGHT_FLOAT_COUNT];
+    int count = TradingWorkstationChromeV1.writePanelLightBeams(bounds, animationTimeNanos, beams);
+    if (count <= 0) {
+      return;
+    }
+    Graphics2D g = (Graphics2D) graphics.create();
+    try {
+      for (int index = 0; index < count; index++) {
+        int offset = index * TradingWorkstationChromeV1.LIGHT_BEAM_STRIDE;
+        Color lightColor =
+            new Color(
+                index == 1
+                    ? TradingWorkstationPaletteV1.FLOW_CORE
+                    : TradingWorkstationPaletteV1.FLOW_LIGHT,
+                true);
+        float alpha = Math.max(0f, Math.min(1f, surfaceAlpha * beams[offset + 5]));
+        g.setColor(withAlpha(lightColor, alpha));
+        g.setStroke(
+            new BasicStroke(
+                Math.max(1f, beams[offset + 4]), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
+        g.drawLine(
+            Math.round(beams[offset]),
+            Math.round(beams[offset + 1]),
+            Math.round(beams[offset + 2]),
+            Math.round(beams[offset + 3]));
+      }
+    } finally {
+      g.dispose();
     }
   }
 
@@ -2157,6 +2487,12 @@ public final class TradingWorkstationPreview {
   }
 
   private static void configureDirectionColors() {
+    String themeValue = System.getProperty("sxb.preview.themeMode", "light");
+    org.sectorbourse.ui.TerminalThemeModeV1 themeMode =
+        org.sectorbourse.ui.TerminalThemeModeV1.fromValue(themeValue)
+            .orElseThrow(
+                () -> new IllegalArgumentException("unknown preview theme mode: " + themeValue));
+    UiTheme.activateThemeMode(themeMode);
     // 未显式传预览覆盖值时交给 AUTO：中英文预览分别走区域默认，显式值仍模拟 LunaLib 覆盖。
     UiTheme.activateDirectionConvention(
         PreviewPriceDirectionColorConventionV1.fromSetting(

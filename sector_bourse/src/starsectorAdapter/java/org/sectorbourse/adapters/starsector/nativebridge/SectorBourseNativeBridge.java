@@ -22,6 +22,7 @@
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -269,6 +270,9 @@ public final class SectorBourseNativeBridge {
   private static native void clearLiveProtocolPendingNative(long handleId);
 
   /** 通过可复用直接缓冲发送一个协议帧；分片中间帧返回 {@code null}。 */
+  @SuppressFBWarnings(
+      value = "PZLA_PREFER_ZERO_LENGTH_ARRAYS",
+      justification = "null 表示当前请求分片没有即时响应，空数组会与合法零长度帧混淆。")
   static byte[] invokeLiveProtocolFrame(long handleId, byte[] requestFrame) {
     Objects.requireNonNull(requestFrame, "requestFrame");
     if (requestFrame.length <= 0
@@ -277,11 +281,12 @@ public final class SectorBourseNativeBridge {
       throw new IllegalArgumentException("typed protocol request frame length is out of range");
     }
     ByteBuffer requestBuffer = PROTOCOL_REQUEST_BUFFER.get();
-    requestBuffer.clear();
+    // Starsector 运行在 Java 8 API；显式按 Buffer 调用，避免编译期解析到 Java 9 的协变返回重载。
+    ((Buffer) requestBuffer).clear();
     requestBuffer.put(requestFrame);
-    requestBuffer.flip();
+    ((Buffer) requestBuffer).flip();
     ByteBuffer responseBuffer = PROTOCOL_RESPONSE_BUFFER.get();
-    responseBuffer.clear();
+    ((Buffer) responseBuffer).clear();
     int written =
         invokeLiveProtocolFrameNative(handleId, requestFrame.length, requestBuffer, responseBuffer);
     if (written == 0) {
@@ -289,8 +294,8 @@ public final class SectorBourseNativeBridge {
     }
     if (written < 0) {
       if (written == PROTOCOL_STATUS_RESPONSE_TOO_SMALL) {
-        responseBuffer.position(0);
-        responseBuffer.limit(4);
+        ((Buffer) responseBuffer).position(0);
+        ((Buffer) responseBuffer).limit(4);
         byte[] prefix = new byte[4];
         responseBuffer.get(prefix);
         int required =
@@ -308,16 +313,19 @@ public final class SectorBourseNativeBridge {
   }
 
   /** 拉取当前线程排队的下一帧；返回 {@code null} 表示已经清空。 */
+  @SuppressFBWarnings(
+      value = "PZLA_PREFER_ZERO_LENGTH_ARRAYS",
+      justification = "null 表示原生响应队列已空，不能替换成会继续解码的空帧。")
   static byte[] pullLiveProtocolFrame(long handleId) {
     ByteBuffer responseBuffer = PROTOCOL_RESPONSE_BUFFER.get();
-    responseBuffer.clear();
+    ((Buffer) responseBuffer).clear();
     int written = pullLiveProtocolFrameNative(handleId, responseBuffer);
     if (written == 0) {
       return null;
     }
     if (written == PROTOCOL_STATUS_RESPONSE_TOO_SMALL) {
-      responseBuffer.position(0);
-      responseBuffer.limit(4);
+      ((Buffer) responseBuffer).position(0);
+      ((Buffer) responseBuffer).limit(4);
       byte[] prefix = new byte[4];
       responseBuffer.get(prefix);
       int required =
@@ -346,8 +354,8 @@ public final class SectorBourseNativeBridge {
 
   private static byte[] copyDirectBuffer(ByteBuffer source, int length) {
     ByteBuffer view = source.duplicate();
-    view.position(0);
-    view.limit(length);
+    ((Buffer) view).position(0);
+    ((Buffer) view).limit(length);
     byte[] output = new byte[length];
     view.get(output);
     return output;

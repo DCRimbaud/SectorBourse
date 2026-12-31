@@ -7,6 +7,7 @@
  */
 package org.sectorbourse.adapters.starsector.trading;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.util.Objects;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
@@ -602,6 +603,9 @@ public final class CashOrderTicketFactoryV1 {
     return parseCommand(command);
   }
 
+  @SuppressFBWarnings(
+      value = "DCN_NULLPOINTER_EXCEPTION",
+      justification = "生成 typed 票据字段缺失会传播净空引用，此处统一封装为票据契约错误。")
   private static OrderSubmissionCommandV1 parseCommand(
       SxbCashOrderTicketFactoryCommandViewV1T values) {
     String accountId = requireText(values.getAccountId(), "accountId");
@@ -645,6 +649,9 @@ public final class CashOrderTicketFactoryV1 {
     }
   }
 
+  @SuppressFBWarnings(
+      value = "DCN_NULLPOINTER_EXCEPTION",
+      justification = "生成 typed 高级订单字段缺失会传播净空引用，此处统一封装为票据契约错误。")
   private static AdvancedOrderSpecV1 parseAdvancedSpec(
       SxbCashOrderTicketFactoryAdvancedSpecViewV1T values) {
     String kind = nullableText(values.getKind(), "advancedSpec.kind");

@@ -15,6 +15,7 @@ import lunalib.lunaSettings.LunaSettings;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.ui.TerminalLocalization;
 import org.sectorbourse.ui.PlayerFactionColorPresetV1;
+import org.sectorbourse.ui.TerminalThemeModeV1;
 
 /** 精简后的 LunaLib 玩家设置。 */
 public final class LunaSettingsRegistrar {
@@ -57,6 +58,16 @@ public final class LunaSettingsRegistrar {
               "中国模式红涨绿跌；国际模式绿涨红跌。"),
           text.value("Chinese", "中国模式"),
           text.value("Chinese,International,Auto", "中国模式,国际模式,自动"),
+          general);
+      api.radio(
+          "sxb_themeMode",
+          text.value("Terminal theme", "终端外观"),
+          text.value(
+              "Dark uses charcoal panels with blue action buttons. Light uses white panels with"
+                  + " dark-blue action buttons. Reopen the terminal to apply.",
+              "深色使用炭黑面板和蓝色操作按钮；浅色使用白色面板和深蓝操作按钮。重开交易终端生效。"),
+          TerminalThemeModeV1.DEFAULT.displayLabel(chinese),
+          text.value("Dark,Light", "深色,浅色"),
           general);
       api.radio(
           "sxb_playerFactionColorPreset",

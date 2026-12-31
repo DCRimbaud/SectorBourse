@@ -43,6 +43,7 @@ import org.sectorbourse.adapters.starsector.persistence.StarsectorFreshSessionBo
 import org.sectorbourse.adapters.starsector.trading.CashOrderTicketFactoryV1;
 import org.sectorbourse.adapters.starsector.trading.OrderTicketQuantityProjectionV1;
 import org.sectorbourse.adapters.starsector.ui.StarsectorMarketReturnPresentationProjectionV1.ViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataContentV1;
@@ -293,9 +294,15 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
             .append('/')
             .append(orderFilter.name())
             .append('/')
+            .append(ordersViewFilter.id())
+            .append('/')
             .append(terminalOrderHistory)
             .append('/')
             .append(selectedOrderId == null ? "" : selectedOrderId)
+            .append('/')
+            .append(ordersSearchQuery)
+            .append('/')
+            .append(ordersSortRecentFirst)
             .append('/')
             .append(accountActivityMode.name())
             .append('/')
@@ -1137,8 +1144,9 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   String companyStatusFilterButtonText() {
-    return productLabel("sxb.ui.column.status", "Status", "状态")
-        + (companyStatusFilter == null ? "" : "*");
+    // 选中态由按钮的填充高亮和下方常驻摘要条共同表达；不再往按钮文案后追加星号，
+    // 否则状态筛选与势力/行业筛选的标签风格不一致，英文下还会把按钮挤出省略。
+    return productLabel("sxb.ui.column.status", "Status", "状态");
   }
 
   String companyFilterSummary() {
@@ -1212,6 +1220,27 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
       }
     }
     return result;
+  }
+
+  /**
+   * 返回当前市场投影里有公司的全部行业标识，供公司热力图行业筛选浮窗使用。
+   *
+   * <p>顺序沿用 Rust 行业聚合的稳定顺序；这里只收集标识，不重建行业名称或统计值，选项文案仍由 {@link #marketSectorDisplayName(String)}
+   * 统一本地化。空快照返回空列表，不触发回退行业。
+   */
+  List<String> marketSectorFilterIds(CommittedSnapshotV1 snapshot) {
+    if (snapshot == null) {
+      return Collections.emptyList();
+    }
+    List<String> ids = new ArrayList<String>();
+    Set<String> seen = new LinkedHashSet<String>();
+    for (TradingRuntimeSessionV1.SectorAggregateV1 aggregate :
+        sessionMarketProjection(snapshot).sectorAggregates) {
+      if (aggregate != null && aggregate.sectorId != null && seen.add(aggregate.sectorId)) {
+        ids.add(aggregate.sectorId);
+      }
+    }
+    return ids;
   }
 
   List<MarketScreenerContentV1.RowV1> marketScreenerRows(
@@ -1338,7 +1367,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
               aggregate.returnText(),
               aggregate.breadthText(),
               aggregate.leaderText(),
-              aggregate.tone(),
+              MarketScreenerContentV1.heatmapTone(aggregate.tone()),
               aggregate.intensity(),
               aggregate.sectorId.equals(marketSectorFilter),
               aggregate.leaderName(),
@@ -1398,7 +1427,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
               returnText,
               "",
               "",
-              tone,
+              MarketScreenerContentV1.heatmapTone(tone),
               intensity,
               instrumentId.equals(selectedInstrumentId),
               "",
@@ -1557,6 +1586,8 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     companyResearchSelectionKey = key;
     companyResearchSection = CompanyResearchSectionV1.OVERVIEW;
     companyNewsPage = 0;
+    companyNewsFilter = CompanyResearchContentV1.NewsCategoryV1.ALL;
+    companyNewsDetailRowId = "";
   }
 
   String selectedCompanyResearchKey() {

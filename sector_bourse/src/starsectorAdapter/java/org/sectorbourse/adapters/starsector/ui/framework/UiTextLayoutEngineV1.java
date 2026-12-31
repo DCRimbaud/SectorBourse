@@ -86,7 +86,8 @@ public final class UiTextLayoutEngineV1 {
     if (!style.wraps()) {
       return width(measuredContext, displayText, style.fontKey()) > Math.max(1, availableWidth);
     }
-    return totalLineCount(displayText, measuredContext, style.fontKey(), Math.max(1, availableWidth))
+    return totalLineCount(
+            displayText, measuredContext, style.fontKey(), Math.max(1, availableWidth))
         > style.maxLines();
   }
 

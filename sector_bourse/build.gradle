@@ -32,7 +32,7 @@ plugins {
 }
 
 group = 'org.sectorbourse'
-version = '0.10.1'
+version = '0.10.2'
 description = 'Sector Bourse offline prototype build probe'
 
 def sxbBuildDir = providers.gradleProperty('sxbBuildDir')
@@ -163,13 +163,15 @@ sourceSets {
   saveProbeTest {
     java.srcDir 'src/saveProbeTest/java'
     compileClasspath += sourceSets.main.output
-    compileClasspath += sourceSets.test.output
+    // 只复用测试源集的编译类（共享夹具工厂），不要带入 test 源集的 JUnit 服务注册；
+    // 否则 ABI155/ABI156 的离线替身会覆盖 saveProbeTest 真正要验证的原生传输。
+    compileClasspath += sourceSets.test.output.classesDirs
     compileClasspath += sourceSets.starsectorAdapter.output
     compileClasspath += sourceSets.uiFramework.output
     compileClasspath += sourceSets.lunaApiStub.output
     runtimeClasspath += output
     runtimeClasspath += sourceSets.main.output
-    runtimeClasspath += sourceSets.test.output
+    runtimeClasspath += sourceSets.test.output.classesDirs
     runtimeClasspath += sourceSets.starsectorAdapter.output
     runtimeClasspath += sourceSets.uiFramework.output
     runtimeClasspath += sourceSets.lunaApiStub.output
@@ -194,11 +196,21 @@ sourceSets {
     runtimeClasspath += output
     runtimeClasspath += sourceSets.main.output
   }
+  // 仅测试使用的 ABI 原生桥：类名与 Rust JNI 导出符号一致，单独输出目录确保绝不进入
+  // 生产 JAR，也不会与 saveProbeTest 加载的 starsectorAdapter 同名类发生重复。
+  testAbiBridge {
+    java.srcDir 'src/testAbiBridge/java'
+    compileClasspath += sourceSets.main.output
+    runtimeClasspath += output
+    runtimeClasspath += sourceSets.main.output
+  }
 }
 
 sourceSets.test.java.exclude 'org/sectorbourse/adapters/starsector/ui/framework/**'
 sourceSets.test.compileClasspath += sourceSets.priceChartProjectionFixture.output
 sourceSets.test.runtimeClasspath += sourceSets.priceChartProjectionFixture.output
+sourceSets.test.compileClasspath += sourceSets.testAbiBridge.output
+sourceSets.test.runtimeClasspath += sourceSets.testAbiBridge.output
 sourceSets.saveProbeTest.compileClasspath += sourceSets.priceChartProjectionFixture.output
 sourceSets.saveProbeTest.runtimeClasspath += sourceSets.priceChartProjectionFixture.output
 sourceSets.uiFrameworkTest.compileClasspath += sourceSets.priceChartProjectionFixture.output
@@ -229,6 +241,8 @@ configurations {
   saveProbeTestImplementation.extendsFrom testImplementation
   saveProbeTestCompileOnly.extendsFrom testCompileOnly
   saveProbeTestRuntimeOnly.extendsFrom testRuntimeOnly
+  priceChartProjectionFixtureCompileOnly.extendsFrom compileOnly
+  testAbiBridgeCompileOnly.extendsFrom compileOnly
 }
 
 dependencies {
@@ -427,7 +441,11 @@ tasks.named('processResources') {
 
 tasks.named('test') {
   useJUnitPlatform()
+  dependsOn tasks.named('rustRelease')
+  dependsOn tasks.named('testAbiBridgeClasses')
   systemProperty 'file.encoding', 'UTF-8'
+  systemProperty 'sxb.testNativeLibrary',
+      layout.projectDirectory.file('rust/target/release/sector_bourse_core.dll').asFile.absolutePath
 }
 
 tasks.register('uiFrameworkTest', Test) {
@@ -446,12 +464,17 @@ tasks.register('saveProbeTest', Test) {
   description = 'Runs isolated Java 17 Save API shape tests against the real adapter classes.'
   onlyIf { starsectorApiJarProperty.isPresent() }
   dependsOn tasks.named('saveProbeTestClasses')
+  dependsOn tasks.named('testClasses')
   dependsOn tasks.named('starsectorAdapterClasses')
   dependsOn tasks.named('uiFrameworkClasses')
+  dependsOn tasks.named('rustRelease')
   testClassesDirs = sourceSets.saveProbeTest.output.classesDirs
   classpath = sourceSets.saveProbeTest.runtimeClasspath
   useJUnitPlatform()
   systemProperty 'file.encoding', 'UTF-8'
+  systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
+  systemProperty 'sxb.saveProbe.nativeLibrary',
+      layout.projectDirectory.file('rust/target/release/sector_bourse_core.dll').asFile.absolutePath
 }
 
 tasks.register('uiFrameworkJavadoc', Javadoc) {
@@ -789,6 +812,9 @@ tasks.named('test') {
 
 tasks.named('javadoc') {
   // Javadoc is a separate gate from Checkstyle so malformed tags and broken references fail too.
+  // 协议生成绑定与第三方 FlatBuffers runtime 随产物保留，但它们的生成/上游注释
+  // 不归第一方 API 门禁维护，也不应阻断第一方公开 API 文档生成。
+  source = fileTree('src/main/java')
   options.encoding = 'UTF-8'
   options.addStringOption('Xdoclint:all,-missing', '-quiet')
   options.addBooleanOption('Werror', true)
@@ -801,6 +827,22 @@ checkstyle {
   configProperties = ['charset': 'UTF-8']
   ignoreFailures = false
   maxWarnings = 0
+}
+
+tasks.withType(Checkstyle).configureEach {
+  // 主源码集包含协议生成绑定与全部领域契约；默认 worker 堆在配置阶段即溢出。
+  // 单独提高静态检查 worker 的堆上限，避免把检查结果误判成源码错误。
+  maxHeapSize = '3g'
+}
+
+tasks.named('checkstyleMain') {
+  // 生成 Java 绑定与 vendored FlatBuffers 不按第一方 Checkstyle 规则改写。
+  source = fileTree('src/main/java')
+}
+
+tasks.named('pmdMain') {
+  // PMD 只分析第一方契约源码；生成绑定和 vendored runtime 不参与规则扫描。
+  source = fileTree('src/main/java')
 }
 
 pmd {
@@ -816,6 +858,7 @@ spotbugs {
   effort = com.github.spotbugs.snom.Effort.valueOf('MAX')
   reportLevel = com.github.spotbugs.snom.Confidence.valueOf('LOW')
   ignoreFailures = false
+  excludeFilter = file('config/spotbugs/exclude.xml')
 }
 
 tasks.withType(com.github.spotbugs.snom.SpotBugsTask).configureEach {

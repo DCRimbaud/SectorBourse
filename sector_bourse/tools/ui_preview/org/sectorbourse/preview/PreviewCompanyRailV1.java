@@ -117,32 +117,32 @@ final class PreviewCompanyRailV1 {
         candidateMode
             ? PreviewCatalogSampleV1.CANDIDATE_NAMES
             : new String[] {
-              PreviewCatalogSampleV1.PUBLIC_NAMES[3],
-              PreviewCatalogSampleV1.PUBLIC_NAMES[0],
-              PreviewCatalogSampleV1.PUBLIC_NAMES[4],
-              PreviewCatalogSampleV1.PUBLIC_NAMES[5],
-              PreviewCatalogSampleV1.PUBLIC_NAMES[6],
-              PreviewCatalogSampleV1.PUBLIC_NAMES[7],
-              PreviewCatalogSampleV1.PUBLIC_NAMES[8],
-              PreviewCatalogSampleV1.PUBLIC_NAMES[18],
-              PreviewCatalogSampleV1.PUBLIC_NAMES[19],
-              PreviewCatalogSampleV1.PUBLIC_NAMES[1]
+              "科尔文材料集团",
+              "晶格材料集团",
+              "奥雷利安工业集团",
+              "哈尔登民生集团",
+              "三相基因集团",
+              "速子矢量集团",
+              "远洋系统集团",
+              "深锚资源系统",
+              "天工集团",
+              "圣化金属合作社"
             };
     String[] statuses =
         candidateMode
             ? PreviewCatalogSampleV1.CANDIDATE_SHORT_STATUSES
             : new String[] {
-              PreviewCatalogSampleV1.PUBLIC_LIFECYCLES[3],
-              PreviewCatalogSampleV1.PUBLIC_LIFECYCLES[0],
-              PreviewCatalogSampleV1.PUBLIC_LIFECYCLES[4],
-              PreviewCatalogSampleV1.PUBLIC_LIFECYCLES[5],
-              PreviewCatalogSampleV1.PUBLIC_LIFECYCLES[6],
-              PreviewCatalogSampleV1.PUBLIC_LIFECYCLES[7],
-              PreviewCatalogSampleV1.PUBLIC_LIFECYCLES[8],
-              PreviewCatalogSampleV1.PUBLIC_LIFECYCLES[18],
-              PreviewCatalogSampleV1.PUBLIC_LIFECYCLES[19],
-              PreviewCatalogSampleV1.PUBLIC_LIFECYCLES[1]
+              "上市", "上市", "上市", "上市", "上市",
+              "上市", "上市", "停牌", "上市", "上市"
             };
+    String[] tickers =
+        candidateMode
+            ? null
+            : new String[] {"CMG", "LMC", "AIG", "HCL", "TGG", "TVG", "OSG", "DRS", "TGG", "SMC"};
+    String[] sectors =
+        candidateMode
+            ? null
+            : new String[] {"采矿", "资源", "工业", "民生", "生医", "防务", "物流", "采矿", "制造", "精炼"};
     String configuredRows = System.getProperty("sxb.preview.companyRows", "").trim();
     int rowCount = configuredRows.isEmpty() ? names.length : requestedRowCount(configuredRows);
     String selectedName =
@@ -165,10 +165,24 @@ final class PreviewCompanyRailV1 {
       // 到绘制阶段再做逐字翻译会把公司名预先挤成省略号。
       String name = PreviewCopyV1.t(sourceName);
       String status = PreviewCopyV1.t(sourceStatus);
+      String subtitle =
+          candidateMode
+              ? "AAB · " + PreviewCopyV1.t(PreviewCatalogSampleV1.CANDIDATE_CATEGORY)
+              : (index < tickers.length
+                      ? tickers[index]
+                      : PreviewCatalogSampleV1.PUBLIC_TICKERS[
+                          index % PreviewCatalogSampleV1.PUBLIC_TICKERS.length])
+                  + " · "
+                  + PreviewCopyV1.t(
+                      index < sectors.length
+                          ? sectors[index]
+                          : PreviewCatalogSampleV1.PUBLIC_SECTORS[
+                              index % PreviewCatalogSampleV1.PUBLIC_SECTORS.length]);
       rows.add(
           new CompanyRailContentV1.RowV1(
               "preview-company-" + index,
               name,
+              subtitle,
               status,
               tone(sourceStatus),
               sourceName.equals(selectedName),
@@ -184,7 +198,7 @@ final class PreviewCompanyRailV1 {
     return CompanyRailContentV1.builder()
         .title(PreviewCopyV1.t("公司列表"))
         .countText(Integer.toString(rowCount))
-        .columns(PreviewCopyV1.t("公司"), PreviewCopyV1.t("状态"))
+        .columns("", "")
         .search(search)
         .filters(filters)
         .selections(selections)

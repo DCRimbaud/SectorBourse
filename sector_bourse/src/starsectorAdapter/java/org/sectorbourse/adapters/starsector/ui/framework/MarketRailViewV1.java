@@ -34,8 +34,8 @@ public final class MarketRailViewV1 extends UiContainer {
   private static final int ROW_LEFT = 28;
   private static final int TOGGLE_LEFT = 4;
   private static final int TOGGLE_WIDTH = 20;
+  private static final int SCROLLBAR_GUTTER = 8;
   private static final int CONTROL_GAP = 4;
-  private static final int SCROLL_BAR_WIDTH = 3;
   private static final int SCROLL_ROWS_PER_NOTCH = 2;
   private static final String TITLE_FONT = "insignia15LTaa";
   private static final String BODY_FONT = "default";
@@ -85,7 +85,7 @@ public final class MarketRailViewV1 extends UiContainer {
   private UiRect emptyStateBounds = UiRect.EMPTY;
   private UiRect rowsAreaBounds = UiRect.EMPTY;
   private String hoveredRowId = "";
-  private boolean scrollBarHovered;
+  private final UiScrollbarV1 scrollbar = new UiScrollbarV1();
 
   public MarketRailViewV1(int width, int height, MarketRailContentV1 content) {
     super(UiStyle.fixed(width, height));
@@ -324,6 +324,7 @@ public final class MarketRailViewV1 extends UiContainer {
     layoutToggleWidth = compact ? 17 : TOGGLE_WIDTH;
     layoutRowGap = compact ? 4 : 6;
     int nameLeft = originX + layoutRowLeft;
+    // 正文字段继续使用完整内容宽度；滚动条命中优先级由 hitTest 处理，避免为交互槽位牺牲文字空间。
     int available = Math.max(24, viewWidth - layoutRowLeft - layoutSidePadding);
     int capacity = Math.min(content.rows().size(), rowCapacity(viewHeight, controlsVisible));
     int measuredValue = 44;
@@ -450,24 +451,50 @@ public final class MarketRailViewV1 extends UiContainer {
   @Override
   public boolean handleInput(UiInputEventV1 event) {
     Objects.requireNonNull(event, "event");
+    RailScrollV1 scroll = content.scroll();
+    UiRect track = scrollbarTrackBounds();
+    UiRect hit = scrollbarHitBounds(track);
     if (event.kind() == UiInputEventV1.Kind.POINTER_MOVE) {
-      String next = rowIdAt(event.y());
-      setHoveredRowId(next);
-      setScrollBarHovered(
-          rowsAreaBounds.isPositive()
-              && event.x() >= bounds().right() - 9f
-              && rowsAreaBounds.contains(event.x(), event.y()));
+      boolean scrollbarActive =
+          scroll != null
+              && scrollbar.handlePointerMove(
+                  hit,
+                  track,
+                  scroll.visibleFraction(),
+                  scroll.scrollFraction(),
+                  event.x(),
+                  event.y(),
+                  this::scrollRailToFraction);
+      if (scrollbarActive) {
+        setHoveredRowId("");
+        invalidate(bounds());
+        return true;
+      }
+      setHoveredRowId(rowIdAt(event.x(), event.y()));
       return false;
     }
-    RailScrollV1 scroll = content.scroll();
     if (scroll == null) {
       return false;
     }
+    if (event.kind() == UiInputEventV1.Kind.POINTER_DOWN
+        && scrollbar.handlePointerDown(
+            hit,
+            track,
+            scroll.visibleFraction(),
+            scroll.scrollFraction(),
+            event.x(),
+            event.y(),
+            this::scrollRailToFraction)) {
+      setHoveredRowId("");
+      invalidate(bounds());
+      return true;
+    }
+    if (event.kind() == UiInputEventV1.Kind.POINTER_UP && scrollbar.handlePointerUp()) {
+      invalidate(bounds());
+      return true;
+    }
     if (event.kind() == UiInputEventV1.Kind.WHEEL && bounds().contains(event.x(), event.y())) {
-      int rows = Math.round(-event.wheelDelta() * SCROLL_ROWS_PER_NOTCH);
-      if (rows == 0 && event.wheelDelta() != 0f) {
-        rows = event.wheelDelta() > 0f ? -1 : 1;
-      }
+      int rows = UiScrollbarV1.wheelRows(event.wheelDelta(), SCROLL_ROWS_PER_NOTCH);
       scroll.scrollByRows(rows);
       return true;
     }
@@ -485,9 +512,32 @@ public final class MarketRailViewV1 extends UiContainer {
   }
 
   @Override
+  public UiNode hitTest(float pointX, float pointY) {
+    if (!bounds().contains(pointX, pointY)) {
+      return null;
+    }
+    UiRect track = scrollbarTrackBounds();
+    if (track.isPositive() && scrollbarHitBounds(track).contains(pointX, pointY)) {
+      // 命中槽覆盖轨道左右安全余量，必须早于行按钮判定；否则容器会返回行按钮，
+      // 让轨道按下和拖动被错误解释成选择公司。
+      return this;
+    }
+    return super.hitTest(pointX, pointY);
+  }
+
+  @Override
   protected void onPointerExit() {
     setHoveredRowId("");
-    setScrollBarHovered(false);
+    scrollbar.reset();
+    invalidate(bounds());
+  }
+
+  @Override
+  protected void onPointerCaptureCancelled() {
+    if (scrollbar.dragging()) {
+      scrollbar.cancelDrag();
+      invalidate(bounds());
+    }
   }
 
   @Override
@@ -536,8 +586,8 @@ public final class MarketRailViewV1 extends UiContainer {
       paintStructure(context);
       paintHeaders(context);
       paintRows(context);
-      paintScrollbar(context);
       super.paint(context);
+      paintScrollbar(context);
     } finally {
       context.popClip();
     }
@@ -762,7 +812,7 @@ public final class MarketRailViewV1 extends UiContainer {
           UiRect.of(
               bounds().x() + 3f,
               rowButton.bounds().y(),
-              Math.max(1f, bounds().width() - 7f),
+              Math.max(1f, bounds().width() - 10f),
               ROW_HEIGHT);
       boolean hovered = row.id().equals(hoveredRowId);
       if (row.selected()) {
@@ -842,21 +892,11 @@ public final class MarketRailViewV1 extends UiContainer {
 
   private void paintScrollbar(UiRenderContext context) {
     RailScrollV1 scroll = content.scroll();
-    if (scroll == null || !scroll.scrollable() || !rowsAreaBounds.isPositive()) {
+    UiRect track = scrollbarTrackBounds();
+    if (scroll == null || !scroll.scrollable() || !track.isPositive()) {
       return;
     }
-    float trackHeight = Math.max(1f, rowsAreaBounds.height() - 2f);
-    UiRect track =
-        UiRect.of(bounds().right() - 5f, rowsAreaBounds.y() + 1f, SCROLL_BAR_WIDTH, trackHeight);
-    context.fillRounded(track, 1.5f, context.theme().colors().border(), 0.32f);
-    float thumbHeight =
-        Math.max(18f, Math.min(trackHeight, trackHeight * scroll.visibleFraction()));
-    float thumbY = track.y() + (trackHeight - thumbHeight) * scroll.scrollFraction();
-    context.fillRounded(
-        UiRect.of(track.x(), thumbY, track.width(), thumbHeight),
-        1.5f,
-        context.theme().colors().mutedText(),
-        scrollBarHovered ? 0.90f : 0.58f);
+    scrollbar.paint(context, track, scroll.visibleFraction(), scroll.scrollFraction());
     if (scroll.firstVisibleRow() > 0) {
       context.fill(
           UiRect.of(rowsAreaBounds.x(), rowsAreaBounds.y(), rowsAreaBounds.width(), 1f),
@@ -957,10 +997,17 @@ public final class MarketRailViewV1 extends UiContainer {
     throw new IllegalArgumentException("unknown market rail row: " + id);
   }
 
-  private String rowIdAt(float y) {
+  private String rowIdAt(float x, float y) {
+    if (!rowsAreaBounds.isPositive() || !rowsAreaBounds.contains(x, y)) {
+      return "";
+    }
     for (int index = 0; index < rowButtons.size(); index++) {
       UiRect bounds = rowButtons.get(index).bounds();
-      if (bounds.isPositive() && y >= bounds.y() && y < bounds.bottom()) {
+      if (bounds.isPositive()
+          && x >= bounds.x()
+          && x < bounds.right()
+          && y >= bounds.y()
+          && y < bounds.bottom()) {
         return index < content.rows().size() ? content.rows().get(index).id() : "";
       }
     }
@@ -976,12 +1023,35 @@ public final class MarketRailViewV1 extends UiContainer {
     invalidate(bounds());
   }
 
-  private void setScrollBarHovered(boolean next) {
-    if (scrollBarHovered == next) {
+  private UiRect scrollbarTrackBounds() {
+    RailScrollV1 scroll = content.scroll();
+    if (scroll == null || !scroll.scrollable() || !rowsAreaBounds.isPositive()) {
+      return UiRect.EMPTY;
+    }
+    return UiRect.of(
+        bounds().right() - UiScrollbarV1.TRACK_WIDTH - 2f,
+        rowsAreaBounds.y() + 1f,
+        UiScrollbarV1.TRACK_WIDTH,
+        Math.max(1f, rowsAreaBounds.height() - 2f));
+  }
+
+  private UiRect scrollbarHitBounds(UiRect track) {
+    if (track == null || !track.isPositive()) {
+      return UiRect.EMPTY;
+    }
+    return UiRect.of(
+        bounds().right() - SCROLLBAR_GUTTER, track.y(), SCROLLBAR_GUTTER, track.height());
+  }
+
+  private void scrollRailToFraction(float fraction) {
+    RailScrollV1 scroll = content.scroll();
+    if (scroll == null || !scroll.scrollable()) {
       return;
     }
-    scrollBarHovered = next;
-    invalidate(bounds());
+    float clamped = Math.max(0f, Math.min(1f, fraction));
+    int maximum = scroll.totalRowCount() - scroll.visibleRowCount();
+    int target = Math.round(clamped * maximum);
+    scroll.scrollByRows(target - scroll.firstVisibleRow());
   }
 
   private static Button createActionButton(
@@ -990,8 +1060,8 @@ public final class MarketRailViewV1 extends UiContainer {
     int textArgb;
     int selectedTextArgb;
     if (tab) {
-      textArgb = action.selected() ? 0xffffffff : colors.text();
-      selectedTextArgb = 0xffffffff;
+      textArgb = action.selected() ? colors.inkFor(colors.primaryAction()) : colors.text();
+      selectedTextArgb = colors.inkFor(colors.primaryAction());
     } else {
       textArgb = action.tone().argb();
       selectedTextArgb = action.tone().argb();

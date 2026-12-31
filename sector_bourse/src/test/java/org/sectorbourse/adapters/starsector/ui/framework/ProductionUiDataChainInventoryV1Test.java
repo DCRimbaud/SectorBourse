@@ -20,12 +20,14 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.preview.PriceChartProjectionPreviewTransportV1;
+import org.sectorbourse.ui.TradingWorkstationPortholeV1;
 import org.sectorbourse.ui.UiDataChainBindingV1;
 import org.sectorbourse.ui.UiDataChainCollectorV1;
 import org.sectorbourse.ui.UiDataChainInventoryV1;
@@ -139,7 +141,7 @@ class ProductionUiDataChainInventoryV1Test {
     TradingWorkstationProductionSceneV1.SceneV1 scene =
         TradingWorkstationProductionSceneV1.scene(1920, 1080, null);
     TradingWorkstationProductionSceneV1.SurfaceV1 porthole = scene.surface("porthole.page");
-    ReadOnlyDataViewV1 view = (ReadOnlyDataViewV1) porthole.root.content();
+    PortholeDeckViewV1 view = (PortholeDeckViewV1) porthole.root.content();
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
     porthole.root.layout(
@@ -147,7 +149,21 @@ class ProductionUiDataChainInventoryV1Test {
     UiRect opening = view.portholeBounds();
     assertTrue(
         opening.isPositive(), "dedicated porthole page must expose a real transparent opening");
-    assertTrue(opening.height() > porthole.shellBounds.height() * 0.45f, opening.toString());
+    assertTrue(
+        opening.width() >= porthole.shellBounds.width() * 0.50f,
+        "observation deck should reserve the majority of width for the window: " + opening);
+    assertTrue(
+        opening.height() >= porthole.shellBounds.height() * 0.50f,
+        "observation deck should reserve the majority of height for the window: " + opening);
+    assertEquals(
+        8,
+        view.focusTargets().size(),
+        "two sliders, two toggles, three tints and return must all be focusable");
+    assertFalse(
+        opening.x() + opening.width() > view.tintBounds().x(),
+        "control column must not overlap the transparent opening");
+    assertTrue(
+        opening.height() >= TradingWorkstationPortholeV1.MIN_VISIBLE_HEIGHT, opening.toString());
   }
 
   @Test
@@ -304,12 +320,16 @@ class ProductionUiDataChainInventoryV1Test {
     try (Stream<Path> stream = Files.list(directory)) {
       stream
           .filter(path -> path.toString().endsWith(".java"))
-          .filter(path -> !path.getFileName().toString().equals("package-info.java"))
+          .filter(
+              path -> {
+                Path fileName = path.getFileName();
+                return fileName != null && !fileName.toString().equals("package-info.java");
+              })
           .forEach(sources::add);
     }
     Collections.sort(sources);
     for (Path source : sources) {
-      String fileName = source.getFileName().toString();
+      String fileName = Objects.requireNonNull(source.getFileName(), "source file name").toString();
       String simpleName = fileName.substring(0, fileName.length() - ".java".length());
       Class<?> type =
           Class.forName(
@@ -328,6 +348,21 @@ class ProductionUiDataChainInventoryV1Test {
           UiProductionDataChainV1.inputHandlerOwner(type),
           "input owner drift: " + simpleName);
     }
+  }
+
+  @Test
+  void heatmapPresenterNormalizesBothSectorAndCompanyTilesBeforeConstruction() throws Exception {
+    String presenter =
+        new String(
+            Files.readAllBytes(
+                Paths.get(
+                    "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                        + "TradingTerminalSessionPresenterV1.java")),
+            StandardCharsets.UTF_8);
+
+    // 两条热力图入口都必须通过同一个收敛函数，而不是只在其中一种筛选维度上打补丁。
+    assertTrue(presenter.contains("MarketScreenerContentV1.heatmapTone(aggregate.tone())"));
+    assertTrue(presenter.contains("MarketScreenerContentV1.heatmapTone(tone)"));
   }
 
   private static Class<?> declaringOwner(Class<?> type, String name, Class<?> parameter)

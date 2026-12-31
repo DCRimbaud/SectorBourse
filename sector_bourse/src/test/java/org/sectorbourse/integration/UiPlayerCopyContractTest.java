@@ -28,9 +28,14 @@ class UiPlayerCopyContractTest {
   void ordinaryRuntimeFeedbackUsesPlayerCopyInsteadOfInternalIdentifiers() throws IOException {
     String dialog = read(UI_ROOT + "TradingTerminalDialogPlugin.java");
 
-    String catalog = methodBody(dialog, "private CompanyResearchContentV1 catalogCompanyContent(");
+    String catalog =
+        methodBody(dialog, "private CompanyResearchContentV1 catalogCompanyDashboardContent(");
     assertFalse(catalog.contains("sourceModId()"));
-    assertFalse(catalog.contains("catalogSource()"));
+    assertFalse(catalog.contains("profileId()"));
+    String catalogInspector =
+        methodBody(dialog, "private CompanyInspectorContentV1 catalogCompanyInspectorContent(");
+    assertFalse(catalogInspector.contains("catalogSource()"));
+    assertFalse(catalogInspector.contains("sourceModId()"));
 
     String stale = methodBody(dialog, "private ReadOnlyDataContentV1 staleInspectorContent(");
     assertFalse(stale.contains("lastRuntimeFailureCode"));
@@ -214,7 +219,9 @@ class UiPlayerCopyContractTest {
   void secondarySidePanelPreviewUsesReadablePlayerCopy() throws IOException {
     String previewPanels = read(PREVIEW_ROOT + "PreviewSecondarySidePanelsV1.java");
 
-    assertTrue(previewPanels.contains("\"公司行动\""));
+    assertTrue(previewPanels.contains("\"交易快照\""));
+    assertTrue(previewPanels.contains("\"我的持仓\""));
+    assertTrue(previewPanels.contains("\"公司状态\""));
     assertTrue(previewPanels.contains("\"诊断操作\""));
     assertTrue(previewPanels.contains("\"不启动游戏、不修改存档。\""));
     assertNoTokens(

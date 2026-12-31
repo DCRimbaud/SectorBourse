@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fs.starfarer.api.campaign.SectorAPI;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.lang.reflect.Proxy;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -92,6 +93,9 @@ class StarsectorSingleKeySnapshotStoreV1Test {
   }
 
   @Test
+  @SuppressFBWarnings(
+      value = "RC_REF_COMPARISON",
+      justification = "测试明确验证仓储原样返回被写入的对象引用，避免 Integer 值相等掩盖改写。")
   void loadRejectsNonStringAndMapAccessFailureWithoutWriting() {
     CountingMap nonString = new CountingMap();
     Object invalid = Integer.valueOf(7);

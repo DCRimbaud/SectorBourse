@@ -863,8 +863,10 @@ impl LiveCashStockRuntimeV1 {
         snapshot: &sxb_risk::StockRiskSnapshotV1,
         market: crate::LiveMarketViewV1<'_>,
     ) -> Result<LiquidationRiskEvidenceV1, LiveRuntimeError> {
-        let tick = i64::try_from(market.execution_tick()?)
-            .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
+        // 风险快照的 as_of_tick、持仓标记年龄和估值都按外部 ledger tick 计量；强平计划的
+        // 证据与预算必须沿用同一时间域。execution_tick 只用于确认状态机的子步 cadence 和
+        // 证据哈希去重，不能让同一份风险快照携带两个不同的估值时刻。
+        let tick = snapshot.as_of_tick();
         LiquidationRiskEvidenceV1::new(
             tick,
             self.generation_id,
@@ -1051,12 +1053,10 @@ impl LiveCashStockRuntimeV1 {
 
             let existing_plan = match self.liquidation_plans.get(&account_id).cloned() {
                 Some(plan) if plan.status().is_active() => Some(plan),
-                Some(plan) if plan.status() == sxb_risk::LiquidationPlanStatusV1::Completed => {
-                    if confirmed_tick <= plan.trigger_tick() {
-                        continue;
-                    }
-                    None
-                }
+                // Completed 计划只在风险已不再触发强平时形成；恢复阶段确认状态机已复位，
+                // 后续再次确认代表新一轮违约。不能让执行子步 tick 与计划的外部估值 tick
+                // 直接比较，否则时间域混用会错误复用或误拒新一轮强平计划。
+                Some(plan) if plan.status() == sxb_risk::LiquidationPlanStatusV1::Completed => None,
                 Some(_) => continue,
                 None => None,
             };
@@ -1281,8 +1281,8 @@ impl LiveCashStockRuntimeV1 {
         snapshot: &sxb_risk::StockRiskSnapshotV1,
         market: crate::LiveMarketViewV1<'_>,
     ) -> Result<LiquidationBudgetSnapshotV1, LiveRuntimeError> {
-        let tick = i64::try_from(market.execution_tick()?)
-            .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
+        // 预算快照必须与风险快照携带同一估值 tick，否则 LiquidationPlan 的同源校验会拒绝。
+        let tick = snapshot.as_of_tick();
         let mut budgets = Vec::with_capacity(snapshot.positions().len());
         let mut budget_tokens = Vec::with_capacity(snapshot.positions().len());
         for position in snapshot.positions() {
@@ -1470,8 +1470,7 @@ impl LiveCashStockRuntimeV1 {
         existing_plan: Option<LiquidationPlanV1>,
         market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(Option<String>, Option<LiquidationPlanV1>), LiveRuntimeError> {
-        let tick = i64::try_from(market.execution_tick()?)
-            .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
+        let valuation_tick = snapshot.as_of_tick();
         let evidence = self.liquidation_risk_evidence(account_id, snapshot, market)?;
         let budget = self.liquidation_budget_snapshot(snapshot, market)?;
         let mut plan = match existing_plan {
@@ -1517,7 +1516,7 @@ impl LiveCashStockRuntimeV1 {
             | LiquidationBatchDecisionV1::Completed
             | LiquidationBatchDecisionV1::LiquidityStall(_) => return Ok((None, Some(plan))),
         };
-        if batch.tick() != tick {
+        if batch.tick() != valuation_tick {
             let sequence = batch.batch_sequence();
             plan.discard_pending_batch(sequence)
                 .map_err(|error| child(LiveRuntimeErrorCode::RecoveryRequired, error))?;
@@ -1715,6 +1714,39 @@ impl LiveCashStockRuntimeV1 {
         )
         .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))?;
         Ok(Money::from_minor_units(units))
+    }
+    /// 返回成交时同时满足现金手续费预算与可选保证金容量预算的最大数量。
+    ///
+    /// <p>开仓订单提交时按当时报价冻结预占，但挂单可能跨 tick 成交；价格上涨后实际手续费或
+    /// 实际初始保证金可能超过原预占。这里用与提交时相同的逐项向上取整公式做二分上界，调用方
+    /// 据此缩减切片或在最小一手都放不下时撤单，绝不能把超额消费写进不可变的保证金预占条目。
+    pub(super) fn open_risk_affordable_units(
+        &self,
+        maximum: i64,
+        price: Price,
+        fee_budget: Money,
+        margin_budget: Option<Money>,
+        leverage: MarginLeverageV1,
+        policy: &OrderReservationPolicyV1,
+    ) -> Result<i64, LiveRuntimeError> {
+        max_units_where(maximum, |units| {
+            let quantity = Quantity::from_units(units)
+                .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+            let notional = checked_notional(price, quantity)?;
+            let fee = policy
+                .fee_for(notional)
+                .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
+            if fee > fee_budget {
+                return Ok(false);
+            }
+            if let Some(margin_budget) = margin_budget {
+                let required_margin = self.margin_long_initial_margin(notional, leverage)?;
+                if required_margin > margin_budget {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        })
     }
     pub(super) fn maximum_margin_long_buy_quantity(
         &self,
@@ -2218,6 +2250,7 @@ pub(super) fn fee_affordable_units(
         Ok(fee <= budget)
     })
 }
+
 pub(super) fn liquidation_target_units(
     snapshot: &sxb_risk::StockRiskSnapshotV1,
     instrument_id: &str,

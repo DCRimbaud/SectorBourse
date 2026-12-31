@@ -72,7 +72,7 @@ public final class StarsectorCommonDiagnosticsDirectoryV1 {
         joined.append('/').append(segment.replace('\\', '/'));
       }
     }
-    return normalizeAbsolute(joined.toString()).toString();
+    return normalizeAbsolute(joined.toString());
   }
 
   private static boolean isAbsoluteNormalized(String path) {

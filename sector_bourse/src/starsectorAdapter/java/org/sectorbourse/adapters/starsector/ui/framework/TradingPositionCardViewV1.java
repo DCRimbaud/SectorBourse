@@ -92,12 +92,11 @@ public final class TradingPositionCardViewV1 extends UiContainer {
     Objects.requireNonNull(context, "context");
     UiTheme.Colors colors = context.theme().colors();
     float radius = UiRoundedGlassPaintV1.CARD_RADIUS;
+    UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.surface(), 1f, radius);
     UiRoundedGlassPaintV1.fillPanel(
-        context, bounds(), colors.surfaceAlternate(), hovered ? 0.50f : 0.36f, radius);
-    UiRoundedGlassPaintV1.fillPanel(
-        context, bounds(), colors.info(), hovered ? 0.075f : 0.045f, radius);
+        context, bounds(), colors.info(), hovered ? 0.065f : 0.030f, radius);
     UiRoundedGlassPaintV1.outlinePanel(
-        context, bounds(), colors.info(), hovered ? 0.62f : 0.34f, hovered ? 1.25f : 1f, radius);
+        context, bounds(), colors.info(), hovered ? 0.66f : 0.40f, hovered ? 1.25f : 1f, radius);
     super.paint(context);
   }
 

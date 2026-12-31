@@ -29,7 +29,8 @@ class UiDisplayTextContractTest {
     for (int index = 0; index < fitted.length(); index++) {
       char value = fitted.charAt(index);
       if (Character.isHighSurrogate(value)) {
-        assertTrue(index + 1 < fitted.length() && Character.isLowSurrogate(fitted.charAt(index + 1)));
+        assertTrue(
+            index + 1 < fitted.length() && Character.isLowSurrogate(fitted.charAt(index + 1)));
         index++;
       } else {
         assertFalse(Character.isLowSurrogate(value), "isolated low surrogate in " + fitted);
@@ -73,10 +74,7 @@ class UiDisplayTextContractTest {
 
     UiTextLayoutV1 layout =
         UiTextLayoutEngineV1.layout(
-            "原始中文公司名称",
-            UiTextStyle.singleLine("body", 16).ellipsize(true),
-            96,
-            context);
+            "原始中文公司名称", UiTextStyle.singleLine("body", 16).ellipsize(true), 96, context);
 
     assertTrue(layout.truncated());
     assertEquals(1, layout.lines().size());
@@ -102,7 +100,7 @@ class UiDisplayTextContractTest {
                         "正常",
                         CompanyRailContentV1.ToneV1.POSITIVE,
                         false,
-                        () -> { })))
+                        () -> {})))
             .emptyMessage("没有公司")
             .build();
     CompanyRailViewV1 view = new CompanyRailViewV1(220, 300, content);
@@ -114,7 +112,8 @@ class UiDisplayTextContractTest {
     root.paint(context);
 
     assertTrue(
-        context.texts().stream().anyMatch(value -> value.startsWith("Primary English") && value.contains("...:")),
+        context.texts().stream()
+            .anyMatch(value -> value.startsWith("Primary English") && value.contains("...:")),
         context.texts().toString());
     assertFalse(context.texts().stream().anyMatch(value -> value.startsWith("超长")));
   }
@@ -140,8 +139,8 @@ class UiDisplayTextContractTest {
                         MarketRailContentV1.ToneV1.ACCENT,
                         false,
                         false,
-                        () -> { },
-                        () -> { })))
+                        () -> {},
+                        () -> {})))
             .emptyMessage("没有行情")
             .build();
     MarketRailViewV1 view = new MarketRailViewV1(220, 300, content);
@@ -153,21 +152,14 @@ class UiDisplayTextContractTest {
     root.paint(context);
 
     assertTrue(
-        context.texts().stream().anyMatch(value -> value.startsWith("Primary English") && value.contains("...:")),
+        context.texts().stream()
+            .anyMatch(value -> value.startsWith("Primary English") && value.contains("...:")),
         context.texts().toString());
     assertFalse(context.texts().stream().anyMatch(value -> value.startsWith("超长")));
   }
 
   private static CompanyRailContentV1.SearchV1 search() {
     return new CompanyRailContentV1.SearchV1(
-        "search",
-        "",
-        "搜索",
-        "查找",
-        true,
-        () -> { },
-        ignored -> { },
-        ignored -> { },
-        () -> { });
+        "search", "", "搜索", "查找", true, () -> {}, ignored -> {}, ignored -> {}, () -> {});
   }
 }

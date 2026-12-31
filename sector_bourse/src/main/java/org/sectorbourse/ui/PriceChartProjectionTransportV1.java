@@ -12,6 +12,7 @@ import sxb.protocol.SxbOp136CalculatePriceChartProjectionRequestV1T;
 
 /** 图表投影的无状态原生传输端口。 */
 public final class PriceChartProjectionTransportV1 {
+  /** 执行 ABI136 图表投影请求的原生调用。 */
   @FunctionalInterface
   public interface Call {
     ResponseEnvelopeV1T invoke(SxbOp136CalculatePriceChartProjectionRequestV1T request);

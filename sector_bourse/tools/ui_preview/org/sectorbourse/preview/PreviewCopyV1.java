@@ -57,6 +57,18 @@ final class PreviewCopyV1 {
     if (matcher.matches()) {
       return matcher.group(1) + " trades";
     }
+    matcher = Pattern.compile("^页 (\\d+)/(\\d+)   (\\d+) 条事件(?:   (\\d+) 条未显示)?$").matcher(text);
+    if (matcher.matches()) {
+      String result =
+          "Page "
+              + matcher.group(1)
+              + "/"
+              + matcher.group(2)
+              + " · "
+              + matcher.group(3)
+              + " events";
+      return matcher.group(4) == null ? result : result + " · " + matcher.group(4) + " more";
+    }
     matcher = Pattern.compile("^([\\d,]+) 股$").matcher(text);
     if (matcher.matches()) {
       return matcher.group(1) + " sh";
@@ -178,6 +190,9 @@ final class PreviewCopyV1 {
     put(map, "玻璃色调", "Glass Tint");
     put(map, "冷白", "Cool White");
     put(map, "暖金", "Warm Gold");
+    put(map, "靛蓝", "Indigo");
+    put(map, "市场状态", "Market Status");
+    put(map, "本地市场正常交易", "Local Market Open");
     put(map, "舰桥", "Bridge");
     put(map, "冷白 · 自动", "Cool White · Auto");
     put(map, "选中", "Selected");
@@ -240,6 +255,7 @@ final class PreviewCopyV1 {
     put(map, "账户与风险", "Account & Risk");
     put(map, "净资产 1.24M cr", "Net Assets 1.24M cr");
     put(map, "可提取 612.40K cr", "Withdrawable 612.40K cr");
+    put(map, "可提 612.40K cr", "Cash out 612.40K");
     put(
         map,
         "现金余额 824.20K cr   订单预占 12.45K cr   持仓价值 415.80K cr",
@@ -272,6 +288,7 @@ final class PreviewCopyV1 {
     put(map, "搜索公司 / 行业 / 势力", "Search company / sector / faction");
     put(map, "势力", "Faction");
     put(map, "行业", "Industry");
+    put(map, "行业筛选", "Industry filter");
     put(map, "状态", "Status");
     put(map, "全部", "All");
     put(map, "全部势力", "All factions");
@@ -303,6 +320,7 @@ final class PreviewCopyV1 {
     put(map, "已恢复", "Restored");
     put(map, "健康", "Healthy");
     put(map, "正常上市", "Listed");
+    put(map, "覆盖明细", "Coverage breakdown");
     put(map, "可交易", "Tradable");
     put(map, "活跃", "Active");
     put(map, "通过", "Passed");
@@ -371,6 +389,7 @@ final class PreviewCopyV1 {
 
     put(map, "账户权益", "Account Equity");
     put(map, "现金余额", "Cash balance");
+    put(map, "浮动盈亏", "Unrealized P&L");
     put(map, "持仓市值", "Position Value");
     put(map, "今日盈亏", "Today's P&L");
     put(map, "净资产", "Net assets");
@@ -384,6 +403,10 @@ final class PreviewCopyV1 {
     put(map, "持仓价值", "Position Value");
     put(map, "持仓", "Book");
     put(map, "风险状态", "Risk Status");
+    put(map, "风险与保证金", "Risk & Margin");
+    put(map, "初始保证金", "Initial Margin");
+    put(map, "维持保证金", "Maintenance Margin");
+    put(map, "风险缓冲", "Risk Buffer");
     put(map, "保证金率", "Margin ratio");
     put(map, "风险刻度", "Risk Scale");
     put(map, "强平缓冲", "Liq. Buffer");
@@ -492,6 +515,23 @@ final class PreviewCopyV1 {
     put(map, "限价", "Limit");
     put(map, "距限价 -1.60", "vs limit -1.60");
     put(map, "冻结 3.65K cr · 预计费用 1.82", "Frozen 3.65K cr · Fee 1.82");
+    put(map, "冻结 3.65K · 费 1.82", "Frozen 3.65K · Fee 1.82");
+    put(map, "预计 1.87K · 费 0.93", "Est. 1.87K · Fee 0.93");
+    put(map, "预占 6.38K", "Reserved 6.38K");
+    put(map, "成交 5.13K", "Filled 5.13K");
+    put(map, "冻结 1.50K", "Frozen 1.50K");
+    put(map, "成交 1.13K", "Filled 1.13K");
+    put(map, "冻结 2.00K", "Frozen 2.00K");
+    put(map, "成交额 3.65K", "Filled 3.65K");
+    put(map, "撤回 1.87K", "Released 1.87K");
+    put(map, "成交额 15.96K", "Filled 15.96K");
+    put(map, "成交额 5.13K", "Filled 5.13K");
+    put(map, "未成交 1.50K", "Unfilled 1.50K");
+    put(map, "已成交 1.13K", "Filled 1.13K");
+    put(map, "成交额 2.00K", "Filled 2.00K");
+    put(map, "未成交 1.69K", "Unfilled 1.69K");
+    put(map, "没有符合当前筛选的活动委托。", "No working orders match this filter.");
+    put(map, "没有符合当前筛选的历史委托。", "No historical orders match this filter.");
     put(map, "预计费用", "Est. Fee");
     put(map, "有效期", "TIF");
     put(map, "价格", "Price");
@@ -511,6 +551,7 @@ final class PreviewCopyV1 {
     put(map, "经营覆盖", "Coverage");
     put(map, "主要供给", "Primary Supply");
     put(map, "经营估计", "Operating Estimate");
+    put(map, "月经营结果（估算） +171.00M", "Est. monthly result +171.00M");
     put(map, "经营快报", "Operating Brief");
     put(map, "估值空间", "Valuation Gap");
     put(map, "经营利润率", "Operating Margin");
@@ -642,6 +683,7 @@ final class PreviewCopyV1 {
     put(map, "覆盖市场 6 · 观察窗口 12", "Markets 6 · Window 12");
     put(map, "我的持股 120 · 月股息预估 184.00", "My holding 120 · Est. dividend 184.00");
     put(map, "历史委托", "History");
+    put(map, "订单历史", "Order History");
     put(map, "已完成", "Filled");
     put(map, "已撤销", "Cancelled");
     put(map, "已过期", "Expired");
@@ -892,6 +934,7 @@ final class PreviewCopyV1 {
         "风险  206-03-11  市场点 237  信息  无风险敞口",
         "Risk · 206-03-11 · Tick 237 · Info · No exposure");
     put(map, "视图：活动 >", "View: Active >");
+    put(map, "视图：历史 >", "View: History >");
     put(map, "状态：全部  >", "Filter: All >");
     put(
         map,
@@ -904,7 +947,14 @@ final class PreviewCopyV1 {
     put(map, "活动委托 7   买入 4   卖出 3", "7 active · 4 buy · 3 sell");
     put(map, "订单预占 12.45K cr   现金余额 824.20K cr", "Reserved 12.45K cr · Cash 824.20K cr");
     put(map, "买入  限价  活动中", "Buy · Limit · Active");
+    put(map, "买入  限价  已完成", "Buy · Limit · Filled");
     put(map, "数量 40/100   已成交 60", "Qty 40/100 · Filled 60");
+    put(map, "数量 100/100   已成交 100", "Qty 100/100 · Filled 100");
+    put(map, "订单历史 126   已完成 4   已撤销 2", "126 historical orders · 4 filled · 2 cancelled");
+    put(
+        map,
+        "终态委托只读，不产生新的撤单或预占。",
+        "Terminal orders are read-only and cannot be cancelled or reserve funds.");
     put(map, "触发 91.20   有效期 当日有效", "Trigger 91.20 · Valid today");
     put(map, "订单预占 3.65K cr", "Reserved 3.65K cr");
     put(map, "所属势力 霸主   行业 采矿", "Faction Hegemony · Industry Mining");
@@ -995,6 +1045,136 @@ final class PreviewCopyV1 {
     put(map, "天工螺旋生医", "Tiangong Helix Bio");
     put(map, "结构 目录候选   上市状态 候选", "Structure Catalog candidate · Status Candidate");
     put(map, "上市状态 候选 / 产业未覆盖", "Status Candidate / Industry uncovered");
+    put(map, "季度经营利润", "Quarterly Operating Profit");
+    put(map, "铁矿石、精炼金属、重型机械", "Iron Ore, Refined Metals, Heavy Machinery");
+    put(map, "覆盖来源", "Coverage Sources");
+    put(map, "经营记录", "Operations");
+    put(map, "市场需求", "Demand");
+    put(map, "成本资料", "Cost data");
+    put(map, "经营数据", "Operations");
+    put(map, "商品价格", "Prices");
+    put(map, "市场覆盖", "Market coverage");
+    put(map, "设施分布", "Facility Footprint");
+    put(map, "4 条产线", "4 lines");
+    put(map, "3 条产线", "3 lines");
+    put(map, "2 条产线", "2 lines");
+    put(map, "其他市场", "Other markets");
+    put(map, "6 个市场", "6 markets");
+    put(map, "关键摘要", "Key Snapshot");
+    put(map, "季度进展", "Quarterly Progress");
+    put(map, "滚动四季", "TTM");
+    put(map, "持股明细", "Holder Detail");
+    put(map, "合计", "Total");
+    put(map, "研究覆盖", "Research Coverage");
+    put(map, "上市市场证据", "Listed market evidence");
+    put(map, "市场证据", "Market evidence");
+    put(map, "目录公司", "Catalog company");
+    put(map, "未持有", "No position");
+    put(map, "当前分类没有可显示的资讯。", "No news matches this category.");
+    put(map, "2026 年第一季度", "Q1 2026");
+    put(map, "03-26  ·  2026 年第一季度  ·  Profitable", "03-26 · Q1 2026 · Profitable");
+    put(map, "科尔文材料集团2026年第一季度经营快报：盈利", "Corvin Materials Q1 2026 operating brief: Profitable");
+    put(
+        map,
+        "公司目前覆盖 6 个市场，整体数据覆盖率 92.4%；经营收入与产能利用率同步改善。",
+        "Six markets covered at 92.4% data coverage; operating income and utilization improved.");
+    put(
+        map,
+        "公司目前覆盖 6 个市场，整体数据覆盖率 92.4%。经营收入保持增长，资产基础与总股本数据已更新。",
+        "Corvin covers six markets at 92.4% data coverage. Operating income continues to grow;"
+            + " asset base and share count are updated.");
+    put(
+        map,
+        "经营收入保持增长，资产基础与总股本数据已更新。",
+        "Operating income continues to grow; asset base and share count are updated.");
+    put(map, "红条誓言者集结舰队，目标指向阿克斯尼亚", "Red Oath gathers a fleet toward Acharnia");
+    put(
+        map,
+        "远征进入准备阶段，目标市场及其产业链公司风险敞口上升。",
+        "The expedition is preparing; risk rises for the target market and its supply chain.");
+    put(
+        map,
+        "远征车队正在准备封锁并尝试占领目标星球，目标市场与当地产业链公司面临风险敞口；行动仍可能被防御力量或谈判中止。",
+        "The expedition is preparing a blockade and potential takeover of the target planet."
+            + " Local markets and supply chains face risk; defenders or talks may still stop it.");
+    put(map, "科尔文材料集团完成第二轮上市观察", "Corvin Materials clears second listing review");
+    put(
+        map,
+        "公司完成两轮完整观察并进入挂牌交易状态，后续交易与披露按上市规则执行。",
+        "The company completed two full reviews and entered listed trading under normal rules.");
+    put(
+        map,
+        "公司完成两轮完整观察并进入挂牌交易状态。上市状态变化会先反映到公司新闻与覆盖权重，实际经营影响仍需后续财务数据确认。",
+        "The company completed two full reviews and entered listed trading. Coverage and news"
+            + " reflect the status change first; financial statements must confirm any operating"
+            + " impact.");
+    put(map, "阿克斯尼亚重型机械产线完成升级", "Heavy machinery line upgraded in Acharnia");
+    put(
+        map,
+        "产线升级提高了单位产出效率，市场将关注后续产能利用率与订单兑现。",
+        "The upgrade raises output efficiency; investors will watch utilization and order delivery.");
+    put(
+        map,
+        "产线升级提高了单位产出效率，市场将关注后续产能利用率与订单兑现。对相关材料公司而言，设备投资能否转化为持续现金流比单日涨幅更重要。",
+        "The upgrade raises output efficiency; investors will watch utilization and order"
+            + " delivery. For materials companies, recurring cash flow matters more than a one-day"
+            + " move.");
+    put(map, "风蚀中枢护航费率上升，物流成本承压", "Escort rates rise in Wind-Eroded Hub");
+    put(
+        map,
+        "区域冲突提高了运输与保险成本，相关商品交付周期可能拉长。",
+        "Regional conflict is lifting transport and insurance costs and may stretch delivery times.");
+    put(
+        map,
+        "区域冲突提高了运输与保险成本，相关商品交付周期可能拉长。价格和成交会先于财报反映压力，后续仍需核对库存、航线与公司披露。",
+        "Regional conflict is lifting transport and insurance costs and may stretch delivery"
+            + " times. Prices and trading react before statements; inventories, routes and filings"
+            + " still need checking.");
+    put(map, "深锚站至阿克斯尼亚航线恢复", "Deep Anchor–Acharnia route resumes");
+    put(
+        map,
+        "航线恢复缩短运输周期并带动补库需求，沿线市场的供给预期随之改善。",
+        "The reopened route shortens delivery and supports restocking along the corridor.");
+    put(
+        map,
+        "航线恢复缩短运输周期并带动补库需求，沿线市场的供给预期随之改善。市场将观察实际成交能否维持，以及库存回补是否转化为持续订单。",
+        "The reopened route shortens delivery and supports restocking. Investors will watch"
+            + " whether trading holds and restocking becomes sustained orders.");
+    put(map, "科尔文材料集团确定本期股权登记日", "Corvin Materials sets the record date");
+    put(
+        map,
+        "本期股息登记日已经确定，持有 120 股的投资者预计对应 184.00 信用点。",
+        "The record date is set; 120 shares correspond to an estimated 184.00 credits.");
+    put(
+        map,
+        "本期股息登记日已经确定，持有 120 股的投资者预计对应 184.00 信用点。登记与派息安排会进入公司行动档案，实际金额以结算记录为准。",
+        "The record date is set; 120 shares correspond to an estimated 184.00 credits. The event"
+            + " enters the corporate-action archive; settled records are authoritative.");
+    put(map, "主力精炼设施维护成本上升", "Main refinery maintenance costs climb");
+    put(
+        map,
+        "阿克斯尼亚精炼设施维护支出增加，市场下调了季度利润率预期。",
+        "Maintenance spending at the Acharnia refinery rose and quarterly margin estimates fell.");
+    put(
+        map,
+        "阿克斯尼亚精炼设施维护支出增加，市场下调了季度利润率预期。后续需要关注停工时长、替代供给和公司是否调整产量或售价。",
+        "Maintenance spending at the Acharnia refinery rose and quarterly margin estimates fell."
+            + " Watch downtime, substitute supply and any output or price changes.");
+    // 保留英文标签简短，避免右侧检查器在 320px 左右宽度触发省略号；这些缩写属于常见金融术语。
+    put(map, "浮盈", "P&L");
+    put(map, "月股息", "Dividend");
+    put(map, "市场时点", "Tick");
+    put(
+        map,
+        "后续仍需结合市场成交、产能变化、库存与公司披露继续核验。本页展示的是当前已提交快照，不会替代后续财报与结算记录。",
+        "Follow-up checks should cover market trading, capacity changes, inventories and company"
+            + " filings. This page shows the current committed snapshot, not a substitute for"
+            + " later financial statements or settlement records.");
+    put(
+        map,
+        "阅读这类资讯时，应区分已经兑现的经营结果、正在发生的市场事件和仍停留在计划阶段的安排，避免把单一事件直接等同于长期现金流。",
+        "Distinguish realized operating results, active market events and plans that remain"
+            + " tentative. Do not equate a single event with long-term cash flow.");
     mergeLocalizationMessages(map);
     return Collections.unmodifiableMap(map);
   }

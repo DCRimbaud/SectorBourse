@@ -163,11 +163,19 @@ class DiagnosticsLifecycleOwnerTest {
   }
 
   private static boolean isAllowedProcessResourceCache(Class<?> owner, Field field) {
-    if (!Modifier.isFinal(field.getModifiers())
-        || !java.util.Map.class.isAssignableFrom(field.getType())) {
+    if (!Modifier.isFinal(field.getModifiers())) {
       return false;
     }
     String key = owner.getName() + "." + field.getName();
+    // 字体解析缓存是每线程固定槽位、只保存进程级字体资源；它不引用战役对象，
+    // 也不跨战役保存任何玩家或市场状态。显式列入白名单，避免放宽其他静态容器。
+    if (java.lang.ThreadLocal.class.isAssignableFrom(field.getType())) {
+      return key.equals(
+          "org.sectorbourse.adapters.starsector.ui.render.StarsectorBitmapFontV1.RESOLUTION_CACHE");
+    }
+    if (!java.util.Map.class.isAssignableFrom(field.getType())) {
+      return false;
+    }
     return key.equals("org.sectorbourse.adapters.starsector.ui.render.StarsectorBitmapFontV1.CACHE")
         || key.equals(
             "org.sectorbourse.adapters.starsector.ui.render.StarsectorBitmapFontV1.FAILED")

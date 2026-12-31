@@ -48,7 +48,7 @@ class CompanyEconomyEquityClosureContractTest {
     assertTrue(bridge.contains("PROJECT_COMPANY_ECONOMY_EQUITY_CONTRACTS"));
     assertTrue(
         companyProjectionMapping.contains("EconomyCompanyProjectionV1.fromAuthoritativeFields("));
-    assertTrue(hostMapping.contains("CompanyLifecycleStateV1.fromAuthoritativeFields("));
+    assertTrue(hostMapping.contains("CompanyLifecycleStateV1.fromAuthoritativeFieldsWithMobile("));
 
     assertFalse(identity.contains("MessageDigest"));
     assertFalse(lifecyclePolicy.contains("CompanyCanonicalHash"));

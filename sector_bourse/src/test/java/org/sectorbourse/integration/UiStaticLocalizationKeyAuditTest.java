@@ -164,7 +164,11 @@ class UiStaticLocalizationKeyAuditTest {
       try (Stream<Path> stream = Files.list(localeRoot)) {
         stream
             .filter(path -> Files.isRegularFile(path) && path.toString().endsWith(".json"))
-            .filter(path -> !"manifest.json".equals(path.getFileName().toString()))
+            .filter(
+                path -> {
+                  Path fileName = path.getFileName();
+                  return fileName != null && !"manifest.json".equals(fileName.toString());
+                })
             .forEach(fragments::add);
       }
     }

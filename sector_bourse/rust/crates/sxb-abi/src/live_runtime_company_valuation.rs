@@ -20,11 +20,12 @@ use super::{attach_observation, guarded, parse_request, LiveHandleResponse};
 use super::{fence, run_handle, LiveFailure};
 use serde::{Deserialize, Serialize};
 use sxb_application::{
-    company_financial_projection, company_signal_balance, company_valuation_gap,
-    CompanyFinancialMetricV1, CompanyFinancialProjectionV1, CompanySignalBalanceErrorV1,
-    CompanySignalBalanceV1, CompanySignalInputV1, CompanyValuationDisruptionV1,
-    CompanyValuationGapErrorV1, CompanyValuationGapInputV1, CompanyValuationGapOutcomeV1,
-    CompanyValuationMetricV1, CompanyValuationSectorRoleV1,
+    company_financial_projection, company_financial_quarter_bars, company_signal_balance,
+    company_valuation_gap, CompanyFinancialMetricV1, CompanyFinancialProjectionV1,
+    CompanyFinancialQuarterBarV1, CompanySignalBalanceErrorV1, CompanySignalBalanceV1,
+    CompanySignalInputV1, CompanyValuationDisruptionV1, CompanyValuationGapErrorV1,
+    CompanyValuationGapInputV1, CompanyValuationGapOutcomeV1, CompanyValuationMetricV1,
+    CompanyValuationSectorRoleV1,
 };
 
 #[derive(Deserialize)]
@@ -102,6 +103,17 @@ struct FinancialProjectionView {
     scaled_one_hundred_twenty_day_income_loss_minor_units: Option<i64>,
     scaled_permanent_damage_minor_units: Option<i64>,
     scaled_restart_cost_minor_units: Option<i64>,
+    quarterly_bars: Vec<QuarterFinancialBarView>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct QuarterFinancialBarView {
+    quarter_index: u64,
+    as_of_game_day: u64,
+    income_complete_sum_minor_units: i64,
+    upkeep_complete_sum_minor_units: i64,
+    operating_result_minor_units: i64,
 }
 
 #[derive(Serialize)]
@@ -149,7 +161,14 @@ pub(super) fn read_company_valuation(handle_id: u64, source: &str) -> String {
                 request.expected_sequence,
                 &observation,
             )?;
-            if u64::try_from(request.game_day).ok() != Some(observation.day_id) {
+            let game_day = u64::try_from(request.game_day).map_err(|_| {
+                LiveFailure::with_observation(
+                    "SXB-SIGNAL-BALANCE-INVALID-INPUT",
+                    observation.clone(),
+                )
+                .diagnostic_with("gameDay is outside the supported range")
+            })?;
+            if game_day != observation.day_id {
                 return Err(LiveFailure::with_observation(
                     "SXB-SIGNAL-BALANCE-INVALID-INPUT",
                     observation,
@@ -159,6 +178,7 @@ pub(super) fn read_company_valuation(handle_id: u64, source: &str) -> String {
             let input =
                 build_input(&request).map_err(|error| value_failure(error, &observation))?;
             let financial = company_financial_projection(&input);
+            let quarterly_bars = quarterly_bars(entry, &request, game_day, financial);
             let gap = company_valuation_gap(&input)
                 .map_err(|error| value_failure(error, &observation))?;
             let signals = build_signals(&request.signals)
@@ -173,7 +193,13 @@ pub(super) fn read_company_valuation(handle_id: u64, source: &str) -> String {
             let signal_balance =
                 company_signal_balance(request.game_day, &signals, one_day_convergence_move_ppm)
                     .map_err(|error| signal_failure(error, &observation))?;
-            let result = result_model(request.instrument_id, financial, gap, signal_balance);
+            let result = result_model(
+                request.instrument_id,
+                financial,
+                gap,
+                signal_balance,
+                quarterly_bars,
+            );
             let result = serde_json::to_value(result).map_err(|error| {
                 attach_observation(
                     LiveFailure::diagnostic("SXB-LIVE-SERIALIZE", error.to_string()),
@@ -206,7 +232,11 @@ fn read_company_valuation_live_typed(
             request.expected_sequence,
             &observation,
         )?;
-        if u64::try_from(request.game_day).ok() != Some(observation.day_id) {
+        let game_day = u64::try_from(request.game_day).map_err(|_| {
+            LiveFailure::with_observation("SXB-SIGNAL-BALANCE-INVALID-INPUT", observation.clone())
+                .diagnostic_with("gameDay is outside the supported range")
+        })?;
+        if game_day != observation.day_id {
             return Err(LiveFailure::with_observation(
                 "SXB-SIGNAL-BALANCE-INVALID-INPUT",
                 observation,
@@ -215,6 +245,7 @@ fn read_company_valuation_live_typed(
         }
         let input = build_input(&request).map_err(|error| value_failure(error, &observation))?;
         let financial = company_financial_projection(&input);
+        let quarterly_bars = quarterly_bars(entry, &request, game_day, financial);
         let gap =
             company_valuation_gap(&input).map_err(|error| value_failure(error, &observation))?;
         let signals =
@@ -229,7 +260,13 @@ fn read_company_valuation_live_typed(
         let signal_balance =
             company_signal_balance(request.game_day, &signals, one_day_convergence_move_ppm)
                 .map_err(|error| signal_failure(error, &observation))?;
-        let result = result_model(request.instrument_id, financial, gap, signal_balance);
+        let result = result_model(
+            request.instrument_id,
+            financial,
+            gap,
+            signal_balance,
+            quarterly_bars,
+        );
         Ok((observation, "COMPANY_VALUATION", result))
     })
 }
@@ -333,6 +370,7 @@ fn result_model(
     financial: CompanyFinancialProjectionV1,
     outcome: CompanyValuationGapOutcomeV1,
     signal_balance: CompanySignalBalanceV1,
+    quarterly_bars: Vec<CompanyFinancialQuarterBarV1>,
 ) -> CompanyValuationResult {
     let valuation_gap = match outcome {
         CompanyValuationGapOutcomeV1::Available {
@@ -356,7 +394,7 @@ fn result_model(
     };
     CompanyValuationResult {
         instrument_id,
-        financial: financial_view(financial),
+        financial: financial_view(financial, quarterly_bars),
         valuation_gap,
         signal_balance: signal_balance_view(signal_balance),
     }
@@ -375,7 +413,10 @@ fn signal_balance_view(signal_balance: CompanySignalBalanceV1) -> SignalBalanceV
     }
 }
 
-fn financial_view(financial: CompanyFinancialProjectionV1) -> FinancialProjectionView {
+fn financial_view(
+    financial: CompanyFinancialProjectionV1,
+    quarterly_bars: Vec<CompanyFinancialQuarterBarV1>,
+) -> FinancialProjectionView {
     FinancialProjectionView {
         income: metric_view(financial.income()),
         upkeep: metric_view(financial.upkeep()),
@@ -393,7 +434,40 @@ fn financial_view(financial: CompanyFinancialProjectionV1) -> FinancialProjectio
             .scaled_one_hundred_twenty_day_income_loss_minor_units(),
         scaled_permanent_damage_minor_units: financial.scaled_permanent_damage_minor_units(),
         scaled_restart_cost_minor_units: financial.scaled_restart_cost_minor_units(),
+        quarterly_bars: quarterly_bars
+            .into_iter()
+            .map(|bar| QuarterFinancialBarView {
+                quarter_index: bar.quarter_index(),
+                as_of_game_day: bar.as_of_game_day(),
+                income_complete_sum_minor_units: bar.income_complete_sum_minor_units(),
+                upkeep_complete_sum_minor_units: bar.upkeep_complete_sum_minor_units(),
+                operating_result_minor_units: bar.operating_result_minor_units(),
+            })
+            .collect(),
     }
+}
+
+fn quarterly_bars(
+    entry: &super::HandleEntry,
+    request: &CompanyValuationRequest,
+    game_day: u64,
+    financial: CompanyFinancialProjectionV1,
+) -> Vec<CompanyFinancialQuarterBarV1> {
+    // 只读查询不推进 handle：按 instrumentId 取当前公司日域中的有界历史，再由应用层
+    // 复用市值缩放公式拼上当前季度；缺少历史时最多返回当前季度真实快照。
+    let history = entry.committed.company_day.as_deref().and_then(|domain| {
+        domain
+            .domain
+            .quarterly_financial_history()
+            .for_instrument(&request.instrument_id)
+    });
+    company_financial_quarter_bars(
+        history,
+        request.shares_outstanding_units,
+        game_day,
+        financial,
+        4,
+    )
 }
 
 fn metric_view(metric: CompanyFinancialMetricV1) -> FinancialMetricView {

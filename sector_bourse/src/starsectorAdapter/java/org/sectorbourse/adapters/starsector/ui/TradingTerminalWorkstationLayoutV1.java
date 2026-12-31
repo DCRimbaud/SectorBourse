@@ -36,7 +36,12 @@ import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.Mar
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.TicketFinancing;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.TicketMode;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.TicketSide;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountCalendarInspectorViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountCalendarViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountDashboardViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountInspectorViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.Button;
+import org.sectorbourse.adapters.starsector.ui.framework.CompanyInspectorViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyRailContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyRailViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchContentV1;
@@ -46,13 +51,19 @@ import org.sectorbourse.adapters.starsector.ui.framework.ContextHeaderViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.GlyphButton;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketRailContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketRailViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.MarketRankingOverlayPanelV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.NumericInputModalV1;
+import org.sectorbourse.adapters.starsector.ui.framework.OrdersDashboardContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.OrdersDashboardViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.OrdersInspectorViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.PortholeDeckViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.PriceChartContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.PriceChartViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.RetainedPageViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingFormContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingModalScrimV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingOverlayPanelV1;
@@ -84,11 +95,14 @@ import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.persistence.PersistenceSaveEventV1;
 import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
 import org.sectorbourse.contracts.risk.StockRiskSnapshotV1;
+import org.sectorbourse.contracts.runtime.AccountDailyHistoryEntryV1;
 import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
 import org.sectorbourse.contracts.runtime.CommittedPriceSampleV1;
 import org.sectorbourse.contracts.runtime.CompanyLifecycleTerminalStatusReadViewV1;
 import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
 import org.sectorbourse.diagnostics.RuntimeUiStageV1;
+import org.sectorbourse.ui.AccountCalendarMetricV1;
+import org.sectorbourse.ui.AccountCalendarScopeV1;
 import org.sectorbourse.ui.CompanyResearchSectionV1;
 import org.sectorbourse.ui.MarketWatchColumnLayoutV1;
 import org.sectorbourse.ui.PriceChartAxisModelV1;
@@ -100,7 +114,6 @@ import org.sectorbourse.ui.PriceChartVerticalBudgetV1;
 import org.sectorbourse.ui.TextInputStateV1;
 import org.sectorbourse.ui.TradingListWindowV1;
 import org.sectorbourse.ui.TradingWorkstationChromeV1;
-import org.sectorbourse.ui.TradingWorkstationHeaderLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationMetricsV1;
 import org.sectorbourse.ui.TradingWorkstationSurfaceV1;
@@ -109,6 +122,12 @@ import org.sectorbourse.ui.WorkstationButtonRowLayoutV1;
 import org.sectorbourse.ui.WorkstationTextBudgetV1;
 
 abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorkstationPresenterV1 {
+  /** 单帧可传出的主内容舷窗上限；订单页当前最多两个，其余页面保留扩展余量。 */
+  private static final int MAX_MAIN_PORTHOLES = 4;
+
+  /** 每帧复用的主内容开口数组，避免渲染热路径创建 List 或装箱对象。 */
+  private final UiRect[] mainPortholes = new UiRect[MAX_MAIN_PORTHOLES];
+
   @Override
   public void renderBelow(float alphaMult) {
     if (!session().nativeWorkstation
@@ -126,12 +145,17 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
 
   void renderBelowFrame(float alphaMult) {
     float alpha = TradingTerminalWorkstationPaintV1.clamp01(alphaMult);
-    UiRect chartPorthole = activeWorkstationPorthole();
+    int chartPortholeCount =
+        Math.max(0, Math.min(MAX_MAIN_PORTHOLES, activeWorkstationPortholeCount()));
+    for (int index = 0; index < chartPortholeCount; index++) {
+      mainPortholes[index] = activeWorkstationPorthole(index);
+    }
     UiRect inspectorPorthole = activeWorkstationInspectorPorthole();
     UiRect railPorthole = activeWorkstationRailPorthole();
     long animationTimeNanos = System.nanoTime();
     // 视觉上层是实心深石墨壳体；舷窗区域通过裁剪挖空，继续透出底层 Campaign 星图。
-    drawWorkstationChassis(alpha, chartPorthole, inspectorPorthole, railPorthole);
+    drawWorkstationChassis(
+        alpha, mainPortholes, chartPortholeCount, inspectorPorthole, railPorthole);
     drawHeaderSegments(alpha);
     if (workstationLayout.marketWatch().width() > 0f) {
       TradingWorkstationLayoutV1.Bounds marketWatch = workstationLayout.marketWatch();
@@ -151,7 +175,8 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
             WORKSTATION_PANEL,
             marketWatch,
             TradingWorkstationSurfaceV1.MARKET * alpha,
-            TradingWorkstationChromeV1.PANEL_RADIUS);
+            TradingWorkstationChromeV1.PANEL_RADIUS,
+            animationTimeNanos);
       }
       drawWorkstationPanelOutline(marketWatch, alpha);
     }
@@ -160,10 +185,12 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
         WORKSTATION_PANEL_ALT,
         quote,
         TradingWorkstationSurfaceV1.INFO_STRIP * alpha,
-        TradingWorkstationChromeV1.PANEL_RADIUS);
+        TradingWorkstationChromeV1.PANEL_RADIUS,
+        animationTimeNanos);
     drawWorkstationPanelOutline(quote, alpha);
     TradingWorkstationLayoutV1.Bounds chart = workstationLayout.chart();
-    if (chartPorthole.isPositive()) {
+    if (chartPortholeCount == 1 && mainPortholes[0].isPositive()) {
+      UiRect chartPorthole = mainPortholes[0];
       drawRoundedLocalWithHole(
           WORKSTATION_CHART,
           chart.x(),
@@ -174,14 +201,24 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
           TradingTerminalWorkstationPaintV1.clamp01(TradingWorkstationSurfaceV1.CHART * alpha),
           chartPorthole);
       drawWorkstationPortholeFrame(chartPorthole, alpha, animationTimeNanos);
-    } else {
+      drawWorkstationPanelOutline(chart, alpha);
+    } else if (chartPortholeCount == 0) {
       drawRoundedBounds(
           WORKSTATION_CHART,
           chart,
           TradingWorkstationSurfaceV1.CHART * alpha,
-          TradingWorkstationChromeV1.PANEL_RADIUS);
+          TradingWorkstationChromeV1.PANEL_RADIUS,
+          animationTimeNanos);
+      drawWorkstationPanelOutline(chart, alpha);
+    } else {
+      // 多舷窗页面由 retained 主视图自己按所有开口裁出背板并保留边框安全带；
+      // 壳层只负责挖空底盘与逐框绘制，禁止再画一块会覆盖开口的单孔面板。
+      for (int index = 0; index < chartPortholeCount; index++) {
+        if (mainPortholes[index].isPositive()) {
+          drawWorkstationPortholeFrame(mainPortholes[index], alpha, animationTimeNanos);
+        }
+      }
     }
-    drawWorkstationPanelOutline(chart, alpha);
     if (workstationInspectorBounds != null) {
       TradingWorkstationLayoutV1.Bounds inspector = workstationInspectorBounds;
       if (inspectorPorthole.isPositive()) {
@@ -200,7 +237,8 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
             WORKSTATION_PANEL_ALT,
             inspector,
             TradingWorkstationSurfaceV1.TICKET * alpha,
-            TradingWorkstationChromeV1.PANEL_RADIUS);
+            TradingWorkstationChromeV1.PANEL_RADIUS,
+            animationTimeNanos);
       }
       drawWorkstationPanelOutline(inspector, alpha);
     }
@@ -690,6 +728,79 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     numericInputModalHost = modalHost;
   }
 
+  /**
+   * 按当前热力图权重重建板块/公司排行 Modal。
+   *
+   * <p>浮层只在行情工作区、热力图模式和 {@code marketRankingOpen} 同时成立时存在。 它直接消费 {@link
+   * MarketScreenerViewV1#content()}，确保按钮、色块和排行使用同一份筛选结果； 内容建筑、窗口缩放和工作区切换都走这里，避免留下仍能截获输入的旧宿主组件。
+   */
+  void rebuildMarketRankingOverlay(float rootWidth, float rootHeight) {
+    clearMarketRankingOverlayHost();
+    if (!session().marketRankingOpen
+        || workstationRoot == null
+        || session().navigation.current() != WorkspaceId.MARKETS
+        || marketScreenerView == null
+        || marketScreenerView.content().selectedView() != MarketScreenerContentV1.ViewV1.HEATMAP) {
+      return;
+    }
+    MarketScreenerContentV1 rankingContent = marketScreenerView.content();
+    int panelWidth = MarketRankingOverlayPanelV1.widthFor(rootWidth);
+    int panelHeight =
+        MarketRankingOverlayPanelV1.heightFor(rootHeight, rankingContent.rows().size());
+    float panelX = (rootWidth - panelWidth) * 0.5f;
+    float panelY = (rootHeight - panelHeight) * 0.5f;
+    MarketRankingOverlayPanelV1 overlay =
+        new MarketRankingOverlayPanelV1(
+            panelWidth,
+            panelHeight,
+            rankingContent,
+            session().label("sxb.ui.readonly.close", "Close"),
+            () -> {
+              // 关闭按钮没有后续业务动作，因此清掉浮层状态后主动刷新基础页。
+              closeMarketRankingOverlay();
+              renderLocal();
+            },
+            this::closeMarketRankingOverlay);
+    marketRankingView = overlay;
+    UiRoot root = attachDataChainHealth(new UiRoot(new TradingModalScrimV1()));
+    UiRect viewport = UiRect.viewport(rootWidth, rootHeight);
+    root.layout(viewport);
+    root.openLayer(
+        UiLayerKindV1.MODAL,
+        overlay,
+        UiRect.hostBounds(panelX, panelY, panelWidth, panelHeight),
+        null);
+    for (UiNode target : overlay.focusTargets()) {
+      root.registerFocusTarget(target);
+    }
+    root.requestFocus(overlay.closeButton());
+    marketRankingUiRoot = root;
+    CustomPanelAPI modalHost =
+        workstationRoot.createCustomPanel(
+            scaled(rootWidth),
+            scaled(rootHeight),
+            new RetainedOverlayHostPlugin(root, workstationScale));
+    workstationRoot.addComponent(modalHost).inTL(0f, 0f);
+    workstationRoot.bringComponentToTop(modalHost);
+    marketRankingModalHost = modalHost;
+  }
+
+  /** 关闭并释放排行 Modal 的真实宿主、焦点根和面板引用；不负责基础页重绘。 */
+  void closeMarketRankingOverlay() {
+    session().marketRankingOpen = false;
+    clearMarketRankingOverlayHost();
+  }
+
+  /** 仅移除已挂接的排行 Modal 组件与引用；调用方负责决定是否清除会话打开标志。 */
+  private void clearMarketRankingOverlayHost() {
+    if (marketRankingModalHost != null && workstationRoot != null) {
+      workstationRoot.removeComponent(marketRankingModalHost);
+    }
+    marketRankingModalHost = null;
+    marketRankingUiRoot = null;
+    marketRankingView = null;
+  }
+
   /** 数字草稿变化只更新文本，不重建模态层、按钮树或宿主面板。 */
   void refreshNumericInputOverlay() {
     if (numericInputView == null) {
@@ -733,6 +844,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     try {
       session().workstationChartVisible = false;
       session().workstationChartInstrumentId = null;
+      session().workstationChartWidth = 0f;
       if (workstationShowMarketWatch
           && (session().marketRegionRebuildRequested || !updateWorkstationMarketRows())) {
         rebuildWorkstationRegion(WorkstationRegionId.MARKET);
@@ -807,9 +919,14 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
 
   void buildWorkstationHeader(float width) {
     TradingWorkstationLayoutV1.Bounds bounds = workstationLayout.header();
-    workstationHeaderLayout =
-        TradingWorkstationHeaderLayoutV1.resolve(bounds.width(), bounds.height());
     StarsectorBitmapFontV1.prepare("insignia15LTaa");
+    StarsectorBitmapFontV1.prepare("default12");
+    StarsectorBitmapFontV1.prepare("default12bold");
+    StarsectorBitmapFontV1.prepare("default11");
+    StarsectorBitmapFontV1.prepare("default10");
+    StarsectorBitmapFontV1.prepare("default9");
+    StarsectorBitmapFontV1.prepare("default8");
+    StarsectorBitmapFontV1.prepare("default8bold");
     if (workstationHeaderNavigation == null) {
       workstationHeaderNavigation = workstationHeaderNavigation();
     }
@@ -818,6 +935,9 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
             Math.max(1, Math.round(bounds.width())),
             Math.max(1, Math.round(bounds.height())),
             workstationHeaderContent(workstationHeaderNavigation));
+    // 几何由 HeaderView 按真实标签宽度解析后回传，英文 62px 与中文 55px 导航项使用同一权威值，
+    // 不再让壳层预计算一套中文尺寸而让悬停/命中区与 retained 树漂移。
+    workstationHeaderLayout = workstationHeaderView.headerLayout();
     workstationHeaderView.setHoveredSlot(hoveredHeaderSlot);
     workstationHeaderUiRoot = attachDataChainHealth(new UiRoot(workstationHeaderView));
     workstationNavigationView = workstationHeaderView.navigationView();
@@ -832,6 +952,9 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     }
     for (Button button : workstationNavigationView.buttons()) {
       workstationHeaderUiRoot.registerFocusTarget(button);
+    }
+    if (workstationHeaderView.portholeButton() != null) {
+      workstationHeaderUiRoot.registerFocusTarget(workstationHeaderView.portholeButton());
     }
     workstationHeaderUiRoot.registerFocusTarget(workstationHeaderView.closeButton());
     workstationHeaderLayoutDirty = true;
@@ -865,7 +988,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
 
   /** 行业表格只在提交快照变化时替换单元格，不重建导航按钮或工作区。 */
   void updateSectorBreadthTicker(long nowNanos) {
-    if (workstationNavigationView == null) {
+    if (workstationHeaderView == null) {
       return;
     }
     CommittedSnapshotV1 current = session().displaySnapshot().orElse(null);
@@ -873,7 +996,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       sectorBreadthTickerSnapshot = current;
       sectorBreadthTickerEntries =
           current == null ? Collections.emptyList() : session().sectorBreadthTickerEntries(current);
-      workstationNavigationView.setSectorBreadthEntries(sectorBreadthTickerEntries);
+      workstationHeaderView.setSectorBreadthEntries(sectorBreadthTickerEntries);
       workstationHeaderLayoutDirty = true;
     }
   }
@@ -927,6 +1050,35 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       rebuildWorkstationRegion(WorkstationRegionId.CHART);
       rebuildWorkstationRegion(WorkstationRegionId.TICKET);
     }
+    lastWorkstationDataFingerprint = session().workstationDataFingerprint();
+    return true;
+  }
+
+  /**
+   * 在订单搜索输入期间只替换仪表盘内容，保持输入框节点、光标与焦点不变。
+   *
+   * <p>先计算新内容但不立即写入，若自动选中项因筛选变化而改变则返回 false，调用方会重建整页 并同步检查器；这样不会出现左侧已换卡片、右侧仍指向另一订单的半更新状态。
+   */
+  boolean refreshOrdersContentInPlace() {
+    if (readOnlyDataUiRoot == null
+        || !(readOnlyDataView instanceof OrdersDashboardViewV1)
+        || workstationLayout == null
+        || session().navigation.current() != WorkspaceId.ORDERS) {
+      return false;
+    }
+    Optional<CommittedSnapshotV1> current = session().displaySnapshot();
+    if (!current.isPresent()) {
+      return false;
+    }
+    OrdersDashboardViewV1 view = (OrdersDashboardViewV1) readOnlyDataView;
+    String beforeSelected = session().selectedOrderId;
+    OrdersDashboardContentV1 next =
+        ordersDashboardContent(
+            current.get(), Math.max(1, Math.round(workstationLayout.chart().height())));
+    if (!Objects.equals(beforeSelected, session().selectedOrderId) || !view.updateContent(next)) {
+      return false;
+    }
+    readOnlyDataLayoutDirty = true;
     lastWorkstationDataFingerprint = session().workstationDataFingerprint();
     return true;
   }
@@ -1367,7 +1519,8 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     int viewWidth = Math.max(1, Math.round(width));
     int viewHeight = Math.max(1, Math.round(height));
     ReadOnlyDataViewV1 view =
-        new ReadOnlyDataViewV1(viewWidth, viewHeight, marketInspectorContent(current));
+        new ReadOnlyDataViewV1(
+            viewWidth, viewHeight, marketInspectorContent(current), false, "market");
     installTradingInspectorView(viewWidth, view, view.focusTargets());
   }
 
@@ -1581,6 +1734,51 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
         || workspace == WorkspaceId.DIAGNOSTICS) {
       float visibleWidth = companyResearchTabsVisibleWidth(x, width);
       CommittedSnapshotV1 current = session().displaySnapshot().orElse(null);
+      if (workspace == WorkspaceId.PORTHOLE) {
+        int viewWidth = Math.max(1, Math.round(visibleWidth));
+        int viewHeight = Math.max(1, Math.round(height));
+        buildRetainedPageView(
+            viewWidth,
+            viewHeight,
+            new PortholeDeckViewV1(viewWidth, viewHeight, portholeDeckContent(current)));
+        return;
+      }
+      if (workspace == WorkspaceId.ACCOUNT && current != null) {
+        if (session().accountCalendarOpen) {
+          buildRetainedPageView(
+              visibleWidth,
+              height,
+              new AccountCalendarViewV1(
+                  Math.max(1, Math.round(visibleWidth)),
+                  Math.max(1, Math.round(height)),
+                  accountCalendarContent(current, Math.max(1, Math.round(height)))));
+        } else {
+          buildRetainedPageView(
+              visibleWidth,
+              height,
+              new AccountDashboardViewV1(
+                  Math.max(1, Math.round(visibleWidth)),
+                  Math.max(1, Math.round(height)),
+                  accountDashboardContent(current, Math.max(1, Math.round(height)))));
+        }
+        return;
+      }
+      if (workspace == WorkspaceId.ORDERS) {
+        int viewWidth = Math.max(1, Math.round(visibleWidth));
+        int viewHeight = Math.max(1, Math.round(height));
+        // 订单页使用专用桌面树，预览复用同一个 OrdersDashboardViewV1；
+        // ReadOnlyDataView 继续只服务公司/诊断等仍为通用信息层的页面。
+        buildRetainedPageView(
+            viewWidth,
+            viewHeight,
+            new OrdersDashboardViewV1(
+                viewWidth,
+                viewHeight,
+                current == null
+                    ? unavailableOrdersDashboardContent()
+                    : ordersDashboardContent(current, viewHeight)));
+        return;
+      }
       ReadOnlyDataContentV1 content;
       if (current == null) {
         content =
@@ -1589,17 +1787,12 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
                     .label(
                         "sxb.ui.runtime.unavailable",
                         "The trading service is temporarily unavailable."));
-      } else if (workspace == WorkspaceId.ORDERS) {
-        content = ordersPageContent(current);
       } else if (workspace == WorkspaceId.ACCOUNT) {
         content = accountPageContent(current, Math.max(1, Math.round(height)));
-      } else if (workspace == WorkspaceId.PORTHOLE) {
-        content = portholePageContent(current);
       } else {
         content = diagnosticsMainContent(current);
       }
-      boolean allowPorthole = workspace == WorkspaceId.PORTHOLE || workspace == WorkspaceId.ORDERS;
-      buildReadOnlyDataView(visibleWidth, height, content, allowPorthole);
+      buildReadOnlyDataView(visibleWidth, height, content, false);
       return;
     }
     throw new IllegalArgumentException("workspace is not a secondary page: " + workspace);
@@ -1693,6 +1886,10 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
   }
 
   void renderAccountHeader(TooltipMakerAPI ui, CommittedSnapshotV1 snapshot) {
+    if (session().accountCalendarOpen) {
+      renderAccountCalendarHeader(ui, snapshot);
+      return;
+    }
     CashTradingAccountReadViewV1 account = snapshot.account();
     TradingRuntimeSessionV1.SessionWorkstationContextV1 context =
         session().sessionWorkstationContext(snapshot);
@@ -1703,18 +1900,23 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     ui.setParaFontDefault();
     addFittedPara(
         ui,
-        session().label("sxb.ui.nav.account", "PORTFOLIO & RISK").toUpperCase(Locale.ROOT)
+        session().label("sxb.ui.nav.account", "PORTFOLIO & RISK")
             + "  |  "
             + session().label("sxb.ui.account.net_assets", "NET ASSETS")
             + "  "
-            + netAssetsText,
+            + netAssetsText
+            + "   "
+            + session().label("sxb.ui.runtime.available_to_withdraw", "WITHDRAWABLE")
+            + " "
+            + session().money(snapshot.availableToWithdrawMinorUnits()),
         WORKSTATION_ACCENT,
         0f);
+    String margin = session().marginRatioText(session().sessionPresenterProjection(snapshot));
     addFittedPara(
         ui,
-        session().label("sxb.ui.runtime.cash_free", "Available cash")
+        session().label("sxb.ui.runtime.cash_balance", "Cash balance")
             + " "
-            + session().money(account.cashFree().minorUnits())
+            + session().money(account.cash().minorUnits())
             + "   "
             + session().label("sxb.ui.runtime.reserved", "RESERVED")
             + " "
@@ -1724,45 +1926,113 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
             + " "
             + session().money(snapshot.positionValueMinorUnits())
             + "   "
-            + session().label("sxb.ui.runtime.available_to_withdraw", "WITHDRAWABLE")
-            + " "
-            + session().money(snapshot.availableToWithdrawMinorUnits())
-            + "   "
-            + session().label("sxb.ui.account.positions", "POSITIONS")
-            + " "
-            + snapshot.positionLots().size()
-            + "   "
-            + session().label("sxb.ui.orders.section", "WORKING ORDERS")
-            + " "
-            + snapshot.activeOrders().size()
-            + "   "
             + session().label("sxb.ui.risk.dashboard", "RISK")
             + " "
-            + session().riskStateText(snapshot),
+            + session().riskStateText(snapshot)
+            + "   "
+            + session().label("sxb.ui.risk.margin_ratio_short", "Margin")
+            + " "
+            + margin,
         WORKSTATION_TEXT,
         2f);
     if (snapshot.riskResult().isPresent() && snapshot.riskResult().get().snapshot().isPresent()) {
       StockRiskSnapshotV1 risk = snapshot.riskResult().get().snapshot().get();
-      addFittedPara(
-          ui,
-          session().label("sxb.ui.risk.loan", "Margin loan")
-              + " "
-              + session().money(risk.loan().minorUnits())
-              + "   "
-              + session().label("sxb.ui.risk.debt", "Unsecured debt")
-              + " "
-              + session().money(risk.debt().minorUnits())
-              + "   "
-              + session().label("sxb.ui.risk.payable", "Payable")
-              + " "
-              + session().money(risk.payable().minorUnits())
-              + "   "
-              + session().label("sxb.ui.runtime.available_margin", "Available margin")
-              + " "
-              + session().money(risk.availableMargin().minorUnits()),
-          WORKSTATION_TEXT,
-          2f);
+      if (risk.loan().isPositive() || risk.debt().isPositive() || risk.payable().isPositive()) {
+        addFittedPara(
+            ui,
+            session().label("sxb.ui.risk.loan", "Margin loan")
+                + " "
+                + session().money(risk.loan().minorUnits())
+                + "   "
+                + session().label("sxb.ui.risk.debt", "Unsecured debt")
+                + " "
+                + session().money(risk.debt().minorUnits())
+                + "   "
+                + session().label("sxb.ui.risk.payable", "Payable")
+                + " "
+                + session().money(risk.payable().minorUnits())
+                + "   "
+                + session().label("sxb.ui.runtime.available_margin", "Available margin")
+                + " "
+                + session().money(risk.availableMargin().minorUnits()),
+            WORKSTATION_TEXT,
+            2f);
+      }
     }
+  }
+
+  /** 全屏交易日历使用与主视图一致的周期和指标模式生成两行上下文摘要。 */
+  void renderAccountCalendarHeader(TooltipMakerAPI ui, CommittedSnapshotV1 snapshot) {
+    long today = session().accountCalendarToday();
+    normalizeAccountCalendarWindow(today);
+    boolean year = session().accountCalendarScope == AccountCalendarScopeV1.YEAR;
+    boolean percent = session().accountCalendarMetric == AccountCalendarMetricV1.PERCENT;
+    long cycle = Math.max(0L, session().accountCalendarCycle);
+    int month = Math.max(1, Math.min(12, session().accountCalendarMonth));
+    long start = year ? cycle * 360L : cycle * 360L + (month - 1L) * 30L;
+    long end = year ? start + 360L : start + 30L;
+    long net = accountPeriodNetMinor(snapshot, start, end);
+    SessionWorkstationContextV1 context = session().sessionWorkstationContext(snapshot);
+    long netAssets = context != null && context.hasNetAssets ? context.netAssetsMinorUnits : 0L;
+    long base = accountReturnBaseMinor(netAssets, net);
+    String period =
+        year
+            ? String.format(
+                Locale.ROOT,
+                session().label("sxb.ui.account.calendar.year_title", "%s Year"),
+                cycle)
+            : String.format(
+                Locale.ROOT,
+                session().label("sxb.ui.account.calendar.month_title", "%s-%s"),
+                cycle,
+                month);
+    String total = formatAccountSignedMinor(net, percent, base, false) + (percent ? "" : " cr");
+    addFittedPara(
+        ui,
+        session().label("sxb.ui.account.calendar.title", "Trading calendar")
+            + "  |  "
+            + period
+            + "   "
+            + (year
+                ? session().label("sxb.ui.account.calendar.year_total", "Year to date")
+                : session().label("sxb.ui.account.calendar.month_total", "Month to date"))
+            + " "
+            + total,
+        WORKSTATION_ACCENT,
+        0f);
+    int up = 0;
+    int down = 0;
+    for (AccountDailyHistoryEntryV1 entry : snapshot.account().dailyHistory()) {
+      if (entry.gameDay() >= start && entry.gameDay() < end) {
+        if (entry.netPnlMinorDelta() > 0L) {
+          up++;
+        } else if (entry.netPnlMinorDelta() < 0L) {
+          down++;
+        }
+      }
+    }
+    int active = up + down;
+    String winRate =
+        active <= 0 ? "0.0%" : String.format(Locale.ROOT, "%.1f%%", up * 100f / active);
+    addFittedPara(
+        ui,
+        (year
+                ? session().label("sxb.ui.account.calendar.year_scope_detail", "12 months")
+                : session().label("sxb.ui.account.calendar.month_scope_detail", "30 days"))
+            + "   "
+            + session().label("sxb.ui.account.calendar.up_days", "Up sessions")
+            + " "
+            + up
+            + " / "
+            + session().label("sxb.ui.account.calendar.down_days", "Down sessions")
+            + " "
+            + down
+            + "   "
+            + session().label("sxb.ui.account.calendar.win_rate_short", "Win")
+            + " "
+            + winRate,
+        WORKSTATION_TEXT,
+        2f);
   }
 
   void renderCompanyHeader(TooltipMakerAPI ui, CommittedSnapshotV1 snapshot) {
@@ -1937,14 +2207,34 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       float width, float height, ReadOnlyDataContentV1 content, boolean allowPorthole) {
     int viewWidth = Math.max(1, Math.round(width));
     int viewHeight = Math.max(1, Math.round(height));
-    readOnlyDataWidth = viewWidth;
     String chainSurfaceHint =
         session().navigation.current() == WorkspaceId.PORTHOLE ? "porthole" : "";
-    readOnlyDataView =
-        new ReadOnlyDataViewV1(viewWidth, viewHeight, content, allowPorthole, chainSurfaceHint);
-    readOnlyDataUiRoot = attachDataChainHealth(new UiRoot(readOnlyDataView));
-    for (UiNode target : readOnlyDataView.focusTargets()) {
+    buildRetainedPageView(
+        viewWidth,
+        viewHeight,
+        new ReadOnlyDataViewV1(viewWidth, viewHeight, content, allowPorthole, chainSurfaceHint));
+  }
+
+  /**
+   * 安装任意生产 retained 主页面，并统一建立数据链观察器、焦点目标和布局脏标记。
+   *
+   * <p>订单、账户、行情等页面不再迫使宿主识别具体 View 类型；它们只需实现 {@link RetainedPageViewV1}，后续替换页面架构不会再次改动状态与输入路由。
+   */
+  void buildRetainedPageView(float width, float height, RetainedPageViewV1 view) {
+    if (!(view instanceof UiNode)) {
+      throw new IllegalArgumentException("retained page view must also be a UiNode");
+    }
+    UiNode node = (UiNode) view;
+    readOnlyDataWidth = Math.max(1, Math.round(width));
+    readOnlyDataView = view;
+    readOnlyDataUiRoot = attachDataChainHealth(new UiRoot(node));
+    for (UiNode target : view.focusTargets()) {
       readOnlyDataUiRoot.registerFocusTarget(target);
+    }
+    if (view instanceof OrdersDashboardViewV1
+        && ((OrdersDashboardViewV1) view).searchShouldFocus()) {
+      // 搜索输入触发的完整重建只在原先确实聚焦搜索框时恢复焦点，普通过日刷新不会抢占玩家焦点。
+      readOnlyDataUiRoot.requestFocus(((OrdersDashboardViewV1) view).searchField());
     }
     readOnlyDataLayoutDirty = true;
   }
@@ -2034,6 +2324,8 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       companySectionSlideStartNanos = Long.MIN_VALUE;
     }
     companyResearchUiRoot = attachDataChainHealth(new UiRoot(companyResearchView));
+    companyNewsDetailLayerPending = !session().companyNewsDetailRowId.isEmpty();
+    companyNewsDetailLayerOpened = false;
     for (UiNode target : companyResearchView.focusTargets()) {
       companyResearchUiRoot.registerFocusTarget(target);
     }
@@ -2058,17 +2350,26 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     }
     session().companyResearchSection = next;
     session().companyNewsPage = 0;
+    session().companyNewsDetailRowId = "";
     session().workstationRebuildPending = session().nativeWorkstation;
   }
 
   void renderOrdersSidePanel(float width, float height, CommittedSnapshotV1 snapshot) {
-    buildTradingPanelView(width, height, ordersSidePanelContent(snapshot), 8, 5);
+    int viewWidth = Math.max(1, Math.round(width));
+    int viewHeight = Math.max(1, Math.round(height));
+    OrdersInspectorViewV1 view =
+        new OrdersInspectorViewV1(viewWidth, viewHeight, ordersInspectorContent(snapshot));
+    installTradingInspectorView(viewWidth, view, view.focusTargets());
   }
 
   /** 公司侧栏始终说明公司行动能力状态，不能因分红 runtime 缺失留下整块空面板。 */
   void renderCompanySidePanel(
       float x, float y, float width, float height, CommittedSnapshotV1 snapshot) {
-    buildTradingPanelView(width, height, companySidePanelContent(snapshot), 8, 5);
+    int viewWidth = Math.max(1, Math.round(width));
+    int viewHeight = Math.max(1, Math.round(height));
+    CompanyInspectorViewV1 view =
+        new CompanyInspectorViewV1(viewWidth, viewHeight, companyInspectorContent(snapshot));
+    installTradingInspectorView(viewWidth, view, view.focusTargets());
   }
 
   void renderDiagnosticsSidePanel(
@@ -2081,7 +2382,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       float x, float y, float width, float height, CommittedSnapshotV1 snapshot) {
     TooltipMakerAPI ui = addWorkstationElement(x, y, width, height, false, false);
     addFittedPara(
-        ui, session().label("sxb.ui.context.porthole", "Viewing deck"), WORKSTATION_ACCENT, 2f);
+        ui, session().label("sxb.ui.context.porthole", "Observation Deck"), WORKSTATION_ACCENT, 2f);
     addFittedPara(
         ui,
         session().label("sxb.ui.porthole.caption", "Live view from the current system"),
@@ -2229,6 +2530,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
 
   void installPriceChartView(int viewWidth, PriceChartViewV1 view) {
     priceChartWidth = viewWidth;
+    session().workstationChartWidth = Math.max(0, viewWidth);
     priceChartView = view;
     priceChartUiRoot = attachDataChainHealth(new UiRoot(view));
     for (UiNode target : view.focusTargets()) {
@@ -2242,6 +2544,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     priceChartView = null;
     priceChartLayoutDirty = false;
     priceChartWidth = 0;
+    session().workstationChartWidth = 0f;
   }
 
   void buildWorkstationTicket(float x, float y, float width, float height) {
@@ -2939,7 +3242,18 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
   }
 
   void buildAccountActionTicket(float width, float height, CommittedSnapshotV1 current) {
-    buildTradingPanelView(width, height, accountActionTicketContent(current), 10, 6);
+    int viewWidth = Math.max(1, Math.round(width));
+    int viewHeight = Math.max(1, Math.round(height));
+    if (session().accountCalendarOpen) {
+      AccountCalendarInspectorViewV1 view =
+          new AccountCalendarInspectorViewV1(
+              viewWidth, viewHeight, accountCalendarInspectorContent(current));
+      installTradingInspectorView(viewWidth, view, view.focusTargets());
+    } else {
+      AccountInspectorViewV1 view =
+          new AccountInspectorViewV1(viewWidth, viewHeight, accountInspectorContent(current));
+      installTradingInspectorView(viewWidth, view, view.focusTargets());
+    }
   }
 
   LabelAPI addWorkstationTextAt(
@@ -4023,6 +4337,10 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
 
   abstract UiRect activeWorkstationPorthole();
 
+  abstract int activeWorkstationPortholeCount();
+
+  abstract UiRect activeWorkstationPorthole(int index);
+
   abstract UiRect activeWorkstationInspectorPorthole();
 
   abstract UiRect activeWorkstationRailPorthole();
@@ -4047,19 +4365,27 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       UiRect hole);
 
   abstract void drawWorkstationChassis(
-      float alpha, UiRect chartHole, UiRect inspectorHole, UiRect railHole);
+      float alpha, UiRect[] chartHoles, int chartHoleCount, UiRect inspectorHole, UiRect railHole);
 
   abstract void drawHeaderSegments(float alpha);
 
   abstract void drawWorkstationPortholeFrame(UiRect hole, float alpha, long animationTimeNanos);
 
   abstract void drawRoundedBounds(
-      Color color, TradingWorkstationLayoutV1.Bounds bounds, float alpha, float radius);
+      Color color,
+      TradingWorkstationLayoutV1.Bounds bounds,
+      float alpha,
+      float radius,
+      long animationTimeNanos);
 
   abstract void drawWorkstationPanelOutline(TradingWorkstationLayoutV1.Bounds bounds, float alpha);
 
   abstract void drawRoundedSolidBounds(
-      Color color, TradingWorkstationLayoutV1.Bounds bounds, float alpha, float radius);
+      Color color,
+      TradingWorkstationLayoutV1.Bounds bounds,
+      float alpha,
+      float radius,
+      long animationTimeNanos);
 
   abstract void drawWorkstationHoverAccents(float alphaMult);
 

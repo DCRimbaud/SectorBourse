@@ -192,7 +192,7 @@ class StarsectorCampaignEventListenerLifecycleV1Test {
   }
 
   private static final class FakePort implements StarsectorCampaignEventJournalV1.PortV1 {
-    private SxbOp132RecordPublicEventRequestV1T capturedRecordRequest;
+    private SxbOp132RecordPublicEventRequestV1T capturedRecordRequest = null;
     private long capturedReadDay = Long.MIN_VALUE;
     private int recordCalls;
     private StarsectorCampaignEventJournalV1.RecordOutcomeV1 recordOutcome;

@@ -25,7 +25,7 @@ use sxb_sim::{
     IndependentOracle, LiveDomainOracle, LiveDomainState, OracleContext, Seed, SimError, Simulator,
     SplitMix64, TrajectoryHash, DOMAIN_ACCOUNT_IDS,
 };
-use sxb_types::OrderSide;
+use sxb_types::{Money, OrderSide};
 
 const CHECKPOINT_INTERVAL: u64 = 128;
 const MATRIX_CHECKPOINT_INTERVAL: u64 = 16;
@@ -451,7 +451,19 @@ fn assert_risk_closures(state: &LiveDomainState) -> Result<(), Box<dyn std::erro
             .checked_sub(risk.initial_margin())?
             .checked_sub(risk.reserved_margin_capacity())?
             .checked_sub(risk.cash_reserved_order())?;
-        assert_eq!(risk.available_margin(), expected_available);
+        // 浮盈不能增加新开仓购买力；只有成本权益低于市值权益时产生的未实现收益
+        // 需要从市场口径可用保证金中扣除，浮亏仍自然削减额度。
+        let cost_basis_equity = state.runtime().stock_risk_cost_basis_equity(account_id)?;
+        let unrealized_gain = if cost_basis_equity < risk.margin_equity() {
+            risk.margin_equity().checked_sub(cost_basis_equity)?
+        } else {
+            Money::zero()
+        };
+        let expected_available = expected_available
+            .checked_sub(unrealized_gain)?
+            .minor_units()
+            .max(0);
+        assert_eq!(risk.available_margin().minor_units(), expected_available);
     }
     Ok(())
 }

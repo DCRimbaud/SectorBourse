@@ -44,6 +44,17 @@ public final class MarketScreenerContentV1 {
     }
   }
 
+  /**
+   * 把列表或行业聚合的语义色收敛为热力块允许的方向色。
+   *
+   * <p>零涨跌、待历史和读取失败在列表或广度条里可以使用普通文本色；热力块只能使用上涨、下跌或中性色。 调用方必须在这里降级为 {@link
+   * ToneV1#MUTED}，不能放宽热力块构造期的方向色校验。
+   */
+  public static ToneV1 heatmapTone(ToneV1 tone) {
+    ToneV1 checked = Objects.requireNonNull(tone, "tone");
+    return checked == ToneV1.POSITIVE || checked == ToneV1.NEGATIVE ? checked : ToneV1.MUTED;
+  }
+
   /** 一个稳定、可禁用的工具动作。 */
   public static final class ActionV1 {
     private final String id;
@@ -396,6 +407,9 @@ public final class MarketScreenerContentV1 {
     private List<ActionV1> toolbarActions = Collections.emptyList();
     private String summaryLead = "";
     private String summaryDetail = "";
+    private int breadthAdvancing;
+    private int breadthDeclining;
+    private int breadthUnchanged;
     private String listTitle = "";
     private List<ColumnV1> columns = Collections.emptyList();
     private List<RowV1> rows = Collections.emptyList();
@@ -430,6 +444,21 @@ public final class MarketScreenerContentV1 {
     public BuilderV1 summary(String lead, String detail) {
       summaryLead = lead == null ? "" : lead;
       summaryDetail = detail == null ? "" : detail;
+      return this;
+    }
+
+    /**
+     * 声明当前筛选结果的上涨 / 下跌 / 平盘家数，供摘要卡绘制比例广度条。
+     *
+     * <p>三个数只用于图形比例；文案仍由 Presenter 预先格式化，组件不拼接本地化文本。 全部为 0 表示没有可信广度数据，摘要卡不绘制该条，避免画出误导性的空比例。
+     */
+    public BuilderV1 breadth(int advancing, int declining, int unchanged) {
+      if (advancing < 0 || declining < 0 || unchanged < 0) {
+        throw new IllegalArgumentException("market breadth counts must be non-negative");
+      }
+      breadthAdvancing = advancing;
+      breadthDeclining = declining;
+      breadthUnchanged = unchanged;
       return this;
     }
 
@@ -489,6 +518,9 @@ public final class MarketScreenerContentV1 {
   private final List<ActionV1> toolbarActions;
   private final String summaryLead;
   private final String summaryDetail;
+  private final int breadthAdvancing;
+  private final int breadthDeclining;
+  private final int breadthUnchanged;
   private final String listTitle;
   private final List<ColumnV1> columns;
   private final List<RowV1> rows;
@@ -522,6 +554,9 @@ public final class MarketScreenerContentV1 {
     toolbarActions = Collections.unmodifiableList(copiedActions);
     summaryLead = builder.summaryLead;
     summaryDetail = builder.summaryDetail;
+    breadthAdvancing = builder.breadthAdvancing;
+    breadthDeclining = builder.breadthDeclining;
+    breadthUnchanged = builder.breadthUnchanged;
     listTitle = builder.listTitle;
     List<ColumnV1> copiedColumns = new ArrayList<ColumnV1>(builder.columns.size());
     for (ColumnV1 column : builder.columns) {
@@ -592,6 +627,18 @@ public final class MarketScreenerContentV1 {
 
   public String summaryDetail() {
     return summaryDetail;
+  }
+
+  public int breadthAdvancing() {
+    return breadthAdvancing;
+  }
+
+  public int breadthDeclining() {
+    return breadthDeclining;
+  }
+
+  public int breadthUnchanged() {
+    return breadthUnchanged;
   }
 
   public String listTitle() {

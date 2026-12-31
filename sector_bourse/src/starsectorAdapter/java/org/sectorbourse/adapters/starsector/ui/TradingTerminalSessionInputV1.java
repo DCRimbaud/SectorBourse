@@ -41,7 +41,9 @@ import org.sectorbourse.contracts.order.OrderResultV1;
 import org.sectorbourse.contracts.order.OrderStatus;
 import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
 import org.sectorbourse.contracts.order.TimeInForce;
+import org.sectorbourse.contracts.risk.StockRiskSnapshotV1;
 import org.sectorbourse.contracts.risk.StockShortPreviewV1;
+import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementResultV1;
 import org.sectorbourse.contracts.wallet.WalletRecoverySnapshotV1;
@@ -525,15 +527,38 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       cycleMarketPerformancePeriod();
       return;
     }
+    if (OPTION_MARKET_RANKING_OPEN.equals(optionData)) {
+      ui().openMarketRankingOverlay();
+      return;
+    }
+    if (OPTION_MARKET_RANKING_CLOSE.equals(optionData)) {
+      ui().closeMarketRankingOverlay();
+      ui().renderLocal();
+      return;
+    }
+    if (OPTION_MARKET_INDUSTRY_FILTER.equals(optionData)) {
+      ui().openMarketIndustryFilterPopover();
+      return;
+    }
     if (OPTION_MARKET_HEATMAP_INDUSTRY.equals(optionData)
         || OPTION_MARKET_HEATMAP_COMPANY.equals(optionData)) {
       MarketHeatmapScope requested =
           OPTION_MARKET_HEATMAP_COMPANY.equals(optionData)
               ? MarketHeatmapScope.COMPANY
               : MarketHeatmapScope.INDUSTRY;
-      if (requested != marketHeatmapScope) {
+      boolean changed = requested != marketHeatmapScope;
+      if (changed) {
         marketHeatmapScope = requested;
         marketScreenerPage = 0;
+      }
+      // “行业”是顶层全景入口；从某行业下钻后的公司热力图点回行业时，
+      // 同步清掉行业条件才能回到完整板块图，避免只剩一个孤立行业色块。
+      if (requested == MarketHeatmapScope.INDUSTRY && marketSectorFilter != null) {
+        marketSectorFilter = null;
+        marketScreenerPage = 0;
+        changed = true;
+      }
+      if (changed) {
         ui().renderLocal();
       }
       return;
@@ -570,9 +595,26 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
         && ((String) optionData).startsWith(OPTION_MARKET_SCREENER_SECTOR_PREFIX)) {
       String sectorId =
           ((String) optionData).substring(OPTION_MARKET_SCREENER_SECTOR_PREFIX.length());
+      ui().closeMarketIndustryFilterPopover();
+      // 行选择回调所在浮层已先清状态；这里再次幂等关闭，覆盖热力块点击与测试直调的入口。
+      ui().closeMarketRankingOverlay();
       marketSectorFilter = sectorId.isEmpty() ? null : sectorId;
-      marketScreenerMode = MarketScreenerContentV1.ViewV1.LIST;
+      // 行业块点击采用真实市场热力图的逐层下钻语义：仍停留在热力图，
+      // 自动切到该行业的公司色块；只有玩家主动切页签才进入普通列表。
+      marketScreenerMode = MarketScreenerContentV1.ViewV1.HEATMAP;
+      marketHeatmapScope = MarketHeatmapScope.COMPANY;
       marketScreenerPage = 0;
+      CommittedSnapshotV1 snapshot = displaySnapshot().orElse(null);
+      if (snapshot != null && marketSectorFilter != null) {
+        // 下钻后若当前右侧检查器仍指向别的行业，会与色块集合显得脱节；
+        // 只在该公司不在新筛选集合时改选首个可见公司，原本就在行业内的选择保持不变。
+        List<String> candidates =
+            marketScreenerFilteredIds(snapshot, sortedMarketIdsForActiveFilter(snapshot));
+        if (!candidates.isEmpty()
+            && (selectedInstrumentId == null || !candidates.contains(selectedInstrumentId))) {
+          selectInstrument(candidates.get(0));
+        }
+      }
       ui().renderLocal();
       return;
     }
@@ -655,11 +697,40 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       ui().renderLocal();
       return;
     }
+    if (optionData instanceof String
+        && ((String) optionData).startsWith(OPTION_ORDER_FILTER_PREFIX)) {
+      org.sectorbourse.ui.OrdersViewFilterV1 requested =
+          org.sectorbourse.ui.OrdersViewFilterV1.fromId(
+              ((String) optionData).substring(OPTION_ORDER_FILTER_PREFIX.length()));
+      if (requested != null && requested != ordersViewFilter) {
+        ordersViewFilter = requested;
+        selectedOrderId = null;
+        ordersSearchFocused = false;
+        ui().renderLocal();
+      }
+      return;
+    }
     if (OPTION_ORDER_HISTORY_TOGGLE.equals(optionData)) {
       terminalOrderHistory = !terminalOrderHistory;
       orderFilter = OrderFilter.ALL;
+      ordersViewFilter = org.sectorbourse.ui.OrdersViewFilterV1.ALL;
       selectedOrderId = null;
+      ordersSearchQuery = "";
+      ordersSearchFocused = false;
       ui().renderLocal();
+      return;
+    }
+    if (OPTION_ORDER_SORT_RECENT.equals(optionData)) {
+      ordersSortRecentFirst = !ordersSortRecentFirst;
+      ordersSearchFocused = false;
+      ui().renderLocal();
+      return;
+    }
+    if (OPTION_ORDER_SEARCH_APPLY.equals(optionData)) {
+      ordersSearchFocused = true;
+      if (!ui().refreshOrdersContentInPlace()) {
+        ui().renderLocal();
+      }
       return;
     }
     if (optionData instanceof String
@@ -667,6 +738,22 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       selectedOrderId = ((String) optionData).substring(OPTION_SELECT_ORDER_PREFIX.length());
       openCompactInspector();
       ui().renderLocal();
+      return;
+    }
+    if (optionData instanceof String
+        && ((String) optionData).startsWith(OPTION_ORDER_VIEW_COMPANY_PREFIX)) {
+      String instrumentId =
+          ((String) optionData).substring(OPTION_ORDER_VIEW_COMPANY_PREFIX.length());
+      if (!instrumentId.trim().isEmpty()) {
+        // 订单检查器的“查看公司”必须同步选择同一标的，再进入公司研究页；
+        // 这样右侧详情与主内容使用同一公司，不会停留在订单页所选之外的旧公司。
+        selectInstrument(instrumentId);
+        navigation = navigation.select(org.sectorbourse.ui.WorkspaceId.COMPANY_RESEARCH);
+        setFeedback(null, false);
+        workstationInspectorOpen = true;
+        workstationRebuildPending = nativeWorkstation;
+        ui().renderLocal();
+      }
       return;
     }
     if (OPTION_ACCOUNT_ACTIVITY_PREVIOUS.equals(optionData)) {
@@ -679,14 +766,99 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       ui().renderLocal();
       return;
     }
+    if (OPTION_ACCOUNT_ACTIVITY_PERIOD_TOGGLE.equals(optionData)) {
+      accountActivityCurrentMonthOnly = !accountActivityCurrentMonthOnly;
+      accountActivityPage = 0;
+      ui().renderLocal();
+      return;
+    }
     if (OPTION_ACCOUNT_CALENDAR_PREVIOUS.equals(optionData)) {
-      shiftAccountCalendarMonth(-1);
+      // 年历按整年翻页，月历按游戏月翻页；两者共用同一个入口但必须操作各自合法的日期窗口。
+      if (accountCalendarScope == org.sectorbourse.ui.AccountCalendarScopeV1.YEAR) {
+        shiftAccountCalendarYear(-1);
+      } else {
+        shiftAccountCalendarMonth(-1);
+      }
       ui().renderLocal();
       return;
     }
     if (OPTION_ACCOUNT_CALENDAR_NEXT.equals(optionData)) {
-      shiftAccountCalendarMonth(1);
+      if (accountCalendarScope == org.sectorbourse.ui.AccountCalendarScopeV1.YEAR) {
+        shiftAccountCalendarYear(1);
+      } else {
+        shiftAccountCalendarMonth(1);
+      }
       ui().renderLocal();
+      return;
+    }
+    if (OPTION_ACCOUNT_CALENDAR_OPEN.equals(optionData)) {
+      // 首次进入或恢复会话时对齐今天；已有合法选中日则保留，避免从全屏日历返回后丢失位置。
+      if (accountCalendarSelectedDay == Long.MIN_VALUE) {
+        resetAccountCalendarToToday();
+      }
+      accountCalendarOpen = true;
+      ui().renderLocal();
+      return;
+    }
+    if (OPTION_ACCOUNT_CALENDAR_CLOSE.equals(optionData)) {
+      accountCalendarOpen = false;
+      ui().renderLocal();
+      return;
+    }
+    if (optionData instanceof String
+        && ((String) optionData).startsWith(OPTION_ACCOUNT_CALENDAR_SCOPE_PREFIX)) {
+      org.sectorbourse.ui.AccountCalendarScopeV1 requested =
+          org.sectorbourse.ui.AccountCalendarScopeV1.fromId(
+              ((String) optionData).substring(OPTION_ACCOUNT_CALENDAR_SCOPE_PREFIX.length()));
+      if (requested != null && requested != accountCalendarScope) {
+        accountCalendarScope = requested;
+        if (requested == org.sectorbourse.ui.AccountCalendarScopeV1.YEAR) {
+          // 切到年历必须以选中日所属年份为锚点，不能把月份窗口里的周期和月号拆开保存。
+          long today = accountCalendarToday();
+          long year =
+              accountCalendarSelectedDay == Long.MIN_VALUE
+                  ? (today < 0L
+                      ? 0L
+                      : today / org.sectorbourse.ui.AccountCalendarWindowV1.DAYS_PER_YEAR)
+                  : accountCalendarSelectedDay
+                      / org.sectorbourse.ui.AccountCalendarWindowV1.DAYS_PER_YEAR;
+          accountCalendarCycle = Math.max(0L, year);
+        } else if (accountCalendarSelectedDay >= 0L) {
+          long year =
+              accountCalendarSelectedDay
+                  / org.sectorbourse.ui.AccountCalendarWindowV1.DAYS_PER_YEAR;
+          long yearStart = year * org.sectorbourse.ui.AccountCalendarWindowV1.DAYS_PER_YEAR;
+          accountCalendarCycle = year;
+          accountCalendarMonth =
+              (int)
+                      ((accountCalendarSelectedDay - yearStart)
+                          / org.sectorbourse.ui.AccountCalendarWindowV1.DAYS_PER_MONTH)
+                  + 1;
+        }
+        ui().renderLocal();
+      }
+      return;
+    }
+    if (optionData instanceof String
+        && ((String) optionData).startsWith(OPTION_ACCOUNT_CALENDAR_METRIC_PREFIX)) {
+      org.sectorbourse.ui.AccountCalendarMetricV1 requested =
+          org.sectorbourse.ui.AccountCalendarMetricV1.fromId(
+              ((String) optionData).substring(OPTION_ACCOUNT_CALENDAR_METRIC_PREFIX.length()));
+      if (requested != null && requested != accountCalendarMetric) {
+        accountCalendarMetric = requested;
+        ui().renderLocal();
+      }
+      return;
+    }
+    if (optionData instanceof String
+        && ((String) optionData).startsWith(OPTION_ACCOUNT_POSITION_FILTER_PREFIX)) {
+      org.sectorbourse.ui.AccountPositionFilterV1 requested =
+          org.sectorbourse.ui.AccountPositionFilterV1.fromId(
+              ((String) optionData).substring(OPTION_ACCOUNT_POSITION_FILTER_PREFIX.length()));
+      if (requested != null && requested != accountPositionFilter) {
+        accountPositionFilter = requested;
+        ui().renderLocal();
+      }
       return;
     }
     if (optionData instanceof String
@@ -696,10 +868,12 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
         long day = Long.parseLong(raw);
         if (day >= 0L) {
           long today = accountCalendarToday();
-          AccountCalendarWindowV1 window =
+          // 年历允许一次点击其他月份；不能拿当前显示月份做 select，否则合法日期会被静默拒绝。
+          // selectAcrossMonths 会先由游戏日反推出真实周期/月份，再复用统一的未来日与窗口校验。
+          AccountCalendarWindowV1 current =
               AccountCalendarWindowV1.normalize(
-                      accountCalendarCycle, accountCalendarMonth, accountCalendarSelectedDay, today)
-                  .select(day, today);
+                  accountCalendarCycle, accountCalendarMonth, accountCalendarSelectedDay, today);
+          AccountCalendarWindowV1 window = current.selectAcrossMonths(day, today);
           accountCalendarCycle = window.cycle();
           accountCalendarMonth = window.month();
           accountCalendarSelectedDay = window.selectedDay();
@@ -758,6 +932,8 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
         boolean changed = navigation.current() != target;
         navigation = navigation.select(target);
         if (changed) {
+          // 顶栏切换后上一页的拒绝/恢复提示不再对应当前页面，避免橙色错误条跨页面常驻。
+          setFeedback(null, false);
           workstationInspectorOpen = true;
           if (target == WorkspaceId.MARKETS) {
             marketScreenerPage = 0;
@@ -880,6 +1056,38 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     }
     if (OPTION_INLINE_WITHDRAW.equals(optionData)) {
       submitInlineWalletTransfer(false);
+      return;
+    }
+    if (OPTION_ACCOUNT_REPAY_DEBT.equals(optionData)) {
+      repayAccountDebt();
+      return;
+    }
+    if (optionData instanceof String
+        && ((String) optionData).startsWith(OPTION_ACCOUNT_WALLET_PRESET_PREFIX)) {
+      String preset =
+          ((String) optionData)
+              .substring(OPTION_ACCOUNT_WALLET_PRESET_PREFIX.length())
+              .trim()
+              .toLowerCase(java.util.Locale.ROOT);
+      String value;
+      if ("1k".equals(preset)) {
+        value = "1000";
+      } else if ("10k".equals(preset)) {
+        value = "10000";
+      } else if ("all".equals(preset)) {
+        Optional<CommittedSnapshotV1> snapshot = displaySnapshot();
+        long credits =
+            snapshot.isPresent()
+                ? Math.max(0L, snapshot.get().availableToWithdrawMinorUnits() / 10_000L)
+                : 0L;
+        value = Long.toString(credits);
+      } else {
+        return;
+      }
+      // 账户卡只保留一个金额输入框；同步两份草稿后存入/取出都使用玩家刚看到的数值。
+      walletDepositDraft = value;
+      walletWithdrawalDraft = value;
+      ui().renderLocal();
       return;
     }
     if (OPTION_TOGGLE_TIME_IN_FORCE.equals(optionData)) {
@@ -1382,7 +1590,11 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
   void applyDirectionColorConvention(
       TerminalDisplaySettingsV1 settings, TerminalLocalization localization) {
     String locale = localization == null ? "" : localization.requestedLocale();
+    // 外观模式必须先在共享色板与活动主题中激活；后续组件构造和 GL 绘制才能得到同一份深浅颜色。
+    UiTheme.activateThemeMode(settings.themeMode());
     UiTheme.activateDirectionConvention(settings.directionColorConvention(), locale);
+    // 工作台绘制常量持有 Color 快照；在同一主线程重建主题后同步刷新，避免继续使用旧模式颜色。
+    TradingTerminalWorkstationStateV1.refreshThemeColors();
     UiTheme.Colors colors = UiTheme.defaults().colors();
     Color up = new Color(colors.positive(), true);
     Color down = new Color(colors.negative(), true);
@@ -2261,6 +2473,73 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     } else {
       withdrawCredits(credits);
     }
+  }
+
+  /**
+   * 使用钱包 REPAYMENT 模式偿还未清的融资、无担保债务和应付费用。
+   *
+   * <p>金额完全取自已提交风险投影；钱包恢复状态不完整时 fail-closed，不提交任何部分写入。 Rust 侧仍负责再次计算可偿还上限、幂等与账务提交，本方法不把可用现金当作可还款金额。
+   */
+  void repayAccountDebt() {
+    WalletRecoverySnapshotV1 recovery = walletRecoverySnapshot();
+    if (!recovery.normalWalletOperationsAllowed()) {
+      setFeedback(walletRecoveryBlockedText(), true);
+      ui().render();
+      return;
+    }
+    Optional<CommittedSnapshotV1> snapshot = displaySnapshot();
+    if (!snapshot.isPresent()) {
+      setFeedback(
+          label(
+              "sxb.ui.wallet.runtime_unavailable",
+              "The wallet service is temporarily unavailable."),
+          true);
+      ui().render();
+      return;
+    }
+    Optional<RiskAccountProjectionReadViewV1> projection = riskAccountProjection(snapshot.get());
+    StockRiskSnapshotV1 risk =
+        projection.isPresent() && projection.get().riskSnapshot().isPresent()
+            ? projection.get().riskSnapshot().get()
+            : null;
+    long outstanding;
+    try {
+      outstanding =
+          risk == null
+              ? 0L
+              : Math.addExact(
+                  Math.addExact(risk.loan().minorUnits(), risk.debt().minorUnits()),
+                  risk.payable().minorUnits());
+    } catch (ArithmeticException overflow) {
+      setFeedback(
+          label("sxb.ui.wallet.repay_overflow", "Outstanding debt exceeds the supported range."),
+          true);
+      ui().render();
+      return;
+    }
+    if (outstanding <= 0L) {
+      setFeedback(
+          label("sxb.ui.wallet.outcome.nothing_to_repay", "Nothing needs repayment"), false);
+      ui().renderLocal();
+      return;
+    }
+    String suffix = nextCommandSuffix("wallet-repay-" + outstanding);
+    Optional<WalletShortTransactionResultV1> result =
+        commandProvider.executeWalletTransaction(
+            WalletShortTransactionModeV1.REPAYMENT,
+            Money.ofMinorUnits(outstanding),
+            "sxb-" + suffix);
+    if (!result.isPresent()) {
+      setFeedback(
+          label(
+              "sxb.ui.wallet.runtime_unavailable",
+              "The wallet recovery service is temporarily unavailable."),
+          true);
+      ui().render();
+      return;
+    }
+    setFeedback(walletResultText(result.get()), walletNeedsAttention(result.get()));
+    ui().render();
   }
 
   void depositCredits(long credits) {

@@ -37,11 +37,16 @@ mod _wire_generated_bindings {
             field_day_open_facts.push(field_day_open_facts_value);
         }
         #[cfg(test)] let field_day_open_facts: Vec<DayOpenEntryDto> = field_day_open_facts.into_iter().map(DayOpenEntryDto::Raw).collect();
-        let field_company_day_observations_wire = source.company_day_observations.as_ref().ok_or_else(|| "missing required field company_day_observations".to_owned())?;
-        let mut field_company_day_observations = Vec::with_capacity(field_company_day_observations_wire.len());
-        for field_company_day_observations_item in field_company_day_observations_wire {
-            let field_company_day_observations_value = decode_sxb_market_advance_company_day_observation_dto(field_company_day_observations_item)?;
-            field_company_day_observations.push(field_company_day_observations_value);
+        let field_company_day_observations;
+        if let Some(field_company_day_observations_wire) = source.company_day_observations.as_ref() {
+            let mut field_company_day_observations_decoded = Vec::with_capacity(field_company_day_observations_wire.len());
+            for field_company_day_observations_decoded_item in field_company_day_observations_wire {
+                let field_company_day_observations_decoded_value = decode_sxb_market_advance_company_day_observation_dto(field_company_day_observations_decoded_item)?;
+                field_company_day_observations_decoded.push(field_company_day_observations_decoded_value);
+            }
+            field_company_day_observations = field_company_day_observations_decoded;
+        } else {
+            field_company_day_observations = Default::default();
         }
         Ok(AdvanceMarketSessionRequest {
             schema_version: field_schema_version,
@@ -455,11 +460,27 @@ mod _wire_generated_bindings {
             }
             Some(field_shutdown_evidence_value)
         } else { None };
-        let field_mobile_operating_observations_wire = source.mobile_operating_observations.as_ref().ok_or_else(|| "missing required field mobile_operating_observations".to_owned())?;
-        let mut field_mobile_operating_observations = Vec::with_capacity(field_mobile_operating_observations_wire.len());
-        for field_mobile_operating_observations_item in field_mobile_operating_observations_wire {
-            let field_mobile_operating_observations_value = crate::live_runtime_handle::company_day::decode_sxb_company_day_mobile_operating_observation_request(field_mobile_operating_observations_item)?;
-            field_mobile_operating_observations.push(field_mobile_operating_observations_value);
+        let field_mobile_operating_observations;
+        if let Some(field_mobile_operating_observations_wire) = source.mobile_operating_observations.as_ref() {
+            let mut field_mobile_operating_observations_decoded = Vec::with_capacity(field_mobile_operating_observations_wire.len());
+            for field_mobile_operating_observations_decoded_item in field_mobile_operating_observations_wire {
+                let field_mobile_operating_observations_decoded_value = crate::live_runtime_handle::company_day::decode_sxb_company_day_mobile_operating_observation_request(field_mobile_operating_observations_decoded_item)?;
+                field_mobile_operating_observations_decoded.push(field_mobile_operating_observations_decoded_value);
+            }
+            field_mobile_operating_observations = field_mobile_operating_observations_decoded;
+        } else {
+            field_mobile_operating_observations = Default::default();
+        }
+        let field_quarterly_financial_observations;
+        if let Some(field_quarterly_financial_observations_wire) = source.quarterly_financial_observations.as_ref() {
+            let mut field_quarterly_financial_observations_decoded = Vec::with_capacity(field_quarterly_financial_observations_wire.len());
+            for field_quarterly_financial_observations_decoded_item in field_quarterly_financial_observations_wire {
+                let field_quarterly_financial_observations_decoded_value = crate::live_runtime_handle::company_day::decode_sxb_company_day_quarterly_financial_observation_request(field_quarterly_financial_observations_decoded_item)?;
+                field_quarterly_financial_observations_decoded.push(field_quarterly_financial_observations_decoded_value);
+            }
+            field_quarterly_financial_observations = field_quarterly_financial_observations_decoded;
+        } else {
+            field_quarterly_financial_observations = Default::default();
         }
         Ok(CompanyDayObservationDto {
             game_day: field_game_day,
@@ -468,6 +489,7 @@ mod _wire_generated_bindings {
             policy: field_policy,
             shutdown_evidence: field_shutdown_evidence,
             mobile_operating_observations: field_mobile_operating_observations,
+            quarterly_financial_observations: field_quarterly_financial_observations,
         })
     }
 
@@ -501,6 +523,13 @@ mod _wire_generated_bindings {
         }
         let value_mobile_operating_observations = value_mobile_operating_observations_wire;
         output.mobile_operating_observations = Some(value_mobile_operating_observations);
+        let mut value_quarterly_financial_observations_wire = Vec::with_capacity(source.quarterly_financial_observations.len());
+        for value_quarterly_financial_observations_item in source.quarterly_financial_observations {
+            let value_quarterly_financial_observations_value = crate::live_runtime_handle::company_day::encode_sxb_company_day_quarterly_financial_observation_request(value_quarterly_financial_observations_item)?;
+            value_quarterly_financial_observations_wire.push(value_quarterly_financial_observations_value);
+        }
+        let value_quarterly_financial_observations = value_quarterly_financial_observations_wire;
+        output.quarterly_financial_observations = Some(value_quarterly_financial_observations);
         Ok(output)
     }
 
@@ -911,11 +940,16 @@ mod _wire_generated_bindings {
             field_day_open_facts.push(field_day_open_facts_value);
         }
         #[cfg(test)] let field_day_open_facts: Vec<DayOpenEntryDto> = field_day_open_facts.into_iter().map(DayOpenEntryDto::Raw).collect();
-        let field_company_day_observations_wire = source.company_day_observations.as_ref().ok_or_else(|| "missing required field company_day_observations".to_owned())?;
-        let mut field_company_day_observations = Vec::with_capacity(field_company_day_observations_wire.len());
-        for field_company_day_observations_item in field_company_day_observations_wire {
-            let field_company_day_observations_value = decode_sxb_market_advance_company_day_observation_dto(field_company_day_observations_item)?;
-            field_company_day_observations.push(field_company_day_observations_value);
+        let field_company_day_observations;
+        if let Some(field_company_day_observations_wire) = source.company_day_observations.as_ref() {
+            let mut field_company_day_observations_decoded = Vec::with_capacity(field_company_day_observations_wire.len());
+            for field_company_day_observations_decoded_item in field_company_day_observations_wire {
+                let field_company_day_observations_decoded_value = decode_sxb_market_advance_company_day_observation_dto(field_company_day_observations_decoded_item)?;
+                field_company_day_observations_decoded.push(field_company_day_observations_decoded_value);
+            }
+            field_company_day_observations = field_company_day_observations_decoded;
+        } else {
+            field_company_day_observations = Default::default();
         }
         Ok(AdvanceMarketSessionRequest {
             schema_version: field_schema_version,

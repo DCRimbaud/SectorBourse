@@ -8,9 +8,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Display, Formatter};
 use sxb_canonical::CanonicalWriter;
 use sxb_corporate::{
-    CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyCatalogV1, CompanyLifecyclePolicyV1,
-    CompanyObservationBatchV1, CompanyScanStatus, IndustryDisruptionFacilityEvidenceV1,
-    MobileOperatingObservationV1,
+    is_quarter_close_game_day, CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyCatalogV1,
+    CompanyLifecyclePolicyV1, CompanyObservationBatchV1, CompanyQuarterlyFinancialObservationV1,
+    CompanyScanStatus, IndustryDisruptionFacilityEvidenceV1, MobileOperatingObservationV1,
 };
 
 use crate::economy_company_observation_factory::EconomyCompanyObservationErrorV1;
@@ -314,6 +314,8 @@ pub struct EconomyCompanyDayObservationAssemblyV1 {
     pub shutdown_evidence: Option<Vec<IndustryDisruptionFacilityEvidenceV1>>,
     /// 本次由活跃移动市场投影出的原始经营贡献，不属于固定市场批次。
     pub mobile_operating_observations: Vec<MobileOperatingObservationV1>,
+    /// 仅在季末日填充的公司原始财务事实；非季末日保持空以压缩日常载荷。
+    pub quarterly_financial_observations: Vec<CompanyQuarterlyFinancialObservationV1>,
 }
 
 /// 首日启动时可由 Rust 直接生成的公司日初始化 fallback 来源。
@@ -591,6 +593,7 @@ pub fn assemble_economy_company_day_initialization_with_mobile_markets(
         lifecycle_policy,
         shutdown_evidence,
         mobile_operating_observations: Vec::new(),
+        quarterly_financial_observations: Vec::new(),
     })
 }
 
@@ -1062,6 +1065,39 @@ fn assemble_classified_company_day_observation(
         )?,
         None => Vec::new(),
     };
+    let quarterly_financial_observations = if u64::try_from(game_day)
+        .ok()
+        .is_some_and(is_quarter_close_game_day)
+    {
+        let mut observations = Vec::with_capacity(projection_batch.companies.len());
+        for projection in &projection_batch.companies {
+            observations.push(
+                CompanyQuarterlyFinancialObservationV1::new(
+                    projection.company.company_id().to_owned(),
+                    projection
+                        .instrument
+                        .instrument_spec
+                        .instrument_id()
+                        .to_owned(),
+                    projection.income.known_sum_minor_units,
+                    u32::try_from(projection.income.source_count)
+                        .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?,
+                    u32::try_from(projection.income.present_source_count)
+                        .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?,
+                    projection.upkeep.known_sum_minor_units,
+                    u32::try_from(projection.upkeep.source_count)
+                        .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?,
+                    u32::try_from(projection.upkeep.present_source_count)
+                        .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?,
+                    None,
+                )
+                .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?,
+            );
+        }
+        observations
+    } else {
+        Vec::new()
+    };
     let observation_complete = observation_is_complete(completeness);
     let scan_status = if observation_complete {
         CompanyScanStatus::Complete
@@ -1130,6 +1166,7 @@ fn assemble_classified_company_day_observation(
         lifecycle_policy,
         shutdown_evidence,
         mobile_operating_observations,
+        quarterly_financial_observations,
     })
 }
 
@@ -3273,6 +3310,7 @@ mod tests {
                         shutdown_baseline: ShutdownBaselineObservationV1::NotObserved,
                         catalog: Some(initialization.catalog.clone()),
                         mobile_operating_observations: Vec::new(),
+                        quarterly_financial_observations: Vec::new(),
                     },
                     LiveCompanyDayObservationV1 {
                         game_day: 2,
@@ -3281,6 +3319,7 @@ mod tests {
                         shutdown_baseline: ShutdownBaselineObservationV1::NotObserved,
                         catalog: Some(daily.catalog.clone()),
                         mobile_operating_observations: Vec::new(),
+                        quarterly_financial_observations: Vec::new(),
                     },
                 ],
             },

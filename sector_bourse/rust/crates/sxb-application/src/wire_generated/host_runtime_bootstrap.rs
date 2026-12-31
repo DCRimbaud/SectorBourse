@@ -51,8 +51,13 @@ mod _wire_generated_bindings {
             let field_accounts_value = decode_sxb_host_runtime_bootstrap_account_seed_dto(field_accounts_item)?;
             field_accounts.push(field_accounts_value);
         }
-        let field_side_domains_wire = source.side_domains.as_ref().ok_or_else(|| "missing required field side_domains".to_owned())?;
-        let field_side_domains = decode_sxb_host_runtime_bootstrap_side_domains_dto(field_side_domains_wire.as_ref())?;
+        let field_side_domains;
+        if let Some(field_side_domains_wire) = source.side_domains.as_ref() {
+            let field_side_domains_decoded = decode_sxb_host_runtime_bootstrap_side_domains_dto(field_side_domains_wire.as_ref())?;
+            field_side_domains = field_side_domains_decoded;
+        } else {
+            field_side_domains = Default::default();
+        }
         let field_campaign_start_configuration_snapshot = if let Some(field_campaign_start_configuration_snapshot_wire) = source.campaign_start_configuration_snapshot.as_ref() {
             let field_campaign_start_configuration_snapshot_value = field_campaign_start_configuration_snapshot_wire.clone();
             Some(field_campaign_start_configuration_snapshot_value)
@@ -212,11 +217,16 @@ mod _wire_generated_bindings {
         let field_account_id_wire = source.account_id.as_ref().ok_or_else(|| "missing required field account_id".to_owned())?;
         let field_account_id = field_account_id_wire.clone();
         let field_cash_minor_units = source.cash_minor_units;
-        let field_positions_wire = source.positions.as_ref().ok_or_else(|| "missing required field positions".to_owned())?;
-        let mut field_positions = Vec::with_capacity(field_positions_wire.len());
-        for field_positions_item in field_positions_wire {
-            let field_positions_value = decode_sxb_host_runtime_bootstrap_position_seed_dto(field_positions_item)?;
-            field_positions.push(field_positions_value);
+        let field_positions;
+        if let Some(field_positions_wire) = source.positions.as_ref() {
+            let mut field_positions_decoded = Vec::with_capacity(field_positions_wire.len());
+            for field_positions_decoded_item in field_positions_wire {
+                let field_positions_decoded_value = decode_sxb_host_runtime_bootstrap_position_seed_dto(field_positions_decoded_item)?;
+                field_positions_decoded.push(field_positions_decoded_value);
+            }
+            field_positions = field_positions_decoded;
+        } else {
+            field_positions = Default::default();
         }
         Ok(AccountSeedDto {
             account_id: field_account_id,
@@ -345,21 +355,31 @@ mod _wire_generated_bindings {
             let field_observations_value = decode_sxb_host_runtime_bootstrap_product_catalog_observation_dto(field_observations_item)?;
             field_observations.push(field_observations_value);
         }
-        let field_source_missing_commodity_keys_wire = source.source_missing_commodity_keys.as_ref().ok_or_else(|| "missing required field source_missing_commodity_keys".to_owned())?;
-        let mut field_source_missing_commodity_keys = Vec::with_capacity(field_source_missing_commodity_keys_wire.len());
-        for field_source_missing_commodity_keys_item in field_source_missing_commodity_keys_wire {
-            let field_source_missing_commodity_keys_value = decode_sxb_host_runtime_bootstrap_commodity_key_dto(field_source_missing_commodity_keys_item)?;
-            field_source_missing_commodity_keys.push(field_source_missing_commodity_keys_value);
+        let field_source_missing_commodity_keys;
+        if let Some(field_source_missing_commodity_keys_wire) = source.source_missing_commodity_keys.as_ref() {
+            let mut field_source_missing_commodity_keys_decoded = Vec::with_capacity(field_source_missing_commodity_keys_wire.len());
+            for field_source_missing_commodity_keys_decoded_item in field_source_missing_commodity_keys_wire {
+                let field_source_missing_commodity_keys_decoded_value = decode_sxb_host_runtime_bootstrap_commodity_key_dto(field_source_missing_commodity_keys_decoded_item)?;
+                field_source_missing_commodity_keys_decoded.push(field_source_missing_commodity_keys_decoded_value);
+            }
+            field_source_missing_commodity_keys = field_source_missing_commodity_keys_decoded;
+        } else {
+            field_source_missing_commodity_keys = Default::default();
         }
         let field_source_missing_as_of_game_day = if source.has_source_missing_as_of_game_day {
             let field_source_missing_as_of_game_day_value = source.source_missing_as_of_game_day;
             Some(field_source_missing_as_of_game_day_value)
         } else { None };
-        let field_indices_wire = source.indices.as_ref().ok_or_else(|| "missing required field indices".to_owned())?;
-        let mut field_indices = Vec::with_capacity(field_indices_wire.len());
-        for field_indices_item in field_indices_wire {
-            let field_indices_value = decode_sxb_host_runtime_bootstrap_product_index_definition_dto(field_indices_item)?;
-            field_indices.push(field_indices_value);
+        let field_indices;
+        if let Some(field_indices_wire) = source.indices.as_ref() {
+            let mut field_indices_decoded = Vec::with_capacity(field_indices_wire.len());
+            for field_indices_decoded_item in field_indices_wire {
+                let field_indices_decoded_value = decode_sxb_host_runtime_bootstrap_product_index_definition_dto(field_indices_decoded_item)?;
+                field_indices_decoded.push(field_indices_decoded_value);
+            }
+            field_indices = field_indices_decoded;
+        } else {
+            field_indices = Default::default();
         }
         Ok(ProductCatalogInitializationDto {
             policy: field_policy,

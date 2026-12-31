@@ -717,6 +717,8 @@ struct CompanyDayObservationView {
     shutdown_evidence: Option<Vec<ShutdownEvidenceView>>,
     mobile_operating_observations:
         Vec<crate::live_runtime_handle::company_day::MobileOperatingObservationRequest>,
+    quarterly_financial_observations:
+        Vec<crate::live_runtime_handle::company_day::QuarterlyFinancialObservationRequest>,
 }
 
 impl CompanyDayObservationView {
@@ -740,6 +742,13 @@ impl CompanyDayObservationView {
                 .iter()
                 .map(
                     crate::live_runtime_handle::company_day::MobileOperatingObservationRequest::from_domain,
+                )
+                .collect(),
+            quarterly_financial_observations: assembly
+                .quarterly_financial_observations
+                .iter()
+                .map(
+                    crate::live_runtime_handle::company_day::QuarterlyFinancialObservationRequest::from_domain,
                 )
                 .collect(),
         })
@@ -766,6 +775,7 @@ impl CompanyDayObservationView {
             policy: CompanyLifecyclePolicyView::from_policy(&assembly.lifecycle_policy),
             shutdown_evidence: Some(shutdown_evidence),
             mobile_operating_observations: Vec::new(),
+            quarterly_financial_observations: Vec::new(),
         })
     }
 }
@@ -1788,7 +1798,8 @@ mod tests {
                 "batch",
                 "policy",
                 "shutdownEvidence",
-                "mobileOperatingObservations"
+                "mobileOperatingObservations",
+                "quarterlyFinancialObservations"
             ]
             .into_iter()
             .map(str::to_owned)

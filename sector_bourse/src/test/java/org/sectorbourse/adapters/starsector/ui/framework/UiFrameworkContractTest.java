@@ -272,6 +272,12 @@ class UiFrameworkContractTest {
           TradingWorkstationPaletteV1.POSITIVE, CompanyRailContentV1.ToneV1.SUCCESS.argb());
       assertEquals(
           TradingWorkstationPaletteV1.NEGATIVE, CompanyRailContentV1.ToneV1.CRITICAL.argb());
+      // 公司页新增的成功/危急语义与涨跌方向解耦：中文涨红跌绿时，“正常上市/可交易”
+      // 仍必须保持成功绿，不能因为 positive 被交换成红色而一起变红。
+      assertEquals(
+          TradingWorkstationPaletteV1.POSITIVE, CompanyResearchContentV1.ToneV1.SUCCESS.argb());
+      assertEquals(
+          TradingWorkstationPaletteV1.NEGATIVE, CompanyResearchContentV1.ToneV1.CRITICAL.argb());
 
       UiTheme.activateDirectionConvention(PriceDirectionColorConvention.AUTO, "en-US");
       assertEquals(TradingWorkstationPaletteV1.POSITIVE, UiTheme.defaults().colors().positive());
@@ -745,12 +751,41 @@ class UiFrameworkContractTest {
 
     assertTrue(root.dispatchInput(UiInputEventV1.wheel(10f, 20f, -1f)));
     assertEquals(24, scroll.scrollY());
+    // ±100 与 ±120 都代表一个宿主滚轮档位，不能沿用旧的线性乘法一次跳过多页。
     root.dispatchInput(UiInputEventV1.wheel(10f, 20f, -100f));
+    assertEquals(48, scroll.scrollY());
+    root.dispatchInput(UiInputEventV1.wheel(10f, 20f, -10000f));
     assertEquals(140, scroll.scrollY());
 
     root.requestFocus(child);
     assertTrue(root.dispatchInput(UiInputEventV1.keyDown(UiInputEventV1.KEY_UP, 0)));
     assertEquals(116, scroll.scrollY());
+  }
+
+  @Test
+  void scrollViewScrollbarJumpsDragsAndKeepsCaptureOutsideViewport() {
+    Space child = new Space(100, 400);
+    ScrollView scroll = new ScrollView(UiStyle.fixed(100, 60), child);
+    UiRoot root = new UiRoot(scroll);
+    root.layout(UiRect.viewport(100f, 60f));
+
+    float scrollbarX = 95f;
+    float scrollbarBottom = 58f;
+    assertSame(scroll, root.hitTest(scrollbarX, scrollbarBottom));
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(scrollbarX, scrollbarBottom, 0)));
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(scrollbarX, scrollbarBottom, 0)));
+    assertEquals(340, scroll.scrollY());
+
+    scroll.scrollTo(0);
+    // 从顶部滑块开始拖动，移出视口后仍由根指针捕获继续驱动同一滚动条。
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(scrollbarX, 8f, 0)));
+    assertTrue(root.hasPointerCapture());
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerMove(scrollbarX, scrollbarBottom, 0)));
+    assertEquals(340, scroll.scrollY());
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerMove(scrollbarX, -40f, 0)));
+    assertEquals(0, scroll.scrollY());
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(scrollbarX, -40f, 0)));
+    assertFalse(root.hasPointerCapture());
   }
 
   @Test

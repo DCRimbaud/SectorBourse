@@ -15,25 +15,24 @@ class CompanyNewsCardViewV1Test {
   @Test
   void longNewsBodyWrapsAndGrowsCardWithoutUsingFixedTruncation() {
     String title = "科尔文材料集团第一季度经营快报：盈利";
-    String body =
-        "公司目前覆盖 6 个市场，整体数据覆盖率 92.4%。经营收入保持增长，资产基础与总股本数据已更新。"
-            + "本报告为未审计的当前投影快照，后续仍需结合成交、产能和现金流数据继续核验。";
+    String summary = "公司目前覆盖 6 个市场，整体数据覆盖率 92.4%。经营收入保持增长。";
+    String body = summary + "\n\n" + "本报告为未审计的当前投影快照，后续仍需结合成交、产能和现金流数据继续核验。";
+    CompanyResearchContentV1.NewsCardV1 card =
+        new CompanyResearchContentV1.NewsCardV1(
+            "report-q1",
+            "206-03-26",
+            "经营报告",
+            title,
+            body,
+            "206 年第一季度",
+            "盈利",
+            CompanyResearchContentV1.ToneV1.POSITIVE);
     CompanyResearchContentV1 content =
         new CompanyResearchContentV1(
             Arrays.asList("概览", "资讯"),
             1,
             Collections.<CompanyResearchContentV1.BlockV1>singletonList(
-                CompanyResearchContentV1.newsFeed(
-                    Collections.singletonList(
-                        new CompanyResearchContentV1.NewsCardV1(
-                            "report-q1",
-                            "206-03-26",
-                            "经营报告",
-                            title,
-                            body,
-                            "206 年第一季度",
-                            "盈利",
-                            CompanyResearchContentV1.ToneV1.POSITIVE)))),
+                CompanyResearchContentV1.newsFeed(Collections.singletonList(card))),
             null);
     CompanyResearchViewV1 view =
         new CompanyResearchViewV1(
@@ -52,14 +51,24 @@ class CompanyNewsCardViewV1Test {
     assertTrue(
         context.texts().stream().anyMatch(value -> value.startsWith(title + ":")),
         "news title must be painted");
-    long bodyLines =
-        context.texts().stream()
-            .filter(value -> value.contains("公司目前覆盖") || value.contains("本报告为未审计"))
-            .count();
-    assertTrue(bodyLines >= 1, "long news body must be painted");
+    String listText = String.join("\n", context.texts());
+    assertTrue(listText.contains("公司目前覆盖"), "list card must paint the news summary");
+    assertTrue(
+        !listText.contains("本报告为未审计"),
+        "list card must stay a summary while full body is reserved for the detail modal");
     assertTrue(
         view.scrollView().contentHeight() >= 120,
         "wrapped news body must contribute real card height");
+
+    CompanyNewsDetailOverlayV1 detail =
+        new CompanyNewsDetailOverlayV1(680, 480, card, "关闭", () -> {});
+    UiRoot detailRoot = new UiRoot(detail);
+    UiFrameworkTestSupport.RecordingRenderContext detailContext =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    detailRoot.layout(UiRect.viewport(680, 480), detailContext);
+    detailRoot.paint(detailContext);
+    String detailText = String.join("\n", detailContext.texts());
+    assertTrue(detailText.contains("本报告为未审计"), "detail modal must paint the full body");
   }
 
   @Test
@@ -73,37 +82,23 @@ class CompanyNewsCardViewV1Test {
                 "Bullish", CompanyResearchContentV1.ToneV1.POSITIVE),
             new CompanyResearchContentV1.NewsHighlightV1(
                 "+1.25%", CompanyResearchContentV1.ToneV1.POSITIVE));
-    CompanyResearchContentV1 content =
-        new CompanyResearchContentV1(
-            Arrays.asList("概览", "资讯"),
-            1,
-            Collections.<CompanyResearchContentV1.BlockV1>singletonList(
-                CompanyResearchContentV1.newsFeed(
-                    Collections.singletonList(
-                        new CompanyResearchContentV1.NewsCardV1(
-                            "signal-highlight",
-                            "206-03-26",
-                            "风险",
-                            "Corvin Materials under watch",
-                            "Corvin Materials operates in Deep Anchor. Current view is Bullish at"
-                                + " +1.25%.",
-                            "Deep Anchor",
-                            "Bullish +1.25%",
-                            CompanyResearchContentV1.ToneV1.POSITIVE,
-                            highlights)))),
-            null);
-    CompanyResearchViewV1 view =
-        new CompanyResearchViewV1(
-            760,
-            520,
-            content,
-            ignored -> {
-              return;
-            });
-    UiRoot root = new UiRoot(view);
+    CompanyResearchContentV1.NewsCardV1 card =
+        new CompanyResearchContentV1.NewsCardV1(
+            "signal-highlight",
+            "206-03-26",
+            "风险",
+            "Corvin Materials under watch",
+            "Corvin Materials operates in Deep Anchor. Current view is Bullish at +1.25%.",
+            "Deep Anchor",
+            "Bullish +1.25%",
+            CompanyResearchContentV1.ToneV1.POSITIVE,
+            highlights);
+    CompanyNewsDetailOverlayV1 detail =
+        new CompanyNewsDetailOverlayV1(680, 480, card, "关闭", () -> {});
+    UiRoot root = new UiRoot(detail);
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
-    root.layout(UiRect.viewport(760, 520), context);
+    root.layout(UiRect.viewport(680, 480), context);
     root.paint(context);
 
     // RecordingRenderContext 按“文本:边界:字体:颜色:透明度:对齐”记录每段绘制；

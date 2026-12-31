@@ -12,6 +12,7 @@ import sxb.protocol.SxbOp137BootstrapParticipantMarketDayRequestV1T;
 
 /** 参与者市场日初 bootstrap 的无状态原生传输端口。 */
 public final class ParticipantMarketBootstrapTransportV1 {
+  /** 执行 ABI137 参与者市场日初引导请求的原生调用。 */
   @FunctionalInterface
   public interface Call {
     ResponseEnvelopeV1T invoke(SxbOp137BootstrapParticipantMarketDayRequestV1T request);

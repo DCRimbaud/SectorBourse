@@ -52,13 +52,13 @@ final class TransitionClassificationWireCacheV1 {
     private EconomySectorClassificationBatchV1 classification;
     private SxbEconomyCompanyProjectionClassificationBatchRequestV1T encoded;
 
-    private void begin() {
+    void begin() {
       active = true;
       classification = null;
       encoded = null;
     }
 
-    private void end() {
+    void end() {
       active = false;
       classification = null;
       encoded = null;

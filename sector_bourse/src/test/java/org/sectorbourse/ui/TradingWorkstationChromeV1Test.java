@@ -5,7 +5,9 @@
  */
 package org.sectorbourse.ui;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -65,6 +67,43 @@ class TradingWorkstationChromeV1Test {
     assertTrue(
         TradingWorkstationChromeV1.PANEL_INNER_RAIL_INSET
             < TradingWorkstationChromeV1.MIN_CONTENT_INSET);
+  }
+
+  @Test
+  void panelLightBeamsStayInsideRoundedSurfaceAndUseBoundedOpacity() {
+    TradingWorkstationLayoutV1 layout = TradingWorkstationLayoutV1.resolve(1920f, 1080f);
+    float[] target = new float[TradingWorkstationChromeV1.PANEL_LIGHT_FLOAT_COUNT];
+    for (TradingWorkstationLayoutV1.Bounds bounds :
+        new TradingWorkstationLayoutV1.Bounds[] {
+          layout.marketWatch(), layout.quote(), layout.chart(), layout.ticket()
+        }) {
+      int count = TradingWorkstationChromeV1.writePanelLightBeams(bounds, target);
+      assertEquals(TradingWorkstationChromeV1.MAX_PANEL_LIGHT_BEAMS, count);
+      for (int index = 0; index < count; index++) {
+        int offset = index * TradingWorkstationChromeV1.LIGHT_BEAM_STRIDE;
+        float x1 = target[offset];
+        float y1 = target[offset + 1];
+        float x2 = target[offset + 2];
+        float y2 = target[offset + 3];
+        float halfWidth = target[offset + 4] * 0.5f;
+        float alpha = target[offset + 5];
+        assertTrue(alpha > 0f && alpha <= 0.52f);
+        assertTrue(halfWidth > 0f);
+        assertTrue(x1 - halfWidth >= bounds.x());
+        assertTrue(x2 - halfWidth >= bounds.x());
+        assertTrue(x1 + halfWidth <= bounds.right());
+        assertTrue(x2 + halfWidth <= bounds.right());
+        assertTrue(y1 - halfWidth >= bounds.y());
+        assertTrue(y2 - halfWidth >= bounds.y());
+        assertTrue(y1 + halfWidth <= bounds.bottom());
+        assertTrue(y2 + halfWidth <= bounds.bottom());
+      }
+    }
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            TradingWorkstationChromeV1.writePanelLightBeams(
+                layout.chart(), new float[TradingWorkstationChromeV1.PANEL_LIGHT_FLOAT_COUNT - 1]));
   }
 
   @Test

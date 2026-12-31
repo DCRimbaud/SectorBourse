@@ -47,11 +47,27 @@ mod _wire_generated_bindings {
             }
             Some(field_shutdown_evidence_value)
         } else { None };
-        let field_mobile_operating_observations_wire = source.mobile_operating_observations.as_ref().ok_or_else(|| "missing required field mobile_operating_observations".to_owned())?;
-        let mut field_mobile_operating_observations = Vec::with_capacity(field_mobile_operating_observations_wire.len());
-        for field_mobile_operating_observations_item in field_mobile_operating_observations_wire {
-            let field_mobile_operating_observations_value = decode_sxb_company_day_mobile_operating_observation_request(field_mobile_operating_observations_item)?;
-            field_mobile_operating_observations.push(field_mobile_operating_observations_value);
+        let field_mobile_operating_observations;
+        if let Some(field_mobile_operating_observations_wire) = source.mobile_operating_observations.as_ref() {
+            let mut field_mobile_operating_observations_decoded = Vec::with_capacity(field_mobile_operating_observations_wire.len());
+            for field_mobile_operating_observations_decoded_item in field_mobile_operating_observations_wire {
+                let field_mobile_operating_observations_decoded_value = decode_sxb_company_day_mobile_operating_observation_request(field_mobile_operating_observations_decoded_item)?;
+                field_mobile_operating_observations_decoded.push(field_mobile_operating_observations_decoded_value);
+            }
+            field_mobile_operating_observations = field_mobile_operating_observations_decoded;
+        } else {
+            field_mobile_operating_observations = Default::default();
+        }
+        let field_quarterly_financial_observations;
+        if let Some(field_quarterly_financial_observations_wire) = source.quarterly_financial_observations.as_ref() {
+            let mut field_quarterly_financial_observations_decoded = Vec::with_capacity(field_quarterly_financial_observations_wire.len());
+            for field_quarterly_financial_observations_decoded_item in field_quarterly_financial_observations_wire {
+                let field_quarterly_financial_observations_decoded_value = decode_sxb_company_day_quarterly_financial_observation_request(field_quarterly_financial_observations_decoded_item)?;
+                field_quarterly_financial_observations_decoded.push(field_quarterly_financial_observations_decoded_value);
+            }
+            field_quarterly_financial_observations = field_quarterly_financial_observations_decoded;
+        } else {
+            field_quarterly_financial_observations = Default::default();
         }
         Ok(FencedCompanyDayRequest {
             expected_generation: field_expected_generation,
@@ -62,6 +78,7 @@ mod _wire_generated_bindings {
             game_day: field_game_day,
             shutdown_evidence: field_shutdown_evidence,
             mobile_operating_observations: field_mobile_operating_observations,
+            quarterly_financial_observations: field_quarterly_financial_observations,
         })
     }
 
@@ -104,6 +121,54 @@ mod _wire_generated_bindings {
         output.economic_flow_proxy = value_economic_flow_proxy;
         let value_asset_proxy = source.asset_proxy;
         output.asset_proxy = value_asset_proxy;
+        Ok(output)
+    }
+
+    pub(crate) fn decode_sxb_company_day_quarterly_financial_observation_request(
+        source: &wire::SxbCompanyDayQuarterlyFinancialObservationRequestV1T,
+    ) -> Result<QuarterlyFinancialObservationRequest, String> {
+        let field_company_id_wire = source.company_id.as_ref().ok_or_else(|| "missing required field company_id".to_owned())?;
+        let field_company_id = field_company_id_wire.clone();
+        let field_instrument_id_wire = source.instrument_id.as_ref().ok_or_else(|| "missing required field instrument_id".to_owned())?;
+        let field_instrument_id = field_instrument_id_wire.clone();
+        let field_income_known_sum_minor_units = source.income_known_sum_minor_units;
+        let field_income_source_count = source.income_source_count;
+        let field_income_present_source_count = source.income_present_source_count;
+        let field_upkeep_known_sum_minor_units = source.upkeep_known_sum_minor_units;
+        let field_upkeep_source_count = source.upkeep_source_count;
+        let field_upkeep_present_source_count = source.upkeep_present_source_count;
+        Ok(QuarterlyFinancialObservationRequest {
+            company_id: field_company_id,
+            instrument_id: field_instrument_id,
+            income_known_sum_minor_units: field_income_known_sum_minor_units,
+            income_source_count: field_income_source_count,
+            income_present_source_count: field_income_present_source_count,
+            upkeep_known_sum_minor_units: field_upkeep_known_sum_minor_units,
+            upkeep_source_count: field_upkeep_source_count,
+            upkeep_present_source_count: field_upkeep_present_source_count,
+        })
+    }
+
+    pub(crate) fn encode_sxb_company_day_quarterly_financial_observation_request(
+        source: QuarterlyFinancialObservationRequest,
+    ) -> Result<wire::SxbCompanyDayQuarterlyFinancialObservationRequestV1T, String> {
+        let mut output = wire::SxbCompanyDayQuarterlyFinancialObservationRequestV1T::default();
+        let value_company_id = source.company_id.to_owned();
+        output.company_id = Some(value_company_id);
+        let value_instrument_id = source.instrument_id.to_owned();
+        output.instrument_id = Some(value_instrument_id);
+        let value_income_known_sum_minor_units = source.income_known_sum_minor_units;
+        output.income_known_sum_minor_units = value_income_known_sum_minor_units;
+        let value_income_source_count = source.income_source_count;
+        output.income_source_count = value_income_source_count;
+        let value_income_present_source_count = source.income_present_source_count;
+        output.income_present_source_count = value_income_present_source_count;
+        let value_upkeep_known_sum_minor_units = source.upkeep_known_sum_minor_units;
+        output.upkeep_known_sum_minor_units = value_upkeep_known_sum_minor_units;
+        let value_upkeep_source_count = source.upkeep_source_count;
+        output.upkeep_source_count = value_upkeep_source_count;
+        let value_upkeep_present_source_count = source.upkeep_present_source_count;
+        output.upkeep_present_source_count = value_upkeep_present_source_count;
         Ok(output)
     }
 
@@ -250,11 +315,27 @@ mod _wire_generated_bindings {
             }
             Some(field_shutdown_evidence_value)
         } else { None };
-        let field_mobile_operating_observations_wire = source.mobile_operating_observations.as_ref().ok_or_else(|| "missing required field mobile_operating_observations".to_owned())?;
-        let mut field_mobile_operating_observations = Vec::with_capacity(field_mobile_operating_observations_wire.len());
-        for field_mobile_operating_observations_item in field_mobile_operating_observations_wire {
-            let field_mobile_operating_observations_value = decode_sxb_company_day_mobile_operating_observation_request(field_mobile_operating_observations_item)?;
-            field_mobile_operating_observations.push(field_mobile_operating_observations_value);
+        let field_mobile_operating_observations;
+        if let Some(field_mobile_operating_observations_wire) = source.mobile_operating_observations.as_ref() {
+            let mut field_mobile_operating_observations_decoded = Vec::with_capacity(field_mobile_operating_observations_wire.len());
+            for field_mobile_operating_observations_decoded_item in field_mobile_operating_observations_wire {
+                let field_mobile_operating_observations_decoded_value = decode_sxb_company_day_mobile_operating_observation_request(field_mobile_operating_observations_decoded_item)?;
+                field_mobile_operating_observations_decoded.push(field_mobile_operating_observations_decoded_value);
+            }
+            field_mobile_operating_observations = field_mobile_operating_observations_decoded;
+        } else {
+            field_mobile_operating_observations = Default::default();
+        }
+        let field_quarterly_financial_observations;
+        if let Some(field_quarterly_financial_observations_wire) = source.quarterly_financial_observations.as_ref() {
+            let mut field_quarterly_financial_observations_decoded = Vec::with_capacity(field_quarterly_financial_observations_wire.len());
+            for field_quarterly_financial_observations_decoded_item in field_quarterly_financial_observations_wire {
+                let field_quarterly_financial_observations_decoded_value = decode_sxb_company_day_quarterly_financial_observation_request(field_quarterly_financial_observations_decoded_item)?;
+                field_quarterly_financial_observations_decoded.push(field_quarterly_financial_observations_decoded_value);
+            }
+            field_quarterly_financial_observations = field_quarterly_financial_observations_decoded;
+        } else {
+            field_quarterly_financial_observations = Default::default();
         }
         Ok(FencedCompanyDayRequest {
             expected_generation: field_expected_generation,
@@ -265,6 +346,7 @@ mod _wire_generated_bindings {
             game_day: field_game_day,
             shutdown_evidence: field_shutdown_evidence,
             mobile_operating_observations: field_mobile_operating_observations,
+            quarterly_financial_observations: field_quarterly_financial_observations,
         })
     }
 

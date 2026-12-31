@@ -2002,6 +2002,41 @@ impl LiveCashStockRuntimeV1 {
         Ok(())
     }
 
+    /// 成交时实际保证金需求超过该订单冻结容量，且缩减后连一手都无法覆盖时明确撤单。
+    ///
+    /// <p>撤单沿用现有 `cancel_inner` 事务路径，同时释放活动预占、剩余保证金容量和空头借券
+    /// 预占；幂等键只依赖订单身份，重放不会产生第二条撤单事件或重复释放。
+    fn cancel_order_for_insufficient_margin(
+        &mut self,
+        order: &OrderV2,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
+        let idempotency_key = stable_token(
+            "live-fill-margin-shortfall",
+            &[order.account_id(), order.order_id()],
+        );
+        let command = OrderCancelCommandV1::new(
+            order.account_id().to_owned(),
+            order.order_id().to_owned(),
+            order.version(),
+            OrderStatus::Cancelled,
+            OrderReasonCode::InsufficientMargin,
+            market.ledger_tick(),
+            self.generation_id,
+            idempotency_key,
+            0,
+        )
+        .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+        let result = self.cancel_inner(&command, market)?;
+        if result.status() != OrderCommandStatus::Cancelled {
+            return Err(failure(
+                LiveRuntimeErrorCode::InvalidCommand,
+                "margin-shortfall cancellation was not accepted",
+            ));
+        }
+        Ok(())
+    }
+
     pub(super) fn try_fill_order(
         &mut self,
         order: &OrderV2,
@@ -2167,18 +2202,43 @@ impl LiveCashStockRuntimeV1 {
                         .total_cash_reservation()
                         .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?
                 };
-                let affordable = fee_affordable_units(
-                    quantity,
-                    fill_price,
-                    fee_budget,
-                    &self.reservation_policy,
-                )?;
-                if affordable < quantity {
-                    quantity = align_down(affordable, quote.lot_size_units().units())?;
-                    if quantity <= 0 {
-                        self.cancel_order_for_insufficient_cash(order, market.view())?;
+                let margin_budget = if order.fill_policy() == OrderFillPolicy::RemainingActive {
+                    None
+                } else {
+                    Some(reservation.margin_capacity_amount())
+                };
+                let mut shrink_attempts = 0_u8;
+                loop {
+                    let fee_affordable = fee_affordable_units(
+                        quantity,
+                        fill_price,
+                        fee_budget,
+                        &self.reservation_policy,
+                    )?;
+                    let affordable = self.open_risk_affordable_units(
+                        quantity,
+                        fill_price,
+                        fee_budget,
+                        margin_budget,
+                        reservation.margin_leverage(),
+                        &self.reservation_policy,
+                    )?;
+                    if affordable >= quantity {
+                        break;
+                    }
+                    // 价格上行会让名义本金、手续费和保证金需求同时变化；每次缩减后都按
+                    // 新数量重新计算成交冲击价，再复核一次，避免用旧价格算出仍会超额的切片。
+                    let next = align_down(affordable, quote.lot_size_units().units())?;
+                    if next <= 0 || shrink_attempts >= 4 {
+                        if fee_affordable < quote.lot_size_units().units() {
+                            self.cancel_order_for_insufficient_cash(order, market.view())?;
+                        } else {
+                            self.cancel_order_for_insufficient_margin(order, market.view())?;
+                        }
                         return Ok(None);
                     }
+                    quantity = next;
+                    shrink_attempts = shrink_attempts.saturating_add(1);
                     quantity_value = Quantity::from_units(quantity)
                         .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
                     impact_projection = market.project_fill_impact(
@@ -2469,7 +2529,19 @@ impl LiveCashStockRuntimeV1 {
                 .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
                 margin_candidate
                     .settle(order.account_id(), &settle)
-                    .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+                    .map_err(|error| {
+                        child(
+                            LiveRuntimeErrorCode::InvalidCommand,
+                            format!(
+                                "margin fill settle failed: order={} reservation={} reserved={} consumed={} policy={:?}: {error}",
+                                order.order_id(),
+                                reservation.reservation_id(),
+                                reservation.margin_capacity_amount().minor_units(),
+                                consumed_margin.minor_units(),
+                                order.fill_policy(),
+                            ),
+                        )
+                    })?;
             }
         }
         let cash_before_sell = if order.side() == OrderSide::Sell {
@@ -2646,19 +2718,49 @@ impl LiveCashStockRuntimeV1 {
         } else {
             available_cash_free
         };
-        let affordable =
-            fee_affordable_units(quantity, fill_price, fee_budget, &self.reservation_policy)?;
-        if affordable < quantity {
-            quantity = align_down(affordable, quote.lot_size_units().units())?;
-            if quantity <= 0 {
-                self.cancel_order_for_insufficient_cash(order, market.view())?;
+        let margin_budget = if order.fill_policy() == OrderFillPolicy::RemainingActive {
+            None
+        } else {
+            Some(reservation.margin_capacity_amount())
+        };
+        let mut shrink_attempts = 0_u8;
+        loop {
+            let fee_affordable =
+                fee_affordable_units(quantity, fill_price, fee_budget, &self.reservation_policy)?;
+            let affordable = self.open_risk_affordable_units(
+                quantity,
+                fill_price,
+                fee_budget,
+                margin_budget,
+                reservation.margin_leverage(),
+                &self.reservation_policy,
+            )?;
+            if affordable >= quantity {
+                break;
+            }
+            // 空头卖出时缩小数量会减轻价格冲击、抬高实际成交价，因此手续费和保证金需求
+            // 可能反向上升；用有限次重算收敛，无法覆盖一手时明确撤单并释放借券与容量。
+            let next = align_down(affordable, quote.lot_size_units().units())?;
+            if next <= 0 || shrink_attempts >= 4 {
+                if fee_affordable < quote.lot_size_units().units() {
+                    self.cancel_order_for_insufficient_cash(order, market.view())?;
+                } else {
+                    self.cancel_order_for_insufficient_margin(order, market.view())?;
+                }
                 return Ok(None);
             }
+            quantity = next;
+            shrink_attempts = shrink_attempts.saturating_add(1);
             quantity_value = Quantity::from_units(quantity)
                 .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
             impact_projection =
                 market.project_fill_impact(order.instrument_id(), order.side(), quantity_value)?;
             fill_price = impact_projection.fill_price();
+        }
+        if order.order_type() == OrderType::Limit
+            && order.limit_price().is_some_and(|limit| fill_price < limit)
+        {
+            return Ok(None);
         }
         let notional = checked_notional(fill_price, quantity_value)?;
         let fee = self
@@ -2798,7 +2900,19 @@ impl LiveCashStockRuntimeV1 {
                     )
                     .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?,
                 )
-                .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+                .map_err(|error| {
+                    child(
+                        LiveRuntimeErrorCode::InvalidCommand,
+                        format!(
+                            "short margin settle failed: order={} reservation={} reserved={} consumed={} policy={:?}: {error}",
+                            order.order_id(),
+                            reservation.reservation_id(),
+                            reservation.margin_capacity_amount().minor_units(),
+                            consumed_margin.minor_units(),
+                            order.fill_policy(),
+                        ),
+                    )
+                })?;
         }
         let expected_ledger_version = self
             .accounts

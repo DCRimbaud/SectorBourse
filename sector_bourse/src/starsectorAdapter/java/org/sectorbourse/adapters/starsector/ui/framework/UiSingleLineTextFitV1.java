@@ -12,8 +12,7 @@ final class UiSingleLineTextFitV1 {
   private UiSingleLineTextFitV1() {}
 
   /** 返回可放入指定像素宽度的最终显示文本；必要时以 ASCII 三个点省略。 */
-  static String fit(
-      UiRenderContext context, String text, String fontKey, float maximumWidth) {
+  static String fit(UiRenderContext context, String text, String fontKey, float maximumWidth) {
     Objects.requireNonNull(context, "context");
     Objects.requireNonNull(fontKey, "fontKey");
     // 预览后端可能把中文样本映射为英文；测量、回退和 substring 必须全部使用同一份显示文本。

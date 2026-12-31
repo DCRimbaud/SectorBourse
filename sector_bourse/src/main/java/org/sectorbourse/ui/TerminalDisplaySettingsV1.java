@@ -79,6 +79,9 @@ public final class TerminalDisplaySettingsV1 {
   public static final PlayerFactionColorPresetV1 DEFAULT_PLAYER_FACTION_COLOR_PRESET =
       PlayerFactionColorPresetV1.DEFAULT;
 
+  /** 默认使用炭黑终端外观；浅色模式仍保留蓝色主操作按钮。 */
+  public static final TerminalThemeModeV1 DEFAULT_THEME_MODE = TerminalThemeModeV1.DEFAULT;
+
   /** 大额信用点是否使用 K/M/B/T 缩写。 */
   private final boolean abbreviateLargeCreditAmounts;
 
@@ -87,6 +90,9 @@ public final class TerminalDisplaySettingsV1 {
 
   /** 玩家势力公司名使用的预设色。 */
   private final PlayerFactionColorPresetV1 playerFactionColorPreset;
+
+  /** 交易终端黑白外观模式；只影响呈现，不影响业务或存档。 */
+  private final TerminalThemeModeV1 themeMode;
 
   /** 活动订单最大可见行数。 */
   private final int visibleOrderLimit;
@@ -175,11 +181,49 @@ public final class TerminalDisplaySettingsV1 {
       boolean uiLoggingDetailed,
       boolean reduceMotion,
       PlayerFactionColorPresetV1 playerFactionColorPreset) {
+    this(
+        abbreviateLargeCreditAmounts,
+        directionColorConvention,
+        visibleOrderLimit,
+        visibleFillLimit,
+        visibleMarketLimit,
+        visibleIndustryLimit,
+        industryNamesPerMarketLimit,
+        showEconomyPreview,
+        showParticipantAttribution,
+        showDiagnosticsWorkspace,
+        initialWorkspace,
+        uiLoggingEnabled,
+        uiLoggingDetailed,
+        reduceMotion,
+        playerFactionColorPreset,
+        DEFAULT_THEME_MODE);
+  }
+
+  /** 创建带黑白外观模式的完整显示设置；其余字段沿用同一校验契约。 */
+  public TerminalDisplaySettingsV1(
+      boolean abbreviateLargeCreditAmounts,
+      PriceDirectionColorConvention directionColorConvention,
+      int visibleOrderLimit,
+      int visibleFillLimit,
+      int visibleMarketLimit,
+      int visibleIndustryLimit,
+      int industryNamesPerMarketLimit,
+      boolean showEconomyPreview,
+      boolean showParticipantAttribution,
+      boolean showDiagnosticsWorkspace,
+      WorkspaceId initialWorkspace,
+      boolean uiLoggingEnabled,
+      boolean uiLoggingDetailed,
+      boolean reduceMotion,
+      PlayerFactionColorPresetV1 playerFactionColorPreset,
+      TerminalThemeModeV1 themeMode) {
     this.abbreviateLargeCreditAmounts = abbreviateLargeCreditAmounts;
     this.directionColorConvention =
         Objects.requireNonNull(directionColorConvention, "directionColorConvention");
     this.playerFactionColorPreset =
         Objects.requireNonNull(playerFactionColorPreset, "playerFactionColorPreset");
+    this.themeMode = Objects.requireNonNull(themeMode, "themeMode");
     this.visibleOrderLimit =
         requireRange(
             visibleOrderLimit,
@@ -253,6 +297,32 @@ public final class TerminalDisplaySettingsV1 {
   /** 返回玩家势力公司名预设色。 */
   public PlayerFactionColorPresetV1 playerFactionColorPreset() {
     return playerFactionColorPreset;
+  }
+
+  /** 返回终端黑白外观模式。 */
+  public TerminalThemeModeV1 themeMode() {
+    return themeMode;
+  }
+
+  /** 返回仅替换外观模式的新不可变设置；业务默认值和可见性限制保持不变。 */
+  public TerminalDisplaySettingsV1 withThemeMode(TerminalThemeModeV1 nextThemeMode) {
+    return new TerminalDisplaySettingsV1(
+        abbreviateLargeCreditAmounts,
+        directionColorConvention,
+        visibleOrderLimit,
+        visibleFillLimit,
+        visibleMarketLimit,
+        visibleIndustryLimit,
+        industryNamesPerMarketLimit,
+        showEconomyPreview,
+        showParticipantAttribution,
+        showDiagnosticsWorkspace,
+        initialWorkspace,
+        uiLoggingEnabled,
+        uiLoggingDetailed,
+        reduceMotion,
+        playerFactionColorPreset,
+        nextThemeMode);
   }
 
   public int visibleOrderLimit() {

@@ -11,11 +11,15 @@ import java.util.Objects;
 
 /** 强制单子节点的纵向视口，明确区分 viewport、content、clip 和命中边界。 */
 public final class ScrollView extends UiContainer {
+  private static final int SCROLLBAR_GUTTER = 10;
+
   private int scrollY;
   private int childHeight;
   private int contentHeight;
   private int contentWidth;
+  private int layoutContentWidth;
   private UiTextMeasureContext lastTextContext = UiTextMeasureContext.FALLBACK;
+  private final UiScrollbarV1 scrollbar = new UiScrollbarV1();
 
   /** 使用默认样式创建单子节点滚动视口。 */
   public ScrollView(UiNode child) {
@@ -75,12 +79,48 @@ public final class ScrollView extends UiContainer {
   @Override
   public boolean handleInput(UiInputEventV1 event) {
     Objects.requireNonNull(event, "event");
+    UiRect track = scrollbarTrackBounds();
+    UiRect hit = scrollbarHitBounds(track);
+    if (event.kind() == UiInputEventV1.Kind.POINTER_MOVE) {
+      boolean active =
+          scrollable()
+              && scrollbar.handlePointerMove(
+                  hit,
+                  track,
+                  visibleFraction(),
+                  scrollFraction(),
+                  event.x(),
+                  event.y(),
+                  this::scrollToFraction);
+      if (active) {
+        invalidate(bounds());
+      }
+      return active;
+    }
+    if (scrollable()
+        && event.kind() == UiInputEventV1.Kind.POINTER_DOWN
+        && scrollbar.handlePointerDown(
+            hit,
+            track,
+            visibleFraction(),
+            scrollFraction(),
+            event.x(),
+            event.y(),
+            this::scrollToFraction)) {
+      invalidate(bounds());
+      return true;
+    }
+    if (event.kind() == UiInputEventV1.Kind.POINTER_UP && scrollbar.handlePointerUp()) {
+      invalidate(bounds());
+      return true;
+    }
     if (!contentViewport().contains(event.x(), event.y())
         && event.kind() != UiInputEventV1.Kind.KEY_DOWN) {
       return false;
     }
     if (event.kind() == UiInputEventV1.Kind.WHEEL) {
-      int delta = Math.round(-event.wheelDelta() * 24f);
+      // 宿主可能上报 ±1、±120 或其他离散档位；统一按档位换算像素，避免一次滚轮跳过整页。
+      int delta = UiScrollbarV1.wheelRows(event.wheelDelta(), 24);
       if (delta != 0) {
         scrollBy(delta);
       }
@@ -139,11 +179,25 @@ public final class ScrollView extends UiContainer {
     lastTextContext = context == null ? UiTextMeasureContext.FALLBACK : context;
     UiBoxes.Box content = UiBoxes.contentBox(assignedBounds, style().padding());
     UiNode child = child();
+    int candidateWidth = Math.max(0, content.width());
     MeasureResult childSize =
         child.measure(
-            MeasureSpec.exactly(content.width()), MeasureSpec.unspecified(), lastTextContext);
+            MeasureSpec.exactly(candidateWidth), MeasureSpec.unspecified(), lastTextContext);
+    int candidateHeight = Math.max(0, childSize.height());
+    int candidateContentHeight =
+        UiBoxes.safeAdd(candidateHeight, UiBoxes.safeAdd(style().padding(), style().padding()));
+    if (candidateContentHeight > content.height() && candidateWidth > SCROLLBAR_GUTTER) {
+      // 内容溢出时才从正文宽度中留出滚动条槽位；命中区因此不会覆盖按钮或表格单元格，
+      // 指针拖动、轨道点击和滚轮共享同一份 contentHeight/scrollY 状态。
+      candidateWidth -= SCROLLBAR_GUTTER;
+      childSize =
+          child.measure(
+              MeasureSpec.exactly(candidateWidth), MeasureSpec.unspecified(), lastTextContext);
+      candidateHeight = Math.max(0, childSize.height());
+    }
+    layoutContentWidth = candidateWidth;
     contentWidth = Math.max(0, childSize.width());
-    childHeight = Math.max(0, childSize.height());
+    childHeight = candidateHeight;
     contentHeight =
         UiBoxes.safeAdd(childHeight, UiBoxes.safeAdd(style().padding(), style().padding()));
     scrollY = clampScroll(scrollY);
@@ -154,6 +208,9 @@ public final class ScrollView extends UiContainer {
   public UiNode hitTest(float pointX, float pointY) {
     if (!contentViewport().contains(pointX, pointY)) {
       return null;
+    }
+    if (scrollable() && scrollbarHitBounds(scrollbarTrackBounds()).contains(pointX, pointY)) {
+      return this;
     }
     UiNode hit = child().hitTest(pointX, pointY);
     return hit == null ? this : hit;
@@ -168,6 +225,7 @@ public final class ScrollView extends UiContainer {
     } finally {
       context.popClip();
     }
+    scrollbar.paint(context, scrollbarTrackBounds(), visibleFraction(), scrollFraction());
   }
 
   @Override
@@ -185,6 +243,20 @@ public final class ScrollView extends UiContainer {
     }
   }
 
+  @Override
+  protected void onPointerCaptureCancelled() {
+    if (scrollbar.dragging()) {
+      scrollbar.cancelDrag();
+      invalidate(bounds());
+    }
+  }
+
+  @Override
+  protected void onPointerExit() {
+    scrollbar.reset();
+    invalidate(bounds());
+  }
+
   private int clampScroll(int requested) {
     int viewportHeight = Math.max(0, Math.round(contentViewport().height()));
     int maximum = Math.max(0, contentHeight - viewportHeight);
@@ -196,10 +268,53 @@ public final class ScrollView extends UiContainer {
       return;
     }
     UiBoxes.Box content = UiBoxes.contentBox(bounds(), style().padding());
+    int width = layoutContentWidth > 0 ? layoutContentWidth : content.width();
     UiLayoutPass.layoutChild(
         child(),
-        UiRect.of(content.x(), content.y() - scrollY, content.width(), Math.max(0, childHeight)),
+        UiRect.of(content.x(), content.y() - scrollY, width, Math.max(0, childHeight)),
         context);
+  }
+
+  private boolean scrollable() {
+    return contentHeight > Math.max(0, Math.round(contentViewport().height()));
+  }
+
+  private float visibleFraction() {
+    int viewportHeight = Math.max(1, Math.round(contentViewport().height()));
+    return contentHeight <= viewportHeight ? 1f : viewportHeight / (float) contentHeight;
+  }
+
+  private float scrollFraction() {
+    int viewportHeight = Math.max(1, Math.round(contentViewport().height()));
+    int maximum = contentHeight - viewportHeight;
+    return maximum <= 0 ? 0f : Math.max(0f, Math.min(1f, scrollY / (float) maximum));
+  }
+
+  private void scrollToFraction(float fraction) {
+    int viewportHeight = Math.max(1, Math.round(contentViewport().height()));
+    int maximum = Math.max(0, contentHeight - viewportHeight);
+    float clamped = Math.max(0f, Math.min(1f, fraction));
+    scrollTo(Math.round(clamped * maximum));
+  }
+
+  private UiRect scrollbarTrackBounds() {
+    UiRect viewport = contentViewport();
+    if (!scrollable() || !viewport.isPositive()) {
+      return UiRect.EMPTY;
+    }
+    return UiRect.of(
+        viewport.right() - UiScrollbarV1.TRACK_WIDTH - 1f,
+        viewport.y() + 1f,
+        UiScrollbarV1.TRACK_WIDTH,
+        Math.max(1f, viewport.height() - 2f));
+  }
+
+  private UiRect scrollbarHitBounds(UiRect track) {
+    if (track == null || !track.isPositive()) {
+      return UiRect.EMPTY;
+    }
+    return UiRect.of(
+        contentViewport().right() - SCROLLBAR_GUTTER, track.y(), SCROLLBAR_GUTTER, track.height());
   }
 
   private UiNode child() {

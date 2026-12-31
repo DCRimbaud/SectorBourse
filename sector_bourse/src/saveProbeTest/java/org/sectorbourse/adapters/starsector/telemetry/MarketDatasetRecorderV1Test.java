@@ -373,7 +373,7 @@ class MarketDatasetRecorderV1Test {
     ResponseEnvelopeV1T response;
     int calls;
     long lastHandleId;
-    SxbOp158RecordMarketDatasetRequestV1T lastRequest;
+    SxbOp158RecordMarketDatasetRequestV1T lastRequest = null;
 
     @Override
     public ResponseEnvelopeV1T invoke(

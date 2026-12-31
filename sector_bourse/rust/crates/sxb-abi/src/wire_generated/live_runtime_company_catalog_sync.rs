@@ -23,11 +23,16 @@ mod _wire_generated_bindings {
         let field_expected_generation_wire = source.expected_generation.as_ref().ok_or_else(|| "missing required field expected_generation".to_owned())?;
         let field_expected_generation = field_expected_generation_wire.clone();
         let field_expected_sequence = source.expected_sequence;
-        let field_additions_wire = source.additions.as_ref().ok_or_else(|| "missing required field additions".to_owned())?;
-        let mut field_additions = Vec::with_capacity(field_additions_wire.len());
-        for field_additions_item in field_additions_wire {
-            let field_additions_value = crate::live_runtime_handle::company_economy_equity_closure::decode_sxb_company_economy_equity_closure_contract_company_catalog_entry(field_additions_item)?;
-            field_additions.push(field_additions_value);
+        let field_additions;
+        if let Some(field_additions_wire) = source.additions.as_ref() {
+            let mut field_additions_decoded = Vec::with_capacity(field_additions_wire.len());
+            for field_additions_decoded_item in field_additions_wire {
+                let field_additions_decoded_value = crate::live_runtime_handle::company_economy_equity_closure::decode_sxb_company_economy_equity_closure_contract_company_catalog_entry(field_additions_decoded_item)?;
+                field_additions_decoded.push(field_additions_decoded_value);
+            }
+            field_additions = field_additions_decoded;
+        } else {
+            field_additions = Default::default();
         }
         Ok(FencedCompanyCatalogSyncRequest {
             expected_generation: field_expected_generation,

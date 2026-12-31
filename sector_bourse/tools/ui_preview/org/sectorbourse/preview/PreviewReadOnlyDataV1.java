@@ -20,15 +20,23 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountCalendarInspectorViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountCalendarViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountDashboardViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.Table;
+import org.sectorbourse.adapters.starsector.ui.framework.UiNode;
+import org.sectorbourse.adapters.starsector.ui.framework.UiProgressPanelContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
+import org.sectorbourse.adapters.starsector.ui.framework.UiSemanticToneV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
 import org.sectorbourse.ui.AccountActivityModeV1;
 import org.sectorbourse.ui.PlayerFactionColorPresetV1;
+import org.sectorbourse.ui.PortholeVisualSettingsV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 import org.sectorbourse.ui.TradingWorkstationPortholeV1;
 
 /** 只读交易页面的 Java2D 示意内容与绘制入口。 */
@@ -126,6 +134,8 @@ final class PreviewReadOnlyDataV1 {
     }
     float radius = TradingWorkstationPortholeV1.openingRadius(hole.width(), hole.height());
     float band = TradingWorkstationPortholeV1.FRAME_BAND;
+    long effectiveTimeNanos =
+        PortholeVisualSettingsV1.defaults().effectiveAnimationTimeNanos(animationTimeNanos);
     Graphics2D g = (Graphics2D) graphics.create();
     try {
       float outerRadius = radius + band;
@@ -145,27 +155,37 @@ final class PreviewReadOnlyDataV1 {
           new GradientPaint(
               0f,
               hole.y() - band,
-              new Color(0xffd7dde5),
+              new Color(
+                  TradingWorkstationPaletteV1.mixRgb(
+                      TradingWorkstationPaletteV1.ARMOR_RIM,
+                      TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT,
+                      0.16f)),
               0f,
               hole.bottom() + band,
-              new Color(0xffaeb7c2)));
+              new Color(
+                  TradingWorkstationPaletteV1.mixRgb(
+                      TradingWorkstationPaletteV1.ARMOR_RIM,
+                      TradingWorkstationPaletteV1.ARMOR_SHADE,
+                      0.42f))));
       g.fill(ring);
       g.setComposite(AlphaComposite.Clear);
       g.fill(opening);
       g.setComposite(AlphaComposite.SrcOver);
       g.setPaint(null);
-      float whiteAlpha = TradingWorkstationPortholeV1.glassWhiteAlpha(animationTimeNanos);
-      float sheenAlpha = TradingWorkstationPortholeV1.glassSheenAlpha(animationTimeNanos);
-      float tintAlpha = TradingWorkstationPortholeV1.glassTintAlpha(animationTimeNanos);
-      float rimAlpha = TradingWorkstationPortholeV1.glassRimAlpha(animationTimeNanos);
+      float whiteAlpha = TradingWorkstationPortholeV1.glassWhiteAlpha(effectiveTimeNanos);
+      float sheenAlpha = TradingWorkstationPortholeV1.glassSheenAlpha(effectiveTimeNanos);
+      float tintAlpha = TradingWorkstationPortholeV1.glassTintAlpha(effectiveTimeNanos);
+      float rimAlpha = TradingWorkstationPortholeV1.glassRimAlpha(effectiveTimeNanos);
       // 极薄蓝绿染色先压底，再叠 5%–15% 均匀白色呼吸层，避免透明 PNG 上的渐变量化横带。
       g.setColor(glassColor(TradingWorkstationPortholeV1.GLASS_TINT_RGB, tintAlpha));
       g.fill(opening);
       g.setColor(new Color(255, 255, 255, toAlphaByte(whiteAlpha + sheenAlpha)));
       g.fill(opening);
+      drawGlassReflectionBands(
+          g, hole.x(), hole.y(), hole.width(), hole.height(), effectiveTimeNanos);
       g.setPaint(null);
       float glassInset = 4f;
-      g.setColor(new Color(226, 250, 253, toAlphaByte(rimAlpha)));
+      g.setColor(glassColor(TradingWorkstationPaletteV1.FLOW_CORE, rimAlpha));
       g.setStroke(new BasicStroke(1.3f));
       g.draw(
           new RoundRectangle2D.Float(
@@ -177,7 +197,12 @@ final class PreviewReadOnlyDataV1 {
               Math.max(1f, radius - glassInset) * 2f));
       // 外沿倒角、深色密封圈与内侧细高光均跟随大圆角开口。
       float outer = TradingWorkstationPortholeV1.FRAME_OUTER_OFFSET;
-      g.setColor(new Color(0xff6b7280));
+      g.setColor(
+          new Color(
+              TradingWorkstationPaletteV1.mixRgb(
+                  TradingWorkstationPaletteV1.EDGE,
+                  TradingWorkstationPaletteV1.SHELL_CHASSIS,
+                  0.34f)));
       g.setStroke(new BasicStroke(1f));
       g.draw(
           new RoundRectangle2D.Float(
@@ -187,7 +212,7 @@ final class PreviewReadOnlyDataV1 {
               hole.height() + outer * 2f,
               (radius + outer) * 2f,
               (radius + outer) * 2f));
-      g.setColor(new Color(0xff3f4a57));
+      g.setColor(new Color(TradingWorkstationPaletteV1.SHELL_CHASSIS));
       g.setStroke(new BasicStroke(1.8f));
       g.draw(
           new RoundRectangle2D.Float(
@@ -198,7 +223,7 @@ final class PreviewReadOnlyDataV1 {
               radius * 2f,
               radius * 2f));
       float inset = TradingWorkstationPortholeV1.FRAME_HIGHLIGHT_INSET;
-      g.setColor(new Color(255, 255, 255, 150));
+      g.setColor(glassColor(TradingWorkstationPaletteV1.FLOW_CORE, 150f / 255f));
       g.setStroke(new BasicStroke(1f));
       g.draw(
           new RoundRectangle2D.Float(
@@ -217,13 +242,50 @@ final class PreviewReadOnlyDataV1 {
         {hole.right() - radius + diag, hole.bottom() - radius + diag}
       };
       for (float[] center : centers) {
-        g.setColor(new Color(0xff7b8794));
+        g.setColor(
+            new Color(
+                TradingWorkstationPaletteV1.mixRgb(
+                    TradingWorkstationPaletteV1.ARMOR_RIM,
+                    TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT,
+                    0.24f)));
         g.fill(new Ellipse2D.Float(center[0] - 2.2f, center[1] - 2.2f, 4.4f, 4.4f));
-        g.setColor(new Color(0xffe8ecf1));
+        g.setColor(new Color(TradingWorkstationPaletteV1.FLOW_CORE));
         g.fill(new Ellipse2D.Float(center[0] - 1.4f, center[1] - 1.4f, 2.8f, 2.8f));
       }
     } finally {
       g.dispose();
+    }
+  }
+
+  /** 在透明舷窗玻璃内绘制与运行时相同的共享反光带，不越过圆角安全区。 */
+  private static void drawGlassReflectionBands(
+      Graphics2D graphics, float x, float y, float width, float height, long animationTimeNanos) {
+    float[] bands = new float[TradingWorkstationPortholeV1.GLASS_REFLECTION_FLOAT_COUNT];
+    int count =
+        TradingWorkstationPortholeV1.writeGlassReflectionBands(
+            x, y, width, height, animationTimeNanos, bands);
+    if (count <= 0) {
+      return;
+    }
+    for (int index = 0; index < count; index++) {
+      int offset = index * TradingWorkstationPortholeV1.GLASS_REFLECTION_STRIDE;
+      Color color =
+          new Color(
+              index == 0
+                  ? TradingWorkstationPaletteV1.FLOW_LIGHT
+                  : TradingWorkstationPaletteV1.FLOW_CORE,
+              true);
+      graphics.setColor(
+          new Color(
+              color.getRed(), color.getGreen(), color.getBlue(), toAlphaByte(bands[offset + 5])));
+      graphics.setStroke(
+          new BasicStroke(
+              Math.max(1f, bands[offset + 4]), BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
+      graphics.drawLine(
+          Math.round(bands[offset]),
+          Math.round(bands[offset + 1]),
+          Math.round(bands[offset + 2]),
+          Math.round(bands[offset + 3]));
     }
   }
 
@@ -240,85 +302,128 @@ final class PreviewReadOnlyDataV1 {
         graphics, ticket.x(), ticket.y(), ticket.width(), ticket.height(), staleInspectorContent());
   }
 
-  static ReadOnlyDataContentV1 ordersContent(boolean history) {
-    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<>();
-    List<ReadOnlyDataContentV1.ActionV1> toolbar = new ArrayList<>();
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.SECTION,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            history ? "订单历史" : "活动委托"));
-    toolbar.add(action("order-view", history ? "视图：历史 >" : "视图：活动 >", true, history));
-    if (!history) {
-      toolbar.add(action("order-filter", "状态：全部  >", true, false));
+  /** 使用生产账户仪表盘 retained 视图绘制预览，不维护第二套账户布局。 */
+  static void drawAccountDashboard(
+      Graphics2D graphics,
+      float x,
+      float y,
+      float width,
+      float height,
+      AccountActivityModeV1 mode,
+      long animationTimeNanos) {
+    int viewWidth = Math.max(1, Math.round(width));
+    int viewHeight = Math.max(1, Math.round(height));
+    AccountDashboardViewV1 view =
+        new AccountDashboardViewV1(viewWidth, viewHeight, PreviewAccountContentV1.dashboard(mode));
+    UiRoot root = new UiRoot(view);
+    for (org.sectorbourse.adapters.starsector.ui.framework.UiNode target : view.focusTargets()) {
+      root.registerFocusTarget(target);
     }
-    String[][] source =
-        history
-            ? new String[][] {
-              {"买入", "限价", "科尔文材料集团", "100/100", "91.20", "已完成"},
-              {"卖出", "止损", "哈尔登民生集团", "25/25", "74.80", "已撤销"},
-              {"买入", "市价", "奥雷利安工业集团", "40/40", "市价", "已完成"},
-              {"卖出", "限价", "远洋系统集团", "75/75", "68.40", "已完成"},
-              {"买入", "限价", "子午线金属集团", "18/18", "83.10", "已过期"},
-              {"卖出", "限价", "科尔文材料集团", "60/60", "94.00", "已完成"},
-              {"买入", "止损", "轨道工厂制造公司", "20/20", "102.50", "已拒绝"}
-            }
-            : new String[][] {
-              {"买入", "限价", "科尔文材料集团", "40/100", "91.20", "活动中"},
-              {"卖出", "止损", "哈尔登民生集团", "25/25", "74.80", "等待触发"},
-              {"买入", "市价", "奥雷利安工业集团", "10/40", "市价", "活动中"},
-              {"卖出", "限价", "远洋系统集团", "75/75", "68.40", "活动中"},
-              {"买入", "限价", "子午线金属集团", "18/18", "83.10", "活动中"},
-              {"卖出", "限价", "科尔文材料集团", "12/60", "94.00", "活动中"},
-              {"买入", "止损", "轨道工厂制造公司", "20/20", "102.50", "等待触发"}
-            };
-    List<ReadOnlyDataContentV1.RowV1> rows = new ArrayList<>();
+    Graphics2D clipped = (Graphics2D) graphics.create();
+    try {
+      clipped.translate(Math.round(x), Math.round(y));
+      clipped.clipRect(0, 0, viewWidth, viewHeight);
+      Java2DUiRenderContext context = new Java2DUiRenderContext(clipped, animationTimeNanos);
+      UiRect viewport = UiRect.viewport(viewWidth, viewHeight);
+      root.layout(viewport, context);
+      root.paint(context);
+    } finally {
+      clipped.dispose();
+    }
+  }
+
+  /** 使用生产全屏日历 retained 视图绘制月历/年历与金额/百分比状态。 */
+  static void drawAccountCalendar(
+      Graphics2D graphics,
+      float x,
+      float y,
+      float width,
+      float height,
+      boolean year,
+      boolean percent,
+      long animationTimeNanos) {
+    int viewWidth = Math.max(1, Math.round(width));
+    int viewHeight = Math.max(1, Math.round(height));
+    AccountCalendarViewV1 view =
+        new AccountCalendarViewV1(
+            viewWidth, viewHeight, PreviewAccountContentV1.calendar(year, percent));
+    drawRetainedView(
+        graphics, x, y, viewWidth, viewHeight, view, view.focusTargets(), animationTimeNanos);
+  }
+
+  /** 使用生产日历右栏检查器，保证预览不再维护手绘摘要页。 */
+  static void drawAccountCalendarInspector(
+      Graphics2D graphics,
+      float x,
+      float y,
+      float width,
+      float height,
+      boolean year,
+      boolean percent,
+      long animationTimeNanos) {
+    int viewWidth = Math.max(1, Math.round(width));
+    int viewHeight = Math.max(1, Math.round(height));
+    AccountCalendarInspectorViewV1 view =
+        new AccountCalendarInspectorViewV1(
+            viewWidth, viewHeight, PreviewAccountContentV1.calendarInspector(year, percent));
+    drawRetainedView(
+        graphics, x, y, viewWidth, viewHeight, view, view.focusTargets(), animationTimeNanos);
+  }
+
+  private static void drawRetainedView(
+      Graphics2D graphics,
+      float x,
+      float y,
+      int viewWidth,
+      int viewHeight,
+      UiNode view,
+      List<UiNode> focusTargets,
+      long animationTimeNanos) {
+    UiRoot root = new UiRoot(view);
+    for (UiNode target : focusTargets) {
+      root.registerFocusTarget(target);
+    }
+    Graphics2D clipped = (Graphics2D) graphics.create();
+    try {
+      clipped.translate(Math.round(x), Math.round(y));
+      clipped.clipRect(0, 0, viewWidth, viewHeight);
+      Java2DUiRenderContext context = new Java2DUiRenderContext(clipped, animationTimeNanos);
+      UiRect viewport = UiRect.viewport(viewWidth, viewHeight);
+      root.layout(viewport, context);
+      root.paint(context);
+    } finally {
+      clipped.dispose();
+    }
+  }
+
+  private static ReadOnlyDataContentV1.TableV1 accountLedgerTable() {
+    List<ReadOnlyDataContentV1.ColumnV1> columns =
+        Arrays.asList(
+            column("时间", 0.13f, 70, UiTextAlignment.LEFT),
+            column("类型", 0.12f, 64, UiTextAlignment.LEFT),
+            column("说明", 0.43f, 190, UiTextAlignment.LEFT),
+            column("现金影响", 0.16f, 86, UiTextAlignment.RIGHT),
+            column("状态", 0.16f, 80, UiTextAlignment.RIGHT));
+    String[][] source = {
+      {"03-26 16:00", "成交", "买入 天工集团 40 股", "-54.71K", "已结算"},
+      {"03-26 15:40", "股息", "月度股息入账", "+2.40K", "已入账"},
+      {"03-25 23:59", "利息", "融资利息计提", "-18.40", "已扣款"},
+      {"03-25 23:59", "借券", "借券费用计提", "-6.20", "已扣款"}
+    };
+    List<ReadOnlyDataContentV1.RowV1> rows = new ArrayList<ReadOnlyDataContentV1.RowV1>();
     for (int index = 0; index < source.length; index++) {
       String[] row = source[index];
-      boolean terminal =
-          row[5].equals("已完成")
-              || row[5].equals("已撤销")
-              || row[5].equals("已过期")
-              || row[5].equals("已拒绝");
-      ReadOnlyDataContentV1.ToneV1 tone =
-          terminal
-              ? ReadOnlyDataContentV1.ToneV1.MUTED
-              : row[0].equals("卖出")
-                  ? ReadOnlyDataContentV1.ToneV1.NEGATIVE
-                  : ReadOnlyDataContentV1.ToneV1.POSITIVE;
       rows.add(
           new ReadOnlyDataContentV1.RowV1(
-              "preview-order-" + index,
+              "dashboard-ledger-" + index,
               translated(row),
-              tone,
-              2,
-              PreviewCopyV1.t(row[2]),
-              PlayerFactionColorPresetV1.values()[
-                  index % PlayerFactionColorPresetV1.values().length]
-                  .argb()));
+              index == 1
+                  ? ReadOnlyDataContentV1.ToneV1.POSITIVE
+                  : index == 2
+                      ? ReadOnlyDataContentV1.ToneV1.WARNING
+                      : ReadOnlyDataContentV1.ToneV1.TEXT));
     }
-    blocks.add(
-        table(
-            "",
-            Arrays.asList(
-                column("方向", 0.08f, 52, UiTextAlignment.LEFT),
-                column("类型", 0.12f, 66, UiTextAlignment.LEFT),
-                column("公司", 0.34f, 180, UiTextAlignment.LEFT),
-                column("数量", 0.13f, 80, UiTextAlignment.RIGHT),
-                column("价格", 0.13f, 80, UiTextAlignment.RIGHT),
-                column("状态", 0.20f, 110, UiTextAlignment.LEFT)),
-            rows,
-            "preview-order-0",
-            (selected, index) -> noOp()));
-    if (history) {
-      blocks.add(
-          text(
-              ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-              ReadOnlyDataContentV1.ToneV1.MUTED,
-              "终态委托只读，不产生新的撤单或预占。"));
-    }
-    return new ReadOnlyDataContentV1(
-        Collections.<String>emptyList(), 0, null, toolbar, blocks, null);
+    return ReadOnlyDataContentV1.table("", columns, rows, "", null);
   }
 
   static ReadOnlyDataContentV1 accountContent() {
@@ -337,6 +442,27 @@ final class PreviewReadOnlyDataV1 {
     }
     List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<>();
     blocks.add(
+        ReadOnlyDataContentV1.metrics(
+            "",
+            Arrays.asList(
+                new ReadOnlyDataContentV1.MetricV1(
+                    PreviewCopyV1.t("净资产"), "1.24M cr", "", ReadOnlyDataContentV1.ToneV1.FOCUS),
+                new ReadOnlyDataContentV1.MetricV1(
+                    PreviewCopyV1.t("现金余额"),
+                    "824.20K cr",
+                    PreviewCopyV1.t("可用") + " 612.40K cr",
+                    ReadOnlyDataContentV1.ToneV1.INFO),
+                new ReadOnlyDataContentV1.MetricV1(
+                    PreviewCopyV1.t("持仓价值"),
+                    "415.80K cr",
+                    "4 " + PreviewCopyV1.t("持仓"),
+                    ReadOnlyDataContentV1.ToneV1.TEXT),
+                new ReadOnlyDataContentV1.MetricV1(
+                    PreviewCopyV1.t("浮动盈亏"),
+                    "+15.75K cr",
+                    "+3.93%",
+                    ReadOnlyDataContentV1.ToneV1.POSITIVE))));
+    blocks.add(
         text(ReadOnlyDataContentV1.TextRoleV1.SECTION, ReadOnlyDataContentV1.ToneV1.MUTED, "持仓"));
     blocks.add(
         text(
@@ -349,6 +475,25 @@ final class PreviewReadOnlyDataV1 {
             ReadOnlyDataContentV1.TextRoleV1.SECTION,
             ReadOnlyDataContentV1.ToneV1.MUTED,
             "风险与保证金"));
+    blocks.add(
+        ReadOnlyDataContentV1.progress(
+            new UiProgressPanelContentV1(
+                PreviewCopyV1.t("风险与保证金"),
+                Arrays.asList(
+                    new UiProgressPanelContentV1.RowV1(
+                        PreviewCopyV1.t("可用保证金"),
+                        "612.40K cr / 1.24M cr",
+                        0.49f,
+                        UiSemanticToneV1.POSITIVE),
+                    new UiProgressPanelContentV1.RowV1(
+                        PreviewCopyV1.t("初始保证金"), "4.80K cr", 0.04f, UiSemanticToneV1.INFO),
+                    new UiProgressPanelContentV1.RowV1(
+                        PreviewCopyV1.t("维持保证金"), "2.70K cr", 0.03f, UiSemanticToneV1.WARNING),
+                    new UiProgressPanelContentV1.RowV1(
+                        PreviewCopyV1.t("风险缓冲"),
+                        "967.40K cr",
+                        0.78f,
+                        UiSemanticToneV1.POSITIVE)))));
     blocks.add(
         text(
             ReadOnlyDataContentV1.TextRoleV1.BODY,
@@ -538,37 +683,6 @@ final class PreviewReadOnlyDataV1 {
   private static ReadOnlyDataContentV1.PagerV1 accountPager() {
     return new ReadOnlyDataContentV1.PagerV1(
         PreviewCopyV1.t("页 1/2"), "<", ">", false, true, () -> noOp(), () -> noOp());
-  }
-
-  /** 构造独立观景台页面的指标条；正文剩余空间由共享视图测量后开成透明舷窗。 */
-  static ReadOnlyDataContentV1 portholeContent() {
-    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<>();
-    blocks.add(
-        ReadOnlyDataContentV1.metrics(
-            "",
-            Arrays.asList(
-                new ReadOnlyDataContentV1.MetricV1(
-                    PreviewCopyV1.t("净资产"), "1.24M cr", ReadOnlyDataContentV1.ToneV1.FOCUS),
-                new ReadOnlyDataContentV1.MetricV1(
-                    PreviewCopyV1.t("现金余额"), "824.20K cr", ReadOnlyDataContentV1.ToneV1.INFO),
-                new ReadOnlyDataContentV1.MetricV1(
-                    PreviewCopyV1.t("持仓"), "4", ReadOnlyDataContentV1.ToneV1.TEXT),
-                new ReadOnlyDataContentV1.MetricV1(
-                    PreviewCopyV1.t("风险"),
-                    PreviewCopyV1.t("健康"),
-                    ReadOnlyDataContentV1.ToneV1.SUCCESS))));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            "当前星区 · 实时实景"));
-    return new ReadOnlyDataContentV1(
-        Collections.<String>emptyList(),
-        0,
-        null,
-        Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(),
-        blocks,
-        null);
   }
 
   static ReadOnlyDataContentV1 diagnosticsContent() {

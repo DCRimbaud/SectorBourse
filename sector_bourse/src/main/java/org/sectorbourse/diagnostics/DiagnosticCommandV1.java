@@ -23,6 +23,7 @@ public enum DiagnosticCommandV1 {
 
   private static final long SCHEMA_VERSION = 1L;
 
+  /** 执行诊断命令并返回 ABI140 响应的原生调用。 */
   @FunctionalInterface
   public interface NativeTransport {
     ResponseEnvelopeV1T invoke(SxbOp140ResolveDiagnosticsRequestV1T request);

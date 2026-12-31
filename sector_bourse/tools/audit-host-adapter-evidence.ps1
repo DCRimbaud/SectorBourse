@@ -23,16 +23,19 @@ $wp0Path = $Wp0Path
 if ([string]::IsNullOrWhiteSpace($wp0Path)) {
     $wp0Path = Join-Path $repoRoot 'docs\verification\wp0-baseline.json'
 }
-if (
-    $VerifyOnly -and
-    -not $outputPathExplicit -and
-    -not (Test-Path -LiteralPath $inventoryPath -PathType Leaf) -and
-    -not (Test-Path -LiteralPath $wp0Path -PathType Leaf) -and
+$publicDocsSnapshot =
     -not (Test-Path -LiteralPath (Join-Path $repoRoot 'docs\design\README.md') -PathType Leaf) -and
     -not (Test-Path -LiteralPath (Join-Path $repoRoot 'docs\verification\current-handoff.md') -PathType Leaf) -and
     -not (Test-Path -LiteralPath (Join-Path $repoRoot 'docs\reference\github-reference-matrix.md') -PathType Leaf) -and
     (Test-Path -LiteralPath (Join-Path $repoRoot 'docs\README.md') -PathType Leaf) -and
     (Test-Path -LiteralPath (Join-Path $repoRoot 'docs\modding\README.md') -PathType Leaf)
+# 公开文档快照可以只保留由源码推导的 boundary inventory，而省略含本机游戏绝对路径的 WP0 基线。
+# 缺少 WP0 基线时仍应明确报告 host evidence 为 external，而不是把缺失的本机证据伪装成通过。
+if (
+    $VerifyOnly -and
+    -not $outputPathExplicit -and
+    -not (Test-Path -LiteralPath $wp0Path -PathType Leaf) -and
+    $publicDocsSnapshot
 ) {
     Write-Output 'HOST_ADAPTER_EVIDENCE_VERIFY=PASS mode=public evidence=external'
     exit 0

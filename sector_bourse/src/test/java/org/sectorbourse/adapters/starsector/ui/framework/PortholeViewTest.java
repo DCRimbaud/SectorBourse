@@ -28,11 +28,18 @@ class PortholeViewTest {
     assertTrue(porthole.right() <= viewport.right());
     assertTrue(porthole.y() >= viewport.y());
     assertTrue(porthole.bottom() <= viewport.bottom());
-    assertEquals(
-        viewport.bottom() - TradingWorkstationPortholeV1.BOTTOM_MARGIN, porthole.bottom(), 0.01f);
     float measuredContentBottom = viewport.y() + sparse.scrollView().contentHeight() - 5f * 2f;
+    float expectedTop = measuredContentBottom + TradingWorkstationPortholeV1.CONTENT_GAP;
+    float availableHeight =
+        viewport.bottom() - TradingWorkstationPortholeV1.BOTTOM_MARGIN - expectedTop;
+    assertEquals(expectedTop, porthole.y(), 0.01f);
+    assertEquals(
+        Math.min(TradingWorkstationPortholeV1.MAX_INLINE_HEIGHT, availableHeight),
+        porthole.height(),
+        0.01f);
     assertTrue(
-        porthole.y() >= measuredContentBottom + TradingWorkstationPortholeV1.CONTENT_GAP - 0.01f);
+        porthole.bottom()
+            <= viewport.bottom() - TradingWorkstationPortholeV1.BOTTOM_MARGIN + 0.01f);
 
     ReadOnlyDataViewV1 dense = new ReadOnlyDataViewV1(900, 720, readOnlyContent(60), true);
     layout(dense, 900, 720);

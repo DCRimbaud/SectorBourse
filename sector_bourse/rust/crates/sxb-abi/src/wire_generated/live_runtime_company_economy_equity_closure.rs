@@ -154,11 +154,21 @@ mod _wire_generated_bindings {
     ) -> Result<ContractGenerationIdRequest, String> {
         let field_operation_wire = source.operation.as_ref().ok_or_else(|| "missing required field operation".to_owned())?;
         let field_operation = field_operation_wire.clone();
-        let field_value_wire = source.value.as_ref().ok_or_else(|| "missing required field value".to_owned())?;
-        let field_value = field_value_wire.clone();
+        let field_value;
+        if let Some(field_value_wire) = source.value.as_ref() {
+            let field_value_decoded = field_value_wire.clone();
+            field_value = field_value_decoded;
+        } else {
+            field_value = Default::default();
+        }
         let field_numeric_value = source.numeric_value;
-        let field_other_value_wire = source.other_value.as_ref().ok_or_else(|| "missing required field other_value".to_owned())?;
-        let field_other_value = field_other_value_wire.clone();
+        let field_other_value;
+        if let Some(field_other_value_wire) = source.other_value.as_ref() {
+            let field_other_value_decoded = field_other_value_wire.clone();
+            field_other_value = field_other_value_decoded;
+        } else {
+            field_other_value = Default::default();
+        }
         Ok(ContractGenerationIdRequest {
             operation: field_operation,
             value: field_value,
@@ -246,8 +256,13 @@ mod _wire_generated_bindings {
     pub(crate) fn decode_sxb_company_economy_equity_closure_contract_company_identity(
         source: &wire::SxbCompanyEconomyEquityClosureContractCompanyIdentityV1T,
     ) -> Result<ContractCompanyIdentity, String> {
-        let field_company_id_wire = source.company_id.as_ref().ok_or_else(|| "missing required field company_id".to_owned())?;
-        let field_company_id = field_company_id_wire.clone();
+        let field_company_id;
+        if let Some(field_company_id_wire) = source.company_id.as_ref() {
+            let field_company_id_decoded = field_company_id_wire.clone();
+            field_company_id = field_company_id_decoded;
+        } else {
+            field_company_id = Default::default();
+        }
         let field_aggregation_kind_wire = source.aggregation_kind.as_ref().ok_or_else(|| "missing required field aggregation_kind".to_owned())?;
         let field_aggregation_kind = field_aggregation_kind_wire.clone();
         let field_faction_id_wire = source.faction_id.as_ref().ok_or_else(|| "missing required field faction_id".to_owned())?;
@@ -425,17 +440,27 @@ mod _wire_generated_bindings {
     ) -> Result<ContractCompanyCatalogModeRequest, String> {
         let field_operation_wire = source.operation.as_ref().ok_or_else(|| "missing required field operation".to_owned())?;
         let field_operation = field_operation_wire.clone();
-        let field_states_wire = source.states.as_ref().ok_or_else(|| "missing required field states".to_owned())?;
-        let mut field_states = Vec::with_capacity(field_states_wire.len());
-        for field_states_item in field_states_wire {
-            let field_states_value = decode_sxb_company_economy_equity_closure_contract_company_catalog_state(field_states_item)?;
-            field_states.push(field_states_value);
+        let field_states;
+        if let Some(field_states_wire) = source.states.as_ref() {
+            let mut field_states_decoded = Vec::with_capacity(field_states_wire.len());
+            for field_states_decoded_item in field_states_wire {
+                let field_states_decoded_value = decode_sxb_company_economy_equity_closure_contract_company_catalog_state(field_states_decoded_item)?;
+                field_states_decoded.push(field_states_decoded_value);
+            }
+            field_states = field_states_decoded;
+        } else {
+            field_states = Default::default();
         }
-        let field_instrument_ids_wire = source.instrument_ids.as_ref().ok_or_else(|| "missing required field instrument_ids".to_owned())?;
-        let mut field_instrument_ids = Vec::with_capacity(field_instrument_ids_wire.len());
-        for field_instrument_ids_item in field_instrument_ids_wire {
-            let field_instrument_ids_value = field_instrument_ids_item.clone();
-            field_instrument_ids.push(field_instrument_ids_value);
+        let field_instrument_ids;
+        if let Some(field_instrument_ids_wire) = source.instrument_ids.as_ref() {
+            let mut field_instrument_ids_decoded = Vec::with_capacity(field_instrument_ids_wire.len());
+            for field_instrument_ids_decoded_item in field_instrument_ids_wire {
+                let field_instrument_ids_decoded_value = field_instrument_ids_decoded_item.clone();
+                field_instrument_ids_decoded.push(field_instrument_ids_decoded_value);
+            }
+            field_instrument_ids = field_instrument_ids_decoded;
+        } else {
+            field_instrument_ids = Default::default();
         }
         Ok(ContractCompanyCatalogModeRequest {
             operation: field_operation,
@@ -666,8 +691,13 @@ mod _wire_generated_bindings {
         let field_suspension_coverage_threshold_ppm = source.suspension_coverage_threshold_ppm;
         let field_delist_review_coverage_threshold_ppm = source.delist_review_coverage_threshold_ppm;
         let field_delist_review_consecutive_complete_scans = source.delist_review_consecutive_complete_scans;
-        let field_policy_hash_wire = source.policy_hash.as_ref().ok_or_else(|| "missing required field policy_hash".to_owned())?;
-        let field_policy_hash = field_policy_hash_wire.clone();
+        let field_policy_hash;
+        if let Some(field_policy_hash_wire) = source.policy_hash.as_ref() {
+            let field_policy_hash_decoded = field_policy_hash_wire.clone();
+            field_policy_hash = field_policy_hash_decoded;
+        } else {
+            field_policy_hash = Default::default();
+        }
         Ok(ContractCompanyLifecyclePolicy {
             schema_version: field_schema_version,
             canonical_encoding_version: field_canonical_encoding_version,
@@ -808,8 +838,13 @@ mod _wire_generated_bindings {
         }
         let field_policy_hash_wire = source.policy_hash.as_ref().ok_or_else(|| "missing required field policy_hash".to_owned())?;
         let field_policy_hash = field_policy_hash_wire.clone();
-        let field_state_hash_wire = source.state_hash.as_ref().ok_or_else(|| "missing required field state_hash".to_owned())?;
-        let field_state_hash = field_state_hash_wire.clone();
+        let field_state_hash;
+        if let Some(field_state_hash_wire) = source.state_hash.as_ref() {
+            let field_state_hash_decoded = field_state_hash_wire.clone();
+            field_state_hash = field_state_hash_decoded;
+        } else {
+            field_state_hash = Default::default();
+        }
         Ok(ContractCompanyLifecycleState {
             identity: field_identity,
             market_existence: field_market_existence,
@@ -952,8 +987,13 @@ mod _wire_generated_bindings {
         let field_reason_code = field_reason_code_wire.clone();
         let field_policy_hash_wire = source.policy_hash.as_ref().ok_or_else(|| "missing required field policy_hash".to_owned())?;
         let field_policy_hash = field_policy_hash_wire.clone();
-        let field_event_hash_wire = source.event_hash.as_ref().ok_or_else(|| "missing required field event_hash".to_owned())?;
-        let field_event_hash = field_event_hash_wire.clone();
+        let field_event_hash;
+        if let Some(field_event_hash_wire) = source.event_hash.as_ref() {
+            let field_event_hash_decoded = field_event_hash_wire.clone();
+            field_event_hash = field_event_hash_decoded;
+        } else {
+            field_event_hash = Default::default();
+        }
         Ok(ContractCompanyLifecycleEvent {
             event_id: field_event_id,
             idempotency_key: field_idempotency_key,
@@ -1130,12 +1170,22 @@ mod _wire_generated_bindings {
         let field_kind = field_kind_wire.clone();
         let field_faction_id_wire = source.faction_id.as_ref().ok_or_else(|| "missing required field faction_id".to_owned())?;
         let field_faction_id = field_faction_id_wire.clone();
-        let field_normalized_faction_id_wire = source.normalized_faction_id.as_ref().ok_or_else(|| "missing required field normalized_faction_id".to_owned())?;
-        let field_normalized_faction_id = field_normalized_faction_id_wire.clone();
+        let field_normalized_faction_id;
+        if let Some(field_normalized_faction_id_wire) = source.normalized_faction_id.as_ref() {
+            let field_normalized_faction_id_decoded = field_normalized_faction_id_wire.clone();
+            field_normalized_faction_id = field_normalized_faction_id_decoded;
+        } else {
+            field_normalized_faction_id = Default::default();
+        }
         let field_aggregation_identity_wire = source.aggregation_identity.as_ref().ok_or_else(|| "missing required field aggregation_identity".to_owned())?;
         let field_aggregation_identity = field_aggregation_identity_wire.clone();
-        let field_key_hash_wire = source.key_hash.as_ref().ok_or_else(|| "missing required field key_hash".to_owned())?;
-        let field_key_hash = field_key_hash_wire.clone();
+        let field_key_hash;
+        if let Some(field_key_hash_wire) = source.key_hash.as_ref() {
+            let field_key_hash_decoded = field_key_hash_wire.clone();
+            field_key_hash = field_key_hash_decoded;
+        } else {
+            field_key_hash = Default::default();
+        }
         Ok(ContractEconomyAggregationKey {
             kind: field_kind,
             faction_id: field_faction_id,
@@ -1180,8 +1230,13 @@ mod _wire_generated_bindings {
     ) -> Result<ContractEconomyCommodityObservation, String> {
         let field_commodity_id_wire = source.commodity_id.as_ref().ok_or_else(|| "missing required field commodity_id".to_owned())?;
         let field_commodity_id = field_commodity_id_wire.clone();
-        let field_normalized_commodity_id_wire = source.normalized_commodity_id.as_ref().ok_or_else(|| "missing required field normalized_commodity_id".to_owned())?;
-        let field_normalized_commodity_id = field_normalized_commodity_id_wire.clone();
+        let field_normalized_commodity_id;
+        if let Some(field_normalized_commodity_id_wire) = source.normalized_commodity_id.as_ref() {
+            let field_normalized_commodity_id_decoded = field_normalized_commodity_id_wire.clone();
+            field_normalized_commodity_id = field_normalized_commodity_id_decoded;
+        } else {
+            field_normalized_commodity_id = Default::default();
+        }
         let field_display_name = if let Some(field_display_name_wire) = source.display_name.as_ref() {
             let field_display_name_value = field_display_name_wire.clone();
             Some(field_display_name_value)
@@ -1190,20 +1245,35 @@ mod _wire_generated_bindings {
             let field_source_quantity_value = source.source_quantity;
             Some(field_source_quantity_value)
         } else { None };
-        let field_tags_wire = source.tags.as_ref().ok_or_else(|| "missing required field tags".to_owned())?;
-        let mut field_tags = Vec::with_capacity(field_tags_wire.len());
-        for field_tags_item in field_tags_wire {
-            let field_tags_value = field_tags_item.clone();
-            field_tags.push(field_tags_value);
+        let field_tags;
+        if let Some(field_tags_wire) = source.tags.as_ref() {
+            let mut field_tags_decoded = Vec::with_capacity(field_tags_wire.len());
+            for field_tags_decoded_item in field_tags_wire {
+                let field_tags_decoded_value = field_tags_decoded_item.clone();
+                field_tags_decoded.push(field_tags_decoded_value);
+            }
+            field_tags = field_tags_decoded;
+        } else {
+            field_tags = Default::default();
         }
-        let field_categories_wire = source.categories.as_ref().ok_or_else(|| "missing required field categories".to_owned())?;
-        let mut field_categories = Vec::with_capacity(field_categories_wire.len());
-        for field_categories_item in field_categories_wire {
-            let field_categories_value = field_categories_item.clone();
-            field_categories.push(field_categories_value);
+        let field_categories;
+        if let Some(field_categories_wire) = source.categories.as_ref() {
+            let mut field_categories_decoded = Vec::with_capacity(field_categories_wire.len());
+            for field_categories_decoded_item in field_categories_wire {
+                let field_categories_decoded_value = field_categories_decoded_item.clone();
+                field_categories_decoded.push(field_categories_decoded_value);
+            }
+            field_categories = field_categories_decoded;
+        } else {
+            field_categories = Default::default();
         }
-        let field_observation_hash_wire = source.observation_hash.as_ref().ok_or_else(|| "missing required field observation_hash".to_owned())?;
-        let field_observation_hash = field_observation_hash_wire.clone();
+        let field_observation_hash;
+        if let Some(field_observation_hash_wire) = source.observation_hash.as_ref() {
+            let field_observation_hash_decoded = field_observation_hash_wire.clone();
+            field_observation_hash = field_observation_hash_decoded;
+        } else {
+            field_observation_hash = Default::default();
+        }
         Ok(ContractEconomyCommodityObservation {
             commodity_id: field_commodity_id,
             normalized_commodity_id: field_normalized_commodity_id,
@@ -1296,12 +1366,22 @@ mod _wire_generated_bindings {
         let field_market_id = field_market_id_wire.clone();
         let field_faction_id_wire = source.faction_id.as_ref().ok_or_else(|| "missing required field faction_id".to_owned())?;
         let field_faction_id = field_faction_id_wire.clone();
-        let field_normalized_faction_id_wire = source.normalized_faction_id.as_ref().ok_or_else(|| "missing required field normalized_faction_id".to_owned())?;
-        let field_normalized_faction_id = field_normalized_faction_id_wire.clone();
+        let field_normalized_faction_id;
+        if let Some(field_normalized_faction_id_wire) = source.normalized_faction_id.as_ref() {
+            let field_normalized_faction_id_decoded = field_normalized_faction_id_wire.clone();
+            field_normalized_faction_id = field_normalized_faction_id_decoded;
+        } else {
+            field_normalized_faction_id = Default::default();
+        }
         let field_industry_id_wire = source.industry_id.as_ref().ok_or_else(|| "missing required field industry_id".to_owned())?;
         let field_industry_id = field_industry_id_wire.clone();
-        let field_normalized_industry_id_wire = source.normalized_industry_id.as_ref().ok_or_else(|| "missing required field normalized_industry_id".to_owned())?;
-        let field_normalized_industry_id = field_normalized_industry_id_wire.clone();
+        let field_normalized_industry_id;
+        if let Some(field_normalized_industry_id_wire) = source.normalized_industry_id.as_ref() {
+            let field_normalized_industry_id_decoded = field_normalized_industry_id_wire.clone();
+            field_normalized_industry_id = field_normalized_industry_id_decoded;
+        } else {
+            field_normalized_industry_id = Default::default();
+        }
         let field_industry_name = if let Some(field_industry_name_wire) = source.industry_name.as_ref() {
             let field_industry_name_value = field_industry_name_wire.clone();
             Some(field_industry_name_value)
@@ -1334,26 +1414,46 @@ mod _wire_generated_bindings {
             let field_restart_cost_minor_units_value = source.restart_cost_minor_units;
             Some(field_restart_cost_minor_units_value)
         } else { None };
-        let field_tags_wire = source.tags.as_ref().ok_or_else(|| "missing required field tags".to_owned())?;
-        let mut field_tags = Vec::with_capacity(field_tags_wire.len());
-        for field_tags_item in field_tags_wire {
-            let field_tags_value = field_tags_item.clone();
-            field_tags.push(field_tags_value);
+        let field_tags;
+        if let Some(field_tags_wire) = source.tags.as_ref() {
+            let mut field_tags_decoded = Vec::with_capacity(field_tags_wire.len());
+            for field_tags_decoded_item in field_tags_wire {
+                let field_tags_decoded_value = field_tags_decoded_item.clone();
+                field_tags_decoded.push(field_tags_decoded_value);
+            }
+            field_tags = field_tags_decoded;
+        } else {
+            field_tags = Default::default();
         }
-        let field_categories_wire = source.categories.as_ref().ok_or_else(|| "missing required field categories".to_owned())?;
-        let mut field_categories = Vec::with_capacity(field_categories_wire.len());
-        for field_categories_item in field_categories_wire {
-            let field_categories_value = field_categories_item.clone();
-            field_categories.push(field_categories_value);
+        let field_categories;
+        if let Some(field_categories_wire) = source.categories.as_ref() {
+            let mut field_categories_decoded = Vec::with_capacity(field_categories_wire.len());
+            for field_categories_decoded_item in field_categories_wire {
+                let field_categories_decoded_value = field_categories_decoded_item.clone();
+                field_categories_decoded.push(field_categories_decoded_value);
+            }
+            field_categories = field_categories_decoded;
+        } else {
+            field_categories = Default::default();
         }
-        let field_commodities_wire = source.commodities.as_ref().ok_or_else(|| "missing required field commodities".to_owned())?;
-        let mut field_commodities = Vec::with_capacity(field_commodities_wire.len());
-        for field_commodities_item in field_commodities_wire {
-            let field_commodities_value = decode_sxb_company_economy_equity_closure_contract_economy_commodity_observation(field_commodities_item)?;
-            field_commodities.push(field_commodities_value);
+        let field_commodities;
+        if let Some(field_commodities_wire) = source.commodities.as_ref() {
+            let mut field_commodities_decoded = Vec::with_capacity(field_commodities_wire.len());
+            for field_commodities_decoded_item in field_commodities_wire {
+                let field_commodities_decoded_value = decode_sxb_company_economy_equity_closure_contract_economy_commodity_observation(field_commodities_decoded_item)?;
+                field_commodities_decoded.push(field_commodities_decoded_value);
+            }
+            field_commodities = field_commodities_decoded;
+        } else {
+            field_commodities = Default::default();
         }
-        let field_observation_hash_wire = source.observation_hash.as_ref().ok_or_else(|| "missing required field observation_hash".to_owned())?;
-        let field_observation_hash = field_observation_hash_wire.clone();
+        let field_observation_hash;
+        if let Some(field_observation_hash_wire) = source.observation_hash.as_ref() {
+            let field_observation_hash_decoded = field_observation_hash_wire.clone();
+            field_observation_hash = field_observation_hash_decoded;
+        } else {
+            field_observation_hash = Default::default();
+        }
         Ok(ContractEconomyIndustryObservation {
             market_id: field_market_id,
             faction_id: field_faction_id,
@@ -1461,8 +1561,13 @@ mod _wire_generated_bindings {
         let field_sector_id = field_sector_id_wire.clone();
         let field_role_wire = source.role.as_ref().ok_or_else(|| "missing required field role".to_owned())?;
         let field_role = field_role_wire.clone();
-        let field_definition_hash_wire = source.definition_hash.as_ref().ok_or_else(|| "missing required field definition_hash".to_owned())?;
-        let field_definition_hash = field_definition_hash_wire.clone();
+        let field_definition_hash;
+        if let Some(field_definition_hash_wire) = source.definition_hash.as_ref() {
+            let field_definition_hash_decoded = field_definition_hash_wire.clone();
+            field_definition_hash = field_definition_hash_decoded;
+        } else {
+            field_definition_hash = Default::default();
+        }
         Ok(ContractEconomySectorDefinition {
             sector_id: field_sector_id,
             role: field_role,
@@ -1498,16 +1603,26 @@ mod _wire_generated_bindings {
             let field_selected_rule_key_value = field_selected_rule_key_wire.clone();
             Some(field_selected_rule_key_value)
         } else { None };
-        let field_candidate_rule_keys_wire = source.candidate_rule_keys.as_ref().ok_or_else(|| "missing required field candidate_rule_keys".to_owned())?;
-        let mut field_candidate_rule_keys = Vec::with_capacity(field_candidate_rule_keys_wire.len());
-        for field_candidate_rule_keys_item in field_candidate_rule_keys_wire {
-            let field_candidate_rule_keys_value = field_candidate_rule_keys_item.clone();
-            field_candidate_rule_keys.push(field_candidate_rule_keys_value);
+        let field_candidate_rule_keys;
+        if let Some(field_candidate_rule_keys_wire) = source.candidate_rule_keys.as_ref() {
+            let mut field_candidate_rule_keys_decoded = Vec::with_capacity(field_candidate_rule_keys_wire.len());
+            for field_candidate_rule_keys_decoded_item in field_candidate_rule_keys_wire {
+                let field_candidate_rule_keys_decoded_value = field_candidate_rule_keys_decoded_item.clone();
+                field_candidate_rule_keys_decoded.push(field_candidate_rule_keys_decoded_value);
+            }
+            field_candidate_rule_keys = field_candidate_rule_keys_decoded;
+        } else {
+            field_candidate_rule_keys = Default::default();
         }
         let field_aggregation_key_wire = source.aggregation_key.as_ref().ok_or_else(|| "missing required field aggregation_key".to_owned())?;
         let field_aggregation_key = decode_sxb_company_economy_equity_closure_contract_economy_aggregation_key(field_aggregation_key_wire.as_ref())?;
-        let field_classification_hash_wire = source.classification_hash.as_ref().ok_or_else(|| "missing required field classification_hash".to_owned())?;
-        let field_classification_hash = field_classification_hash_wire.clone();
+        let field_classification_hash;
+        if let Some(field_classification_hash_wire) = source.classification_hash.as_ref() {
+            let field_classification_hash_decoded = field_classification_hash_wire.clone();
+            field_classification_hash = field_classification_hash_decoded;
+        } else {
+            field_classification_hash = Default::default();
+        }
         Ok(ContractEconomySectorClassification {
             observation: field_observation,
             status: field_status,
@@ -1552,16 +1667,31 @@ mod _wire_generated_bindings {
     pub(crate) fn decode_sxb_company_economy_equity_closure_contract_economy_classification_batch(
         source: &wire::SxbCompanyEconomyEquityClosureContractEconomyClassificationBatchV1T,
     ) -> Result<ContractEconomyClassificationBatch, String> {
-        let field_results_wire = source.results.as_ref().ok_or_else(|| "missing required field results".to_owned())?;
-        let mut field_results = Vec::with_capacity(field_results_wire.len());
-        for field_results_item in field_results_wire {
-            let field_results_value = decode_sxb_company_economy_equity_closure_contract_economy_sector_classification(field_results_item)?;
-            field_results.push(field_results_value);
+        let field_results;
+        if let Some(field_results_wire) = source.results.as_ref() {
+            let mut field_results_decoded = Vec::with_capacity(field_results_wire.len());
+            for field_results_decoded_item in field_results_wire {
+                let field_results_decoded_value = decode_sxb_company_economy_equity_closure_contract_economy_sector_classification(field_results_decoded_item)?;
+                field_results_decoded.push(field_results_decoded_value);
+            }
+            field_results = field_results_decoded;
+        } else {
+            field_results = Default::default();
         }
-        let field_observation_set_hash_wire = source.observation_set_hash.as_ref().ok_or_else(|| "missing required field observation_set_hash".to_owned())?;
-        let field_observation_set_hash = field_observation_set_hash_wire.clone();
-        let field_classification_hash_wire = source.classification_hash.as_ref().ok_or_else(|| "missing required field classification_hash".to_owned())?;
-        let field_classification_hash = field_classification_hash_wire.clone();
+        let field_observation_set_hash;
+        if let Some(field_observation_set_hash_wire) = source.observation_set_hash.as_ref() {
+            let field_observation_set_hash_decoded = field_observation_set_hash_wire.clone();
+            field_observation_set_hash = field_observation_set_hash_decoded;
+        } else {
+            field_observation_set_hash = Default::default();
+        }
+        let field_classification_hash;
+        if let Some(field_classification_hash_wire) = source.classification_hash.as_ref() {
+            let field_classification_hash_decoded = field_classification_hash_wire.clone();
+            field_classification_hash = field_classification_hash_decoded;
+        } else {
+            field_classification_hash = Default::default();
+        }
         Ok(ContractEconomyClassificationBatch {
             results: field_results,
             observation_set_hash: field_observation_set_hash,
@@ -1672,11 +1802,16 @@ mod _wire_generated_bindings {
         source: &wire::SxbCompanyEconomyEquityClosureContractIndustryDisruptionLedgerInputV1T,
     ) -> Result<ContractIndustryDisruptionLedgerInput, String> {
         let field_last_game_day = source.last_game_day;
-        let field_facilities_wire = source.facilities.as_ref().ok_or_else(|| "missing required field facilities".to_owned())?;
-        let mut field_facilities = Vec::with_capacity(field_facilities_wire.len());
-        for field_facilities_item in field_facilities_wire {
-            let field_facilities_value = decode_sxb_company_economy_equity_closure_contract_industry_disruption_facility(field_facilities_item)?;
-            field_facilities.push(field_facilities_value);
+        let field_facilities;
+        if let Some(field_facilities_wire) = source.facilities.as_ref() {
+            let mut field_facilities_decoded = Vec::with_capacity(field_facilities_wire.len());
+            for field_facilities_decoded_item in field_facilities_wire {
+                let field_facilities_decoded_value = decode_sxb_company_economy_equity_closure_contract_industry_disruption_facility(field_facilities_decoded_item)?;
+                field_facilities_decoded.push(field_facilities_decoded_value);
+            }
+            field_facilities = field_facilities_decoded;
+        } else {
+            field_facilities = Default::default();
         }
         Ok(ContractIndustryDisruptionLedgerInput {
             last_game_day: field_last_game_day,
@@ -1722,26 +1857,46 @@ mod _wire_generated_bindings {
     pub(crate) fn decode_sxb_company_economy_equity_closure_contract_economy_company_projection_policy(
         source: &wire::SxbCompanyEconomyEquityClosureContractEconomyCompanyProjectionPolicyV1T,
     ) -> Result<ContractEconomyCompanyProjectionPolicy, String> {
-        let field_policy_version_wire = source.policy_version.as_ref().ok_or_else(|| "missing required field policy_version".to_owned())?;
-        let field_policy_version = field_policy_version_wire.clone();
-        let field_eligible_roles_wire = source.eligible_roles.as_ref().ok_or_else(|| "missing required field eligible_roles".to_owned())?;
-        let mut field_eligible_roles = Vec::with_capacity(field_eligible_roles_wire.len());
-        for field_eligible_roles_item in field_eligible_roles_wire {
-            let field_eligible_roles_value = field_eligible_roles_item.clone();
-            field_eligible_roles.push(field_eligible_roles_value);
+        let field_policy_version;
+        if let Some(field_policy_version_wire) = source.policy_version.as_ref() {
+            let field_policy_version_decoded = field_policy_version_wire.clone();
+            field_policy_version = field_policy_version_decoded;
+        } else {
+            field_policy_version = Default::default();
         }
-        let field_eligible_kinds_wire = source.eligible_kinds.as_ref().ok_or_else(|| "missing required field eligible_kinds".to_owned())?;
-        let mut field_eligible_kinds = Vec::with_capacity(field_eligible_kinds_wire.len());
-        for field_eligible_kinds_item in field_eligible_kinds_wire {
-            let field_eligible_kinds_value = field_eligible_kinds_item.clone();
-            field_eligible_kinds.push(field_eligible_kinds_value);
+        let field_eligible_roles;
+        if let Some(field_eligible_roles_wire) = source.eligible_roles.as_ref() {
+            let mut field_eligible_roles_decoded = Vec::with_capacity(field_eligible_roles_wire.len());
+            for field_eligible_roles_decoded_item in field_eligible_roles_wire {
+                let field_eligible_roles_decoded_value = field_eligible_roles_decoded_item.clone();
+                field_eligible_roles_decoded.push(field_eligible_roles_decoded_value);
+            }
+            field_eligible_roles = field_eligible_roles_decoded;
+        } else {
+            field_eligible_roles = Default::default();
+        }
+        let field_eligible_kinds;
+        if let Some(field_eligible_kinds_wire) = source.eligible_kinds.as_ref() {
+            let mut field_eligible_kinds_decoded = Vec::with_capacity(field_eligible_kinds_wire.len());
+            for field_eligible_kinds_decoded_item in field_eligible_kinds_wire {
+                let field_eligible_kinds_decoded_value = field_eligible_kinds_decoded_item.clone();
+                field_eligible_kinds_decoded.push(field_eligible_kinds_decoded_value);
+            }
+            field_eligible_kinds = field_eligible_kinds_decoded;
+        } else {
+            field_eligible_kinds = Default::default();
         }
         let field_allow_player_owned = source.allow_player_owned;
         let field_allow_non_functional = source.allow_non_functional;
         let field_allow_building = source.allow_building;
         let field_allow_upgrading = source.allow_upgrading;
-        let field_policy_hash_wire = source.policy_hash.as_ref().ok_or_else(|| "missing required field policy_hash".to_owned())?;
-        let field_policy_hash = field_policy_hash_wire.clone();
+        let field_policy_hash;
+        if let Some(field_policy_hash_wire) = source.policy_hash.as_ref() {
+            let field_policy_hash_decoded = field_policy_hash_wire.clone();
+            field_policy_hash = field_policy_hash_decoded;
+        } else {
+            field_policy_hash = Default::default();
+        }
         Ok(ContractEconomyCompanyProjectionPolicy {
             policy_version: field_policy_version,
             eligible_roles: field_eligible_roles,
@@ -1828,11 +1983,16 @@ mod _wire_generated_bindings {
         let field_functional = source.functional;
         let field_building = source.building;
         let field_upgrading = source.upgrading;
-        let field_tags_wire = source.tags.as_ref().ok_or_else(|| "missing required field tags".to_owned())?;
-        let mut field_tags = Vec::with_capacity(field_tags_wire.len());
-        for field_tags_item in field_tags_wire {
-            let field_tags_value = field_tags_item.clone();
-            field_tags.push(field_tags_value);
+        let field_tags;
+        if let Some(field_tags_wire) = source.tags.as_ref() {
+            let mut field_tags_decoded = Vec::with_capacity(field_tags_wire.len());
+            for field_tags_decoded_item in field_tags_wire {
+                let field_tags_decoded_value = field_tags_decoded_item.clone();
+                field_tags_decoded.push(field_tags_decoded_value);
+            }
+            field_tags = field_tags_decoded;
+        } else {
+            field_tags = Default::default();
         }
         Ok(ContractFactionIndustryEvidence {
             kind: field_kind,
@@ -1858,11 +2018,16 @@ mod _wire_generated_bindings {
         let field_description = field_description_wire.clone();
         let field_has_show_in_intel_tab = source.has_show_in_intel_tab;
         let field_show_in_intel_tab = source.show_in_intel_tab;
-        let field_industries_wire = source.industries.as_ref().ok_or_else(|| "missing required field industries".to_owned())?;
-        let mut field_industries = Vec::with_capacity(field_industries_wire.len());
-        for field_industries_item in field_industries_wire {
-            let field_industries_value = decode_sxb_company_economy_equity_closure_contract_faction_industry_evidence(field_industries_item)?;
-            field_industries.push(field_industries_value);
+        let field_industries;
+        if let Some(field_industries_wire) = source.industries.as_ref() {
+            let mut field_industries_decoded = Vec::with_capacity(field_industries_wire.len());
+            for field_industries_decoded_item in field_industries_wire {
+                let field_industries_decoded_value = decode_sxb_company_economy_equity_closure_contract_faction_industry_evidence(field_industries_decoded_item)?;
+                field_industries_decoded.push(field_industries_decoded_value);
+            }
+            field_industries = field_industries_decoded;
+        } else {
+            field_industries = Default::default();
         }
         Ok(ContractFactionNamingObservation {
             source_mod_id: field_source_mod_id,
@@ -1878,29 +2043,49 @@ mod _wire_generated_bindings {
     pub(crate) fn decode_sxb_company_economy_equity_closure_contract_company_catalog_generation_request(
         source: &wire::SxbCompanyEconomyEquityClosureContractCompanyCatalogGenerationRequestV1T,
     ) -> Result<ContractCompanyCatalogGenerationRequest, String> {
-        let field_existing_entries_wire = source.existing_entries.as_ref().ok_or_else(|| "missing required field existing_entries".to_owned())?;
-        let mut field_existing_entries = Vec::with_capacity(field_existing_entries_wire.len());
-        for field_existing_entries_item in field_existing_entries_wire {
-            let field_existing_entries_value = decode_sxb_company_economy_equity_closure_contract_company_catalog_entry(field_existing_entries_item)?;
-            field_existing_entries.push(field_existing_entries_value);
+        let field_existing_entries;
+        if let Some(field_existing_entries_wire) = source.existing_entries.as_ref() {
+            let mut field_existing_entries_decoded = Vec::with_capacity(field_existing_entries_wire.len());
+            for field_existing_entries_decoded_item in field_existing_entries_wire {
+                let field_existing_entries_decoded_value = decode_sxb_company_economy_equity_closure_contract_company_catalog_entry(field_existing_entries_decoded_item)?;
+                field_existing_entries_decoded.push(field_existing_entries_decoded_value);
+            }
+            field_existing_entries = field_existing_entries_decoded;
+        } else {
+            field_existing_entries = Default::default();
         }
-        let field_manual_entries_wire = source.manual_entries.as_ref().ok_or_else(|| "missing required field manual_entries".to_owned())?;
-        let mut field_manual_entries = Vec::with_capacity(field_manual_entries_wire.len());
-        for field_manual_entries_item in field_manual_entries_wire {
-            let field_manual_entries_value = decode_sxb_company_economy_equity_closure_contract_company_catalog_entry(field_manual_entries_item)?;
-            field_manual_entries.push(field_manual_entries_value);
+        let field_manual_entries;
+        if let Some(field_manual_entries_wire) = source.manual_entries.as_ref() {
+            let mut field_manual_entries_decoded = Vec::with_capacity(field_manual_entries_wire.len());
+            for field_manual_entries_decoded_item in field_manual_entries_wire {
+                let field_manual_entries_decoded_value = decode_sxb_company_economy_equity_closure_contract_company_catalog_entry(field_manual_entries_decoded_item)?;
+                field_manual_entries_decoded.push(field_manual_entries_decoded_value);
+            }
+            field_manual_entries = field_manual_entries_decoded;
+        } else {
+            field_manual_entries = Default::default();
         }
-        let field_policies_wire = source.policies.as_ref().ok_or_else(|| "missing required field policies".to_owned())?;
-        let mut field_policies = Vec::with_capacity(field_policies_wire.len());
-        for field_policies_item in field_policies_wire {
-            let field_policies_value = decode_sxb_company_economy_equity_closure_contract_faction_company_policy_entry(field_policies_item)?;
-            field_policies.push(field_policies_value);
+        let field_policies;
+        if let Some(field_policies_wire) = source.policies.as_ref() {
+            let mut field_policies_decoded = Vec::with_capacity(field_policies_wire.len());
+            for field_policies_decoded_item in field_policies_wire {
+                let field_policies_decoded_value = decode_sxb_company_economy_equity_closure_contract_faction_company_policy_entry(field_policies_decoded_item)?;
+                field_policies_decoded.push(field_policies_decoded_value);
+            }
+            field_policies = field_policies_decoded;
+        } else {
+            field_policies = Default::default();
         }
-        let field_factions_wire = source.factions.as_ref().ok_or_else(|| "missing required field factions".to_owned())?;
-        let mut field_factions = Vec::with_capacity(field_factions_wire.len());
-        for field_factions_item in field_factions_wire {
-            let field_factions_value = decode_sxb_company_economy_equity_closure_contract_faction_naming_observation(field_factions_item)?;
-            field_factions.push(field_factions_value);
+        let field_factions;
+        if let Some(field_factions_wire) = source.factions.as_ref() {
+            let mut field_factions_decoded = Vec::with_capacity(field_factions_wire.len());
+            for field_factions_decoded_item in field_factions_wire {
+                let field_factions_decoded_value = decode_sxb_company_economy_equity_closure_contract_faction_naming_observation(field_factions_decoded_item)?;
+                field_factions_decoded.push(field_factions_decoded_value);
+            }
+            field_factions = field_factions_decoded;
+        } else {
+            field_factions = Default::default();
         }
         Ok(ContractCompanyCatalogGenerationRequest {
             existing_entries: field_existing_entries,

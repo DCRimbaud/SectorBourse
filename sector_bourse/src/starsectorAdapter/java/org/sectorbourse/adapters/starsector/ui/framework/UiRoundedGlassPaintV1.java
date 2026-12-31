@@ -31,6 +31,23 @@ final class UiRoundedGlassPaintV1 {
     context.fillRounded(bounds, Math.max(0f, radius), argb, clamp01(opacity));
   }
 
+  /** 绘制四角独立切角的装甲实心轮廓；后端不支持时自动退化为圆角。 */
+  static void fillChamfered(
+      UiRenderContext context,
+      UiRect bounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      int argb,
+      float opacity) {
+    if (context == null || bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
+      return;
+    }
+    context.fillChamfered(
+        bounds, topLeftCut, topRightCut, bottomRightCut, bottomLeftCut, argb, clamp01(opacity));
+  }
+
   static void fillPanel(
       UiRenderContext context, UiRect bounds, int argb, float opacity, float radius) {
     fill(context, bounds, argb, opacity, radius);
@@ -42,9 +59,10 @@ final class UiRoundedGlassPaintV1 {
       return;
     }
     UiTheme.Colors colors = context.theme().colors();
+    // 凹槽先保持近白底，再用极淡边线表达内陷；叠太多蓝灰会再次出现“脏面板”。
     fillPanel(context, bounds, colors.rail(), 1f, radius);
-    fillPanel(context, bounds, colors.border(), 0.11f, radius);
-    outlinePanel(context, bounds, colors.border(), 0.18f, 1f, radius);
+    fillPanel(context, bounds, colors.border(), 0.055f, radius);
+    outlinePanel(context, bounds, colors.border(), 0.24f, 1f, radius);
   }
 
   static void outline(
@@ -63,6 +81,35 @@ final class UiRoundedGlassPaintV1 {
     }
     context.strokeRounded(
         bounds, Math.max(0f, radius), argb, Math.max(1f, lineWidth), clamp01(opacity));
+  }
+
+  /** 绘制与装甲实心轮廓同形的切角边框。 */
+  static void outlineChamfered(
+      UiRenderContext context,
+      UiRect bounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      int argb,
+      float opacity,
+      float lineWidth) {
+    if (context == null
+        || bounds == null
+        || !bounds.isPositive()
+        || !(opacity > 0f)
+        || !(lineWidth > 0f)) {
+      return;
+    }
+    context.strokeChamfered(
+        bounds,
+        topLeftCut,
+        topRightCut,
+        bottomRightCut,
+        bottomLeftCut,
+        argb,
+        Math.max(1f, lineWidth),
+        clamp01(opacity));
   }
 
   static void outlinePanel(

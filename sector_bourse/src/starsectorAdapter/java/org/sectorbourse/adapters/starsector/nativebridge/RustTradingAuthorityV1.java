@@ -64,7 +64,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   private final MarketDayOpenSourceV1 dayOpenSource;
 
   /** 绑定的风险策略身份。 */
-  private final String riskPolicyId;
 
   /** 创建线程，所有 live handle 调用都必须回到该线程。 */
   private final Thread ownerThread;
@@ -86,7 +85,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       MarketDayOpenSourceV1 dayOpenSource) {
     this.generationId = Objects.requireNonNull(generationId, "generationId");
     this.accountId = requireText(accountId, "accountId");
-    this.riskPolicyId = requireText(riskPolicyId, "riskPolicyId");
+    requireText(riskPolicyId, "riskPolicyId");
     this.cashSession = Objects.requireNonNull(cashSession, "cashSession");
     this.dayOpenSource = dayOpenSource;
     this.tradingSession =
@@ -660,7 +659,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   }
 
   private void publishScheduledFundNavIfDue(long serviceTick, long serviceDay) {
-    if (cashSession.fundRuntimeSnapshot().isEmpty()) {
+    if (!cashSession.fundRuntimeSnapshot().isPresent()) {
       // 基金未初始化时服务时钟仍随市场推进；NAV 发布必须保持延后且不读取产品指数。
       return;
     }
