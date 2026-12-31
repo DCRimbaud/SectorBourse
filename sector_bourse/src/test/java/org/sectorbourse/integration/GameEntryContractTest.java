@@ -2315,6 +2315,10 @@ class GameEntryContractTest {
     String preview =
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
     String previewRail = read("tools/ui_preview/org/sectorbourse/preview/PreviewMarketRailV1.java");
+    String marketRailFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "MarketRailFixtureContentV1.java");
 
     assertTrue(dialog.contains("boolean marketGroupByFaction"));
     assertTrue(dialog.contains("marketGroupByFaction = !marketGroupByFaction"));
@@ -2323,7 +2327,9 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("sxb.ui.market.filter.faction"));
     assertTrue(preview.contains("\"grouped\".equalsIgnoreCase(args[4])"));
     assertTrue(preview.contains("PreviewMarketRailV1.draw("));
-    assertTrue(previewRail.contains("PUBLIC_FACTIONS"));
+    assertTrue(previewRail.contains("MarketRailFixtureContentV1.create("));
+    assertTrue(marketRailFixture.contains("FACTIONS"));
+    assertTrue(marketRailFixture.contains("grouped"));
   }
 
   @Test
@@ -3319,12 +3325,12 @@ class GameEntryContractTest {
     assertFalse(preview.contains("drawSecondaryHeader("));
     assertFalse(preview.contains("headerTitle("));
     assertTrue(previewHeader.contains("new ContextHeaderViewV1("));
-    assertTrue(previewHeader.contains("tradingContent()"));
-    assertTrue(previewHeader.contains("marketsContent()"));
-    assertTrue(previewHeader.contains("ordersContent("));
-    assertTrue(previewHeader.contains("accountContent()"));
-    assertTrue(previewHeader.contains("companyContent("));
-    assertTrue(previewHeader.contains("diagnosticsContent()"));
+    assertTrue(previewHeader.contains("ContextHeaderFixtureContentV1.trading("));
+    assertTrue(previewHeader.contains("ContextHeaderFixtureContentV1.markets("));
+    assertTrue(previewHeader.contains("ContextHeaderFixtureContentV1.orders("));
+    assertTrue(previewHeader.contains("ContextHeaderFixtureContentV1.account("));
+    assertTrue(previewHeader.contains("ContextHeaderFixtureContentV1.company("));
+    assertTrue(previewHeader.contains("ContextHeaderFixtureContentV1.diagnostics("));
   }
 
   @Test
@@ -3363,7 +3369,7 @@ class GameEntryContractTest {
     assertFalse(preview.contains("drawWatchlistToggleOverlay("));
     assertFalse(preview.contains("private static void drawSparkline("));
     assertTrue(previewRail.contains("new MarketRailViewV1("));
-    assertTrue(previewRail.contains("MarketRailContentV1.builder("));
+    assertTrue(previewRail.contains("MarketRailFixtureContentV1.create("));
     assertFalse(previewRail.contains("sparkline("));
     assertTrue(previewRail.contains("UiRoot root = new UiRoot(view)"));
   }
@@ -3432,6 +3438,10 @@ class GameEntryContractTest {
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
     String previewPanels =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewSecondarySidePanelsV1.java");
+    String companyInspectorFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "CompanyInspectorFixtureContentV1.java");
     String companyRender = methodBody(dialog, "private void renderCompanySidePanel(");
     String companyInspector =
         methodBody(dialog, "private CompanyInspectorContentV1 companyInspectorContent(");
@@ -3469,8 +3479,8 @@ class GameEntryContractTest {
     assertTrue(preview.contains("PreviewSecondarySidePanelsV1.drawDiagnostics("));
     assertFalse(preview.contains("drawButton(graphics, left, top + 236f"));
     assertTrue(previewPanels.contains("new TradingPanelViewV1("));
-    assertTrue(previewPanels.contains("companyInspectorContent("));
-    assertTrue(previewPanels.contains("new CompanyInspectorContentV1.QuoteV1("));
+    assertTrue(previewPanels.contains("CompanyInspectorFixtureContentV1.create("));
+    assertTrue(companyInspectorFixture.contains("new CompanyInspectorContentV1.QuoteV1("));
     assertTrue(previewPanels.contains("diagnosticsContent("));
     assertTrue(previewPanels.contains("TradingFormContentV1.ActionV1"));
   }
@@ -3725,11 +3735,19 @@ class GameEntryContractTest {
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
     String previewHeader =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewContextHeaderV1.java");
+    String contextHeaderFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "ContextHeaderFixtureContentV1.java");
     String chartFixture =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
                 + "PriceChartFixtureContentV1.java");
     String previewRail = read("tools/ui_preview/org/sectorbourse/preview/PreviewMarketRailV1.java");
+    String marketRailFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "MarketRailFixtureContentV1.java");
     String marketFixture =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
@@ -3795,18 +3813,21 @@ class GameEntryContractTest {
     assertTrue(positionCard.contains("sxb.ui.position.liquidation_triggered"));
     assertTrue(ticket.contains("presenter.hasSelectedSpreadRaw"));
 
-    assertTrue(previewHeader.contains("ContextHeaderContentV1.ToneV1.SUCCESS"));
-    assertTrue(previewHeader.contains("领涨 晶格材料"));
-    assertTrue(previewHeader.contains("历史订单只读"));
-    assertTrue(previewHeader.contains("数据覆盖率 92.4%"));
-    assertTrue(previewHeader.contains("保存可用 · 写入已开启"));
+    assertTrue(previewHeader.contains("ContextHeaderFixtureContentV1."));
+    assertTrue(contextHeaderFixture.contains("ContextHeaderContentV1.ToneV1.SUCCESS"));
+    assertTrue(contextHeaderFixture.contains("领涨 晶格材料"));
+    assertTrue(contextHeaderFixture.contains("历史订单只读"));
+    assertTrue(contextHeaderFixture.contains("数据覆盖率 92.4%"));
+    assertTrue(contextHeaderFixture.contains("保存可用 · 写入已开启"));
     assertTrue(
         chartFixture.contains(
             "PriceChartViewportV1 viewport = PriceChartViewportV1.initial(candles.size())"));
     assertTrue(chartFixture.contains(".initialViewport(viewport)"));
     assertFalse(chartFixture.contains("create(candles.size(), 90)"));
+    assertTrue(previewRail.contains("MarketRailFixtureContentV1.create("));
     assertTrue(
-        previewRail.contains("action(\"preview-control-group\", \"势力\", true, grouped, false)"));
+        marketRailFixture.contains(
+            "action(\"sxb.market.group.faction\", \"势力\", true, grouped, false"));
     assertFalse(previewRail.contains("\"[\" + GROUPED_FACTIONS"));
     assertFalse(marketFixture.contains("boolean selected = index == 0"));
     assertFalse(marketFixture.contains("\"preview-sector-row-0\""));

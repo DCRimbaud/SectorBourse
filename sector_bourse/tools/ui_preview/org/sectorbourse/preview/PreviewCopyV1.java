@@ -323,6 +323,7 @@ final class PreviewCopyV1 {
         "持仓 100   持仓均价 1326.00   风险 健康   保证金比例 184.2%",
         "Position 100   Avg Cost 1326.00   Risk Healthy   Margin 184.2%");
     put(map, "移除自选", "Remove Watchlist");
+    put(map, "复核迁移", "Review migration");
     put(map, "行情概览", "Market Overview");
     put(map, "82 家上市公司", "82 listed companies");
     put(map, "51 上涨 / 27 下跌 / 4 平盘   待历史 0", "51 Up / 27 Down / 4 Flat · Pending 0");

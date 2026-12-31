@@ -174,6 +174,10 @@ class UiPlayerCopyContractTest {
     String dialog = read(UI_ROOT + "TradingTerminalDialogPlugin.java");
     String content = methodBody(dialog, "private MarketRailContentV1 buildMarketRailContent(");
     String previewRail = read(PREVIEW_ROOT + "PreviewMarketRailV1.java");
+    String marketRailFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "MarketRailFixtureContentV1.java");
     String railView =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
@@ -187,8 +191,9 @@ class UiPlayerCopyContractTest {
     assertTrue(content.contains("marketRailMetaText("));
     assertFalse(content.contains(".tick()"));
     assertFalse(content.contains("snapshot().tick()"));
-    assertTrue(previewRail.contains("\"自选行情\""));
-    assertTrue(previewRail.contains("\"自选列表为空。\""));
+    assertTrue(previewRail.contains("MarketRailFixtureContentV1.create("));
+    assertTrue(marketRailFixture.contains("\"自选行情\""));
+    assertTrue(marketRailFixture.contains("\"自选列表为空。\""));
     assertTrue(railView.contains("row.name()"));
     assertTrue(railView.contains("row.priceText()"));
     assertTrue(railView.contains("row.metaText()"));
@@ -218,10 +223,15 @@ class UiPlayerCopyContractTest {
   @Test
   void secondarySidePanelPreviewUsesReadablePlayerCopy() throws IOException {
     String previewPanels = read(PREVIEW_ROOT + "PreviewSecondarySidePanelsV1.java");
+    String companyInspectorFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "CompanyInspectorFixtureContentV1.java");
 
-    assertTrue(previewPanels.contains("\"交易快照\""));
-    assertTrue(previewPanels.contains("\"我的持仓\""));
-    assertTrue(previewPanels.contains("\"公司状态\""));
+    assertTrue(previewPanels.contains("CompanyInspectorFixtureContentV1.create("));
+    assertTrue(companyInspectorFixture.contains("\"交易快照\""));
+    assertTrue(companyInspectorFixture.contains("\"我的持仓\""));
+    assertTrue(companyInspectorFixture.contains("\"公司状态\""));
     assertTrue(previewPanels.contains("\"诊断操作\""));
     assertTrue(previewPanels.contains("\"不启动游戏、不修改存档。\""));
     assertNoTokens(

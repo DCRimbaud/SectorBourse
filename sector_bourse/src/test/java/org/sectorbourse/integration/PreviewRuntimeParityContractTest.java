@@ -96,7 +96,8 @@ class PreviewRuntimeParityContractTest {
   @Test
   void previewAndRuntimeUseMatchingPlayerFacingFormats() throws IOException {
     String zh = read(ZH);
-    String context = read(PREVIEW + "PreviewContextHeaderV1.java");
+    String context = read(FRAMEWORK + "ContextHeaderFixtureContentV1.java");
+    String previewContext = read(PREVIEW + "PreviewContextHeaderV1.java");
     String readOnly = read(PREVIEW + "PreviewReadOnlyDataV1.java");
     String chart = read(FRAMEWORK + "PriceChartFixtureContentV1.java");
     String controls = read(PREVIEW + "PreviewTradingControlsV1.java");
@@ -108,11 +109,13 @@ class PreviewRuntimeParityContractTest {
     assertContainsAll(
         "context header",
         context,
-        "PreviewCatalogSampleV1.DEFAULT_BUSINESS_TITLE",
+        "科尔文材料集团 - 采矿 - 有机物、矿石",
         "持仓均价 1326.00",
         "保证金比例 184.2%",
         "消费品 -2.10%   防务 +1.40%");
-    assertTrue(context.contains("PreviewCatalogSampleV1.CANDIDATE_CATALOG_STATUS"));
+    assertTrue(context.contains("候选 / 产业未覆盖"));
+    assertTrue(previewContext.contains("ContextHeaderFixtureContentV1.trading("));
+    assertTrue(previewContext.contains("ContextHeaderFixtureContentV1.company("));
     assertTrue(sample.contains("\"采矿\""));
     assertTrue(sample.contains("\"精炼\""));
     assertTrue(sample.contains("\"重工业\""));
@@ -223,10 +226,12 @@ class PreviewRuntimeParityContractTest {
 
   @Test
   void previewSamplesStayOnOneDocumentedDefaultState() throws IOException {
-    String context = read(PREVIEW + "PreviewContextHeaderV1.java");
+    String context = read(FRAMEWORK + "ContextHeaderFixtureContentV1.java");
+    String previewContext = read(PREVIEW + "PreviewContextHeaderV1.java");
     String chart = read(FRAMEWORK + "PriceChartFixtureContentV1.java");
     String controls = read(PREVIEW + "PreviewTradingControlsV1.java");
     String rail = read(PREVIEW + "PreviewMarketRailV1.java");
+    String railFixture = read(FRAMEWORK + "MarketRailFixtureContentV1.java");
     String companyRail = read(PREVIEW + "PreviewCompanyRailV1.java");
     String screener = read(FRAMEWORK + "MarketScreenerFixtureContentV1.java");
     String previewScreener = read(PREVIEW + "PreviewMarketScreenerV1.java");
@@ -237,14 +242,16 @@ class PreviewRuntimeParityContractTest {
     assertEquals("1367.70", stringConstant(sample, "DEFAULT_PRICE"));
     assertEquals("晶格材料集团", stringArray(sample, "PUBLIC_NAMES").get(0));
 
-    assertTrue(context.contains("PreviewCatalogSampleV1.DEFAULT_BUSINESS_TITLE"));
-    assertTrue(context.contains("PreviewCatalogSampleV1.DEFAULT_PRICE"));
+    assertTrue(context.contains("科尔文材料集团 - 采矿 - 有机物、矿石"));
+    assertTrue(context.contains("\"1367.70\""));
+    assertTrue(previewContext.contains("ContextHeaderFixtureContentV1."));
     assertTrue(chart.contains("DEFAULT_COMPANY"));
     assertTrue(chart.contains("DEFAULT_PRICE_RAW"));
     assertTrue(controls.contains("PreviewCatalogSampleV1.DEFAULT_COMPANY"));
-    assertTrue(rail.contains("PreviewCatalogSampleV1.DEFAULT_COMPANY"));
+    assertTrue(rail.contains("MarketRailFixtureContentV1.create("));
     assertTrue(companyRail.contains("PreviewCatalogSampleV1.DEFAULT_COMPANY"));
-    assertTrue(rail.contains("PreviewCatalogSampleV1.PUBLIC_NAMES"));
+    assertTrue(railFixture.contains("科尔文材料集团"));
+    assertTrue(railFixture.contains("晶格材料集团"));
 
     assertTrue(screener.contains("preview-market-row-0"));
     assertTrue(screener.contains("晶格材料集团 - 采矿 - 有机物、矿石"));
@@ -260,6 +267,9 @@ class PreviewRuntimeParityContractTest {
     String workstation = read(PREVIEW + "TradingWorkstationPreview.java");
     String readOnly = read(PREVIEW + "PreviewReadOnlyDataV1.java");
     String controls = read(PREVIEW + "PreviewTradingControlsV1.java");
+    String previewSide = read(PREVIEW + "PreviewSecondarySidePanelsV1.java");
+    String scene = read(FRAMEWORK + "TradingWorkstationProductionSceneV1.java");
+    String companyInspectorFixture = read(FRAMEWORK + "CompanyInspectorFixtureContentV1.java");
     String presenter =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
@@ -300,6 +310,19 @@ class PreviewRuntimeParityContractTest {
     assertFalse(allSources.contains("PreviewAccountRedesignV1"));
     assertFalse(allSources.contains("PreviewPortholeRedesignV1"));
     assertFalse(allSources.contains("PreviewTradingCalendarRedesignV1"));
+    assertTrue(scene.contains("MarketRailFixtureContentV1.create("));
+    assertTrue(scene.contains("ContextHeaderFixtureContentV1.trading("));
+    assertTrue(scene.contains("CompanyInspectorFixtureContentV1.create("));
+    assertTrue(previewSide.contains("CompanyInspectorFixtureContentV1.create("));
+    assertFalse(previewSide.contains("new CompanyInspectorContentV1("));
+    assertContainsAll(
+        "shared company inspector fixture",
+        companyInspectorFixture,
+        "CompanyInspectorContentV1.QuoteV1",
+        "CompanyInspectorContentV1.HoldingV1",
+        "CompanyInspectorContentV1.StatusV1",
+        "sxb.workspace:instrument",
+        "company.research.tab");
 
     // 账户侧栏已换成共享双按钮检查器：运行时与预览都使用同一个单金额输入与两个等宽动作。
     String walletRuntime =
@@ -499,6 +522,7 @@ class PreviewRuntimeParityContractTest {
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
                 + "TradingTerminalWorkstationInputV1.java");
     String previewHeader = read(PREVIEW + "PreviewContextHeaderV1.java");
+    String contextFixture = read(FRAMEWORK + "ContextHeaderFixtureContentV1.java");
     String previewMain = read(PREVIEW + "TradingWorkstationPreview.java");
     String previewDeck = read(PREVIEW + "PreviewPortholeDeckV1.java");
     String portholeFixtureContent =
@@ -528,10 +552,11 @@ class PreviewRuntimeParityContractTest {
         "withReinforcedFrame",
         "sxb.ui.porthole.assist.title",
         "sxb.ui.porthole.return");
-    assertTrue(previewHeader.contains("PortholeVisualSettingsV1.DEFAULT_FRAME_GLOW_PERCENT"));
-    assertTrue(previewHeader.contains("深锚站 · 本地市场正常交易"));
-    assertTrue(previewHeader.contains("装甲观测 · 边框高光 "));
-    assertFalse(previewHeader.contains("动态光影"));
+    assertTrue(previewHeader.contains("ContextHeaderFixtureContentV1.porthole("));
+    assertTrue(contextFixture.contains("PortholeVisualSettingsV1.DEFAULT_FRAME_GLOW_PERCENT"));
+    assertTrue(contextFixture.contains("深锚站 · 本地市场正常交易"));
+    assertTrue(contextFixture.contains("装甲观测 · 边框高光 "));
+    assertFalse(contextFixture.contains("动态光影"));
     assertContainsAll(
         "preview porthole deck reuses production retained view",
         previewDeck,

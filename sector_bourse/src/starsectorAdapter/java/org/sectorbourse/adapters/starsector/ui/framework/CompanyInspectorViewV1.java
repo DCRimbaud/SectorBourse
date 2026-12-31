@@ -447,7 +447,8 @@ public final class CompanyInspectorViewV1 extends UiContainer {
                   UiStyle.of().fillWidth(true),
                   status.coverageBreakdownTitle(),
                   "default12bold",
-                  16,
+                  // default12 提升到 14px 后视觉行盒为 17px；16px 会裁掉字形顶部/底部。
+                  18,
                   colors.mutedText())
               : null;
       List<Text> createdCoverageLabels = new ArrayList<Text>();
@@ -555,7 +556,7 @@ public final class CompanyInspectorViewV1 extends UiContainer {
       // 覆盖条绘制在覆盖标签下方 20..28px；明细行从 +32 开始以留出 4px 间距。
       rowY += 32;
       if (showCoverageBreakdownTitle) {
-        UiLayoutPass.layoutChild(coverageBreakdownTitle, UiRect.of(x, rowY, w, 16), context);
+        UiLayoutPass.layoutChild(coverageBreakdownTitle, UiRect.of(x, rowY, w, 18), context);
         rowY += 22;
       }
       for (int index = 0; index < coverageLabels.size(); index++) {

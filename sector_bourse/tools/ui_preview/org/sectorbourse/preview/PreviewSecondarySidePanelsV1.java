@@ -10,9 +10,8 @@ package org.sectorbourse.preview;
 import java.awt.Graphics2D;
 import java.util.ArrayList;
 import java.util.List;
-import org.sectorbourse.adapters.starsector.ui.framework.CompanyInspectorContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.CompanyInspectorFixtureContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyInspectorViewV1;
-import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingFormContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingPanelViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
@@ -34,7 +33,10 @@ final class PreviewSecondarySidePanelsV1 {
     int height = Math.max(1, Math.round(bounds.height()));
     CompanyInspectorViewV1 view =
         new CompanyInspectorViewV1(
-            width, height, companyInspectorContent(candidate, newsSectionActive));
+            width,
+            height,
+            CompanyInspectorFixtureContentV1.create(
+                candidate, newsSectionActive, PreviewCopyV1::t, ignored -> {}));
     UiRoot root = new UiRoot(view);
     for (org.sectorbourse.adapters.starsector.ui.framework.UiNode target : view.focusTargets()) {
       root.registerFocusTarget(target);
@@ -49,120 +51,6 @@ final class PreviewSecondarySidePanelsV1 {
     } finally {
       clipped.dispose();
     }
-  }
-
-  private static CompanyInspectorContentV1 companyInspectorContent(
-      boolean candidate, boolean newsSectionActive) {
-    if (candidate) {
-      String notAvailable = PreviewCopyV1.t("N/A");
-      return new CompanyInspectorContentV1(
-          new CompanyInspectorContentV1.QuoteV1(
-              PreviewCopyV1.t("交易快照"),
-              PreviewCopyV1.t(PreviewCatalogSampleV1.CANDIDATE_SHORT_STATUS),
-              CompanyResearchContentV1.ToneV1.INFO,
-              notAvailable,
-              "",
-              CompanyResearchContentV1.ToneV1.MUTED,
-              java.util.Arrays.asList(
-                  new CompanyInspectorContentV1.KeyValueV1(
-                      PreviewCopyV1.t("势力"),
-                      PreviewCopyV1.t(PreviewCatalogSampleV1.CANDIDATE_FACTION)),
-                  new CompanyInspectorContentV1.KeyValueV1(
-                      PreviewCopyV1.t("行业"),
-                      PreviewCopyV1.t(PreviewCatalogSampleV1.CANDIDATE_CATEGORY)),
-                  new CompanyInspectorContentV1.KeyValueV1(PreviewCopyV1.t("代码"), "AAB"),
-                  new CompanyInspectorContentV1.KeyValueV1(
-                      PreviewCopyV1.t("目录状态"),
-                      PreviewCopyV1.t(PreviewCatalogSampleV1.CANDIDATE_SHORT_STATUS))),
-              PreviewCopyV1.t("进入交易"),
-              false,
-              null),
-          new CompanyInspectorContentV1.HoldingV1(
-              PreviewCopyV1.t("我的持仓"),
-              PreviewCopyV1.t("未持有"),
-              0f,
-              java.util.Collections.<CompanyInspectorContentV1.KeyValueV1>emptyList(),
-              PreviewCopyV1.t("该公司尚未上市。")),
-          new CompanyInspectorContentV1.StatusV1(
-              PreviewCopyV1.t("公司状态"),
-              PreviewCopyV1.t(PreviewCatalogSampleV1.CANDIDATE_SHORT_STATUS),
-              CompanyResearchContentV1.ToneV1.INFO,
-              java.util.Arrays.asList(
-                  new CompanyInspectorContentV1.KeyValueV1(
-                      PreviewCopyV1.t("势力"),
-                      PreviewCopyV1.t(PreviewCatalogSampleV1.CANDIDATE_FACTION)),
-                  new CompanyInspectorContentV1.KeyValueV1(
-                      PreviewCopyV1.t("行业"),
-                      PreviewCopyV1.t(PreviewCatalogSampleV1.CANDIDATE_CATEGORY)),
-                  new CompanyInspectorContentV1.KeyValueV1(
-                      PreviewCopyV1.t("目录公司"),
-                      PreviewCopyV1.t(PreviewCatalogSampleV1.CANDIDATE_COMPANY)),
-                  new CompanyInspectorContentV1.KeyValueV1(PreviewCopyV1.t("代码"), "AAB"),
-                  new CompanyInspectorContentV1.KeyValueV1(
-                      PreviewCopyV1.t("目录状态"),
-                      PreviewCopyV1.t(PreviewCatalogSampleV1.CANDIDATE_SHORT_STATUS))),
-              PreviewCopyV1.t("数据覆盖"),
-              notAvailable,
-              0f,
-              java.util.Collections.<CompanyInspectorContentV1.CoverageRowV1>emptyList(),
-              PreviewCopyV1.t("查看全部公告"),
-              false,
-              null));
-    }
-    return new CompanyInspectorContentV1(
-        new CompanyInspectorContentV1.QuoteV1(
-            PreviewCopyV1.t("交易快照"),
-            PreviewCopyV1.t("可交易"),
-            CompanyResearchContentV1.ToneV1.SUCCESS,
-            PreviewCatalogSampleV1.DEFAULT_PRICE,
-            PreviewCatalogSampleV1.DEFAULT_DAY_CHANGE,
-            CompanyResearchContentV1.ToneV1.POSITIVE,
-            java.util.Arrays.asList(
-                new CompanyInspectorContentV1.KeyValueV1(PreviewCopyV1.t("买价"), "1,367.10"),
-                new CompanyInspectorContentV1.KeyValueV1(PreviewCopyV1.t("卖价"), "1,368.30"),
-                new CompanyInspectorContentV1.KeyValueV1(PreviewCopyV1.t("价差"), "1.20"),
-                new CompanyInspectorContentV1.KeyValueV1(PreviewCopyV1.t("市场时点"), "12:21")),
-            PreviewCopyV1.t("进入交易"),
-            true,
-            PreviewSecondarySidePanelsV1::noOp),
-        new CompanyInspectorContentV1.HoldingV1(
-            PreviewCopyV1.t("我的持仓"),
-            PreviewCopyV1.t("120 股"),
-            0.18f,
-            java.util.Arrays.asList(
-                new CompanyInspectorContentV1.KeyValueV1(PreviewCopyV1.t("成本"), "1,260.00"),
-                new CompanyInspectorContentV1.KeyValueV1(PreviewCopyV1.t("市值"), "164.12K"),
-                new CompanyInspectorContentV1.KeyValueV1(PreviewCopyV1.t("浮盈"), "+12.92K"),
-                new CompanyInspectorContentV1.KeyValueV1(PreviewCopyV1.t("月股息"), "184.00")),
-            PreviewCopyV1.t("占总股本 0.0012%")),
-        new CompanyInspectorContentV1.StatusV1(
-            PreviewCopyV1.t("公司状态"),
-            PreviewCopyV1.t("正常上市"),
-            CompanyResearchContentV1.ToneV1.SUCCESS,
-            java.util.Arrays.asList(
-                new CompanyInspectorContentV1.KeyValueV1(
-                    PreviewCopyV1.t("生命周期"), PreviewCopyV1.t("活跃")),
-                new CompanyInspectorContentV1.KeyValueV1(
-                    PreviewCopyV1.t("总股本"), "10.00M " + PreviewCopyV1.t("股")),
-                new CompanyInspectorContentV1.KeyValueV1(PreviewCopyV1.t("上市日期"), "206-03-22"),
-                new CompanyInspectorContentV1.KeyValueV1(PreviewCopyV1.t("覆盖市场"), "6"),
-                new CompanyInspectorContentV1.KeyValueV1(PreviewCopyV1.t("观察窗口"), "12")),
-            PreviewCopyV1.t("数据覆盖"),
-            "92.4%",
-            0.924f,
-            java.util.Arrays.asList(
-                new CompanyInspectorContentV1.CoverageRowV1(
-                    PreviewCopyV1.t("经营数据"), "96%", 0.96f, CompanyResearchContentV1.ToneV1.INFO),
-                new CompanyInspectorContentV1.CoverageRowV1(
-                    PreviewCopyV1.t("商品价格"), "91%", 0.91f, CompanyResearchContentV1.ToneV1.INFO),
-                new CompanyInspectorContentV1.CoverageRowV1(
-                    PreviewCopyV1.t("风险事件"), "88%", 0.88f, CompanyResearchContentV1.ToneV1.INFO),
-                new CompanyInspectorContentV1.CoverageRowV1(
-                    PreviewCopyV1.t("市场覆盖"), "94%", 0.94f, CompanyResearchContentV1.ToneV1.INFO)),
-            PreviewCopyV1.t("覆盖明细"),
-            newsSectionActive ? "" : PreviewCopyV1.t("查看全部公告"),
-            !newsSectionActive,
-            newsSectionActive ? null : PreviewSecondarySidePanelsV1::noOp));
   }
 
   static void drawDiagnostics(

@@ -31,13 +31,14 @@
 ### 生产已接入且预览共用
 
 - 交易、行情、订单、账户、公司、迁移、输入、退出计划与观景台页面均由生产 retained View 绘制；离线脚本只构造样例 Content 和宿主背景。
+- 顶部上下文条、自选轨道和公司检查器已收敛至 `ContextHeaderFixtureContentV1`、`MarketRailFixtureContentV1`、`CompanyInspectorFixtureContentV1`；预览与生产证据场景共享同一 Content 分支，仅注入不同翻译函数和动作出口。
 - 控件动作通过 `UiProductionDataChainV1` 登记；`ProductionUiDataChainInventoryV1Test` 核验真实生产场景的自动清单与 checked-in Rust fixture 一致。
 - 公司新闻详情的打开、关闭、ESC、空/禁用状态以及观景台边框高光滑杆、三个观测辅助开关和返回动作均有定向 retained 测试。
 
 ### 仅预览样例 / 待领域投影
 
 - **季度经营趋势柱状图**：0.10.2 已由 Rust 持久化季度财务历史投影提供最近四季事实，生产 `CompanyFinancialProjectionReadViewV1.quarterlyBars()` 已接入共享的 `CompanyOverviewViewV1` / `CompanyBreakdownViewV1`；预览不再使用伪造柱状图。跨年季度标签和季度边界已由回归测试覆盖。
-- **其余预览样本 Content**：公司研究预览与生产证据场景已统一调用 `CompanyResearchFixtureContentV1`；预览侧不再保留第二套公司研究 Content 构造逻辑，离线夹具仍不冒充实机 Presenter 证据。
+- **其余预览样本 Content**：公司研究、公司检查器、自选轨道和各工作区上下文条已统一调用生产框架夹具；预览只提供翻译函数和空动作出口。`PreviewTradingControlsV1` 内的票据/退出计划表单与诊断侧栏仍待按同一模式收敛。
 - **生产场景组装**：`TradingWorkstationProductionSceneV1` 仍独立组装 inventory/三视口证据用的 retained 场景；Content/View 类型与共享布局已复用，后续继续把完整 surface factory 收敛到生产布局与证据场景的共同入口。
 
 ### 明确允许的环境适配

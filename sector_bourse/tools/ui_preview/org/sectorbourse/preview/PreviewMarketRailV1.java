@@ -8,16 +8,11 @@
 package org.sectorbourse.preview;
 
 import java.awt.Graphics2D;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.List;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketRailContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.MarketRailFixtureContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketRailViewV1;
-import org.sectorbourse.adapters.starsector.ui.framework.RailScrollV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
-import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 
 /** Java2D 预览的共享左侧自选/股票轨道入口。 */
@@ -49,101 +44,13 @@ final class PreviewMarketRailV1 {
 
   static MarketRailContentV1 sampleContent(
       int width, int height, boolean grouped, boolean screener) {
-    boolean controlsVisible = !screener;
-    boolean defaultWatchlist = !screener;
-    List<MarketRailContentV1.ActionV1> tabs =
-        Arrays.asList(
-            action("preview-tab-watch", "自选", true, defaultWatchlist, false),
-            action("preview-tab-stock", "股票", true, !defaultWatchlist, false),
-            action("preview-tab-position", "持仓", true, false, false));
-    List<MarketRailContentV1.ActionV1> controls = new ArrayList<MarketRailContentV1.ActionV1>();
-    if (controlsVisible) {
-      controls.add(action("preview-control-change", "涨跌", true, true, false));
-      controls.add(action("preview-control-cap", "市值", true, false, false));
-      controls.add(action("preview-control-group", "势力", true, grouped, false));
-      controls.add(action("preview-control-period", "周涨跌 >", true, false, false));
-    }
-    int capacity =
-        Math.min(
-            PreviewCatalogSampleV1.PUBLIC_NAMES.length,
-            MarketRailViewV1.rowCapacity(Math.max(1, height), controlsVisible));
-    List<MarketRailContentV1.RowV1> rows =
-        new ArrayList<MarketRailContentV1.RowV1>(defaultWatchlist ? 0 : capacity);
-    List<Integer> order = new ArrayList<Integer>();
-    for (int index = 0; index < PreviewCatalogSampleV1.PUBLIC_NAMES.length; index++) {
-      order.add(index);
-    }
-    if (grouped) {
-      order.sort(
-          Comparator.comparing((Integer index) -> PreviewCatalogSampleV1.PUBLIC_FACTIONS[index])
-              .thenComparing(index -> PreviewCatalogSampleV1.PUBLIC_NAMES[index]));
-    }
-    String selectedName =
-        screener ? PreviewCatalogSampleV1.PUBLIC_NAMES[0] : PreviewCatalogSampleV1.DEFAULT_COMPANY;
-    for (int index = 0; index < (defaultWatchlist ? 0 : capacity); index++) {
-      int source = order.get(index);
-      String name = PreviewCatalogSampleV1.PUBLIC_NAMES[source];
-      String ticker = PreviewCatalogSampleV1.PUBLIC_TICKERS[source];
-      String faction = PreviewCatalogSampleV1.PUBLIC_FACTIONS[source];
-      String meta = faction + " · " + ticker;
-      String price = PreviewCatalogSampleV1.PUBLIC_PRICES[source];
-      String change = PreviewCatalogSampleV1.PUBLIC_WEEK_CHANGES[source];
-      boolean selected = name.equals(selectedName);
-      boolean watched =
-          name.equals(PreviewCatalogSampleV1.DEFAULT_COMPANY) || name.equals("三相基因集团");
-      int nameColor =
-          PlayerFactionColorPresetV1.values()[source % PlayerFactionColorPresetV1.values().length]
-              .displayArgb();
-      rows.add(
-          new MarketRailContentV1.RowV1(
-              "preview-row-" + source,
-              name,
-              price,
-              meta,
-              change,
-              !change.startsWith("-")
-                  ? MarketRailContentV1.ToneV1.POSITIVE
-                  : MarketRailContentV1.ToneV1.NEGATIVE,
-              "股票",
-              MarketRailContentV1.ToneV1.ACCENT,
-              selected,
-              watched,
-              nameColor,
-              PreviewMarketRailV1::noOp,
-              PreviewMarketRailV1::noOp));
-    }
-    RailScrollV1 scroll =
-        defaultWatchlist || rows.size() >= PreviewCatalogSampleV1.PUBLIC_NAMES.length
-            ? null
-            : new RailScrollV1(
-                0, rows.size(), PreviewCatalogSampleV1.PUBLIC_NAMES.length, ignored -> noOp());
-    return MarketRailContentV1.builder()
-        .title("自选行情")
-        .countText(
-            defaultWatchlist ? "0" : Integer.toString(PreviewCatalogSampleV1.PUBLIC_NAMES.length))
-        .scroll(scroll)
-        .columns("公司", "最新", "周涨跌")
-        .tabs(tabs)
-        .controls(controls)
-        .rows(rows)
-        .emptyMessage("自选列表为空。")
-        .build();
-  }
-
-  private static MarketRailContentV1.ActionV1 action(
-      String id, String label, boolean enabled, boolean selected, boolean muted) {
-    return new MarketRailContentV1.ActionV1(
-        id,
-        label,
-        enabled,
-        selected,
-        muted
-            ? MarketRailContentV1.ToneV1.MUTED
-            : selected ? MarketRailContentV1.ToneV1.ACCENT : MarketRailContentV1.ToneV1.MUTED,
-        PreviewMarketRailV1::noOp);
-  }
-
-  private static void noOp() {
-    return;
+    return MarketRailFixtureContentV1.create(
+        height,
+        grouped,
+        !screener,
+        screener,
+        screener ? "晶格材料集团" : "科尔文材料集团",
+        PreviewCopyV1::t,
+        ignored -> {});
   }
 }

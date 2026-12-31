@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import org.sectorbourse.ui.AccountActivityModeV1;
 import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TextInputStateV1;
@@ -171,7 +172,7 @@ public final class TradingWorkstationProductionSceneV1 {
         new MarketRailViewV1(
             sizeWidth(shell.marketWatch()),
             sizeHeight(shell.marketWatch()),
-            marketRailContent(actions)));
+            marketRailContent(shell.marketWatch(), actions)));
     addSurface(
         surfaces,
         "context.header",
@@ -592,66 +593,16 @@ public final class TradingWorkstationProductionSceneV1 {
         id, label, true, selected, () -> actions.press("sxb.workspace:" + id));
   }
 
-  private static MarketRailContentV1 marketRailContent(ActionPortV1 actions) {
-    List<MarketRailContentV1.ActionV1> tabs =
-        Arrays.asList(
-            railAction("sxb.asset.filter.WATCHLIST", "自选", true, actions),
-            railAction("sxb.asset.filter.STOCKS", "股票", false, actions),
-            railAction("sxb.asset.filter.POSITIONS", "持仓", false, actions));
-    List<MarketRailContentV1.ActionV1> controls =
-        Arrays.asList(
-            railAction("sxb.market.sort.change", "涨跌", true, actions),
-            railAction("sxb.market.sort.market_cap", "市值", false, actions),
-            railAction("sxb.market.group.faction", "势力", true, actions),
-            railAction("sxb.market.period.cycle", "周涨跌 >", false, actions));
-    List<MarketRailContentV1.RowV1> rows = new ArrayList<MarketRailContentV1.RowV1>();
-    String[] names = {"科尔文材料集团", "晶格材料集团", "哈尔登民生集团", "三相基因集团"};
-    String[] tickers = {"CMG", "LAT", "HAL", "TRI"};
-    for (int index = 0; index < names.length; index++) {
-      String instrumentId = "instrument-" + index;
-      int nameColor =
-          PlayerFactionColorPresetV1.values()[index % PlayerFactionColorPresetV1.values().length]
-              .displayArgb();
-      rows.add(
-          new MarketRailContentV1.RowV1(
-              instrumentId,
-              names[index],
-              "1367.70",
-              "势力 " + (index + 1) + " · " + tickers[index],
-              index % 2 == 0 ? "+1.20%" : "-0.48%",
-              index % 2 == 0
-                  ? MarketRailContentV1.ToneV1.POSITIVE
-                  : MarketRailContentV1.ToneV1.NEGATIVE,
-              "股票",
-              MarketRailContentV1.ToneV1.ACCENT,
-              index == 0,
-              index < 2,
-              nameColor,
-              () -> actions.press("sxb.select-market:" + instrumentId),
-              () -> actions.press("sxb.watchlist.toggle:" + instrumentId)));
-    }
-    return buildMarketRail(
-        "自选行情",
-        "82",
-        "公司",
-        "最新",
-        "周期",
-        tabs,
-        controls,
-        new RailScrollV1(0, rows.size(), 8, TradingWorkstationProductionSceneV1::ignoreScrollRows),
-        rows,
-        "自选列表为空。");
-  }
-
-  private static MarketRailContentV1.ActionV1 railAction(
-      String id, String label, boolean selected, ActionPortV1 actions) {
-    return new MarketRailContentV1.ActionV1(
-        id,
-        label,
+  private static MarketRailContentV1 marketRailContent(
+      TradingWorkstationLayoutV1.Bounds bounds, ActionPortV1 actions) {
+    return MarketRailFixtureContentV1.create(
+        Math.max(1, Math.round(bounds.height())),
+        false,
         true,
-        selected,
-        selected ? MarketRailContentV1.ToneV1.ACCENT : MarketRailContentV1.ToneV1.MUTED,
-        () -> actions.press(id));
+        true,
+        "科尔文材料集团",
+        Function.identity(),
+        actions::press);
   }
 
   private static CompanyRailContentV1 companyRailContent(ActionPortV1 actions) {
@@ -723,41 +674,11 @@ public final class TradingWorkstationProductionSceneV1 {
   }
 
   private static ContextHeaderContentV1 contextHeaderContent(ActionPortV1 actions) {
-    return ContextHeaderContentV1.builder()
-        .leading("科尔文材料集团 · 材料", ContextHeaderContentV1.ToneV1.ACCENT)
-        .leadingHighlights(
-            new UiTextHighlightV1("科尔文材料集团", PlayerFactionColorPresetV1.PURPLE.displayArgb()))
-        .trailing("1367.70", "+24.10 +1.80%", ContextHeaderContentV1.ToneV1.POSITIVE)
-        .detail(
-            "买价 1367.10  卖价 1368.30  价差 1.20  现金 824.20K cr", ContextHeaderContentV1.ToneV1.MUTED)
-        .detailRight("持仓 100  均价 1326.00  风险健康", ContextHeaderContentV1.ToneV1.SUCCESS)
-        .action(
-            new ContextHeaderContentV1.ActionV1(
-                "context-watchlist-toggle",
-                "移除自选",
-                true,
-                false,
-                ContextHeaderContentV1.ToneV1.INFO,
-                () -> actions.press("sxb.watchlist.toggle")))
-        .build();
+    return ContextHeaderFixtureContentV1.trading(Function.identity(), actions::press);
   }
 
   private static ContextHeaderContentV1 companyContextHeaderContent(ActionPortV1 actions) {
-    return ContextHeaderContentV1.builder()
-        .leading("公司研究 · 科尔文材料集团", ContextHeaderContentV1.ToneV1.ACCENT)
-        .leadingHighlights(
-            new UiTextHighlightV1("科尔文材料集团", PlayerFactionColorPresetV1.PURPLE.displayArgb()))
-        .trailing("目录已绑定", "可复核迁移", ContextHeaderContentV1.ToneV1.INFO)
-        .detail("所属势力 英仙座  行业 材料  上市状态 正常  覆盖市场 6", ContextHeaderContentV1.ToneV1.MUTED)
-        .action(
-            new ContextHeaderContentV1.ActionV1(
-                "sxb.company.migration.review",
-                "复核迁移",
-                true,
-                false,
-                ContextHeaderContentV1.ToneV1.WARNING,
-                () -> actions.press("sxb.company.migration.review")))
-        .build();
+    return ContextHeaderFixtureContentV1.company(false, Function.identity(), actions::press);
   }
 
   private static TradingTicketViewV1.Content tradingTicketContent(ActionPortV1 actions) {
@@ -1138,60 +1059,8 @@ public final class TradingWorkstationProductionSceneV1 {
   }
 
   private static CompanyInspectorContentV1 companyInspectorContent(ActionPortV1 actions) {
-    CompanyInspectorContentV1.QuoteV1 quote =
-        new CompanyInspectorContentV1.QuoteV1(
-            "交易快照",
-            "可交易",
-            CompanyResearchContentV1.ToneV1.POSITIVE,
-            "1,367.70",
-            "+0.09%",
-            CompanyResearchContentV1.ToneV1.POSITIVE,
-            Arrays.asList(
-                new CompanyInspectorContentV1.KeyValueV1("买价", "1,367.10"),
-                new CompanyInspectorContentV1.KeyValueV1("卖价", "1,368.30"),
-                new CompanyInspectorContentV1.KeyValueV1("价差", "1.20"),
-                new CompanyInspectorContentV1.KeyValueV1("市场时点", "12:21")),
-            "进入交易",
-            true,
-            () -> actions.press("sxb.workspace:instrument"));
-    CompanyInspectorContentV1.HoldingV1 holding =
-        new CompanyInspectorContentV1.HoldingV1(
-            "我的持仓",
-            "120 股",
-            0.18f,
-            Arrays.asList(
-                new CompanyInspectorContentV1.KeyValueV1("成本", "1,260.00"),
-                new CompanyInspectorContentV1.KeyValueV1("市值", "164.12K"),
-                new CompanyInspectorContentV1.KeyValueV1("浮盈", "+12.92K"),
-                new CompanyInspectorContentV1.KeyValueV1("月股息", "184.00")),
-            "占总股本 0.0012%");
-    CompanyInspectorContentV1.StatusV1 status =
-        new CompanyInspectorContentV1.StatusV1(
-            "公司状态",
-            "正常上市",
-            CompanyResearchContentV1.ToneV1.POSITIVE,
-            Arrays.asList(
-                new CompanyInspectorContentV1.KeyValueV1("生命周期", "活跃"),
-                new CompanyInspectorContentV1.KeyValueV1("总股本", "10.00M 股"),
-                new CompanyInspectorContentV1.KeyValueV1("上市日期", "206-03-22"),
-                new CompanyInspectorContentV1.KeyValueV1("覆盖市场", "6"),
-                new CompanyInspectorContentV1.KeyValueV1("观察窗口", "12")),
-            "数据覆盖",
-            "92.4%",
-            0.924f,
-            Arrays.asList(
-                new CompanyInspectorContentV1.CoverageRowV1(
-                    "经营数据", "96%", 0.96f, CompanyResearchContentV1.ToneV1.INFO),
-                new CompanyInspectorContentV1.CoverageRowV1(
-                    "商品价格", "91%", 0.91f, CompanyResearchContentV1.ToneV1.INFO),
-                new CompanyInspectorContentV1.CoverageRowV1(
-                    "风险事件", "88%", 0.88f, CompanyResearchContentV1.ToneV1.INFO),
-                new CompanyInspectorContentV1.CoverageRowV1(
-                    "市场覆盖", "94%", 0.94f, CompanyResearchContentV1.ToneV1.INFO)),
-            "查看全部公告",
-            true,
-            () -> actions.press("company.research.tab"));
-    return new CompanyInspectorContentV1(quote, holding, status);
+    return CompanyInspectorFixtureContentV1.create(
+        false, false, Function.identity(), actions::press);
   }
 
   private static ReadOnlyDataContentV1 diagnosticsPageContent() {
