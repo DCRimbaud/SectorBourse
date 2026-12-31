@@ -216,6 +216,10 @@ final class PreviewCopyV1 {
         return faction + " · " + matcher.group(2);
       }
     }
+    matcher = Pattern.compile("^装甲观测 · 边框高光 (\\d+)%$").matcher(text);
+    if (matcher.matches()) {
+      return "Armor Observation · Frame Glow " + matcher.group(1) + "%";
+    }
     return null;
   }
 
@@ -270,10 +274,6 @@ final class PreviewCopyV1 {
     put(map, "观景台", "Observation Deck");
     put(map, "观景控制", "Controls");
     put(map, "舷窗模式", "Porthole");
-    put(map, "玻璃反光", "Glass Glare");
-    put(map, "流光速度", "Flow Speed");
-    put(map, "场景视差", "Scene Parallax");
-    put(map, "动态光影", "Dynamic Light");
     put(map, "窗框高光", "Frame Glow");
     put(map, "夜间柔光", "Night Soft Light");
     put(map, "环境", "Scene");
@@ -281,7 +281,6 @@ final class PreviewCopyV1 {
     put(map, "停泊点", "Berth");
     put(map, "窗外面", "Window View");
     put(map, "环境光", "Ambient Light");
-    put(map, "玻璃色调", "Glass Tint");
     put(map, "冷白", "Cool White");
     put(map, "暖金", "Warm Gold");
     put(map, "靛蓝", "Indigo");
@@ -296,7 +295,6 @@ final class PreviewCopyV1 {
     put(map, "深空航道", "Deep Space Lane");
     put(map, "深锚站 · 正常交易", "Deep Anchor · Open");
     put(map, "深锚站 · 本地市场正常交易", "Deep Anchor · Local market open");
-    put(map, "动态光影 开启 · 玻璃反光 68%", "Dynamic light on · Glare 68%");
     put(map, "返回交易终端", "Back to Terminal");
     put(map, "当前星系", "Current System");
     put(map, "本地市场", "Local Market");

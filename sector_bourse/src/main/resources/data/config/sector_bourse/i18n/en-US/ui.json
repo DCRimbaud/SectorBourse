@@ -2128,40 +2128,28 @@
       "text": "Local market open",
       "maxLength": 48
     },
-    "sxb.ui.porthole.dynamic_light": {
-      "text": "Dynamic light on",
-      "maxLength": 32
-    },
-    "sxb.ui.porthole.glass_reflection": {
-      "text": "Glare",
-      "maxLength": 16
-    },
-    "sxb.ui.porthole.dynamic_light_off": {
-      "text": "Dynamic light off",
-      "maxLength": 32
-    },
     "sxb.ui.porthole.controls.title": {
       "text": "Observation controls",
       "maxLength": 32
     },
     "sxb.ui.porthole.controls.mode": {
-      "text": "Porthole mode",
+      "text": "Armored observation",
       "maxLength": 32
     },
-    "sxb.ui.porthole.controls.glass_reflection": {
-      "text": "Glass reflection",
+    "sxb.ui.porthole.controls.frame_glow": {
+      "text": "Frame glow",
       "maxLength": 32
     },
-    "sxb.ui.porthole.controls.flow_speed": {
-      "text": "Flow speed",
+    "sxb.ui.porthole.controls.crosshair": {
+      "text": "Crosshair",
       "maxLength": 32
     },
-    "sxb.ui.porthole.controls.dynamic_light": {
-      "text": "Dynamic light",
+    "sxb.ui.porthole.controls.bearing_ticks": {
+      "text": "Bearing ticks",
       "maxLength": 32
     },
-    "sxb.ui.porthole.controls.frame_highlight": {
-      "text": "Frame highlight",
+    "sxb.ui.porthole.controls.reinforced_frame": {
+      "text": "Reinforced frame",
       "maxLength": 32
     },
     "sxb.ui.porthole.environment.title": {
@@ -2180,33 +2168,33 @@
       "text": "Market status",
       "maxLength": 32
     },
-    "sxb.ui.porthole.environment.ambient": {
-      "text": "Ambient tint",
+    "sxb.ui.porthole.environment.observation": {
+      "text": "Observation",
       "maxLength": 32
     },
-    "sxb.ui.porthole.tint.title": {
-      "text": "Glass tint",
+    "sxb.ui.porthole.environment.observation_reinforced": {
+      "text": "Reinforced armor",
       "maxLength": 32
     },
-    "sxb.ui.porthole.tint.cool": {
-      "text": "Cool white",
+    "sxb.ui.porthole.environment.observation_standard": {
+      "text": "Standard armor",
       "maxLength": 32
     },
-    "sxb.ui.porthole.tint.warm": {
-      "text": "Warm gold",
+    "sxb.ui.porthole.assist.title": {
+      "text": "Observation aids",
       "maxLength": 32
     },
-    "sxb.ui.porthole.tint.indigo": {
-      "text": "Indigo",
-      "maxLength": 32
+    "sxb.ui.porthole.assist.crosshair": {
+      "text": "Crosshair centers the observation window without covering the star map.",
+      "maxLength": 160
     },
-    "sxb.ui.porthole.tint.selected": {
-      "text": "Selected",
-      "maxLength": 32
+    "sxb.ui.porthole.assist.ticks": {
+      "text": "Bearing ticks follow the window rim for quick direction checks.",
+      "maxLength": 160
     },
-    "sxb.ui.porthole.tint.preset": {
-      "text": "Preset",
-      "maxLength": 32
+    "sxb.ui.porthole.assist.frame": {
+      "text": "Reinforced armor adds structural depth without changing fleet or market state.",
+      "maxLength": 160
     },
     "sxb.ui.porthole.status.system": {
       "text": "Current system",

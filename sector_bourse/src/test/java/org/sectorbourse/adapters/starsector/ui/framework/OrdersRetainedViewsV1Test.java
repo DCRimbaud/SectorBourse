@@ -25,9 +25,9 @@ class OrdersRetainedViewsV1Test {
     root.paint(context);
 
     assertEquals(2, view.portholeBoundsList().size());
-    // 顶部四张指标卡必须走共享切面（每卡两层），且两张内嵌舷窗面板必须使用圆角开孔。
+    // 顶部四张指标卡已删去双层装饰切面，只保留单层卡片轮廓；两张内嵌舷窗仍必须使用圆角开孔。
     assertEquals(
-        8L,
+        0L,
         context.chamferedFillBounds().stream()
             .filter(rect -> rect.width() <= 50f && rect.height() <= 40f)
             .count());

@@ -1,5 +1,5 @@
 /*
- * 测试职责：验证观景台生产 retained 页面的透明开口、控制卡布局和全部玩家控件的真实输入行为。
+ * 测试职责：验证观景台生产 retained 页面的透明开口、装甲边框控制和观测辅助输入行为。
  * 边界：只使用确定性内容和记录上下文，不读取游戏、存档或真实 Campaign 星图。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
@@ -33,54 +33,55 @@ class PortholeDeckViewV1Test {
     assertTrue(opening.right() < view.controlsBounds().x(), "controls must not overlap opening");
     assertTrue(view.controlsBounds().isPositive());
     assertTrue(view.environmentBounds().isPositive());
-    assertTrue(view.tintBounds().isPositive());
+    assertTrue(view.assistBounds().isPositive());
     assertTrue(view.statusBounds().isPositive());
-    assertEquals(8, view.focusTargets().size());
+    // 一个边框滑杆、三个观测辅助开关和返回按钮。
+    assertEquals(5, view.focusTargets().size());
     assertFalse(view.returnButton().bounds().width() < 200f);
     String painted = String.join("\n", context.texts());
-    assertTrue(painted.contains("Glass reflection"));
-    assertTrue(painted.contains("Flow speed"));
-    assertTrue(painted.contains("Warm Gold"));
+    assertTrue(painted.contains("Frame glow"));
+    assertTrue(painted.contains("Crosshair"));
+    assertTrue(painted.contains("Bearing ticks"));
+    assertTrue(painted.contains("Reinforced frame"));
+    assertTrue(painted.contains("Observation aids"));
+    assertFalse(painted.contains("Glass reflection"));
+    assertFalse(painted.contains("Flow speed"));
   }
 
   @Test
-  void slidersTogglesTintsAndReturnDeliverOneActionEach() {
-    AtomicInteger reflection = new AtomicInteger(-1);
-    AtomicInteger flow = new AtomicInteger(-1);
-    AtomicInteger dynamicLight = new AtomicInteger();
-    AtomicInteger frameHighlight = new AtomicInteger();
-    AtomicInteger tintChoice = new AtomicInteger();
+  void frameSliderAssistTogglesAndReturnDeliverOneActionEach() {
+    AtomicInteger frameGlow = new AtomicInteger(-1);
+    AtomicInteger crosshair = new AtomicInteger();
+    AtomicInteger bearingTicks = new AtomicInteger();
+    AtomicInteger reinforcedFrame = new AtomicInteger();
     AtomicInteger returns = new AtomicInteger();
     PortholeVisualSettingsV1 settings = PortholeVisualSettingsV1.defaults();
     PortholeDeckContentV1 content =
         new PortholeDeckContentV1(
             settings,
             "Controls",
-            "Porthole",
+            "Armored observation",
             Arrays.asList(
                 new PortholeDeckContentV1.SliderV1(
-                    "glass-reflection",
-                    "Glass reflection",
-                    68,
-                    (value, committed) -> reflection.set(value)),
-                new PortholeDeckContentV1.SliderV1(
-                    "flow-speed", "Flow speed", 42, (value, committed) -> flow.set(value))),
+                    "frame-glow", "Frame glow", 55, (value, committed) -> frameGlow.set(value))),
             Arrays.asList(
                 new PortholeDeckContentV1.ToggleV1(
-                    "dynamic-light", "Dynamic light", true, dynamicLight::incrementAndGet),
+                    "crosshair", "Crosshair", true, crosshair::incrementAndGet),
                 new PortholeDeckContentV1.ToggleV1(
-                    "frame-highlight", "Frame highlight", true, frameHighlight::incrementAndGet)),
+                    "bearing-ticks", "Bearing ticks", true, bearingTicks::incrementAndGet),
+                new PortholeDeckContentV1.ToggleV1(
+                    "reinforced-frame",
+                    "Reinforced frame",
+                    true,
+                    reinforcedFrame::incrementAndGet)),
             "Environment",
             Arrays.asList(
                 new PortholeDeckContentV1.InfoRowV1("System", "Mayasura"),
                 new PortholeDeckContentV1.InfoRowV1("Berth", "Deep Anchor"),
                 new PortholeDeckContentV1.InfoRowV1("Market", "Open"),
-                new PortholeDeckContentV1.InfoRowV1("Ambient", "Cool White")),
-            "Tint",
-            Arrays.asList(
-                tint("cool_white", "Cool White", true, tintChoice, 0),
-                tint("warm_gold", "Warm Gold", false, tintChoice, 1),
-                tint("indigo", "Indigo", false, tintChoice, 2)),
+                new PortholeDeckContentV1.InfoRowV1("Observation", "Reinforced armor")),
+            "Observation aids",
+            Arrays.asList("Crosshair note", "Bearing note", "Frame note"),
             Arrays.asList(
                 new PortholeDeckContentV1.StatusItemV1("System", "Mayasura"),
                 new PortholeDeckContentV1.StatusItemV1("Market", "Deep Anchor"),
@@ -97,48 +98,75 @@ class PortholeDeckViewV1Test {
     root.layout(UiRect.viewport(1200, 720), context);
     root.paint(context);
 
-    TradingSliderV1 reflectionSlider = view.sliderRows().get(0).control();
-    root.requestFocus(reflectionSlider);
+    TradingSliderV1 glowSlider = view.sliderRows().get(0).control();
+    root.requestFocus(glowSlider);
     assertTrue(root.dispatchInput(UiInputEventV1.keyDown(UiInputEventV1.KEY_RIGHT, 0)));
-    assertEquals(69, reflection.get());
-    assertEquals("69%", view.sliderRows().get(0).valueText().text());
+    assertEquals(56, frameGlow.get());
+    assertEquals("56%", view.sliderRows().get(0).valueText().text());
 
-    TradingSliderV1 flowSlider = view.sliderRows().get(1).control();
-    root.requestFocus(flowSlider);
-    assertTrue(root.dispatchInput(UiInputEventV1.keyDown(UiInputEventV1.KEY_LEFT, 0)));
-    assertEquals(41, flow.get());
-
-    UiToggleSwitchV1 light = view.toggleRows().get(0).control();
-    root.requestFocus(light);
+    UiToggleSwitchV1 crosshairSwitch = view.toggleRows().get(0).control();
+    root.requestFocus(crosshairSwitch);
     assertTrue(root.dispatchInput(UiInputEventV1.keyDown(UiInputEventV1.KEY_ENTER, 0)));
-    assertFalse(light.isOn());
-    assertEquals(1, dynamicLight.get());
+    assertFalse(crosshairSwitch.isOn());
+    assertEquals(1, crosshair.get());
 
-    UiToggleSwitchV1 frame = view.toggleRows().get(1).control();
-    click(root, frame.bounds());
-    assertFalse(frame.isOn());
-    assertEquals(1, frameHighlight.get());
-
-    Button warm = view.tintTiles().get(1).button();
-    click(root, warm.bounds());
-    assertEquals(2, tintChoice.get());
-    assertTrue(warm.isSelected());
-    assertFalse(view.tintTiles().get(0).button().isSelected());
+    click(root, view.toggleRows().get(1).control().bounds());
+    assertEquals(1, bearingTicks.get());
+    click(root, view.toggleRows().get(2).control().bounds());
+    assertEquals(1, reinforcedFrame.get());
 
     click(root, view.returnButton().bounds());
     assertEquals(1, returns.get());
   }
 
-  private static PortholeDeckContentV1.TintV1 tint(
-      String id, String label, boolean selected, AtomicInteger choice, int index) {
-    return new PortholeDeckContentV1.TintV1(
-        id,
-        label,
-        "Selected",
-        "Preset",
-        PortholeVisualSettingsV1.GlassTintV1.values()[index].rgb(),
-        selected,
-        () -> choice.set(index + 1));
+  @Test
+  void pointerReleaseFrameMoveDoesNotSwallowToggleClickBeforePointerUp() {
+    AtomicInteger toggles = new AtomicInteger();
+    PortholeVisualSettingsV1 settings = PortholeVisualSettingsV1.defaults();
+    PortholeDeckContentV1 content =
+        new PortholeDeckContentV1(
+            settings,
+            "Controls",
+            "Armored observation",
+            Arrays.asList(
+                new PortholeDeckContentV1.SliderV1(
+                    "frame-glow", "Frame glow", 55, (value, committed) -> {})),
+            Arrays.asList(
+                new PortholeDeckContentV1.ToggleV1(
+                    "crosshair", "Crosshair", true, toggles::incrementAndGet),
+                new PortholeDeckContentV1.ToggleV1(
+                    "bearing-ticks", "Bearing ticks", true, () -> {}),
+                new PortholeDeckContentV1.ToggleV1(
+                    "reinforced-frame", "Reinforced frame", true, () -> {})),
+            "Environment",
+            Arrays.asList(
+                new PortholeDeckContentV1.InfoRowV1("System", "Mayasura"),
+                new PortholeDeckContentV1.InfoRowV1("Berth", "Deep Anchor"),
+                new PortholeDeckContentV1.InfoRowV1("Market", "Open"),
+                new PortholeDeckContentV1.InfoRowV1("Observation", "Reinforced armor")),
+            "Observation aids",
+            Arrays.asList("Crosshair note", "Bearing note", "Frame note"),
+            Arrays.asList(
+                new PortholeDeckContentV1.StatusItemV1("System", "Mayasura"),
+                new PortholeDeckContentV1.StatusItemV1("Market", "Deep Anchor"),
+                new PortholeDeckContentV1.StatusItemV1("Time", "206-03-26 12:21")),
+            "Back",
+            () -> {});
+    PortholeDeckViewV1 view = new PortholeDeckViewV1(1200, 720, content);
+    UiRoot root = new UiRoot(view);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(1200, 720), context);
+
+    UiToggleSwitchV1 crosshair = view.toggleRows().get(0).control();
+    float x = crosshair.bounds().x() + crosshair.bounds().width() * 0.5f;
+    float y = crosshair.bounds().y() + crosshair.bounds().height() * 0.5f;
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(x, y, 0)));
+    // 宿主在同一帧可先给出主键已抬起的移动事件，再给出显式抬起；两者都必须在范围内完成点击。
+    root.dispatchInput(UiInputEventV1.pointerMove(x, y, 0, false));
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(x, y, 0)));
+    assertEquals(1, toggles.get(), "move-before-up click must toggle exactly once");
+    assertFalse(crosshair.isOn());
   }
 
   private static PortholeDeckContentV1 content() {
@@ -146,48 +174,23 @@ class PortholeDeckViewV1Test {
     return new PortholeDeckContentV1(
         settings,
         "Observation controls",
-        "Porthole mode",
+        "Armored observation",
         Arrays.asList(
             new PortholeDeckContentV1.SliderV1(
-                "glass-reflection", "Glass reflection", 68, (value, committed) -> {}),
-            new PortholeDeckContentV1.SliderV1(
-                "flow-speed", "Flow speed", 42, (value, committed) -> {})),
+                "frame-glow", "Frame glow", 55, (value, committed) -> {})),
         Arrays.asList(
-            new PortholeDeckContentV1.ToggleV1("dynamic-light", "Dynamic light", true, () -> {}),
+            new PortholeDeckContentV1.ToggleV1("crosshair", "Crosshair", true, () -> {}),
+            new PortholeDeckContentV1.ToggleV1("bearing-ticks", "Bearing ticks", true, () -> {}),
             new PortholeDeckContentV1.ToggleV1(
-                "frame-highlight", "Frame highlight", true, () -> {})),
+                "reinforced-frame", "Reinforced frame", true, () -> {})),
         "Environment",
         Arrays.asList(
             new PortholeDeckContentV1.InfoRowV1("System", "Mayasura"),
             new PortholeDeckContentV1.InfoRowV1("Berth", "Deep Anchor"),
             new PortholeDeckContentV1.InfoRowV1("Market", "Open"),
-            new PortholeDeckContentV1.InfoRowV1("Ambient", "Cool White")),
-        "Glass tint",
-        Arrays.asList(
-            new PortholeDeckContentV1.TintV1(
-                "cool_white",
-                "Cool White",
-                "Selected",
-                "Preset",
-                PortholeVisualSettingsV1.GlassTintV1.COOL_WHITE.rgb(),
-                true,
-                () -> {}),
-            new PortholeDeckContentV1.TintV1(
-                "warm_gold",
-                "Warm Gold",
-                "Selected",
-                "Preset",
-                PortholeVisualSettingsV1.GlassTintV1.WARM_GOLD.rgb(),
-                false,
-                () -> {}),
-            new PortholeDeckContentV1.TintV1(
-                "indigo",
-                "Indigo",
-                "Selected",
-                "Preset",
-                PortholeVisualSettingsV1.GlassTintV1.INDIGO.rgb(),
-                false,
-                () -> {})),
+            new PortholeDeckContentV1.InfoRowV1("Observation", "Reinforced armor")),
+        "Observation aids",
+        Arrays.asList("Crosshair note", "Bearing note", "Frame note"),
         Arrays.asList(
             new PortholeDeckContentV1.StatusItemV1("System", "Mayasura"),
             new PortholeDeckContentV1.StatusItemV1("Market", "Deep Anchor"),

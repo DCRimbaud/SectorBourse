@@ -14,8 +14,8 @@ import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextHighlightV1;
 import org.sectorbourse.ui.PlayerFactionColorPresetV1;
+import org.sectorbourse.ui.PortholeVisualSettingsV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
-import org.sectorbourse.ui.TradingWorkstationPortholeV1;
 
 /** Java2D 预览的共享顶部上下文信息条入口。 */
 final class PreviewContextHeaderV1 {
@@ -146,10 +146,7 @@ final class PreviewContextHeaderV1 {
         .trailing(t("玛雅苏拉"), "206-03-26 12:21", ContextHeaderContentV1.ToneV1.ACCENT)
         .detail(t("深锚站 · 本地市场正常交易"), ContextHeaderContentV1.ToneV1.MUTED)
         .detailRight(
-            t(
-                "动态光影 开启 · 玻璃反光 "
-                    + TradingWorkstationPortholeV1.DISPLAY_GLASS_REFLECTION_PERCENT
-                    + "%"),
+            t("装甲观测 · 边框高光 " + PortholeVisualSettingsV1.DEFAULT_FRAME_GLOW_PERCENT + "%"),
             ContextHeaderContentV1.ToneV1.INFO)
         .build();
   }

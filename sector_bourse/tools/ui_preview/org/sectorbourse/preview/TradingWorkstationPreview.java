@@ -7,14 +7,9 @@
  */
 package org.sectorbourse.preview;
 
-import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Font;
-import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.geom.Path2D;
-import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -48,9 +43,6 @@ import org.sectorbourse.ui.TradingWorkstationChromeV1;
 import org.sectorbourse.ui.TradingWorkstationContrastV1;
 import org.sectorbourse.ui.TradingWorkstationHeaderLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
-import org.sectorbourse.ui.TradingWorkstationPaletteV1;
-import org.sectorbourse.ui.TradingWorkstationPortholeV1;
-import org.sectorbourse.ui.TradingWorkstationSurfaceV1;
 import org.sectorbourse.ui.WorkspaceId;
 
 /** 交易工作台的 Java2D 离屏视觉预检渲染器。 */
@@ -107,23 +99,6 @@ public final class TradingWorkstationPreview {
       }
       throw new IllegalArgumentException("unknown preview workspace: " + value);
     }
-  }
-
-  private static Color HEADER;
-  private static Color NAV;
-  private static Color PANEL;
-  private static Color PANEL_ALT;
-  private static Color CHART;
-  private static Color EDGE;
-  private static Color GRID;
-  private static Color TEXT;
-  private static Color MUTED;
-  private static Color ACCENT;
-  private static Color INFO;
-  private static Color WARM;
-
-  static {
-    refreshPreviewThemeColors();
   }
 
   private static final int MASTER_SUPERSAMPLE = 2;
@@ -459,85 +434,25 @@ public final class TradingWorkstationPreview {
       long frameTimeNanos,
       boolean hoverNavigation,
       boolean hoverChart) {
-    fillWindowBackground(graphics, layout, decorations, frameTimeNanos);
-    if (REDESIGN_PREVIEW) {
-      // 生产 HeaderView 负责所有内部卡片、凹槽、文字和切角按钮；预览壳层只补外圈复合装甲，
-      // 与实机 drawHeaderSegments 承担相同职责，不再手绘时间/账户/关闭小卡片。
-      TradingWorkstationLayoutV1.Bounds header = layout.header();
-      PreviewRedesignPrimitivesV1.armorPanel(
-          graphics,
-          header.x() + 1f,
-          header.y() + 1f,
-          Math.max(1f, header.width() - 2f),
-          Math.max(1f, header.height() - 2f),
-          PreviewRedesignPrimitivesV1.CARD_ALT,
-          PreviewRedesignPrimitivesV1.LINE);
-    } else {
-      drawHeaderPanelFills(graphics, layout.header(), hoverNavigation);
-    }
+    // Java2D 只适配生产 OpenGL 的壳体后端；所有页面内容、按钮、文字和命中仍由生产 retained View 绘制。
+    PreviewWorkstationChromeAdapterV1.fillWindowBackground(graphics, layout);
+    TradingWorkstationLayoutV1.Bounds header = layout.header();
+    PreviewWorkstationChromeAdapterV1.armorPanel(
+        graphics,
+        header.x() + 1f,
+        header.y() + 1f,
+        Math.max(1f, header.width() - 2f),
+        Math.max(1f, header.height() - 2f),
+        PreviewWorkstationChromeAdapterV1.CARD_ALT,
+        PreviewWorkstationChromeAdapterV1.LINE);
     if (layout.marketWatch().width() > 0f) {
-      if (REDESIGN_PREVIEW) {
-        fillRoundedPanelSolid(
-            graphics,
-            PreviewRedesignPrimitivesV1.CARD,
-            layout.marketWatch(),
-            1f,
-            TradingWorkstationChromeV1.PANEL_RADIUS,
-            true,
-            frameTimeNanos);
-      } else {
-        fillRoundedPanel(
-            graphics,
-            PANEL,
-            layout.marketWatch(),
-            TradingWorkstationSurfaceV1.MARKET,
-            TradingWorkstationChromeV1.PANEL_RADIUS,
-            decorations,
-            frameTimeNanos);
-      }
+      drawChromePanel(graphics, layout.marketWatch(), PreviewWorkstationChromeAdapterV1.CARD);
     }
-    if (REDESIGN_PREVIEW) {
-      fillRoundedPanelSolid(
-          graphics,
-          PreviewRedesignPrimitivesV1.CARD_ALT,
-          layout.quote(),
-          1f,
-          TradingWorkstationChromeV1.PANEL_RADIUS,
-          true,
-          frameTimeNanos);
-      fillRoundedPanelSolid(
-          graphics,
-          PreviewRedesignPrimitivesV1.CARD,
-          layout.chart(),
-          1f,
-          TradingWorkstationChromeV1.PANEL_RADIUS,
-          true,
-          frameTimeNanos);
-    } else {
-      fillRoundedPanel(
-          graphics,
-          PANEL_ALT,
-          layout.quote(),
-          TradingWorkstationSurfaceV1.INFO_STRIP,
-          TradingWorkstationChromeV1.PANEL_RADIUS,
-          decorations,
-          frameTimeNanos);
-      fillRoundedPanel(
-          graphics,
-          CHART,
-          layout.chart(),
-          TradingWorkstationSurfaceV1.CHART,
-          TradingWorkstationChromeV1.PANEL_RADIUS,
-          decorations,
-          frameTimeNanos);
-    }
+    drawChromePanel(graphics, layout.quote(), PreviewWorkstationChromeAdapterV1.CARD_ALT);
+    // 图表底色使用生产 TradingWorkstationPaletteV1.CHART，而不是内容面板色，保证深浅主题一致。
+    drawChromePanel(graphics, layout.chart(), PreviewWorkstationChromeAdapterV1.CHART);
     if (decorations && hoverChart) {
-      Graphics2D chrome = (Graphics2D) graphics.create();
-      try {
-        drawPreviewHoverAccents(chrome, layout.chart());
-      } finally {
-        chrome.dispose();
-      }
+      PreviewWorkstationChromeAdapterV1.drawHoverAccents(graphics, layout.chart());
     }
 
     drawHeader(graphics, layout, workspace, inspectorVisible, frameTimeNanos, hoverNavigation);
@@ -560,27 +475,7 @@ public final class TradingWorkstationPreview {
           frameTimeNanos);
       PreviewPriceChartV1.draw(graphics, layout.chart(), frameTimeNanos);
       if (inspectorVisible && inspectorBounds != null) {
-        if (REDESIGN_PREVIEW) {
-          fillRoundedPanelSolid(
-              graphics,
-              PreviewRedesignPrimitivesV1.CARD_ALT,
-              inspectorBounds,
-              1f,
-              TradingWorkstationChromeV1.PANEL_RADIUS,
-              true,
-              frameTimeNanos);
-        } else {
-          fillRoundedPanelSolid(
-              graphics,
-              PANEL_ALT,
-              inspectorBounds,
-              layout.ticket().width() <= 0f
-                  ? TradingWorkstationSurfaceV1.OVERLAY
-                  : TradingWorkstationSurfaceV1.TICKET,
-              TradingWorkstationChromeV1.PANEL_RADIUS,
-              decorations,
-              frameTimeNanos);
-        }
+        drawChromePanel(graphics, inspectorBounds, PreviewWorkstationChromeAdapterV1.CARD_ALT);
         if (showStaleInspector) {
           PreviewReadOnlyDataV1.drawStaleInspector(graphics, inspectorBounds);
         } else {
@@ -600,94 +495,17 @@ public final class TradingWorkstationPreview {
       drawSecondaryMain(
           graphics, workspace, layout.chart(), inspectorBounds, orderHistory, frameTimeNanos);
       if (inspectorVisible && inspectorBounds != null) {
-        if (REDESIGN_PREVIEW) {
-          fillRoundedPanelSolid(
-              graphics,
-              PreviewRedesignPrimitivesV1.CARD_ALT,
-              inspectorBounds,
-              1f,
-              TradingWorkstationChromeV1.PANEL_RADIUS,
-              true,
-              frameTimeNanos);
-        } else {
-          fillRoundedPanelSolid(
-              graphics,
-              PANEL_ALT,
-              inspectorBounds,
-              layout.ticket().width() <= 0f
-                  ? TradingWorkstationSurfaceV1.OVERLAY
-                  : TradingWorkstationSurfaceV1.TICKET,
-              TradingWorkstationChromeV1.PANEL_RADIUS,
-              decorations,
-              frameTimeNanos);
-        }
+        drawChromePanel(graphics, inspectorBounds, PreviewWorkstationChromeAdapterV1.CARD_ALT);
         drawSecondaryTicket(graphics, workspace, inspectorBounds, orderHistory, frameTimeNanos);
       }
     }
   }
 
-  /** 重做版使用实心深石墨底壳，白色装甲板之间的结构缝不再透出星图。 */
-  private static void fillWindowBackground(
-      Graphics2D graphics,
-      TradingWorkstationLayoutV1 layout,
-      boolean outline,
-      long animationTimeNanos) {
-    float width = Math.max(1f, layout.header().width());
-    float height = Math.max(1f, layout.windowHeight());
-    if (REDESIGN_PREVIEW) {
-      // 外框描边会改变 Graphics2D 的 stroke；必须在子上下文里绘制，
-      // 否则后续内容细线会继承 1.25px 描边，在有无装饰的对照图里产生伪差异。
-      Graphics2D shell = (Graphics2D) graphics.create();
-      try {
-        Path2D.Float chassis =
-            spacecraftPanelShape(
-                0.5f,
-                0.5f,
-                width - 1f,
-                height - 1f,
-                TradingWorkstationChromeV1.SHELL_LARGE_CUT,
-                TradingWorkstationChromeV1.SHELL_SMALL_CUT);
-        shell.setColor(new Color(TradingWorkstationPaletteV1.SHELL_CHASSIS, true));
-        shell.fill(chassis);
-        if (outline) {
-          // 外壳只在最外沿保留一圈冷光，光晕由两条透明描边组成，不做 framebuffer 模糊。
-          shell.setColor(new Color(TradingWorkstationPaletteV1.SHELL_EDGE_GLOW, true));
-          shell.setStroke(new BasicStroke(4f));
-          shell.draw(chassis);
-          shell.setColor(new Color(TradingWorkstationPaletteV1.SHELL_EDGE_LIGHT, true));
-          shell.setStroke(new BasicStroke(1.25f));
-          shell.draw(chassis);
-        }
-      } finally {
-        shell.dispose();
-      }
-      return;
-    }
-    float radius =
-        Math.min(TradingWorkstationChromeV1.OUTER_RADIUS, Math.min(width, height) * 0.5f);
-    RoundRectangle2D.Float shape =
-        new RoundRectangle2D.Float(0.5f, 0.5f, width - 1f, height - 1f, radius * 2f, radius * 2f);
-    Graphics2D surface = (Graphics2D) graphics.create();
-    try {
-      surface.setColor(
-          new Color(
-              (TradingWorkstationPortholeV1.GLASS_TINT_RGB >> 16) & 0xff,
-              (TradingWorkstationPortholeV1.GLASS_TINT_RGB >> 8) & 0xff,
-              TradingWorkstationPortholeV1.GLASS_TINT_RGB & 0xff,
-              toAlphaByte(TradingWorkstationPortholeV1.glassTintAlpha(animationTimeNanos))));
-      surface.fill(shape);
-      if (outline) {
-        surface.setStroke(new BasicStroke(1f));
-        surface.setColor(withAlpha(EDGE, 0.34f));
-        surface.draw(shape);
-      }
-    } finally {
-      surface.dispose();
-    }
-  }
-
-  private static int toAlphaByte(float alpha) {
-    return Math.max(0, Math.min(255, Math.round(alpha * 255f)));
+  /** 面板背景仅由统一壳体适配器绘制，避免各页面重复维护圆角和边框。 */
+  private static void drawChromePanel(
+      Graphics2D graphics, TradingWorkstationLayoutV1.Bounds bounds, Color fill) {
+    PreviewWorkstationChromeAdapterV1.panel(
+        graphics, bounds.x(), bounds.y(), bounds.width(), bounds.height(), fill);
   }
 
   private static void reportPixelEvidence(
@@ -779,19 +597,9 @@ public final class TradingWorkstationPreview {
             + safeChartPixels
             + safeTicketPixels
             + safeInspectorPixels;
-    if (workspace != Workspace.INPUT
-        && workspace != Workspace.EXIT_PLAN
-        && !isCompanyMigrationWorkspace(workspace)
-        && width >= 1366
-        && shellPixels <= 0) {
-      throw new IllegalStateException(
-          "chrome generated no visible decoration pixels at "
-              + width
-              + "x"
-              + height
-              + " workspace="
-              + workspace.id);
-    }
+    // 0.10.5 已按用户要求删除整层假流光、玻璃色调和边缘滤镜；默认场景的壳体与基线完全相同，
+    // shellPixels=0 是正确结果，不再用“必须存在动态装饰”的旧门禁反向强迫实现伪光影。
+    // 若将来增加可选 hover 证据，应只在对应预览属性显式启用时检查差异，不能让普通页面失败。
     // 重做版面板不透明，外层装饰只允许出现在窗口外框；若进入面板内部即判定为泄漏。
     if (REDESIGN_PREVIEW
         && workspace != Workspace.INPUT
@@ -1084,50 +892,6 @@ public final class TradingWorkstationPreview {
 
   private static String colorAt(BufferedImage image, int x, int y) {
     return String.format("#%08X", Integer.valueOf(image.getRGB(x, y)));
-  }
-
-  private static void drawHeaderPanelFills(
-      Graphics2D graphics, TradingWorkstationLayoutV1.Bounds header, boolean hoverNavigation) {
-    TradingWorkstationHeaderLayoutV1 segments =
-        TradingWorkstationHeaderLayoutV1.resolve(header.width(), header.height());
-    TradingWorkstationLayoutV1.Bounds navigation = segments.navigation();
-    fillRoundedHeaderSegment(
-        graphics, NAV, navigation, TradingWorkstationSurfaceV1.HEADER_NAVIGATION);
-    fillRoundedHeaderSegment(
-        graphics, HEADER, segments.time(), TradingWorkstationSurfaceV1.HEADER_TIME);
-    fillRoundedHeaderSegment(
-        graphics, HEADER, segments.account(), TradingWorkstationSurfaceV1.HEADER_ACCOUNT);
-    fillRoundedHeaderSegment(
-        graphics, PANEL_ALT, segments.close(), TradingWorkstationSurfaceV1.HEADER_CLOSE);
-    strokeGlassRim(graphics, navigation, TradingWorkstationChromeV1.HEADER_RADIUS, 1f, 0.82f);
-    strokeGlassRim(graphics, segments.time(), TradingWorkstationChromeV1.HEADER_RADIUS, 1f, 0.82f);
-    strokeGlassRim(
-        graphics, segments.account(), TradingWorkstationChromeV1.HEADER_RADIUS, 1f, 0.82f);
-    strokeGlassRim(graphics, segments.close(), TradingWorkstationChromeV1.HEADER_RADIUS, 1f, 0.82f);
-  }
-
-  private static void fillRoundedHeaderSegment(
-      Graphics2D graphics, Color color, TradingWorkstationLayoutV1.Bounds bounds, float alpha) {
-    RoundRectangle2D.Float shape =
-        roundedHeaderShape(bounds, TradingWorkstationChromeV1.HEADER_RADIUS);
-    graphics.setPaint(
-        new GradientPaint(
-            0f,
-            bounds.y(),
-            withAlpha(color, TradingWorkstationSurfaceV1.headerTopAlpha(alpha)),
-            0f,
-            bounds.bottom(),
-            withAlpha(color, alpha)));
-    graphics.fill(shape);
-  }
-
-  private static RoundRectangle2D.Float roundedHeaderShape(
-      TradingWorkstationLayoutV1.Bounds bounds, float radius) {
-    float clamped =
-        Math.max(0f, Math.min(radius, Math.min(bounds.width(), bounds.height()) * 0.5f));
-    float diameter = clamped * 2f;
-    return new RoundRectangle2D.Float(
-        bounds.x(), bounds.y(), bounds.width(), bounds.height(), diameter, diameter);
   }
 
   private static void drawHeader(
@@ -1575,102 +1339,6 @@ public final class TradingWorkstationPreview {
     throw new IllegalArgumentException("workspace has no secondary ticket: " + workspace.id);
   }
 
-  private static void drawMetricBox(
-      Graphics2D graphics,
-      float x,
-      float y,
-      float width,
-      float height,
-      String label,
-      String value,
-      Color color) {
-    int left = Math.round(x);
-    int top = Math.round(y);
-    int right = Math.round(x + width);
-    int bottom = Math.round(y + height);
-    graphics.setColor(
-        new Color(PANEL_ALT.getRed(), PANEL_ALT.getGreen(), PANEL_ALT.getBlue(), 232));
-    graphics.fillRoundRect(left, top, Math.max(1, right - left), Math.max(1, bottom - top), 8, 8);
-    graphics.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 28));
-    graphics.fillRoundRect(left, top, Math.max(1, right - left), Math.max(1, bottom - top), 8, 8);
-    graphics.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 208));
-    graphics.fillRect(left + 10, top, Math.max(1, Math.min(34, right - left - 20)), 2);
-    graphics.setColor(new Color(EDGE.getRed(), EDGE.getGreen(), EDGE.getBlue(), 42));
-    graphics.fillRect(left + 8, bottom - 1, Math.max(1, right - left - 16), 1);
-    graphics.setFont(new Font("Dialog", Font.PLAIN, 10));
-    graphics.setColor(MUTED);
-    drawTextFitted(graphics, label, x + 9f, y + 18f, width - 18f);
-    graphics.setFont(new Font("Monospaced", Font.BOLD, 14));
-    graphics.setColor(color);
-    drawTextFitted(graphics, value, x + 9f, y + 42f, width - 18f);
-  }
-
-  /** 分组线由短强调段和渐隐尾线组成，避免每个数据行都被满宽横线切开。 */
-  private static void drawSectionRule(Graphics2D graphics, float x, float y, float width) {
-    int emphasis = Math.min(24, Math.max(1, (int) width));
-    graphics.setColor(new Color(EDGE.getRed(), EDGE.getGreen(), EDGE.getBlue(), 180));
-    graphics.drawLine((int) x, (int) y, (int) x + emphasis, (int) y);
-    int segments = Math.max(1, Math.min(48, (int) ((width - emphasis) / 4f)));
-    float segmentWidth = Math.max(1f, (width - emphasis) / segments);
-    for (int index = 0; index < segments; index++) {
-      int alpha = Math.max(0, 80 - index * 80 / segments);
-      graphics.setColor(new Color(EDGE.getRed(), EDGE.getGreen(), EDGE.getBlue(), alpha));
-      int left = (int) (x + emphasis + index * segmentWidth);
-      int right = (int) (x + emphasis + (index + 1) * segmentWidth);
-      graphics.drawLine(left, (int) y, Math.max(left + 1, right), (int) y);
-    }
-  }
-
-  private static void drawSectionLabel(Graphics2D graphics, String text, float x, float y) {
-    graphics.setFont(new Font("Dialog", Font.BOLD, 12));
-    graphics.setColor(MUTED);
-    graphics.drawString(PreviewCopyV1.t(text), (int) x, (int) y);
-  }
-
-  private static void drawTextFitted(
-      Graphics2D graphics, String text, float x, float y, float maxWidth) {
-    graphics.drawString(fittedText(graphics, text, maxWidth), (int) x, (int) y);
-  }
-
-  private static void drawTextRightFitted(
-      Graphics2D graphics, String text, float x, float y, float maxWidth) {
-    String source = fittedText(graphics, text, maxWidth);
-    int textWidth = graphics.getFontMetrics().stringWidth(source);
-    int textX = Math.round(x + maxWidth - textWidth);
-    graphics.drawString(source, textX, (int) y);
-  }
-
-  private static void drawTextCentered(
-      Graphics2D graphics, String text, float x, float y, float maxWidth) {
-    String source = fittedText(graphics, text, maxWidth);
-    int textWidth = graphics.getFontMetrics().stringWidth(source);
-    int textX = Math.round(x + Math.max(0f, maxWidth - textWidth) * 0.5f);
-    graphics.drawString(source, textX, (int) y);
-  }
-
-  private static String buttonText(String text) {
-    return PreviewCopyV1.t(text == null ? "" : text);
-  }
-
-  private static String fittedText(Graphics2D graphics, String text, float maxWidth) {
-    String source = PreviewCopyV1.t(text == null ? "" : text);
-    int sourceWidth = graphics.getFontMetrics().stringWidth(source);
-    if (sourceWidth <= maxWidth) {
-      return source;
-    }
-    String suffix = "...";
-    int suffixWidth = graphics.getFontMetrics().stringWidth(suffix);
-    int length = source.length();
-    while (length > 0
-        && graphics.getFontMetrics().stringWidth(source.substring(0, length)) + suffixWidth
-            > maxWidth) {
-      length--;
-    }
-    String fitted = source.substring(0, length) + suffix;
-    PreviewCopyV1.reportTruncation(source, maxWidth, sourceWidth);
-    return fitted;
-  }
-
   private static Graphics2D clipped(Graphics2D graphics, TradingWorkstationLayoutV1.Bounds bounds) {
     Graphics2D clipped = (Graphics2D) graphics.create();
     clipped.clipRect(
@@ -1685,209 +1353,6 @@ public final class TradingWorkstationPreview {
     return workspace == Workspace.COMPANY || workspace == Workspace.COMPANY_CANDIDATE;
   }
 
-  private static void fillRoundedPanel(
-      Graphics2D graphics,
-      Color color,
-      TradingWorkstationLayoutV1.Bounds bounds,
-      float alpha,
-      float radius,
-      boolean outline,
-      long animationTimeNanos) {
-    fillRoundedPanel(graphics, color, bounds, alpha, radius, true, outline, animationTimeNanos);
-  }
-
-  private static void fillRoundedPanelSolid(
-      Graphics2D graphics,
-      Color color,
-      TradingWorkstationLayoutV1.Bounds bounds,
-      float alpha,
-      float radius,
-      boolean outline,
-      long animationTimeNanos) {
-    fillRoundedPanel(graphics, color, bounds, alpha, radius, false, outline, animationTimeNanos);
-  }
-
-  private static void fillRoundedPanel(
-      Graphics2D graphics,
-      Color color,
-      TradingWorkstationLayoutV1.Bounds bounds,
-      float alpha,
-      float radius,
-      boolean gradient,
-      boolean outline,
-      long animationTimeNanos) {
-    if (bounds.width() <= 0f || bounds.height() <= 0f) {
-      return;
-    }
-    if (REDESIGN_PREVIEW) {
-      // 内容区是交易工作台的功能面板，保持圆角与低干扰边界；只有顶部命令栏
-      // 和外壳使用白色装甲，避免整个终端变成一堆切角方盒。
-      PreviewRedesignPrimitivesV1.panel(
-          graphics,
-          bounds.x(),
-          bounds.y(),
-          bounds.width(),
-          bounds.height(),
-          color,
-          PreviewRedesignPrimitivesV1.LINE);
-      return;
-    }
-    java.awt.Shape shape = roundedPanelShape(bounds, radius);
-    Color topColor =
-        withAlpha(color, gradient ? TradingWorkstationSurfaceV1.panelTopAlpha(alpha) : alpha);
-    Color bottomColor =
-        withAlpha(
-            color, gradient ? alpha * TradingWorkstationSurfaceV1.PANEL_BOTTOM_FACTOR : alpha);
-    if (!gradient) {
-      graphics.setColor(withAlpha(color, alpha));
-    } else {
-      graphics.setPaint(
-          new GradientPaint(
-              0f,
-              bounds.y(),
-              topColor,
-              0f,
-              Math.max(bounds.y() + 1f, bounds.bottom()),
-              bottomColor));
-    }
-    graphics.fill(shape);
-    if (outline) {
-      strokeGlassRim(graphics, bounds, radius, 1f, 1f);
-    }
-  }
-
-  /** 与运行期同叠外圈冷色细线、半透明浅蓝玻璃带和内侧白色高光。 */
-  private static void strokeGlassRim(
-      Graphics2D graphics,
-      TradingWorkstationLayoutV1.Bounds bounds,
-      float radius,
-      float alpha,
-      float bandScale) {
-    if (bounds.width() <= 2f || bounds.height() <= 2f) {
-      return;
-    }
-    float scale = Math.max(0.6f, Math.min(1.2f, bandScale));
-    float outerInset = 0.55f;
-    float tintInset = 1.55f * scale;
-    float highlightInset = 2.75f * scale;
-    float safeRadius =
-        Math.max(1f, Math.min(radius, Math.min(bounds.width(), bounds.height()) * 0.5f));
-    strokeInsetRounded(
-        graphics,
-        bounds,
-        outerInset,
-        Math.max(1f, safeRadius - outerInset),
-        EDGE,
-        TradingWorkstationChromeV1.GLASS_RIM_OUTER_ALPHA * alpha,
-        TradingWorkstationChromeV1.GLASS_RIM_OUTER_WIDTH);
-    strokeInsetRounded(
-        graphics,
-        bounds,
-        tintInset,
-        Math.max(1f, safeRadius - tintInset),
-        new Color(TradingWorkstationChromeV1.GLASS_RIM_TINT_RGB),
-        TradingWorkstationChromeV1.GLASS_RIM_TINT_ALPHA * alpha,
-        TradingWorkstationChromeV1.GLASS_RIM_TINT_WIDTH * scale);
-    strokeInsetRounded(
-        graphics,
-        bounds,
-        highlightInset,
-        Math.max(1f, safeRadius - highlightInset),
-        new Color(TradingWorkstationChromeV1.GLASS_RIM_HIGHLIGHT_RGB),
-        TradingWorkstationChromeV1.GLASS_RIM_HIGHLIGHT_ALPHA * alpha,
-        TradingWorkstationChromeV1.GLASS_RIM_HIGHLIGHT_WIDTH);
-  }
-
-  private static void strokeInsetRounded(
-      Graphics2D graphics,
-      TradingWorkstationLayoutV1.Bounds bounds,
-      float inset,
-      float radius,
-      Color color,
-      float alpha,
-      float width) {
-    float x = bounds.x() + inset;
-    float y = bounds.y() + inset;
-    float w = Math.max(1f, bounds.width() - inset * 2f);
-    float h = Math.max(1f, bounds.height() - inset * 2f);
-    float clampedRadius = Math.max(0f, Math.min(radius, Math.min(w, h) * 0.5f));
-    graphics.setColor(withAlpha(color, alpha));
-    graphics.setStroke(new BasicStroke(Math.max(1f, width)));
-    graphics.draw(new RoundRectangle2D.Float(x, y, w, h, clampedRadius * 2f, clampedRadius * 2f));
-  }
-
-  private static RoundRectangle2D.Float roundedPanelShape(
-      TradingWorkstationLayoutV1.Bounds bounds, float radius) {
-    float clamped =
-        Math.max(0f, Math.min(radius, Math.min(bounds.width(), bounds.height()) * 0.5f));
-    float diameter = clamped * 2f;
-    return new RoundRectangle2D.Float(
-        bounds.x(), bounds.y(), bounds.width(), bounds.height(), diameter, diameter);
-  }
-
-  private static Path2D.Float spacecraftPanelShape(
-      float x, float y, float width, float height, float largeCut, float smallCut) {
-    // 参考科幻 HUD 的非对称八边形框：左上与右下大切角，另外两角只做小倒角。
-    float cutX = Math.min(largeCut, Math.max(2f, width * 0.2f));
-    float cutY = Math.min(largeCut, Math.max(2f, height * 0.2f));
-    float smallX = Math.min(smallCut, Math.max(1.5f, width * 0.12f));
-    float smallY = Math.min(smallCut, Math.max(1.5f, height * 0.12f));
-    Path2D.Float shape = new Path2D.Float();
-    shape.moveTo(x + cutX, y);
-    shape.lineTo(x + width - smallX, y);
-    shape.lineTo(x + width, y + smallY);
-    shape.lineTo(x + width, y + height - cutY);
-    shape.lineTo(x + width - cutX, y + height);
-    shape.lineTo(x + smallX, y + height);
-    shape.lineTo(x, y + height - smallY);
-    shape.lineTo(x, y + cutY);
-    shape.closePath();
-    return shape;
-  }
-
-  private static Color withAlpha(Color color, float alpha) {
-    return new Color(
-        color.getRed(),
-        color.getGreen(),
-        color.getBlue(),
-        Math.max(0, Math.min(255, Math.round(alpha * 255f))));
-  }
-
-  private static void drawPreviewHoverAccents(
-      Graphics2D graphics, TradingWorkstationLayoutV1.Bounds bounds) {
-    graphics.setStroke(new BasicStroke(1.25f));
-    for (TradingWorkstationChromeV1.SegmentV1 segment :
-        TradingWorkstationChromeV1.hoverAccentSegments(bounds)) {
-      Color color = chromeToneColor(segment.tone());
-      graphics.setColor(
-          new Color(
-              color.getRed(),
-              color.getGreen(),
-              color.getBlue(),
-              Math.max(0, Math.min(255, Math.round(segment.alpha() * 255f)))));
-      graphics.drawLine(
-          Math.round(segment.x1()),
-          Math.round(segment.y1()),
-          Math.round(segment.x2()),
-          Math.round(segment.y2()));
-    }
-    graphics.setStroke(new BasicStroke(1f));
-  }
-
-  private static Color chromeToneColor(TradingWorkstationChromeV1.Tone tone) {
-    switch (tone) {
-      case ACCENT:
-        return ACCENT;
-      case INFO:
-        return INFO;
-      case WARM:
-        return WARM;
-      case EDGE:
-      default:
-        return EDGE;
-    }
-  }
-
   private static void configureDirectionColors() {
     String themeValue = System.getProperty("sxb.preview.themeMode", "light");
     org.sectorbourse.ui.TerminalThemeModeV1 themeMode =
@@ -1900,101 +1365,5 @@ public final class TradingWorkstationPreview {
         PreviewPriceDirectionColorConventionV1.fromSetting(
             System.getProperty("sxb.preview.directionColorConvention", "auto")),
         System.getProperty("sxb.preview.locale", "zh-CN"));
-    refreshPreviewThemeColors();
-  }
-
-  /** 主题必须先激活再刷新这些 Color 快照，防止类加载时的默认白色板覆盖深色预览。 */
-  private static void refreshPreviewThemeColors() {
-    UiTheme.Colors colors = UiTheme.defaults().colors();
-    HEADER = new Color(TradingWorkstationPaletteV1.HEADER, true);
-    NAV = new Color(TradingWorkstationPaletteV1.NAV, true);
-    PANEL = new Color(colors.surface(), true);
-    PANEL_ALT = new Color(colors.surfaceAlternate(), true);
-    CHART = new Color(TradingWorkstationPaletteV1.CHART, true);
-    EDGE = new Color(colors.border(), true);
-    GRID = new Color(TradingWorkstationPaletteV1.GRID, true);
-    TEXT = new Color(colors.text(), true);
-    MUTED = new Color(colors.mutedText(), true);
-    ACCENT = new Color(colors.focus(), true);
-    INFO = new Color(colors.info(), true);
-    WARM = new Color(colors.warm(), true);
-  }
-
-  private static Color directionUpColor() {
-    return new Color(UiTheme.defaults().colors().positive(), true);
-  }
-
-  private static void drawButton(
-      Graphics2D graphics, float x, float y, float width, float height, String label, Color color) {
-    int left = Math.round(x);
-    int top = Math.round(y);
-    int right = Math.round(x + width);
-    int bottom = Math.round(y + height);
-    boolean primary = color.equals(ACCENT) || color.equals(directionUpColor());
-    boolean tertiary = color.equals(MUTED) || (color.equals(EDGE) && height <= 20f);
-    boolean neutral = color.equals(TEXT);
-    int bx = left + 1;
-    int by = top + 1;
-    int bw = Math.max(1, right - left - 2);
-    int bh = Math.max(1, bottom - top - 2);
-    float radius = Math.min(8f, Math.min(bw, bh) * 0.5f);
-    RoundRectangle2D.Float shape = buttonRoundedShape(bx, by, bw, bh, radius);
-    float toneMix = primary ? 0.27f : tertiary || neutral ? 0.05f : 0.13f;
-    Color topColor =
-        withAlpha(mixColor(PANEL_ALT, color, toneMix + 0.04f), tertiary ? 0.66f : 0.93f);
-    Color bottomColor =
-        withAlpha(
-            mixColor(mixColor(PANEL_ALT, color, toneMix), PANEL, 0.22f), tertiary ? 0.64f : 0.95f);
-    graphics.setPaint(
-        new GradientPaint(0f, by, topColor, 0f, Math.max(by + 1, by + bh), bottomColor));
-    graphics.fill(shape);
-    graphics.setStroke(new BasicStroke(1f));
-    graphics.setColor(
-        withAlpha(
-            primary ? mixColor(color, Color.WHITE, 0.22f) : EDGE,
-            primary ? 0.48f : tertiary ? 0.18f : 0.32f));
-    graphics.draw(shape);
-    graphics.setStroke(new BasicStroke(1f));
-    graphics.setColor(
-        withAlpha(
-            neutral ? EDGE : mixColor(color, Color.WHITE, 0.34f),
-            primary ? 0.42f : tertiary ? 0.18f : 0.34f));
-    int highlightInset = Math.max(2, Math.round(radius));
-    graphics.fillRect(bx + highlightInset + 2, by + 1, Math.max(1, bw - highlightInset * 2 - 4), 1);
-    graphics.setColor(withAlpha(color, primary ? 0.88f : tertiary ? 0.44f : 0.68f));
-    graphics.fillRect(bx + 1, by + 4, primary ? 2 : 1, Math.max(1, bh - 8));
-    graphics.setColor(withAlpha(color, primary ? 0.48f : tertiary ? 0.34f : 0.28f));
-    graphics.fillRect(bx + 5, by + bh - 2, Math.max(1, bw - 10), 1);
-    graphics.setColor(withAlpha(primary ? TEXT : mixColor(color, TEXT, 0.50f), 0.96f));
-    graphics.setFont(new Font("Dialog", Font.BOLD, Math.max(10, Math.min(12, (int) height - 7))));
-    String fitted = buttonText(label);
-    int textWidth = graphics.getFontMetrics().stringWidth(fitted);
-    if (textWidth + 6 > Math.round(width)) {
-      throw new IllegalStateException(
-          "button label exceeds preview bounds: "
-              + fitted
-              + " text="
-              + textWidth
-              + " width="
-              + Math.round(width));
-    }
-    graphics.drawString(
-        fitted, (int) (x + Math.max(3f, (width - textWidth) * 0.5f)), (int) (y + height * 0.68f));
-  }
-
-  private static RoundRectangle2D.Float buttonRoundedShape(
-      float x, float y, float width, float height, float radius) {
-    float diameter = Math.max(0f, radius) * 2f;
-    return new RoundRectangle2D.Float(x, y, width, height, diameter, diameter);
-  }
-
-  private static Color mixColor(Color first, Color second, float ratio) {
-    float clamped = Math.max(0f, Math.min(1f, ratio));
-    float inverse = 1f - clamped;
-    return new Color(
-        Math.round(first.getRed() * inverse + second.getRed() * clamped),
-        Math.round(first.getGreen() * inverse + second.getGreen() * clamped),
-        Math.round(first.getBlue() * inverse + second.getBlue() * clamped),
-        255);
   }
 }

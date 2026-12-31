@@ -15,48 +15,6 @@ import org.junit.jupiter.api.Test;
 
 class TradingWorkstationPortholeV1Test {
   @Test
-  void glassReflectionGlintsStayInsideTheOpeningAndClampTheirOpacity() {
-    float[] target = new float[TradingWorkstationPortholeV1.GLASS_REFLECTION_FLOAT_COUNT];
-    float x = 20f;
-    float y = 30f;
-    float width = 720f;
-    float height = 420f;
-    int count =
-        TradingWorkstationPortholeV1.writeGlassReflectionGlints(
-            x, y, width, height, TradingWorkstationPortholeV1.GLASS_FLOW_PERIOD_NANOS / 4L, target);
-    assertEquals(TradingWorkstationPortholeV1.MAX_GLASS_REFLECTION_BANDS, count);
-    for (int index = 0; index < count; index++) {
-      int offset = index * TradingWorkstationPortholeV1.GLASS_REFLECTION_STRIDE;
-      float centerX = target[offset];
-      float centerY = target[offset + 1];
-      float halfLength = target[offset + 2];
-      float halfWidth = target[offset + 3];
-      float angle = target[offset + 4];
-      float alpha = target[offset + 5];
-      assertTrue(alpha > 0f && alpha <= TradingWorkstationPortholeV1.GLASS_REFLECTION_MAX_ALPHA);
-      assertTrue(halfLength > 0f && halfWidth > 0f && halfLength >= halfWidth);
-      assertTrue(Float.isFinite(angle));
-      // 旋转椭圆不能只用“圆心加减长半轴”估算，必须检查真实轴对齐包围盒。
-      float cosine = (float) Math.cos(angle);
-      float sine = (float) Math.sin(angle);
-      float extentX =
-          (float)
-              Math.sqrt(
-                  halfLength * cosine * halfLength * cosine + halfWidth * sine * halfWidth * sine);
-      float extentY =
-          (float)
-              Math.sqrt(
-                  halfLength * sine * halfLength * sine + halfWidth * cosine * halfWidth * cosine);
-      assertTrue(centerX - extentX >= x - 0.01f);
-      assertTrue(centerX + extentX <= x + width + 0.01f);
-      assertTrue(centerY - extentY >= y - 0.01f);
-      assertTrue(centerY + extentY <= y + height + 0.01f);
-    }
-    assertEquals(
-        0, TradingWorkstationPortholeV1.writeGlassReflectionGlints(x, y, 60f, 40f, target));
-  }
-
-  @Test
   void openingUsesLargeSpaceshipWindowCornerRadius() {
     assertEquals(64f, TradingWorkstationPortholeV1.OPENING_RADIUS, 0.001f);
     assertEquals(6f, TradingWorkstationPortholeV1.FRAME_BAND, 0.001f);
@@ -114,7 +72,7 @@ class TradingWorkstationPortholeV1Test {
   }
 
   @Test
-  void tintedGlassUsesLocalBreathingEdgeAndGlintsWithoutWholePaneWhiteLayer() {
+  void breathingPhaseStaysBoundedAndIsDeterministic() {
     long period = TradingWorkstationPortholeV1.BREATH_PERIOD_NANOS;
     long high = period / 4L;
     long low = period * 3L / 4L;
@@ -123,32 +81,8 @@ class TradingWorkstationPortholeV1Test {
     assertEquals(0f, TradingWorkstationPortholeV1.breathingPhase(low), 0.0001f);
     assertEquals(0.5f, TradingWorkstationPortholeV1.breathingPhase(period), 0.0001f);
     assertEquals(0.5f, TradingWorkstationPortholeV1.breathingPhase(-period), 0.0001f);
-
-    assertEquals(0.010f, TradingWorkstationPortholeV1.glassTintAlpha(low), 0.0001f);
-    assertEquals(0.028f, TradingWorkstationPortholeV1.glassTintAlpha(high), 0.0001f);
-    assertEquals(0.10f, TradingWorkstationPortholeV1.glassRimAlpha(low), 0.0001f);
-    assertEquals(0.32f, TradingWorkstationPortholeV1.glassRimAlpha(high), 0.0001f);
-    assertEquals(0x62bfca, TradingWorkstationPortholeV1.GLASS_TINT_RGB);
-    float previousInset = Float.MAX_VALUE;
-    float previousAlpha = 0f;
-    for (int layer = 0; layer < TradingWorkstationPortholeV1.GLASS_EDGE_GLOW_LAYERS; layer++) {
-      float inset = TradingWorkstationPortholeV1.glassEdgeGlowInset(layer, 360f, 190f);
-      float alpha = TradingWorkstationPortholeV1.glassEdgeGlowAlpha(layer, high);
-      assertTrue(inset > 0f && inset <= 28f);
-      assertTrue(inset < previousInset);
-      assertTrue(alpha > previousAlpha);
-      previousInset = inset;
-      previousAlpha = alpha;
-    }
-    float[] vertices = new float[TradingWorkstationPortholeV1.GLASS_GLINT_VERTEX_FLOATS];
-    int written =
-        TradingWorkstationPortholeV1.writeGlassGlintLayerVertices(
-            100f, 80f, 60f, 18f, 0.5f, 0, vertices);
-    assertEquals(TradingWorkstationPortholeV1.GLASS_GLINT_VERTEX_FLOATS, written);
-    assertEquals(100f, vertices[0], 0.0001f);
-    assertEquals(80f, vertices[1], 0.0001f);
-    assertEquals(vertices[2], vertices[written - 2], 0.0001f);
-    assertEquals(vertices[3], vertices[written - 1], 0.0001f);
+    assertTrue(TradingWorkstationPortholeV1.breathingPhase(period / 2L) >= 0.49f);
+    assertTrue(TradingWorkstationPortholeV1.breathingPhase(period / 2L) <= 0.51f);
   }
 
   @Test

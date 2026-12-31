@@ -10,16 +10,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.ui.TerminalThemeModeV1;
 
 final class MetricStripViewV1Test {
   @Test
   void wideMetricsStayOnOneRowAndNarrowMetricsWrap() {
     MetricStripViewV1 wide = view(900, metrics());
     wide.measure(MeasureSpec.exactly(900), MeasureSpec.unspecified());
-    // 71px 由共享逻辑字体行盒推导：15px 标签 + 24px 粗体数值 + 14px 说明 + 两处 1px
-    // 行距与上下各 8px 内边距；旧 68px 固定值会把真实 24px 数值字带裁掉。
-    assertEquals(71, wide.measure(MeasureSpec.exactly(900), MeasureSpec.unspecified()).height());
+    // 88px 由共享逻辑字体行盒推导：17px 标签 + 29px 数值 + 16px 说明 + 两处 3px
+    // 行距与上下各 10px 内边距；行盒随实际字形带变化，不能再退回固定 68px。
+    assertEquals(88, wide.measure(MeasureSpec.exactly(900), MeasureSpec.unspecified()).height());
     assertEquals(4, cards(wide).size());
 
     MetricStripViewV1 narrow = view(300, metrics());
@@ -78,7 +77,7 @@ final class MetricStripViewV1Test {
   }
 
   @Test
-  void shortOrFlatSeriesDoesNotAmplifyNoiseIntoASparkline() {
+  void shortOrFlatSeriesDoesNotAmplifyNoiseIntoASparklineOrFallbackFacet() {
     for (float[] values : new float[][] {series(19, 0.3f), series(72, 0.0001f)}) {
       MetricStripViewV1 strip =
           view(
@@ -93,12 +92,13 @@ final class MetricStripViewV1Test {
       assertTrue(
           context.lineSegments().isEmpty(),
           "short or effectively flat series must not draw a misleading sparkline");
-      assertFalse(cornerFacetBounds(context).isEmpty());
+      // 不绘制真实走势时也不能恢复已否决的右上角切面装饰，卡片保持完整的文字安全区。
+      assertTrue(cornerFacetBounds(context).isEmpty());
     }
   }
 
   @Test
-  void cornerFacetStaysFlushInsideEachCardAndClearsItsText() {
+  void cardsUseSinglePanelContourWithoutCornerFacetDecor() {
     MetricStripViewV1 strip = view(900, metrics());
     UiRoot root = new UiRoot(strip);
     UiFrameworkTestSupport.RecordingRenderContext context =
@@ -108,60 +108,20 @@ final class MetricStripViewV1Test {
 
     java.util.List<UiNode> cardNodes = cards(strip);
     java.util.List<UiRect> facets = cornerFacetBounds(context);
-    assertEquals(cardNodes.size() * 2, facets.size());
-    for (int index = 0; index < cardNodes.size(); index++) {
-      UiRect card = cardNodes.get(index).bounds();
-      UiRect outer = facets.get(index * 2);
-      UiRect inner = facets.get(index * 2 + 1);
-      // 切面必须与卡片上缘和右缘相接，不能退化成悬空方块或贴边细条。
-      assertEquals(card.right(), outer.right(), 0.01f);
-      assertEquals(card.y(), outer.y(), 0.01f);
-      assertTrue(outer.width() >= 38f && outer.height() >= 26f, outer.toString());
-      assertTrue(
-          card.contains(inner.x(), inner.y()) && card.contains(inner.right(), inner.bottom()),
-          inner + " must stay inside " + card);
+    assertTrue(facets.isEmpty(), "指标卡已改用单层描边，不应再绘制双层黄色切角");
+    for (UiNode cardNode : cardNodes) {
+      UiRect card = cardNode.bounds();
+      assertTrue(card.isPositive(), card.toString());
+      // 移除装饰占位后，卡片中的所有文字都必须仍在各自卡片内部，不能借删除切面之名溢出。
       for (UiRect text : context.textBounds()) {
-        if (card.contains(text.x() + 1f, text.y() + 1f)
-            || card.contains(text.right() - 1f, text.bottom() - 1f)) {
+        if (text.x() >= card.x() && text.x() < card.right()) {
           assertTrue(
-              text.right() <= card.right() - outer.width() - 7f,
-              text + " overlaps corner facet in " + card);
+              card.contains(text.x() + 1f, text.y() + 1f),
+              text + " must begin inside its metric card " + card);
+          assertTrue(
+              text.right() <= card.right(), text + " must not overflow its metric card " + card);
         }
       }
-    }
-
-    MetricStripViewV1 narrow = view(180, metrics());
-    UiRoot narrowRoot = new UiRoot(narrow);
-    UiFrameworkTestSupport.RecordingRenderContext narrowContext =
-        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
-    narrowRoot.layout(UiRect.viewport(180f, 400f), narrowContext);
-    narrowRoot.paint(narrowContext);
-    assertTrue(
-        cornerFacetBounds(narrowContext).isEmpty(),
-        "narrow cards must drop decoration before squeezing text");
-  }
-
-  @Test
-  void cornerFacetUsesIndependentDecorRampInsteadOfMetricSemanticTones() {
-    try {
-      UiTheme.activateThemeMode(TerminalThemeModeV1.LIGHT);
-      UiTheme.Colors colors = UiTheme.defaults().colors();
-      MetricStripViewV1 strip = view(900, metrics());
-      UiRoot root = new UiRoot(strip);
-      UiFrameworkTestSupport.RecordingRenderContext context =
-          new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
-      root.layout(UiRect.viewport(900f, 100f), context);
-      root.paint(context);
-      String soft = ":" + Integer.toHexString(colors.decorAccentSoft()) + ":";
-      String accent = ":" + Integer.toHexString(colors.decorAccent()) + ":";
-      assertTrue(context.fills().stream().anyMatch(value -> value.contains(soft)));
-      assertTrue(context.fills().stream().anyMatch(value -> value.contains(accent)));
-      String positive = ":" + Integer.toHexString(colors.positive()) + ":";
-      String negative = ":" + Integer.toHexString(colors.negative()) + ":";
-      assertFalse(context.fills().stream().anyMatch(value -> value.contains(positive)));
-      assertFalse(context.fills().stream().anyMatch(value -> value.contains(negative)));
-    } finally {
-      UiTheme.resetActiveDirectionConvention();
     }
   }
 

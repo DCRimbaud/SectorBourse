@@ -21,66 +21,43 @@ public final class PortholeDeckFixtureContentV1 {
     Function<String, String> text = Objects.requireNonNull(copy, "copy");
     Consumer<String> actions = Objects.requireNonNull(actionSink, "actionSink");
     PortholeVisualSettingsV1 settings = PortholeVisualSettingsV1.defaults();
-    String selected = text.apply("选中");
-    String preset = text.apply("预设");
     return new PortholeDeckContentV1(
         settings,
         text.apply("观景控制"),
-        text.apply("舷窗模式"),
+        text.apply("装甲观测"),
         Arrays.asList(
             new PortholeDeckContentV1.SliderV1(
-                "glass-reflection",
-                text.apply("玻璃反光"),
-                settings.glassReflectionPercent(),
-                (value, committed) -> actions.accept("sxb.porthole.glass_reflection")),
-            new PortholeDeckContentV1.SliderV1(
-                "flow-speed",
-                text.apply("流光速度"),
-                settings.flowSpeedPercent(),
-                (value, committed) -> actions.accept("sxb.porthole.flow_speed"))),
+                "frame-glow",
+                text.apply("边框高光"),
+                settings.frameGlowPercent(),
+                (value, committed) -> actions.accept("sxb.porthole.frame_glow"))),
         Arrays.asList(
             new PortholeDeckContentV1.ToggleV1(
-                "dynamic-light",
-                text.apply("动态光影"),
-                settings.dynamicLight(),
-                () -> actions.accept("sxb.porthole.dynamic_light")),
+                "crosshair",
+                text.apply("十字准线"),
+                settings.crosshairEnabled(),
+                () -> actions.accept("sxb.porthole.crosshair")),
             new PortholeDeckContentV1.ToggleV1(
-                "frame-highlight",
-                text.apply("窗框高光"),
-                settings.frameHighlight(),
-                () -> actions.accept("sxb.porthole.frame_highlight"))),
+                "bearing-ticks",
+                text.apply("方位刻度"),
+                settings.bearingTicksEnabled(),
+                () -> actions.accept("sxb.porthole.bearing_ticks")),
+            new PortholeDeckContentV1.ToggleV1(
+                "reinforced-frame",
+                text.apply("强化装甲框"),
+                settings.reinforcedFrame(),
+                () -> actions.accept("sxb.porthole.reinforced_frame"))),
         text.apply("环境"),
         Arrays.asList(
             new PortholeDeckContentV1.InfoRowV1(text.apply("星系"), text.apply("玛雅苏拉")),
             new PortholeDeckContentV1.InfoRowV1(text.apply("停泊点"), text.apply("深锚站")),
             new PortholeDeckContentV1.InfoRowV1(text.apply("市场状态"), text.apply("本地市场正常交易")),
-            new PortholeDeckContentV1.InfoRowV1(text.apply("环境光"), text.apply("冷白"))),
-        text.apply("玻璃色调"),
+            new PortholeDeckContentV1.InfoRowV1(text.apply("观测模式"), text.apply("装甲观测"))),
+        text.apply("观测辅助"),
         Arrays.asList(
-            new PortholeDeckContentV1.TintV1(
-                "cool_white",
-                text.apply("冷白"),
-                selected,
-                preset,
-                PortholeVisualSettingsV1.GlassTintV1.COOL_WHITE.rgb(),
-                true,
-                () -> actions.accept("sxb.porthole.glass_tint:cool_white")),
-            new PortholeDeckContentV1.TintV1(
-                "warm_gold",
-                text.apply("暖金"),
-                selected,
-                preset,
-                PortholeVisualSettingsV1.GlassTintV1.WARM_GOLD.rgb(),
-                false,
-                () -> actions.accept("sxb.porthole.glass_tint:warm_gold")),
-            new PortholeDeckContentV1.TintV1(
-                "indigo",
-                text.apply("靛蓝"),
-                selected,
-                preset,
-                PortholeVisualSettingsV1.GlassTintV1.INDIGO.rgb(),
-                false,
-                () -> actions.accept("sxb.porthole.glass_tint:indigo"))),
+            text.apply("十字准线提供观察窗中心定位，不遮挡星图主体。"),
+            text.apply("方位刻度沿窗缘排列，快速判断观察方向。"),
+            text.apply("强化装甲框增加内外结构层次，不改变舰队或市场状态。")),
         Arrays.asList(
             new PortholeDeckContentV1.StatusItemV1(text.apply("当前星系"), text.apply("玛雅苏拉")),
             new PortholeDeckContentV1.StatusItemV1(text.apply("本地市场"), text.apply("深锚站")),

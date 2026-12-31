@@ -20,6 +20,8 @@ public final class OrdersInspectorViewV1 extends UiContainer implements Retained
   private static final float ACTION_HEIGHT = 32f;
   private static final float CARD_RADIUS = 10f;
   private static final int FIELD_COUNT = 6;
+  private static final float FIELD_GAP = 8f;
+  private static final float FIELD_LABEL_VALUE_GAP = 4f;
 
   private final int width;
   private final int height;
@@ -36,6 +38,9 @@ public final class OrdersInspectorViewV1 extends UiContainer implements Retained
   private UiRect plotRect = UiRect.EMPTY;
   private UiRect progressRect = UiRect.EMPTY;
   private final List<UiRect> fieldRows = new ArrayList<UiRect>(FIELD_COUNT);
+  private final float[] fieldCellWidths = new float[FIELD_COUNT];
+  private final float[] fieldLabelWidths = new float[FIELD_COUNT];
+  private final float[] fieldValueWidths = new float[FIELD_COUNT];
   private final List<UiRect> constraintRows = new ArrayList<UiRect>();
   private final List<UiRect> sliceRows = new ArrayList<UiRect>();
 
@@ -222,17 +227,18 @@ public final class OrdersInspectorViewV1 extends UiContainer implements Retained
             Math.max(40f, priceRect.height() - 86f));
 
     int detailTextWidth = Math.max(1, Math.round(detailsRect.width() - 28f));
-    detailsTitle.layout(96, context);
+    // 标题只占用状态胶囊之前的可用横带，既不再被固定 96px 截断，也不会压住右侧状态。
+    detailsTitle.layout(Math.max(1, Math.round(detailsRect.width() - 14f - 84f - 8f)), context);
     statusLabel.layout(76, context);
     companyName.layout(Math.max(1, detailTextWidth - 128), context);
     sideLabel.layout(46, context);
     typeLabel.layout(50, context);
     progressLabel.layout(Math.max(1, Math.round(detailTextWidth * 0.62f)), context);
     remainingLabel.layout(Math.max(1, Math.round(detailTextWidth * 0.32f)), context);
-    float half = Math.max(1f, (detailTextWidth - 8f) * 0.5f);
+    layoutFieldColumnWidths(detailTextWidth, context);
     for (int index = 0; index < FIELD_COUNT; index++) {
-      fieldLabels[index].layout(Math.max(1, Math.round(half * 0.56f)), context);
-      fieldValues[index].layout(Math.max(1, Math.round(half * 0.42f)), context);
+      fieldLabels[index].layout(Math.max(1, Math.round(fieldLabelWidths[index])), context);
+      fieldValues[index].layout(Math.max(1, Math.round(fieldValueWidths[index])), context);
     }
 
     priceTitle.layout(100, context);
@@ -262,19 +268,69 @@ public final class OrdersInspectorViewV1 extends UiContainer implements Retained
     layoutActions(context);
   }
 
+  /**
+   * 按每一对字段的自然文本宽度分配两列空间。
+   *
+   * <p>等宽半栏方案会让较长的英文标签与批次值略超可用宽度而被省略。这里先按两行真实文本需求按比例分配，再把 每个单元格内部拆成标签与右对齐值，既保留两列三行结构，也允许不同语言自然伸缩。
+   */
+  private void layoutFieldColumnWidths(float detailTextWidth, UiTextMeasureContext context) {
+    float availableForRows = Math.max(2f, detailTextWidth - FIELD_GAP);
+    for (int row = 0; row < FIELD_COUNT / 2; row++) {
+      int left = row * 2;
+      int right = left + 1;
+      float leftDemand =
+          fieldLabels[left].naturalWidth(context)
+              + FIELD_LABEL_VALUE_GAP
+              + fieldValues[left].naturalWidth(context);
+      float rightDemand =
+          fieldLabels[right].naturalWidth(context)
+              + FIELD_LABEL_VALUE_GAP
+              + fieldValues[right].naturalWidth(context);
+      float totalDemand = Math.max(1f, leftDemand + rightDemand);
+      // 空间充足时先满足各自自然宽度，再把余量按需求比例摊回，避免短字段被无谓拉宽。
+      float leftCell =
+          leftDemand <= 0f
+              ? availableForRows * 0.5f
+              : availableForRows * (leftDemand / totalDemand);
+      if (leftDemand + rightDemand <= availableForRows) {
+        float extra = availableForRows - (leftDemand + rightDemand);
+        leftCell = leftDemand + extra * (leftDemand / totalDemand);
+      }
+      fieldCellWidths[left] = Math.max(1f, leftCell);
+      fieldCellWidths[right] = Math.max(1f, availableForRows - fieldCellWidths[left]);
+      splitFieldTextWidth(left, context);
+      splitFieldTextWidth(right, context);
+    }
+  }
+
+  /** 在单个字段格内按标签与值自然宽度切分；空间不足时按比例收缩而不互相覆盖。 */
+  private void splitFieldTextWidth(int index, UiTextMeasureContext context) {
+    float cellWidth = fieldCellWidths[index];
+    float contentWidth = Math.max(1f, cellWidth - FIELD_LABEL_VALUE_GAP);
+    float labelDemand = fieldLabels[index].naturalWidth(context);
+    float valueDemand = fieldValues[index].naturalWidth(context);
+    float totalDemand = labelDemand + valueDemand;
+    if (totalDemand <= contentWidth || totalDemand <= 0f) {
+      fieldLabelWidths[index] = Math.max(1f, Math.min(contentWidth, labelDemand));
+      fieldValueWidths[index] = Math.max(1f, contentWidth - fieldLabelWidths[index]);
+      return;
+    }
+    fieldLabelWidths[index] = Math.max(1f, contentWidth * (labelDemand / totalDemand));
+    fieldValueWidths[index] = Math.max(1f, contentWidth - fieldLabelWidths[index]);
+  }
+
   private void rebuildRowRects(UiTextMeasureContext context) {
     fieldRows.clear();
     if (detailsRect.isPositive()) {
-      float half = (detailsRect.width() - 36f) * 0.5f;
-      for (int index = 0; index < FIELD_COUNT; index++) {
-        int row = index / 2;
-        int column = index % 2;
+      for (int row = 0; row < FIELD_COUNT / 2; row++) {
+        int left = row * 2;
+        int right = left + 1;
+        float leftX = detailsRect.x() + 14f;
+        float rightX = leftX + fieldCellWidths[left] + FIELD_GAP;
         fieldRows.add(
-            UiRect.of(
-                detailsRect.x() + 14f + column * (half + 8f),
-                detailsRect.y() + 117f + row * 28f,
-                half,
-                24f));
+            UiRect.of(leftX, detailsRect.y() + 117f + row * 28f, fieldCellWidths[left], 24f));
+        fieldRows.add(
+            UiRect.of(rightX, detailsRect.y() + 117f + row * 28f, fieldCellWidths[right], 24f));
       }
     }
     constraintRows.clear();
@@ -342,7 +398,13 @@ public final class OrdersInspectorViewV1 extends UiContainer implements Retained
     AccountDashboardUiSupportV1.paintPanel(context, detailsRect, CARD_RADIUS, true);
     OrdersInspectorContentV1.DetailsV1 details = content.details();
     detailsTitle.draw(
-        context, detailsRect.x() + 14f, detailsRect.y() + 10f, 96f, 22f, colors.text(), 1f);
+        context,
+        detailsRect.x() + 14f,
+        detailsRect.y() + 10f,
+        Math.max(1f, detailsRect.width() - 14f - 84f - 8f),
+        22f,
+        colors.text(),
+        1f);
     UiRect statusChip = UiRect.of(detailsRect.right() - 84f, detailsRect.y() + 9f, 70f, 23f);
     AccountDashboardUiSupportV1.paintSoftChip(
         context, statusChip, details.statusTone().semanticTone(), 9f);
@@ -434,12 +496,12 @@ public final class OrdersInspectorViewV1 extends UiContainer implements Retained
       UiRect row = fieldRows.get(index);
       OrdersInspectorContentV1.KeyValueV1 field = details.fields().get(index);
       fieldLabels[index].draw(
-          context, row.x(), row.y() + 3f, row.width() * 0.56f, 16f, colors.mutedText(), 1f);
+          context, row.x(), row.y() + 3f, fieldLabelWidths[index], 16f, colors.mutedText(), 1f);
       fieldValues[index].draw(
           context,
-          row.right() - row.width() * 0.44f,
+          row.right() - fieldValueWidths[index],
           row.y() + 2f,
-          row.width() * 0.44f,
+          fieldValueWidths[index],
           17f,
           field.valueTone().argb(colors),
           1f);
@@ -463,8 +525,8 @@ public final class OrdersInspectorViewV1 extends UiContainer implements Retained
         1f);
     // 价格路径绘制区采用独立浅凹底和双向细网格，让折线与限价虚线有明确图面，
     // 同时不增加任何业务标注，避免把装饰误读成新的价格数据。
-    UiRoundedGlassPaintV1.fill(context, plotRect, colors.rail(), 0.54f, 7f);
-    UiRoundedGlassPaintV1.outline(context, plotRect, colors.border(), 0.24f, 1f, 7f);
+    UiRoundedGlassPaintV1.fillArmor(context, plotRect, colors.rail(), 0.70f, 7f);
+    UiRoundedGlassPaintV1.outlineArmor(context, plotRect, colors.border(), 0.34f, 1f, 7f);
     for (int index = 0; index < 4; index++) {
       float y = plotRect.y() + plotRect.height() * index / 3f;
       AccountDashboardUiSupportV1.hairline(context, plotRect.x(), y, plotRect.right(), false);
@@ -538,8 +600,8 @@ public final class OrdersInspectorViewV1 extends UiContainer implements Retained
       if (index == constraints.highlightedRow()) {
         UiRect highlight =
             UiRect.of(row.x() - 6f, row.y() - 2f, row.width() + 12f, row.height() + 2f);
-        UiRoundedGlassPaintV1.fill(context, highlight, colors.focus(), 0.09f, 8f);
-        UiRoundedGlassPaintV1.outline(context, highlight, colors.focus(), 0.26f, 1f, 8f);
+        UiRoundedGlassPaintV1.fillArmor(context, highlight, colors.focus(), 0.12f, 8f);
+        UiRoundedGlassPaintV1.outlineArmor(context, highlight, colors.focus(), 0.36f, 1f, 8f);
       }
       constraintLabels
           .get(index)

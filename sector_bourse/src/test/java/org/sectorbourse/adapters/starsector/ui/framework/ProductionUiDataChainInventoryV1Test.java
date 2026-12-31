@@ -157,11 +157,11 @@ class ProductionUiDataChainInventoryV1Test {
         opening.height() >= porthole.shellBounds.height() * 0.50f,
         "observation deck should reserve the majority of height for the window: " + opening);
     assertEquals(
-        8,
+        5,
         view.focusTargets().size(),
-        "two sliders, two toggles, three tints and return must all be focusable");
+        "frame glow slider, three observation toggles and return must all be focusable");
     assertFalse(
-        opening.x() + opening.width() > view.tintBounds().x(),
+        opening.x() + opening.width() > view.assistBounds().x(),
         "control column must not overlap the transparent opening");
     assertTrue(
         opening.height() >= TradingWorkstationPortholeV1.MIN_VISIBLE_HEIGHT, opening.toString());

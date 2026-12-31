@@ -190,10 +190,11 @@ public final class TradingWorkstationPaletteV1 {
     ARMOR_LIGHT_HALO_OUTER = withAlpha(ARMOR_LIGHT, 0x20);
     ARMOR_LIGHT_HALO_INNER = withAlpha(ARMOR_LIGHT, 0x66);
     HEADER_CARD = 0xffeef5fb;
-    // 暖橙三档已经与白/浅灰卡片底色预合成，不再依赖运行时混色制造“柔和橙”。
-    DECOR_ACCENT_SOFT = 0xffffe8c2;
-    DECOR_ACCENT = 0xfff2c16d;
-    DECOR_ACCENT_STRONG = 0xffd98f2d;
+    // 浅色主题使用冷蓝装甲三档：与白色船体、深海军蓝结构缝和原版蓝色按钮保持同一色系。
+    // 旧暖橙角块与冷白面板割裂，已经退出装饰 token；警告色仍独立保留为 WARNING。
+    DECOR_ACCENT_SOFT = 0xffdcebf5;
+    DECOR_ACCENT = 0xff9ec9df;
+    DECOR_ACCENT_STRONG = 0xff2d6f8f;
     DECOR_ON_ACCENT =
         ensureContrast(chooseInk(DECOR_ACCENT_STRONG), DECOR_ACCENT_STRONG, TEXT_CONTRAST);
   }

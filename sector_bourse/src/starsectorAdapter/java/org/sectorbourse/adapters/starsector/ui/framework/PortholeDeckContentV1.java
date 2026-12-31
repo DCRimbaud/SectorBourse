@@ -1,7 +1,7 @@
 /*
  * 职责：声明观景台主内容所需的视觉设置控件、环境摘要、底部状态与返回动作。
  * 数据流：Presenter 从当前会话视觉设置和已提交环境信息构造本内容；预览使用同结构的样例内容。
- * 不变量：所有可见控件都有显式状态与唯一稳定身份；颜色只保存玩家选择的预置 RGB，不读取业务账务。
+ * 不变量：所有可见控件都有显式状态与唯一稳定身份；只表达真实可验证的边框和观测辅助设置。
  * 边界：不读取游戏对象、不计算几何、不执行导航；回调只表达玩家的调整或返回意图。
  * 失败语义：缺失标题/标签、非法百分比或空动作在构造期拒绝，避免生成点了没有行为的假控件。
  */
@@ -21,7 +21,7 @@ public final class PortholeDeckContentV1 {
     void changed(int percent, boolean committed);
   }
 
-  /** 玻璃反光/流光速度等 0..100 的滑杆定义。 */
+  /** 边框高光强度等 0..100 的滑杆定义。 */
   public static final class SliderV1 {
     private final String id;
     private final String label;
@@ -52,7 +52,7 @@ public final class PortholeDeckContentV1 {
     }
   }
 
-  /** 二进制光影设置开关。 */
+  /** 观测辅助或装甲边框开关。 */
   public static final class ToggleV1 {
     private final String id;
     private final String label;
@@ -80,58 +80,6 @@ public final class PortholeDeckContentV1 {
 
     public Runnable onToggle() {
       return onToggle;
-    }
-  }
-
-  /** 玻璃色调卡片；swatchRgb 为不透明预置色。 */
-  public static final class TintV1 {
-    private final String id;
-    private final String label;
-    private final String selectedCaption;
-    private final String presetCaption;
-    private final int swatchRgb;
-    private final boolean selected;
-    private final Runnable onSelect;
-
-    public TintV1(
-        String id,
-        String label,
-        String selectedCaption,
-        String presetCaption,
-        int swatchRgb,
-        boolean selected,
-        Runnable onSelect) {
-      this.id = requireText(id, "porthole tint id", 64);
-      this.label = requireText(label, "porthole tint label", 64);
-      this.selectedCaption = requireText(selectedCaption, "porthole tint selected caption", 48);
-      this.presetCaption = requireText(presetCaption, "porthole tint preset caption", 48);
-      this.swatchRgb = swatchRgb | 0xFF000000;
-      this.selected = selected;
-      this.onSelect = Objects.requireNonNull(onSelect, "porthole tint action");
-    }
-
-    public String id() {
-      return id;
-    }
-
-    public String label() {
-      return label;
-    }
-
-    public String captionFor(boolean active) {
-      return active ? selectedCaption : presetCaption;
-    }
-
-    public int swatchRgb() {
-      return swatchRgb;
-    }
-
-    public boolean selected() {
-      return selected;
-    }
-
-    public Runnable onSelect() {
-      return onSelect;
     }
   }
 
@@ -180,8 +128,8 @@ public final class PortholeDeckContentV1 {
   private final List<ToggleV1> toggles;
   private final String environmentTitle;
   private final List<InfoRowV1> environmentRows;
-  private final String tintTitle;
-  private final List<TintV1> tints;
+  private final String assistTitle;
+  private final List<String> assistLines;
   private final List<StatusItemV1> statusItems;
   private final String returnLabel;
   private final Runnable returnAction;
@@ -194,8 +142,8 @@ public final class PortholeDeckContentV1 {
       List<ToggleV1> toggles,
       String environmentTitle,
       List<InfoRowV1> environmentRows,
-      String tintTitle,
-      List<TintV1> tints,
+      String assistTitle,
+      List<String> assistLines,
       List<StatusItemV1> statusItems,
       String returnLabel,
       Runnable returnAction) {
@@ -206,19 +154,23 @@ public final class PortholeDeckContentV1 {
     this.toggles = copied(toggles, "porthole toggle");
     this.environmentTitle = requireText(environmentTitle, "environmentTitle", 64);
     this.environmentRows = copied(environmentRows, "porthole environment row");
-    this.tintTitle = requireText(tintTitle, "tintTitle", 64);
-    this.tints = copied(tints, "porthole tint");
+    this.assistTitle = requireText(assistTitle, "assistTitle", 64);
+    List<String> checkedAssist = copied(assistLines, "porthole assist line");
+    for (String line : checkedAssist) {
+      requireText(line, "porthole assist line", 160);
+    }
+    this.assistLines = checkedAssist;
     this.statusItems = copied(statusItems, "porthole status item");
     this.returnLabel = requireText(returnLabel, "returnLabel", 64);
     this.returnAction = Objects.requireNonNull(returnAction, "returnAction");
-    if (this.sliders.size() != 2) {
-      throw new IllegalArgumentException("porthole controls require exactly two sliders");
+    if (this.sliders.size() != 1) {
+      throw new IllegalArgumentException("porthole controls require exactly one frame slider");
     }
-    if (this.toggles.size() != 2) {
-      throw new IllegalArgumentException("porthole controls require exactly two toggles");
+    if (this.toggles.size() != 3) {
+      throw new IllegalArgumentException("porthole controls require exactly three assist toggles");
     }
-    if (this.tints.size() != 3) {
-      throw new IllegalArgumentException("porthole controls require exactly three tint presets");
+    if (this.assistLines.size() != 3) {
+      throw new IllegalArgumentException("porthole assist card requires exactly three notes");
     }
   }
 
@@ -250,12 +202,12 @@ public final class PortholeDeckContentV1 {
     return environmentRows;
   }
 
-  public String tintTitle() {
-    return tintTitle;
+  public String assistTitle() {
+    return assistTitle;
   }
 
-  public List<TintV1> tints() {
-    return tints;
+  public List<String> assistLines() {
+    return assistLines;
   }
 
   public List<StatusItemV1> statusItems() {

@@ -24,28 +24,16 @@ public final class TradingPanelViewV1 extends UiContainer {
   private final TradingFormViewV1 form;
   private final ScrollView scrollView;
   private final List<UiNode> focusTargets;
-  private final boolean paintFrameAccents;
   private static final int SCROLL_PADDING = 4;
 
   public TradingPanelViewV1(
       int width, int height, TradingFormContentV1 content, int padding, int gap) {
-    this(width, height, content, padding, gap, true);
-  }
-
-  TradingPanelViewV1(
-      int width,
-      int height,
-      TradingFormContentV1 content,
-      int padding,
-      int gap,
-      boolean paintFrameAccents) {
     super(UiStyle.fixed(width, height));
     if (width <= 0 || height <= 0) {
       throw new IllegalArgumentException("trading panel requires positive width and height");
     }
     this.width = width;
     this.height = height;
-    this.paintFrameAccents = paintFrameAccents;
     bindSurfaceFields(content);
     form =
         new TradingFormViewV1(
@@ -64,17 +52,6 @@ public final class TradingPanelViewV1 extends UiContainer {
   @Override
   public void paint(UiRenderContext context) {
     Objects.requireNonNull(context, "context");
-    if (paintFrameAccents && bounds().isPositive()) {
-      UiTheme.Colors colors = context.theme().colors();
-      UiRoundedGlassPaintV1.paintGlassAccents(
-          context,
-          bounds(),
-          colors.focus(),
-          colors.info(),
-          colors.warning(),
-          0.70f,
-          UiRoundedGlassPaintV1.panelRadius(context));
-    }
     super.paint(context);
   }
 

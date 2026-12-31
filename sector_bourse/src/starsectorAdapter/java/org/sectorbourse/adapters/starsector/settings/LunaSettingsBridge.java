@@ -49,7 +49,10 @@ public final class LunaSettingsBridge {
               text("display", "initialWorkspace", "sxb_initialWorkspace"),
               bool("display", "showEconomyPreview", "sxb_showEconomyPreview"),
               bool("display", "showParticipantAttribution", "sxb_showParticipantAttribution"),
+              bool("display", "showDiagnosticsWorkspace", "sxb_showDiagnosticsWorkspace"),
               bool("display", "reduceMotion", "sxb_reduceMotion"),
+              bool("display", "uiLoggingEnabled", "sxb_uiLoggingEnabled"),
+              bool("display", "uiLoggingDetailed", "sxb_uiLoggingDetailed"),
               bool("display", "developerMode", "sxb_developerMode"),
               bool("display", "marketDatasetRecordingEnabled", "sxb_marketDatasetRecordingEnabled"),
               integer("trading", "walletDepositCredits", "sxb_walletDepositCredits"),
@@ -273,6 +276,9 @@ public final class LunaSettingsBridge {
         || "company_research".equals(value)
         || "公司研究".equals(value)) {
       return "company_research";
+    }
+    if ("Porthole".equals(value) || "porthole".equals(value) || "舷窗".equals(value)) {
+      return "porthole";
     }
     if ("Diagnostics".equals(value) || "diagnostics".equals(value) || "诊断".equals(value)) {
       return "diagnostics";

@@ -8,6 +8,7 @@
 package org.sectorbourse.adapters.starsector.ui.framework;
 
 import java.util.Objects;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 交易票据和侧栏共用的分段面板容器。 */
 final class TradingFormGroupViewV1 extends UiContainer {
@@ -73,8 +74,9 @@ final class TradingFormGroupViewV1 extends UiContainer {
     UiTheme.Colors colors = context.theme().colors();
     int accent = tone.argb();
     float radius = UiRoundedGlassPaintV1.CARD_RADIUS;
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.surface(), 1f, radius);
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), accent, hovered ? 0.070f : 0.035f, radius);
+    int surface =
+        TradingWorkstationPaletteV1.mixRgb(colors.surface(), accent, hovered ? 0.070f : 0.035f);
+    UiRoundedGlassPaintV1.fillPanel(context, bounds(), surface, 1f, radius);
     UiRoundedGlassPaintV1.outlinePanel(
         context, bounds(), accent, hovered ? 0.68f : 0.42f, hovered ? 1.25f : 1f, radius);
     super.paint(context);

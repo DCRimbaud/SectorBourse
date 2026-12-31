@@ -623,8 +623,8 @@ final class CompanyBreakdownViewV1 extends UiContainer {
       UiTheme.Colors colors = context.theme().colors();
       UiRect surface =
           UiRect.of(bounds().x(), bounds().y() + 1, bounds().width(), bounds().height() - 2);
-      UiRoundedGlassPaintV1.fill(context, surface, colors.surface(), 0.92f, 6f);
-      UiRoundedGlassPaintV1.outline(context, surface, colors.border(), 0.18f, 1f, 6f);
+      UiRoundedGlassPaintV1.fillArmor(context, surface, colors.surface(), 0.96f, 6f);
+      UiRoundedGlassPaintV1.outlineArmor(context, surface, colors.border(), 0.28f, 1f, 6f);
       super.paint(context);
     }
   }
@@ -752,7 +752,7 @@ final class CompanyBreakdownViewV1 extends UiContainer {
       UiTheme.Colors colors = context.theme().colors();
       UiRect surface =
           UiRect.of(bounds().x(), bounds().y() + 1, bounds().width(), bounds().height() - 2);
-      UiRoundedGlassPaintV1.fill(context, surface, colors.surface(), 0.92f, 6f);
+      UiRoundedGlassPaintV1.fillArmor(context, surface, colors.surface(), 0.96f, 6f);
       super.paint(context);
     }
   }

@@ -11,6 +11,7 @@ package org.sectorbourse.adapters.starsector.settings;
 import com.fs.starfarer.api.Global;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 import lunalib.backend.ui.settings.LunaSettingsData;
 import lunalib.backend.ui.settings.LunaSettingsLoader;
 import org.apache.log4j.Logger;
@@ -53,6 +54,42 @@ public final class LunaSettingsForeignEntryGuardV1 {
     }
   }
 
+  /**
+   * 移除本模组已经下线但仍残留在 LunaLib 数据文件中的旧字段。
+   *
+   * <p>调用发生在本次动态注册完成之后；{@code activeFieldIds} 必须包含本轮注册的全部 header/text/control ID。只删除 {@code
+   * sector_bourse + sxb_} 命名空间中不在集合内的条目， 不触碰其他模组，也不删除无法解析的外部结构。
+   */
+  public static int removeObsoleteEntries(Set<String> activeFieldIds) {
+    if (activeFieldIds == null) {
+      throw new IllegalArgumentException("activeFieldIds must not be null");
+    }
+    try {
+      if (!LunaSettingsLoader.INSTANCE.getHasLoaded()) {
+        try {
+          LunaSettingsLoader.INSTANCE.load();
+        } catch (RuntimeException | LinkageError failure) {
+          LOG.warn(
+              "[SXB][SETTINGS] LunaLib settings load failed before stale-entry cleanup.", failure);
+        }
+      }
+      int removed =
+          stripObsoleteEntries(
+              LunaSettingsLoader.getSettingsData(), LunaSettingsBridge.MOD_ID, activeFieldIds);
+      if (removed > 0) {
+        LOG.info(
+            "[SXB][SETTINGS] removed "
+                + removed
+                + " stale LunaLib entries from "
+                + LunaSettingsBridge.MOD_ID);
+      }
+      return removed;
+    } catch (RuntimeException | LinkageError failure) {
+      LOG.warn("[SXB][SETTINGS] LunaLib stale-entry cleanup unavailable.", failure);
+      return 0;
+    }
+  }
+
   static int stripForeignEntries(List<LunaSettingsData> data, String modId, String ownFieldPrefix) {
     if (data == null) {
       return 0;
@@ -73,6 +110,33 @@ public final class LunaSettingsForeignEntryGuardV1 {
       }
       iterator.remove();
       removed++;
+    }
+    return removed;
+  }
+
+  static int stripObsoleteEntries(
+      List<LunaSettingsData> data, String modId, Set<String> activeFieldIds) {
+    if (data == null) {
+      return 0;
+    }
+    if (modId == null || modId.isEmpty() || activeFieldIds == null) {
+      throw new IllegalArgumentException("modId and activeFieldIds must not be empty");
+    }
+    int removed = 0;
+    Iterator<LunaSettingsData> iterator = data.iterator();
+    while (iterator.hasNext()) {
+      LunaSettingsData entry = iterator.next();
+      if (entry == null || !modId.equals(entry.getModID())) {
+        continue;
+      }
+      String fieldId = entry.getFieldID();
+      if (fieldId == null || !fieldId.startsWith(OWN_FIELD_PREFIX)) {
+        continue;
+      }
+      if (!activeFieldIds.contains(fieldId)) {
+        iterator.remove();
+        removed++;
+      }
     }
     return removed;
   }

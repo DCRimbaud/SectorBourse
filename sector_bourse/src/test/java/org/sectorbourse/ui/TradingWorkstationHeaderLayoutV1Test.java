@@ -12,29 +12,39 @@ import org.junit.jupiter.api.Test;
 
 final class TradingWorkstationHeaderLayoutV1Test {
   @Test
-  void standardMasterMatchesZeroTenHeaderGeometry() {
-    TradingWorkstationHeaderLayoutV1 layout = TradingWorkstationHeaderLayoutV1.resolve(1920f, 48f);
+  void standardMasterMatchesWidenedReadableHeaderGeometry() {
+    TradingWorkstationHeaderLayoutV1 layout =
+        TradingWorkstationHeaderLayoutV1.resolve(1920f, TradingWorkstationLayoutV1.HEADER_HEIGHT);
 
     assertEquals(6f, layout.navigation().x(), 0.001f);
     assertEquals(299f, layout.navigation().width(), 0.001f);
     assertEquals(layout.navigation().right() + 8f, layout.ticker().x(), 0.001f);
-    assertEquals(430f, layout.ticker().width(), 0.001f);
+    // 正文提升到 13px 后，行业条与资金卡从原 430/330px 扩到 520/370px；
+    // 新增宽度来自原本闲置的中央空隙，不挤压左右主栏。
+    assertEquals(520f, layout.ticker().width(), 0.001f);
     assertEquals(68f, layout.tradeDirector().width(), 0.001f);
-    assertEquals(54f, layout.index().width(), 0.001f);
+    // 宽屏英文 Indices/Porthole/Close [ESC] 均在 14px 正文下完整显示；72/72/104px
+    // 只在 1920 母版及更宽视口启用，紧凑最小宽度另走独立常量避免 1170 溢出。
+    assertEquals(72f, layout.index().width(), 0.001f);
     assertEquals(128f, layout.time().width(), 0.001f);
-    assertEquals(330f, layout.account().width(), 0.001f);
-    assertEquals(60f, layout.porthole().width(), 0.001f);
-    assertEquals(82f, layout.close().width(), 0.001f);
+    assertEquals(370f, layout.account().width(), 0.001f);
+    assertEquals(72f, layout.porthole().width(), 0.001f);
+    assertEquals(104f, layout.close().width(), 0.001f);
     assertEquals(1912f, layout.close().right(), 0.001f);
   }
 
   @Test
   void compactHeadersKeepEveryRegionOrderedAndNonOverlapping() {
-    int[][] headers = {{1170, 48}, {1366, 48}, {1920, 48}, {2560, 48}};
+    int[][] headers = {
+      {1170, (int) TradingWorkstationLayoutV1.HEADER_HEIGHT},
+      {1366, (int) TradingWorkstationLayoutV1.HEADER_HEIGHT},
+      {1920, (int) TradingWorkstationLayoutV1.HEADER_HEIGHT},
+      {2560, (int) TradingWorkstationLayoutV1.HEADER_HEIGHT}
+    };
     for (int[] entry : headers) {
       float width = entry[0];
       TradingWorkstationHeaderLayoutV1 layout =
-          TradingWorkstationHeaderLayoutV1.resolve(width, 48f, true);
+          TradingWorkstationHeaderLayoutV1.resolve(width, entry[1], true);
       assertTrue(layout.navigation().right() < layout.ticker().x());
       assertTrue(layout.ticker().right() < layout.tradeDirector().x());
       assertTrue(layout.tradeDirector().right() < layout.index().x());
@@ -44,7 +54,12 @@ final class TradingWorkstationHeaderLayoutV1Test {
       assertTrue(layout.porthole().right() < layout.close().x());
       assertTrue(layout.ticker().width() >= TradingWorkstationHeaderLayoutV1.MIN_SECTOR_WIDTH);
       assertTrue(
-          layout.account().width() >= TradingWorkstationHeaderLayoutV1.COMPACT_ACCOUNT_WIDTH);
+          layout.account().width() >= TradingWorkstationHeaderLayoutV1.COMPACT_MIN_ACCOUNT_WIDTH);
+      if (width >= 1366f) {
+        assertTrue(
+            layout.account().width() >= TradingWorkstationHeaderLayoutV1.COMPACT_ACCOUNT_WIDTH,
+            "1366px 及以上应保留完整紧凑资金宽度: " + layout.account());
+      }
       assertTrue(
           layout.close().right() <= width - TradingWorkstationHeaderLayoutV1.RIGHT_MARGIN + 0.001f);
     }
@@ -52,7 +67,8 @@ final class TradingWorkstationHeaderLayoutV1Test {
 
   @Test
   void slotHitTestingCoversEveryCommandRegionAndRejectsGaps() {
-    TradingWorkstationHeaderLayoutV1 layout = TradingWorkstationHeaderLayoutV1.resolve(1920f, 48f);
+    TradingWorkstationHeaderLayoutV1 layout =
+        TradingWorkstationHeaderLayoutV1.resolve(1920f, TradingWorkstationLayoutV1.HEADER_HEIGHT);
 
     assertEquals(TradingWorkstationHeaderLayoutV1.SlotV1.NAVIGATION, slot(layout.navigation()));
     assertEquals(TradingWorkstationHeaderLayoutV1.SlotV1.TICKER, slot(layout.ticker()));
@@ -79,7 +95,7 @@ final class TradingWorkstationHeaderLayoutV1Test {
 
   private static TradingWorkstationHeaderLayoutV1.SlotV1 slot(
       TradingWorkstationLayoutV1.Bounds bounds) {
-    return TradingWorkstationHeaderLayoutV1.resolve(1920f, 48f)
+    return TradingWorkstationHeaderLayoutV1.resolve(1920f, TradingWorkstationLayoutV1.HEADER_HEIGHT)
         .slotAt(bounds.x() + 1f, bounds.y() + 1f);
   }
 }

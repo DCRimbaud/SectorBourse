@@ -266,13 +266,13 @@ public final class TradingTextFieldV1 extends UiNode {
     UiTheme.Colors colors = context.theme().colors();
     int edge = !enabled ? colors.mutedText() : state.focused() ? colors.focus() : colors.border();
     float radius = UiRoundedGlassPaintV1.controlRadius(context);
-    UiRoundedGlassPaintV1.fill(
+    UiRoundedGlassPaintV1.fillArmor(
         context,
         bounds(),
         colors.surfaceAlternate(),
         !enabled ? 0.44f : state.focused() ? 0.96f : 0.74f,
         radius);
-    UiRoundedGlassPaintV1.outline(
+    UiRoundedGlassPaintV1.outlineArmor(
         context,
         bounds(),
         edge,

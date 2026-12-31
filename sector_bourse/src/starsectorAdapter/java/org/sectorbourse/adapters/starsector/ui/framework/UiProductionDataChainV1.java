@@ -1981,38 +1981,31 @@ public final class UiProductionDataChainV1 {
         "company.research.content");
     addControl(
         result,
-        "@porthole-glass-reflection",
+        "@porthole-frame-glow",
         "shell",
         "workspace.context.header",
-        "sxb.porthole.glass_reflection",
+        "sxb.porthole.frame_glow",
         "workspace.context.header");
     addControl(
         result,
-        "@porthole-flow-speed",
+        "@porthole-toggle-crosshair",
         "shell",
         "workspace.context.header",
-        "sxb.porthole.flow_speed",
+        "sxb.porthole.crosshair",
         "workspace.context.header");
     addControl(
         result,
-        "@porthole-toggle-dynamic-light",
+        "@porthole-toggle-bearing-ticks",
         "shell",
         "workspace.context.header",
-        "sxb.porthole.dynamic_light",
+        "sxb.porthole.bearing_ticks",
         "workspace.context.header");
     addControl(
         result,
-        "@porthole-toggle-frame-highlight",
+        "@porthole-toggle-reinforced-frame",
         "shell",
         "workspace.context.header",
-        "sxb.porthole.frame_highlight",
-        "workspace.context.header");
-    addControl(
-        result,
-        "@porthole-tint",
-        "shell",
-        "workspace.context.header",
-        "sxb.porthole.glass_tint:*",
+        "sxb.porthole.reinforced_frame",
         "workspace.context.header");
     addControl(
         result,

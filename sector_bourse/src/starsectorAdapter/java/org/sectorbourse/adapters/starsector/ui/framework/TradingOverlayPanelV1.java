@@ -29,7 +29,7 @@ public final class TradingOverlayPanelV1 extends UiContainer {
     this.height = height;
     panel =
         new TradingPanelViewV1(
-            width, height, Objects.requireNonNull(content, "content"), padding, gap, false);
+            width, height, Objects.requireNonNull(content, "content"), padding, gap);
     addChild(panel);
   }
 
@@ -142,8 +142,8 @@ public final class TradingOverlayPanelV1 extends UiContainer {
     // 把 2.5% 色调预先混成不透明表面色，再用 100% 填充，视觉保持同色但底层文字和光束彻底被遮挡。
     int modalSurface =
         TradingWorkstationPaletteV1.mixRgb(colors.surfaceAlternate(), colors.focus(), 0.025f);
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), modalSurface, 1f, radius);
-    UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.focus(), 0.88f, 1.25f, radius);
+    // 模态浮层是最高一级容器，用完整蓝边、亮倒角和暗槽阻断底层；不靠两道等粗细线伪装层次。
+    UiRoundedGlassPaintV1.fillArmorLayered(context, bounds(), modalSurface, 1f, radius);
     super.paint(context);
   }
 }

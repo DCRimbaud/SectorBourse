@@ -6,11 +6,15 @@
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
+import org.sectorbourse.ui.TradingWorkstationChromeV1;
 import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 共享 retained 组件的扁平圆角绘制原语；浅色主题不绘制玻璃高光或棱镜流光。 */
 final class UiRoundedGlassPaintV1 {
   static final float CARD_RADIUS = 14f;
+  // 浅色主题背景与白色面板明度接近，1px、低不透明度描边在实际游戏缩放下会直接消失。
+  // 统一设置可读的最小边框宽度，调用方仍可通过更大的 lineWidth 表达焦点或模态层级。
+  private static final float MIN_OUTLINE_WIDTH = 1.5f;
 
   private UiRoundedGlassPaintV1() {}
 
@@ -76,7 +80,8 @@ final class UiRoundedGlassPaintV1 {
     if (bounds == null || !bounds.isPositive() || !(requestedRadius > 0f)) {
       return 0f;
     }
-    float heightBudget = Math.max(2f, Math.min(7f, bounds.height() * 0.22f));
+    // 按钮等矮控件仍按高度 22% 自动收紧切角；卡片和一级面板不再被旧 7px 硬顶压成近似圆角矩形。
+    float heightBudget = Math.max(2f, Math.min(16f, bounds.height() * 0.22f));
     return Math.max(0f, Math.min(requestedRadius, heightBudget));
   }
 
@@ -94,9 +99,10 @@ final class UiRoundedGlassPaintV1 {
       return;
     }
     UiTheme.Colors colors = context.theme().colors();
-    // 深色主题的凹槽改用原版暗青底，让未选页签也像原版的分段按钮，而不是灰底胶囊槽。
-    fillPanel(context, bounds, grooveFill(colors), 1f, radius);
-    fillPanel(context, bounds, colors.border(), 0.055f, radius);
+    // 凹槽只画一次预混色面；不再叠第二层同形透明填充，避免边缘看起来像双层便签。
+    int grooveSurface =
+        TradingWorkstationPaletteV1.mixRgb(grooveFill(colors), colors.border(), 0.055f);
+    fillPanel(context, bounds, grooveSurface, 1f, radius);
     outlinePanel(context, bounds, colors.border(), 0.24f, 1f, radius);
   }
 
@@ -124,7 +130,11 @@ final class UiRoundedGlassPaintV1 {
       return;
     }
     context.strokeRounded(
-        bounds, Math.max(0f, radius), argb, Math.max(1f, lineWidth), clamp01(opacity));
+        bounds,
+        Math.max(0f, radius),
+        argb,
+        Math.max(MIN_OUTLINE_WIDTH, lineWidth),
+        clamp01(opacity));
   }
 
   /** 绘制与装甲实心轮廓同形的切角边框。 */
@@ -152,7 +162,7 @@ final class UiRoundedGlassPaintV1 {
         bottomRightCut,
         bottomLeftCut,
         argb,
-        Math.max(1f, lineWidth),
+        Math.max(MIN_OUTLINE_WIDTH, lineWidth),
         clamp01(opacity));
   }
 
@@ -183,7 +193,104 @@ final class UiRoundedGlassPaintV1 {
     }
     float large = armorLargeCut(bounds, radius);
     float small = armorSmallCut(large);
-    outlineChamfered(context, bounds, large, small, large, small, argb, opacity, lineWidth);
+    outlineChamfered(
+        context,
+        bounds,
+        large,
+        small,
+        large,
+        small,
+        argb,
+        opacity,
+        Math.max(MIN_OUTLINE_WIDTH, lineWidth));
+  }
+
+  /**
+   * 绘制带真实厚度的装甲容器：蓝色外沿、亮色倒角、深色内槽与内嵌面板依次收进。
+   *
+   * <p>只允许页面一级容器和模态框调用，调用方不再提前铺满整个背景。三层都是有宽度的实色 环带而非三道等粗细线，外沿到面层形成清楚的凹凸关系；二级卡片、列表行和按钮继续使用
+   * 单层填充与单条轮廓，防止整页都长成多层便签。
+   */
+  static void fillArmorLayered(
+      UiRenderContext context, UiRect bounds, int faceArgb, float faceOpacity, float radius) {
+    if (context == null || bounds == null || !bounds.isPositive() || !(faceOpacity > 0f)) {
+      return;
+    }
+    if (bounds.width() <= TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 3f
+        || bounds.height() <= TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 3f) {
+      fillArmor(context, bounds, faceArgb, faceOpacity, radius);
+      return;
+    }
+    UiTheme.Colors colors = context.theme().colors();
+    float large = armorLargeCut(bounds, radius);
+    float small = armorSmallCut(large);
+    int outerArgb = colors.focus();
+    int highlightArgb =
+        colors.isDarkMode()
+            ? TradingWorkstationPaletteV1.mixRgb(
+                outerArgb, TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT, 0.34f)
+            : TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT;
+    int channelArgb =
+        TradingWorkstationPaletteV1.mixRgb(
+            TradingWorkstationPaletteV1.ARMOR_SHADE,
+            outerArgb,
+            colors.isDarkMode() ? 0.42f : 0.32f);
+    fillArmorLayer(context, bounds, large, small, outerArgb, 1f);
+    UiRect highlightBounds = inset(bounds, TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND);
+    fillArmorLayer(
+        context,
+        highlightBounds,
+        large - TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND * 2f,
+        small - TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND * 2f,
+        highlightArgb,
+        colors.isDarkMode() ? 0.78f : 0.90f);
+    UiRect channelBounds =
+        inset(
+            bounds,
+            TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND
+                + TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND);
+    fillArmorLayer(
+        context,
+        channelBounds,
+        large
+            - (TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND
+                    + TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND)
+                * 2f,
+        small
+            - (TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND
+                    + TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND)
+                * 2f,
+        channelArgb,
+        0.98f);
+    UiRect faceBounds = inset(bounds, TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND);
+    fillArmorLayer(
+        context,
+        faceBounds,
+        large - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f,
+        small - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f,
+        faceArgb,
+        clamp01(faceOpacity));
+  }
+
+  /** 按给定切角提交一层实色装甲环带，负切角在内部层退化为直边而不产生自交。 */
+  private static void fillArmorLayer(
+      UiRenderContext context, UiRect bounds, float large, float small, int argb, float opacity) {
+    if (bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
+      return;
+    }
+    float limit = Math.min(bounds.width(), bounds.height());
+    float safeLarge = Math.max(0f, Math.min(large, limit * 0.45f));
+    float safeSmall = Math.max(0f, Math.min(small, limit * 0.30f));
+    context.fillChamfered(
+        bounds, safeLarge, safeSmall, safeLarge, safeSmall, argb, clamp01(opacity));
+  }
+
+  private static UiRect inset(UiRect bounds, float inset) {
+    return UiRect.of(
+        bounds.x() + inset,
+        bounds.y() + inset,
+        Math.max(1f, bounds.width() - inset * 2f),
+        Math.max(1f, bounds.height() - inset * 2f));
   }
 
   static void fillCircle(

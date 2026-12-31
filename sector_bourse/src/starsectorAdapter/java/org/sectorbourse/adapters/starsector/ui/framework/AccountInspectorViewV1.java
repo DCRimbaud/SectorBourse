@@ -365,7 +365,7 @@ public final class AccountInspectorViewV1 extends UiContainer implements Retaine
             transferRect.y() + 8f,
             availableWidth,
             24f);
-    UiRoundedGlassPaintV1.fill(context, chip, colors.surfaceAlternate(), 1f, 8f);
+    UiRoundedGlassPaintV1.fillArmor(context, chip, colors.surfaceAlternate(), 1f, 8f);
     transferAvailable.draw(
         context, chip.x() + 4f, chip.y(), chip.width() - 8f, chip.height(), colors.focus(), 1f);
   }
@@ -397,7 +397,7 @@ public final class AccountInspectorViewV1 extends UiContainer implements Retaine
       NoticeView notice = noticeViews.get(index);
       float rowY = eventsY + index * 38f;
       UiRect dateChip = UiRect.of(calendarRect.x() + 16f, rowY, 54f, 25f);
-      UiRoundedGlassPaintV1.fill(context, dateChip, colors.surface(), 0.96f, 7f);
+      UiRoundedGlassPaintV1.fillArmor(context, dateChip, colors.surface(), 0.96f, 7f);
       notice.date.draw(
           context,
           dateChip.x() + 2f,

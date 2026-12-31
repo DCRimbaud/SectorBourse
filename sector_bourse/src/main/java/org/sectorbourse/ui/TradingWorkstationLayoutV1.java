@@ -21,7 +21,9 @@ public final class TradingWorkstationLayoutV1 {
   public static final float WINDOW_FIT_RATIO = 0.92f;
 
   /** 唯一单行命令栏高度；不再按分辨率切换紧凑/标准结构。 */
-  public static final float HEADER_HEIGHT = 48f;
+  // 顶栏承载两行行业行情、时间和四组资金指标；字号提升到可读下限后必须同步增高，
+  // 否则第二行文字会被固定行槽裁剪。增加的 10px 从下方主内容区扣除，不改变整窗尺寸。
+  public static final float HEADER_HEIGHT = 58f;
 
   /** 1920 母版中的左轨 300px、右轨 400px；其他尺寸沿用同一比例。 */
   public static final float MARKET_WIDTH_RATIO = 300f / BASE_WIDTH;

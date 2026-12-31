@@ -749,21 +749,9 @@ public final class MarketScreenerViewV1 extends UiContainer {
       if (bounds == null || !bounds.isPositive()) {
         return;
       }
-      UiTheme.Colors colors = context.theme().colors();
-      UiRoundedGlassPaintV1.fillPanel(context, bounds, colors.surface(), 1f, 14f);
-      UiRoundedGlassPaintV1.outlinePanel(context, bounds, colors.border(), 0.56f, 1f, 14f);
-      UiRoundedGlassPaintV1.fill(
-          context,
-          UiRect.of(bounds.x() + 4f, bounds.y() + 9f, 4f, Math.max(1f, bounds.height() - 18f)),
-          colors.focus(),
-          0.72f,
-          2f);
-      UiRoundedGlassPaintV1.fill(
-          context,
-          UiRect.of(bounds.x() + 14f, bounds.bottom() - 1f, Math.max(1f, bounds.width() - 28f), 1f),
-          colors.border(),
-          0.28f,
-          1f);
+      // 行情主面板用完整厚度带建立一级层级，不再额外贴左侧竖条或底部细线当装饰。
+      UiRoundedGlassPaintV1.fillArmorLayered(
+          context, bounds, context.theme().colors().surface(), 1f, 14f);
     }
   }
 

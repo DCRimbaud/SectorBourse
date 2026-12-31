@@ -94,7 +94,9 @@ class CompanyCatalogMigrationUiContractTest {
     String workstation = read(PREVIEW_ROOT + "TradingWorkstationPreview.java");
 
     assertTrue(preview.contains("new TradingOverlayPanelV1("));
-    assertTrue(preview.contains("new TradingFormContentV1("));
+    // 弹窗正文统一由生产框架夹具构造，本预览只注入本地化函数与无副作用动作出口。
+    assertTrue(preview.contains("CompanyMigrationFixtureContentV1.content("));
+    assertFalse(preview.contains("private static TradingFormContentV1 content("));
     assertTrue(preview.contains("new TradingModalScrimV1()"));
     assertTrue(preview.contains("new UiRoot("));
     assertTrue(preview.contains("UiLayerKindV1.MODAL"));

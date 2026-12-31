@@ -66,6 +66,17 @@ final class AccountDashboardUiSupportV1 {
       return layout.width();
     }
 
+    /** 返回当前字体与文本的自然宽度，供自适应列宽在排版前先分配空间。 */
+    float naturalWidth(UiTextMeasureContext context) {
+      if (text.isEmpty()) {
+        return 0f;
+      }
+      float measured =
+          (context == null ? UiTextMeasureContext.FALLBACK : context)
+              .textWidth(text, style.fontKey());
+      return Float.isFinite(measured) && measured >= 0f ? measured : 0f;
+    }
+
     int lineHeight() {
       return layout.lineHeight();
     }
@@ -110,29 +121,9 @@ final class AccountDashboardUiSupportV1 {
         context,
         bounds,
         emphasized ? colors.focus() : colors.border(),
-        emphasized ? 0.32f : 0.48f,
-        1f,
+        emphasized ? 0.46f : 0.58f,
+        1.4f,
         radius);
-    // 所有账户/订单卡片共享一条克制的顶缘反射与底部收边，避免纯平色块在浅色主题下糊成一片；
-    // 两条线都内缩在圆角安全带内，不改变面板命中，也不覆盖子控件或文字。
-    float inset = Math.min(radius, bounds.width() * 0.25f);
-    UiRoundedGlassPaintV1.fill(
-        context,
-        UiRect.of(
-            bounds.x() + inset, bounds.y() + 1f, Math.max(1f, bounds.width() - inset * 2f), 1f),
-        colors.surface(),
-        emphasized ? 0.72f : 0.54f,
-        1f);
-    UiRoundedGlassPaintV1.fill(
-        context,
-        UiRect.of(
-            bounds.x() + inset,
-            bounds.bottom() - 1f,
-            Math.max(1f, bounds.width() - inset * 2f),
-            1f),
-        colors.border(),
-        emphasized ? 0.26f : 0.18f,
-        1f);
   }
 
   /** 软底标签先铺表面再叠语义色，深色主题不会因白底混合出现刺眼浅块。 */
@@ -170,8 +161,10 @@ final class AccountDashboardUiSupportV1 {
     if (checked.isDirectional()) {
       UiRoundedGlassPaintV1.fill(context, bounds, fill, 1f, radius);
     } else {
-      UiRoundedGlassPaintV1.fill(context, bounds, colors.surface(), 0.90f, radius);
-      UiRoundedGlassPaintV1.fill(context, bounds, checked.argb(colors), 0.14f, radius);
+      // 非方向标签一次预混成不透明切角色面，不再先铺白面再叠第二层透明色。
+      int chipSurface =
+          TradingWorkstationPaletteV1.mixRgb(colors.surface(), checked.argb(colors), 0.14f);
+      UiRoundedGlassPaintV1.fillPanel(context, bounds, chipSurface, 1f, radius);
     }
   }
 

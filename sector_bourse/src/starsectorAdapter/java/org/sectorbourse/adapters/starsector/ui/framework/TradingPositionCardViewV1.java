@@ -11,6 +11,7 @@ package org.sectorbourse.adapters.starsector.ui.framework;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.util.List;
 import java.util.Objects;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 票据内共享的仓位卡 retained 视图。 */
 public final class TradingPositionCardViewV1 extends UiContainer {
@@ -92,9 +93,10 @@ public final class TradingPositionCardViewV1 extends UiContainer {
     Objects.requireNonNull(context, "context");
     UiTheme.Colors colors = context.theme().colors();
     float radius = UiRoundedGlassPaintV1.CARD_RADIUS;
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.surface(), 1f, radius);
-    UiRoundedGlassPaintV1.fillPanel(
-        context, bounds(), colors.info(), hovered ? 0.065f : 0.030f, radius);
+    int surface =
+        TradingWorkstationPaletteV1.mixRgb(
+            colors.surface(), colors.info(), hovered ? 0.065f : 0.030f);
+    UiRoundedGlassPaintV1.fillPanel(context, bounds(), surface, 1f, radius);
     UiRoundedGlassPaintV1.outlinePanel(
         context, bounds(), colors.info(), hovered ? 0.66f : 0.40f, hovered ? 1.25f : 1f, radius);
     super.paint(context);

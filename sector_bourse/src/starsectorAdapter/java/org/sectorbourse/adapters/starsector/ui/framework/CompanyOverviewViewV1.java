@@ -498,7 +498,7 @@ final class CompanyOverviewViewV1 extends UiContainer {
               1f);
       List<UiPillV1> createdPills = new ArrayList<UiPillV1>();
       for (String market : content.marketLabels()) {
-        createdPills.add(new UiPillV1(market, colors.focus(), false, 22));
+        createdPills.add(new UiPillV1(market, colors.focus(), false, 26));
       }
       marketPills = Collections.unmodifiableList(createdPills);
       sourcesTitle =
@@ -545,7 +545,7 @@ final class CompanyOverviewViewV1 extends UiContainer {
         base += 40;
       }
       if (!content.marketLabels().isEmpty()) {
-        base += 46;
+        base += Math.max(1, (content.marketLabels().size() + 1) / 2) * 32 + 8;
       }
       base += sourceRows.size() * ProgressLineNode.HEIGHT + 26;
       return Math.max(250, base);
@@ -602,18 +602,22 @@ final class CompanyOverviewViewV1 extends UiContainer {
         cursor += 18;
       }
       int pillGap = 6;
-      int pillWidth =
-          marketPills.isEmpty()
-              ? 0
-              : Math.max(44, (w - pillGap * (marketPills.size() - 1)) / marketPills.size());
+      int pillColumns = Math.min(2, Math.max(1, marketPills.size()));
+      int pillWidth = marketPills.isEmpty() ? 0 : Math.max(72, (w - pillGap) / pillColumns);
+      // 来源/市场胶囊最多两列排列，不再把三项硬挤成一行。旧布局在右栏宽度下会把
+      // “1/1 个来源”截成半截，而且与左侧“项目/内容”标题产生拥挤的视觉接缝。
       for (int index = 0; index < marketPills.size(); index++) {
+        int column = index % 2;
+        int row = index / 2;
+        boolean lastOdd = column == 0 && index == marketPills.size() - 1;
         UiLayoutPass.layoutChild(
             marketPills.get(index),
-            UiRect.of(x + index * (pillWidth + pillGap), cursor, pillWidth, 22),
+            UiRect.of(
+                x + column * (pillWidth + pillGap), cursor + row * 32, lastOdd ? w : pillWidth, 26),
             context);
       }
       if (!marketPills.isEmpty()) {
-        cursor += 30;
+        cursor += Math.max(1, (marketPills.size() + 1) / 2) * 32;
       }
       if (!content.sourcesTitle().isEmpty()) {
         UiLayoutPass.layoutChild(sourcesTitle, UiRect.of(x, cursor + 4, w, 20), context);

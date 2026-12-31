@@ -1,6 +1,6 @@
 /*
- * 职责：把观景台左侧大面积透明舷窗、右侧视觉控制卡片、环境摘要、玻璃色调和底部状态条组成生产 retained 页面。
- * 数据流：Presenter 提供已本地化的 PortholeDeckContentV1；本视图只布局节点、把滑杆/开关/色调动作转交内容回调。
+ * 职责：把观景台左侧大面积透明舷窗、右侧观测控制卡片、环境摘要、观测辅助说明和底部状态条组成生产 retained 页面。
+ * 数据流：Presenter 提供已本地化的 PortholeDeckContentV1；本视图只布局节点、把边框高光滑杆与观测辅助开关转交内容回调。
  * 不变量：舷窗洞由布局公式测量并返回给宿主壳层挖空；视图不在洞内绘制背景；右侧控件与洞互不重叠。
  * 边界：不读取会话、游戏对象或账务，不计算股价或市场；关闭/返回只调用内容携带的回调。
  * 失败语义：非正尺寸、非法控件身份或非预期控件数量在构造期拒绝；禁用节点不接收输入。
@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 观景台主内容页的共享 retained 视图。 */
 public final class PortholeDeckViewV1 extends UiContainer implements RetainedPageViewV1 {
@@ -20,15 +19,13 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
   private static final int CARD_GAP = 10;
   private static final int CARD_PADDING = 14;
   private static final int CARD_RADIUS = 9;
-  private static final int STATUS_HEIGHT = 44;
+  private static final int STATUS_HEIGHT = 52;
   private static final int RETURN_HEIGHT = 34;
   private static final int WINDOW_MARGIN = 12;
   private static final int MIN_RIGHT_WIDTH = 300;
   private static final int MAX_RIGHT_WIDTH = 366;
   private static final int CONTROLS_HEIGHT = 230;
   private static final int ENVIRONMENT_HEIGHT = 164;
-  private static final float[] TINT_SAMPLE_GLOW_SCALES = {1.00f, 0.72f, 0.46f, 0.24f};
-  private static final float[] TINT_SAMPLE_GLOW_ALPHA_FACTORS = {0.18f, 0.30f, 0.52f, 0.78f};
 
   private final int width;
   private final int height;
@@ -39,17 +36,16 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
   private final Text environmentTitle;
   private final List<Text> environmentLabels;
   private final List<Text> environmentValues;
-  private final Text tintTitle;
-  private final List<TintTile> tintTiles;
+  private final Text assistTitle;
+  private final List<Text> assistLines;
   private final List<Text> statusLabels;
   private final List<Text> statusValues;
   private final Button returnButton;
   private final List<UiNode> focusTargets;
-  private int selectedTintIndex;
 
   private UiRect controlsBounds = UiRect.EMPTY;
   private UiRect environmentBounds = UiRect.EMPTY;
-  private UiRect tintBounds = UiRect.EMPTY;
+  private UiRect assistBounds = UiRect.EMPTY;
   private UiRect statusBounds = UiRect.EMPTY;
   private UiRect portholeOpening = UiRect.EMPTY;
 
@@ -165,50 +161,20 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
     environmentLabels = Collections.unmodifiableList(createdEnvLabels);
     environmentValues = Collections.unmodifiableList(createdEnvValues);
 
-    tintTitle = titleText(content.tintTitle());
-    List<TintTile> createdTints = new ArrayList<TintTile>(content.tints().size());
-    selectedTintIndex = 0;
-    for (int index = 0; index < content.tints().size(); index++) {
-      final int tintIndex = index;
-      PortholeDeckContentV1.TintV1 tint = content.tints().get(index);
-      if (tint.selected()) {
-        selectedTintIndex = index;
-      }
-      Text label =
+    assistTitle = titleText(content.assistTitle());
+    List<Text> createdAssistLines = new ArrayList<Text>(content.assistLines().size());
+    for (String line : content.assistLines()) {
+      Text note =
           new Text(
-              UiStyle.of().fillHeight(true),
-              tint.label(),
-              UiTextStyle.singleLine("default11bold", 15).ellipsize(true),
+              UiStyle.of().fillWidth(true),
+              line,
+              UiTextStyle.singleLine("default12", 20).wrap(true, 2).ellipsize(false),
               colors.text(),
               1f);
-      Text caption =
-          new Text(
-              UiStyle.of().fillHeight(true),
-              tint.captionFor(false),
-              UiTextStyle.singleLine("default10", 13).ellipsize(true),
-              colors.mutedText(),
-              1f);
-      Button button =
-          new Button(
-              UiStyle.of(),
-              "",
-              UiTextStyle.singleLine("default12", 15),
-              colors.text(),
-              ignored -> {
-                selectedTintIndex = tintIndex;
-                syncTintSelection();
-                content.tints().get(tintIndex).onSelect().run();
-                return true;
-              },
-              false);
-      UiProductionDataChainV1.bindControl(button, "@porthole-tint");
-      addChild(label);
-      addChild(caption);
-      addChild(button);
-      createdTints.add(new TintTile(tint, label, caption, button));
+      addChild(note);
+      createdAssistLines.add(note);
     }
-    tintTiles = Collections.unmodifiableList(createdTints);
-    syncTintSelection();
+    assistLines = Collections.unmodifiableList(createdAssistLines);
 
     List<Text> createdStatusLabels = new ArrayList<Text>(content.statusItems().size());
     List<Text> createdStatusValues = new ArrayList<Text>(content.statusItems().size());
@@ -252,7 +218,7 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
     addChild(controlsTitle);
     addChild(modeLabel);
     addChild(environmentTitle);
-    addChild(tintTitle);
+    addChild(assistTitle);
     addChild(returnButton);
 
     List<UiNode> targets = new ArrayList<UiNode>();
@@ -261,9 +227,6 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
     }
     for (ToggleRow row : toggleRows) {
       targets.add(row.control);
-    }
-    for (TintTile tile : tintTiles) {
-      targets.add(tile.button);
     }
     targets.add(returnButton);
     focusTargets = Collections.unmodifiableList(targets);
@@ -287,10 +250,6 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
     return toggleRows;
   }
 
-  public List<TintTile> tintTiles() {
-    return tintTiles;
-  }
-
   public Button returnButton() {
     return returnButton;
   }
@@ -303,8 +262,8 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
     return environmentBounds;
   }
 
-  UiRect tintBounds() {
-    return tintBounds;
+  UiRect assistBounds() {
+    return assistBounds;
   }
 
   UiRect statusBounds() {
@@ -352,16 +311,16 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
     int environmentH = Math.min(ENVIRONMENT_HEIGHT, Math.max(120, contentH / 4));
     controlsBounds = UiRect.of(rightX, contentY, rightW, controlsH);
     environmentBounds = UiRect.of(rightX, controlsBounds.bottom() + CARD_GAP, rightW, environmentH);
-    int tintTop = Math.round(environmentBounds.bottom()) + CARD_GAP;
-    int tintH = Math.max(110, leftBottom - RETURN_HEIGHT - CARD_GAP - tintTop);
-    tintBounds = UiRect.of(rightX, tintTop, rightW, tintH);
-    int returnY = Math.max(tintTop + tintH + CARD_GAP, leftBottom - RETURN_HEIGHT);
+    int assistTop = Math.round(environmentBounds.bottom()) + CARD_GAP;
+    int assistH = Math.max(150, leftBottom - RETURN_HEIGHT - CARD_GAP - assistTop);
+    assistBounds = UiRect.of(rightX, assistTop, rightW, assistH);
+    int returnY = Math.max(assistTop + assistH + CARD_GAP, leftBottom - RETURN_HEIGHT);
     UiLayoutPass.layoutChild(
         returnButton, UiRect.of(rightX, returnY, rightW, RETURN_HEIGHT), context);
 
     layoutControls(context);
     layoutEnvironment(context);
-    layoutTints(context);
+    layoutAssist(context);
     layoutStatus(context);
   }
 
@@ -373,23 +332,23 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
     UiLayoutPass.layoutChild(controlsTitle, UiRect.of(x, y, titleWidth, 22), context);
     UiLayoutPass.layoutChild(
         modeLabel,
-        UiRect.of(x + titleWidth + 6, y + 2, Math.max(1, w - titleWidth - 6), 18),
+        UiRect.of(x + titleWidth + 6, y + 1, Math.max(1, w - titleWidth - 6), 20),
         context);
-    y += 30;
+    y += 32;
     for (SliderRow row : sliderRows) {
       int valueWidth = Math.min(58, Math.max(40, w / 5));
       UiLayoutPass.layoutChild(
-          row.label, UiRect.of(x, y, Math.max(1, w - valueWidth - 6), 18), context);
+          row.label, UiRect.of(x, y, Math.max(1, w - valueWidth - 6), 24), context);
       UiLayoutPass.layoutChild(
-          row.valueText, UiRect.of(x + w - valueWidth, y, valueWidth, 18), context);
-      UiLayoutPass.layoutChild(row.control, UiRect.of(x, y + 20, w, 24), context);
-      y += 50;
+          row.valueText, UiRect.of(x + w - valueWidth, y, valueWidth, 24), context);
+      UiLayoutPass.layoutChild(row.control, UiRect.of(x, y + 25, w, 27), context);
+      y += 58;
     }
-    y += 2;
+    y += 4;
     for (ToggleRow row : toggleRows) {
-      UiLayoutPass.layoutChild(row.label, UiRect.of(x, y, Math.max(1, w - 52), 24), context);
-      UiLayoutPass.layoutChild(row.control, UiRect.of(x + w - 42, y, 42, 24), context);
-      y += 30;
+      UiLayoutPass.layoutChild(row.label, UiRect.of(x, y, Math.max(1, w - 52), 26), context);
+      UiLayoutPass.layoutChild(row.control, UiRect.of(x + w - 42, y, 42, 26), context);
+      y += 34;
     }
   }
 
@@ -397,39 +356,29 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
     int x = Math.round(environmentBounds.x()) + CARD_PADDING;
     int y = Math.round(environmentBounds.y()) + 12;
     int w = Math.max(1, Math.round(environmentBounds.width()) - CARD_PADDING * 2);
-    UiLayoutPass.layoutChild(environmentTitle, UiRect.of(x, y, w, 20), context);
-    y += 28;
+    UiLayoutPass.layoutChild(environmentTitle, UiRect.of(x, y, w, 24), context);
+    y += 32;
     for (int index = 0; index < environmentLabels.size(); index++) {
       int labelWidth = Math.round(w * 0.42f);
       UiLayoutPass.layoutChild(
-          environmentLabels.get(index), UiRect.of(x, y, labelWidth, 18), context);
+          environmentLabels.get(index), UiRect.of(x, y, labelWidth, 22), context);
       UiLayoutPass.layoutChild(
           environmentValues.get(index),
-          UiRect.of(x + labelWidth + 4, y, Math.max(1, w - labelWidth - 4), 18),
+          UiRect.of(x + labelWidth + 6, y, Math.max(1, w - labelWidth - 6), 22),
           context);
-      y += 26;
+      y += 28;
     }
   }
 
-  private void layoutTints(UiTextMeasureContext context) {
-    int x = Math.round(tintBounds.x()) + CARD_PADDING;
-    int y = Math.round(tintBounds.y()) + 12;
-    int w = Math.max(1, Math.round(tintBounds.width()) - CARD_PADDING * 2);
-    UiLayoutPass.layoutChild(tintTitle, UiRect.of(x, y, w, 20), context);
-    y += 28;
-    int gap = 8;
-    int count = Math.max(1, tintTiles.size());
-    int tileW = Math.max(1, (w - gap * (count - 1)) / count);
-    int tileH = Math.max(84, Math.round(tintBounds.bottom()) - CARD_PADDING - y);
-    for (int index = 0; index < tintTiles.size(); index++) {
-      TintTile tile = tintTiles.get(index);
-      int tx = x + index * (tileW + gap);
-      tile.bounds = UiRect.of(tx, y, tileW, tileH);
-      int labelX = tx + 30;
-      int labelW = Math.max(1, tileW - 36);
-      UiLayoutPass.layoutChild(tile.label, UiRect.of(labelX, y + 9, labelW, 15), context);
-      UiLayoutPass.layoutChild(tile.caption, UiRect.of(labelX, y + 25, labelW, 13), context);
-      UiLayoutPass.layoutChild(tile.button, tile.bounds, context);
+  private void layoutAssist(UiTextMeasureContext context) {
+    int x = Math.round(assistBounds.x()) + CARD_PADDING;
+    int y = Math.round(assistBounds.y()) + 12;
+    int w = Math.max(1, Math.round(assistBounds.width()) - CARD_PADDING * 2);
+    UiLayoutPass.layoutChild(assistTitle, UiRect.of(x, y, w, 24), context);
+    y += 32;
+    for (Text line : assistLines) {
+      UiLayoutPass.layoutChild(line, UiRect.of(x, y, w, 42), context);
+      y += 46;
     }
   }
 
@@ -441,11 +390,11 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
       int sw = index == count - 1 ? Math.round(statusBounds.right()) - sx : w;
       UiLayoutPass.layoutChild(
           statusLabels.get(index),
-          UiRect.of(sx + 12, Math.round(statusBounds.y()) + 5, Math.max(1, sw - 24), 12),
+          UiRect.of(sx + 12, Math.round(statusBounds.y()) + 5, Math.max(1, sw - 24), 18),
           context);
       UiLayoutPass.layoutChild(
           statusValues.get(index),
-          UiRect.of(sx + 12, Math.round(statusBounds.y()) + 17, Math.max(1, sw - 24), 18),
+          UiRect.of(sx + 12, Math.round(statusBounds.y()) + 23, Math.max(1, sw - 24), 22),
           context);
     }
   }
@@ -459,9 +408,8 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
     UiTheme.Colors colors = context.theme().colors();
     paintCard(context, controlsBounds, colors);
     paintCard(context, environmentBounds, colors);
-    paintCard(context, tintBounds, colors);
+    paintCard(context, assistBounds, colors);
     paintStatus(context, colors);
-    paintTints(context, colors);
     super.paint(context);
   }
 
@@ -470,7 +418,7 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
       return;
     }
     UiRoundedGlassPaintV1.fillPanel(context, bounds, colors.surface(), 1f, CARD_RADIUS);
-    UiRoundedGlassPaintV1.outlinePanel(context, bounds, colors.border(), 0.34f, 1f, CARD_RADIUS);
+    UiRoundedGlassPaintV1.outlinePanel(context, bounds, colors.border(), 0.52f, 1.4f, CARD_RADIUS);
   }
 
   private void paintStatus(UiRenderContext context, UiTheme.Colors colors) {
@@ -479,7 +427,7 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
     }
     UiRoundedGlassPaintV1.fillPanel(context, statusBounds, colors.surface(), 1f, CARD_RADIUS);
     UiRoundedGlassPaintV1.outlinePanel(
-        context, statusBounds, colors.border(), 0.34f, 1f, CARD_RADIUS);
+        context, statusBounds, colors.border(), 0.52f, 1.4f, CARD_RADIUS);
     int count = Math.max(1, statusLabels.size());
     for (int index = 1; index < count; index++) {
       float x = statusBounds.x() + statusBounds.width() * index / count;
@@ -488,99 +436,6 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
           colors.border(),
           0.26f);
     }
-  }
-
-  private void paintTints(UiRenderContext context, UiTheme.Colors colors) {
-    for (int index = 0; index < tintTiles.size(); index++) {
-      TintTile tile = tintTiles.get(index);
-      if (!tile.bounds.isPositive()) {
-        continue;
-      }
-      boolean selected = index == selectedTintIndex;
-      UiRoundedGlassPaintV1.fillPanel(
-          context, tile.bounds, selected ? colors.surface() : colors.surfaceAlternate(), 1f, 7f);
-      UiRoundedGlassPaintV1.outlinePanel(
-          context,
-          tile.bounds,
-          selected ? colors.focus() : colors.border(),
-          selected ? 0.86f : 0.32f,
-          selected ? 1.5f : 1f,
-          7f);
-      paintTintSpecimen(context, colors, tile, selected);
-      float swatchX = tile.bounds.x() + 16f;
-      float swatchY = tile.bounds.y() + 17f;
-      UiRoundedGlassPaintV1.fillCircle(
-          context, swatchX, swatchY, 6.5f, tile.tint.swatchRgb(), 0.98f);
-      UiRoundedGlassPaintV1.outlineCircle(
-          context, swatchX, swatchY, 6.5f, selected ? colors.focus() : colors.border(), 0.72f, 1f);
-    }
-  }
-
-  /**
-   * 在每张色调卡内绘制独立的玻璃材质小样。
-   *
-   * <p>卡片不再整块铺浅蓝底再用一条斜白线假装反光；小样只用当前预设色与主题表面混合成一块 局部玻璃板，并在板内叠四层柔和椭圆高光和一枚低透明度边角光斑。这样玩家看到的是所选玻璃
-   * 材质本身，且高光完整位于样本安全区内，不会跨过标签、边框或其它卡片。
-   */
-  private static void paintTintSpecimen(
-      UiRenderContext context, UiTheme.Colors colors, TintTile tile, boolean selected) {
-    float left = tile.bounds.x() + 10f;
-    float top = tile.bounds.y() + 50f;
-    float width = Math.max(1f, tile.bounds.width() - 20f);
-    float height = Math.max(1f, tile.bounds.height() - 62f);
-    if (width < 20f || height < 28f) {
-      return;
-    }
-    UiRect specimen = UiRect.of(left, top, width, height);
-    int tintRgb = tile.tint.swatchRgb();
-    float tintMix = colors.isDarkMode() ? (selected ? 0.38f : 0.27f) : (selected ? 0.28f : 0.18f);
-    int fill = TradingWorkstationPaletteV1.mixRgb(colors.surface(), tintRgb, tintMix);
-    UiRoundedGlassPaintV1.fill(context, specimen, fill, 0.96f, 6f);
-    UiRoundedGlassPaintV1.outline(context, specimen, tintRgb, selected ? 0.68f : 0.38f, 1f, 6f);
-
-    int glowColor = TradingWorkstationPaletteV1.FLOW_CORE;
-    float glowWidth = width * 0.58f;
-    float glowHeight = Math.min(24f, Math.max(9f, height * 0.11f));
-    float glowCenterX = left + width * 0.45f;
-    float glowCenterY = top + height * 0.30f;
-    float baseAlpha = selected ? 0.20f : 0.13f;
-    for (int layer = 0; layer < TINT_SAMPLE_GLOW_SCALES.length; layer++) {
-      float scale = TINT_SAMPLE_GLOW_SCALES[layer];
-      float layerWidth = glowWidth * scale;
-      float layerHeight = glowHeight * scale;
-      UiRoundedGlassPaintV1.fill(
-          context,
-          UiRect.of(
-              glowCenterX - layerWidth * 0.5f,
-              glowCenterY - layerHeight * 0.5f,
-              layerWidth,
-              layerHeight),
-          glowColor,
-          baseAlpha * TINT_SAMPLE_GLOW_ALPHA_FACTORS[layer],
-          layerHeight * 0.5f);
-    }
-    float dotRadius = Math.min(6.5f, Math.max(3f, width * 0.085f));
-    UiRoundedGlassPaintV1.fillCircle(
-        context,
-        left + width * 0.76f,
-        top + height * 0.73f,
-        dotRadius,
-        glowColor,
-        selected ? 0.11f : 0.07f);
-  }
-
-  private void syncTintSelection() {
-    UiTheme.Colors colors = UiTheme.defaults().colors();
-    for (int index = 0; index < tintTiles.size(); index++) {
-      TintTile tile = tintTiles.get(index);
-      boolean selected = index == selectedTintIndex;
-      tile.button.setSelected(selected);
-      if (tile.caption != null) {
-        tile.caption.setText(tile.tint.captionFor(selected));
-        tile.caption.setColorArgb(selected ? colors.focus() : colors.mutedText());
-      }
-    }
-    invalidate(bounds());
   }
 
   private static Text titleText(String value) {
@@ -597,21 +452,21 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
   }
 
   private static String sliderBinding(String id) {
-    if ("glass-reflection".equals(id)) {
-      return "@porthole-glass-reflection";
-    }
-    if ("flow-speed".equals(id)) {
-      return "@porthole-flow-speed";
+    if ("frame-glow".equals(id)) {
+      return "@porthole-frame-glow";
     }
     throw new IllegalArgumentException("unknown porthole slider id: " + id);
   }
 
   private static String toggleBinding(String id) {
-    if ("dynamic-light".equals(id)) {
-      return "@porthole-toggle-dynamic-light";
+    if ("crosshair".equals(id)) {
+      return "@porthole-toggle-crosshair";
     }
-    if ("frame-highlight".equals(id)) {
-      return "@porthole-toggle-frame-highlight";
+    if ("bearing-ticks".equals(id)) {
+      return "@porthole-toggle-bearing-ticks";
+    }
+    if ("reinforced-frame".equals(id)) {
+      return "@porthole-toggle-reinforced-frame";
     }
     throw new IllegalArgumentException("unknown porthole toggle id: " + id);
   }
@@ -666,30 +521,6 @@ public final class PortholeDeckViewV1 extends UiContainer implements RetainedPag
 
     public UiToggleSwitchV1 control() {
       return control;
-    }
-  }
-
-  /** 一张玻璃色调预设卡片的保留节点。 */
-  public static final class TintTile {
-    private final PortholeDeckContentV1.TintV1 tint;
-    private final Text label;
-    private final Text caption;
-    private final Button button;
-    private UiRect bounds = UiRect.EMPTY;
-
-    private TintTile(PortholeDeckContentV1.TintV1 tint, Text label, Text caption, Button button) {
-      this.tint = tint;
-      this.label = label;
-      this.caption = caption;
-      this.button = button;
-    }
-
-    public PortholeDeckContentV1.TintV1 tint() {
-      return tint;
-    }
-
-    public Button button() {
-      return button;
     }
   }
 }

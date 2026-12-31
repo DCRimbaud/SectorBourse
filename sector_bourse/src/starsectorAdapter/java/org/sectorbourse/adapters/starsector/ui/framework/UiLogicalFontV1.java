@@ -18,6 +18,23 @@ public final class UiLogicalFontV1 {
 
   private UiLogicalFontV1() {}
 
+  /**
+   * 把历史逻辑字号别名映射到可读的屏幕字号。
+   *
+   * <p>旧界面大量使用 {@code default10/11/12} 表示层级，但在 1080p/等比缩放下真实字形只有
+   * 10–12px；第二个样式参数只影响行高，不会放大字体。这里统一抬高小于正文的三档，并在 {@code default12..15} 上各加 2px，使正文、辅助标签和表头在实机与
+   * Java2D 预览中同时可读。 显式字体（如 {@code insignia15LTaa}）和展示型 20px 以上字号保持原尺寸，避免破坏标题层级。
+   */
+  private static int readableDefaultSize(int parsed) {
+    if (parsed <= 11) {
+      return 13;
+    }
+    if (parsed <= 15) {
+      return parsed + 2;
+    }
+    return parsed;
+  }
+
   /** 解析 fontKey，例如 {@code default}、{@code insignia15LTaa} 或含 bold 的键。 */
   public static SpecV1 resolve(String fontKey) {
     String normalized = fontKey == null ? "" : fontKey.trim().toLowerCase(Locale.ROOT);
@@ -56,7 +73,9 @@ public final class UiLogicalFontV1 {
       return 12;
     }
     try {
-      return Math.max(8, Math.min(28, Integer.parseInt(normalized.substring(first, last + 1))));
+      int parsed = Integer.parseInt(normalized.substring(first, last + 1));
+      int readable = normalized.startsWith("default") ? readableDefaultSize(parsed) : parsed;
+      return Math.max(8, Math.min(28, readable));
     } catch (NumberFormatException ignored) {
       return 12;
     }

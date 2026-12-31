@@ -42,14 +42,15 @@ final class AccountCalendarBodyViewsV1 {
     } else {
       fill = AccountDashboardUiSupportV1.panelSurface(colors);
     }
-    UiRoundedGlassPaintV1.fill(context, rect, fill, 0.98f, compact ? 5f : 11f);
-    UiRoundedGlassPaintV1.outline(
+    float armorRadius = compact ? 5f : 11f;
+    UiRoundedGlassPaintV1.fillArmor(context, rect, fill, 0.98f, armorRadius);
+    UiRoundedGlassPaintV1.outlineArmor(
         context,
         rect,
         cell.selected() ? colors.focus() : colors.border(),
         cell.selected() ? 0.96f : 0.28f,
         cell.selected() ? 2f : 1f,
-        compact ? 5f : 11f);
+        armorRadius);
     int dayColor;
     int valueColor;
     if (!cell.observed()) {
@@ -408,7 +409,7 @@ final class AccountCalendarBodyViewsV1 {
         float barWidth = Math.max(8f, slot * 0.60f);
         float x = distributionPlot.x() + index * slot + (slot - barWidth) * 0.5f;
         UiRect barRect = UiRect.of(x, distributionPlot.bottom() - barHeight, barWidth, barHeight);
-        UiRoundedGlassPaintV1.fill(context, barRect, bar.tone().argb(colors), 0.98f, 7f);
+        UiRoundedGlassPaintV1.fillArmor(context, barRect, bar.tone().argb(colors), 0.98f, 7f);
         distributionCounts
             .get(index)
             .draw(
@@ -446,7 +447,7 @@ final class AccountCalendarBodyViewsV1 {
       for (int index = 0; index < 6; index++) {
         float tileX = dayBlockRect.x() + 16f + index * (tileWidth + gap);
         UiRect tile = UiRect.of(tileX, tileY, tileWidth, tileHeight);
-        UiRoundedGlassPaintV1.fill(context, tile, colors.surfaceAlternate(), 0.72f, 8f);
+        UiRoundedGlassPaintV1.fillArmor(context, tile, colors.surfaceAlternate(), 0.86f, 8f);
         AccountCalendarContentV1.DayBlockV1 block = content.dayBlocks().get(index);
         DayBlockTexts text = blockTexts[index];
         int labelHeight = Math.max(1, text.label.lineHeight());
@@ -691,7 +692,7 @@ final class AccountCalendarBodyViewsV1 {
       AccountCalendarContentV1.YearMonthV1 item = content.months().get(month);
       AccountDashboardUiSupportV1.paintPanel(context, rect, 9f, false);
       if (item.selected()) {
-        UiRoundedGlassPaintV1.outline(context, rect, colors.focus(), 0.35f, 1.4f, 9f);
+        UiRoundedGlassPaintV1.outlinePanel(context, rect, colors.focus(), 0.62f, 1.4f, 9f);
       }
       monthTitles[month].draw(
           context,

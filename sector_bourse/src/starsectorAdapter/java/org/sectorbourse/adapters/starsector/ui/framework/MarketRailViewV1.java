@@ -729,7 +729,8 @@ public final class MarketRailViewV1 extends UiContainer {
           0.22f);
     }
     if (columnHeaderBounds.isPositive()) {
-      context.fillRounded(columnHeaderBounds, 4f, colors.surfaceAlternate(), 0.54f);
+      UiRoundedGlassPaintV1.fillArmor(
+          context, columnHeaderBounds, colors.surfaceAlternate(), 0.78f, 4f);
       context.fill(
           UiRect.of(
               columnHeaderBounds.x(),
@@ -740,18 +741,9 @@ public final class MarketRailViewV1 extends UiContainer {
           0.28f);
     }
     if (emptyStateBounds.isPositive() && content.rows().isEmpty()) {
-      context.fillRounded(emptyStateBounds, 6f, colors.surfaceAlternate(), 0.34f);
-      context.strokeRounded(emptyStateBounds, 6f, colors.border(), 1f, 0.30f);
-      float accentWidth = Math.min(40f, Math.max(18f, emptyStateBounds.width() * 0.18f));
-      context.fillRounded(
-          UiRect.of(
-              emptyStateBounds.x() + (emptyStateBounds.width() - accentWidth) * 0.5f,
-              emptyStateBounds.y() + 14f,
-              accentWidth,
-              2f),
-          1f,
-          colors.focus(),
-          0.72f);
+      UiRoundedGlassPaintV1.fillArmor(
+          context, emptyStateBounds, colors.surfaceAlternate(), 0.58f, 6f);
+      UiRoundedGlassPaintV1.outlineArmor(context, emptyStateBounds, colors.border(), 0.48f, 1f, 6f);
     }
     context.fill(
         UiRect.of(area.x() + 8f, ruleY, Math.max(1f, area.width() - 16f), 1f),
@@ -773,7 +765,8 @@ public final class MarketRailViewV1 extends UiContainer {
       UiRect surface = railControlSurface(button.bounds());
       MarketRailContentV1.ActionV1 action = content.tabs().get(index);
       if (!action.selected()) {
-        context.fillRounded(surface, 4f, colors.surface(), action.enabled() ? 0.42f : 0.18f);
+        UiRoundedGlassPaintV1.fillArmor(
+            context, surface, colors.surface(), action.enabled() ? 0.62f : 0.28f, 4f);
       }
     }
   }
@@ -793,11 +786,15 @@ public final class MarketRailViewV1 extends UiContainer {
       MarketRailContentV1.ActionV1 action = content.controls().get(index);
       int tone = action.tone().argb(colors);
       if (action.selected()) {
-        context.fillRounded(surface, 4f, tone, action.enabled() ? 0.15f : 0.07f);
-        context.strokeRounded(surface, 4f, tone, 1f, action.enabled() ? 0.62f : 0.28f);
+        UiRoundedGlassPaintV1.fillArmor(
+            context, surface, tone, action.enabled() ? 0.16f : 0.07f, 4f);
+        UiRoundedGlassPaintV1.outlineArmor(
+            context, surface, tone, action.enabled() ? 0.66f : 0.28f, 1f, 4f);
       } else {
-        context.fillRounded(surface, 4f, colors.surface(), action.enabled() ? 0.58f : 0.24f);
-        context.strokeRounded(surface, 4f, colors.border(), 1f, action.enabled() ? 0.38f : 0.18f);
+        UiRoundedGlassPaintV1.fillArmor(
+            context, surface, colors.surface(), action.enabled() ? 0.76f : 0.32f, 4f);
+        UiRoundedGlassPaintV1.outlineArmor(
+            context, surface, colors.border(), action.enabled() ? 0.46f : 0.18f, 1f, 4f);
       }
     }
   }
@@ -862,20 +859,6 @@ public final class MarketRailViewV1 extends UiContainer {
               Math.max(1f, bounds().width() - 10f),
               ROW_HEIGHT);
       boolean hovered = row.id().equals(hoveredRowId);
-      if (row.selected()) {
-        context.fillRounded(rowRect, 5f, colors.surface(), 0.96f);
-        context.fillRounded(rowRect, 5f, colors.focus(), 0.10f);
-        context.fillRounded(
-            UiRect.of(rowRect.x() + 4f, rowRect.y() + 5f, 3f, Math.max(1f, rowRect.height() - 10f)),
-            1.5f,
-            colors.focus(),
-            0.94f);
-      } else if (hovered) {
-        context.fillRounded(rowRect, 5f, colors.rail(), 0.46f);
-        context.strokeRounded(rowRect, 5f, colors.focus(), 1f, 0.20f);
-      } else if ((index & 1) == 1) {
-        context.fillRounded(rowRect, 5f, colors.surfaceAlternate(), 0.28f);
-      }
       int rowSurface =
           row.selected()
               ? TradingWorkstationPaletteV1.mixRgb(colors.surface(), colors.focus(), 0.10f)
@@ -885,6 +868,15 @@ public final class MarketRailViewV1 extends UiContainer {
                       ? TradingWorkstationPaletteV1.mixRgb(
                           colors.surface(), colors.surfaceAlternate(), 0.28f)
                       : colors.surface();
+      if (row.selected()) {
+        UiRoundedGlassPaintV1.fillArmor(context, rowRect, rowSurface, 1f, 5f);
+        UiRoundedGlassPaintV1.outlineArmor(context, rowRect, colors.focus(), 0.62f, 1f, 5f);
+      } else if (hovered) {
+        UiRoundedGlassPaintV1.fillArmor(context, rowRect, rowSurface, 0.86f, 5f);
+        UiRoundedGlassPaintV1.outlineArmor(context, rowRect, colors.focus(), 0.30f, 1f, 5f);
+      } else if ((index & 1) == 1) {
+        UiRoundedGlassPaintV1.fillArmor(context, rowRect, rowSurface, 0.56f, 5f);
+      }
       if (!row.selected()) {
         // 行分隔线承担表格扫描节奏，避免靠大圆角底板分隔每个条目。
         context.fill(
@@ -917,8 +909,8 @@ public final class MarketRailViewV1 extends UiContainer {
         int rawTagTone = row.assetTone().argb();
         int tagSurface = TradingWorkstationPaletteV1.mixRgb(colors.surface(), rawTagTone, 0.12f);
         int tagTone = colors.readableText(rawTagTone, tagSurface);
-        context.fillRounded(tagRect, 3f, tagTone, 0.12f);
-        context.strokeRounded(tagRect, 3f, tagTone, 1f, 0.36f);
+        UiRoundedGlassPaintV1.fillArmor(context, tagRect, tagTone, 0.16f, 3f);
+        UiRoundedGlassPaintV1.outlineArmor(context, tagRect, tagTone, 0.42f, 1f, 3f);
         context.pushClip(tagRect);
         try {
           context.drawText(

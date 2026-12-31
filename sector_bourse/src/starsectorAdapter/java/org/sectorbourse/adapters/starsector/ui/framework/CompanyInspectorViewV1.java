@@ -17,8 +17,10 @@ import java.util.Objects;
 public final class CompanyInspectorViewV1 extends UiContainer {
   private static final int RADIUS = 10;
   private static final int CARD_GAP = 10;
-  private static final int QUOTE_HEIGHT = 170;
-  private static final int HOLDING_HEIGHT = 194;
+  // 详情改为全宽单列后卡片会增高，但右栏本来就有唯一 ScrollView；优先保证文字完整可读，
+  // 不再把两列数据硬塞进半宽格子制造右端截断。
+  private static final int QUOTE_HEIGHT = 224;
+  private static final int HOLDING_HEIGHT = 214;
 
   private final int width;
   private final int height;
@@ -95,9 +97,9 @@ public final class CompanyInspectorViewV1 extends UiContainer {
     if (!bounds().isPositive()) {
       return;
     }
-    UiTheme.Colors colors = context.theme().colors();
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.surface(), 1f, RADIUS);
-    UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.border(), 0.34f, 1f, RADIUS);
+    // 右侧检查器是公司页一级容器：一整次画出有厚度的凹凸装甲框，内部三张卡仍是单层切角。
+    UiRoundedGlassPaintV1.fillArmorLayered(
+        context, bounds(), context.theme().colors().surface(), 1f, RADIUS);
     super.paint(context);
   }
 
@@ -167,17 +169,17 @@ public final class CompanyInspectorViewV1 extends UiContainer {
       for (CompanyInspectorContentV1.KeyValueV1 detail : quote.details()) {
         createdLabels.add(
             text(
-                UiStyle.weight(0.45f).fillHeight(true),
+                UiStyle.weight(0.42f).fillHeight(true),
                 detail.label(),
-                "default11",
-                16,
+                "default12",
+                19,
                 colors.mutedText()));
         createdValues.add(
             textRight(
-                UiStyle.weight(0.55f).fillHeight(true),
+                UiStyle.weight(0.58f).fillHeight(true),
                 detail.value(),
                 "default13bold",
-                18,
+                20,
                 detail.tone().argb(colors)));
       }
       labels = Collections.unmodifiableList(createdLabels);
@@ -249,25 +251,18 @@ public final class CompanyInspectorViewV1 extends UiContainer {
       UiLayoutPass.layoutChild(price, UiRect.of(x, y + 35, priceWidth, 32), context);
       UiLayoutPass.layoutChild(change, UiRect.of(x + priceWidth + 6, y + 38, 86, 22), context);
 
-      int detailTop = y + 73;
-      int rowHeight = 22;
+      int detailTop = y + 76;
+      int rowHeight = 24;
       for (int index = 0; index < labels.size(); index++) {
-        int col = index & 1;
-        int row = index >> 1;
-        int colWidth = Math.max(1, (w - 12) / 2);
-        // 详情值包含英文势力名（例如 Hegemony）与对齐后的金额；把更多半列宽度留给数值，
-        // 同时 42% 仍足够容纳“市场时点/Market tick”等标签，避免英文预览出现省略号。
-        int labelWidth = Math.round(colWidth * 0.42f);
-        int cellX = x + col * (colWidth + 12);
-        int cellY = detailTop + row * rowHeight;
+        // 每项独占整行，标签与数值按 42/58 分配。原先把两项再拆成半列，金额和英文势力名
+        // 只剩几十像素，必然出现截图中的右端截断。
+        int labelWidth = Math.round(w * 0.42f);
+        int cellY = detailTop + index * rowHeight;
         UiLayoutPass.layoutChild(
-            labels.get(index),
-            UiRect.of(cellX, cellY, Math.max(1, labelWidth), rowHeight),
-            context);
+            labels.get(index), UiRect.of(x, cellY, Math.max(1, labelWidth), rowHeight), context);
         UiLayoutPass.layoutChild(
             values.get(index),
-            UiRect.of(
-                cellX + labelWidth + 4, cellY, Math.max(1, colWidth - labelWidth - 4), rowHeight),
+            UiRect.of(x + labelWidth + 8, cellY, Math.max(1, w - labelWidth - 8), rowHeight),
             context);
       }
       UiLayoutPass.layoutChild(
@@ -316,23 +311,23 @@ public final class CompanyInspectorViewV1 extends UiContainer {
       for (CompanyInspectorContentV1.KeyValueV1 detail : holding.details()) {
         createdLabels.add(
             text(
-                UiStyle.weight(0.48f).fillHeight(true),
+                UiStyle.weight(0.46f).fillHeight(true),
                 detail.label(),
-                "default11",
-                16,
+                "default12",
+                19,
                 colors.mutedText()));
         createdValues.add(
             textRight(
-                UiStyle.weight(0.52f).fillHeight(true),
+                UiStyle.weight(0.54f).fillHeight(true),
                 detail.value(),
                 "default13bold",
-                18,
+                20,
                 detail.tone().argb(colors)));
       }
       labels = Collections.unmodifiableList(createdLabels);
       values = Collections.unmodifiableList(createdValues);
       footer =
-          text(UiStyle.of().fillWidth(true), holding.footer(), "default11", 16, colors.mutedText());
+          text(UiStyle.of().fillWidth(true), holding.footer(), "default12", 18, colors.mutedText());
       addChild(title);
       addChild(quantity);
       for (int index = 0; index < labels.size(); index++) {
@@ -354,17 +349,14 @@ public final class CompanyInspectorViewV1 extends UiContainer {
           quantity, UiRect.of(x + w - quantityWidth, y, quantityWidth, 22), context);
       int detailTop = y + 52;
       for (int index = 0; index < labels.size(); index++) {
-        int col = index & 1;
-        int row = index >> 1;
-        int colWidth = Math.max(1, (w - 12) / 2);
-        int cellX = x + col * (colWidth + 12);
-        int cellY = detailTop + row * 30;
-        float halfColumn = colWidth * 0.5f;
+        // 持仓详情同样改为整行一条，给“月股息 / 13.70K cr”之类中英混合值保留完整宽度。
+        int labelWidth = Math.round(w * 0.46f);
+        int cellY = detailTop + index * 25;
         UiLayoutPass.layoutChild(
-            labels.get(index), UiRect.of(cellX, cellY, halfColumn, 22), context);
+            labels.get(index), UiRect.of(x, cellY, Math.max(1, labelWidth), 23), context);
         UiLayoutPass.layoutChild(
             values.get(index),
-            UiRect.of(cellX + halfColumn + 4f, cellY, Math.max(1f, colWidth - halfColumn - 4f), 22),
+            UiRect.of(x + labelWidth + 8, cellY, Math.max(1, w - labelWidth - 8), 23),
             context);
       }
       UiLayoutPass.layoutChild(
@@ -446,7 +438,7 @@ public final class CompanyInspectorViewV1 extends UiContainer {
       coverageLabel =
           text(UiStyle.weight(1f), status.coverageLabel(), "default12", 16, colors.mutedText());
       coverageValue =
-          textRight(UiStyle.of(), status.coverageValue(), "default15bold", 20, colors.focus());
+          textRight(UiStyle.of(), status.coverageValue(), "default13bold", 20, colors.focus());
       showCoverageBreakdownTitle =
           !status.coverageRows().isEmpty() && !status.coverageBreakdownTitle().isEmpty();
       coverageBreakdownTitle =
@@ -552,7 +544,8 @@ public final class CompanyInspectorViewV1 extends UiContainer {
         rowY += 24;
       }
       rowY += 2;
-      int coverageValueWidth = Math.min(96, Math.max(58, w / 3));
+      // 覆盖率的右侧数值区按 42% 宽度预留，至少 96px；92.4% / 100.0% 不再贴到边界被省略。
+      int coverageValueWidth = Math.min(126, Math.max(96, Math.round(w * 0.42f)));
       UiLayoutPass.layoutChild(
           coverageLabel, UiRect.of(x, rowY, Math.max(1, w - coverageValueWidth - 6), 20), context);
       UiLayoutPass.layoutChild(
@@ -652,6 +645,6 @@ public final class CompanyInspectorViewV1 extends UiContainer {
     }
     UiTheme.Colors colors = context.theme().colors();
     UiRoundedGlassPaintV1.fillPanel(context, bounds, fill, 1f, radius);
-    UiRoundedGlassPaintV1.outlinePanel(context, bounds, colors.border(), 0.32f, 1f, radius);
+    UiRoundedGlassPaintV1.outlinePanel(context, bounds, colors.border(), 0.46f, 1.3f, radius);
   }
 }

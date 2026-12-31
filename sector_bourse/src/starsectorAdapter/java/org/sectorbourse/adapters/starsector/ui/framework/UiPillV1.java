@@ -1,7 +1,7 @@
 /*
- * 职责：以单行圆角胶囊显示短标签，供公司页状态、供给与覆盖筛选摘要复用。
+ * 职责：以单行切角装甲签显示短标签，供公司页状态、供给与覆盖筛选摘要复用。
  * 输入/输出：调用方提供已本地化文本与主题语义色；组件输出固定高度、可测量宽度的只读节点。
- * 不变量：文本不越出胶囊；进度或状态含义仍由文本表达，颜色只作辅助，不依赖颜色单独传意。
+ * 不变量：文本不越出标签；进度或状态含义仍由文本表达，颜色只作辅助，不依赖颜色单独传意。
  * 边界：不读取业务数据、不执行点击、不换算配色；动作型标签由 Button 实现，不复用本节点。
  * 失败语义：空标签或非正高度在构造期拒绝；宽度不足时按真实测量结果省略而不是溢出。
  */
@@ -9,7 +9,7 @@ package org.sectorbourse.adapters.starsector.ui.framework;
 
 import java.util.Objects;
 
-/** 只读短标签胶囊。 */
+/** 只读短标签；使用小切角而非圆角胶囊，与按钮和卡片共享同一装甲几何语言。 */
 final class UiPillV1 extends UiContainer {
   static final int DEFAULT_HEIGHT = 22;
   private static final String FONT = "insignia15LTaa";
@@ -94,11 +94,12 @@ final class UiPillV1 extends UiContainer {
       return;
     }
     int resolvedTone = toneArgb;
+    float radius = Math.max(3f, Math.min(7f, bounds().height() * 0.32f));
     if (filled) {
-      context.fillRounded(bounds(), bounds().height() * 0.5f, resolvedTone, 0.92f);
+      UiRoundedGlassPaintV1.fillArmor(context, bounds(), resolvedTone, 0.92f, radius);
     } else {
-      context.fillRounded(bounds(), bounds().height() * 0.5f, resolvedTone, 0.12f);
-      context.strokeRounded(bounds(), bounds().height() * 0.5f, resolvedTone, 0.30f, 1f);
+      UiRoundedGlassPaintV1.fillArmor(context, bounds(), resolvedTone, 0.12f, radius);
+      UiRoundedGlassPaintV1.outlineArmor(context, bounds(), resolvedTone, 0.38f, 1f, radius);
     }
     super.paint(context);
   }

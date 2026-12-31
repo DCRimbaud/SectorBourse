@@ -1122,40 +1122,9 @@ public final class TradingWorkstationProductionSceneV1 {
   }
 
   private static TradingFormContentV1 companyMigrationContent(ActionPortV1 actions) {
-    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
-    blocks.add(formText("公司身份迁移"));
-    blocks.add(formText("核对后写入新存档代次；现金、持仓、订单和历史保持同一映射。"));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            4,
-            formAction(
-                "company-migration-confirm",
-                "确认迁移",
-                true,
-                "sxb.company.migration.confirm",
-                actions),
-            formAction(
-                "company-migration-refresh",
-                "重新检查",
-                true,
-                "sxb.company.migration.refresh",
-                actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            4,
-            formAction(
-                "company-migration-cancel", "稍后处理", true, "sxb.company.migration.close", actions),
-            formAction(
-                "company-migration-close", "关闭", true, "sxb.company.migration.close", actions),
-            formAction(
-                "company-migration-continue",
-                "继续",
-                false,
-                "sxb.company.migration.close",
-                actions)));
-    return new TradingFormContentV1(blocks);
+    // 迁移弹窗的文案、禁用态与动作 ID 属于同一份共享夹具；证据场景只注入动作出口，
+    // 不在本类继续维护第二套表单结构，离线预览也会直接消费同一对象。
+    return CompanyMigrationFixtureContentV1.content(actions::press);
   }
 
   /** 构造生产观景台控制面板样板，让全部设置控件与透明大开口进入自动 inventory。 */

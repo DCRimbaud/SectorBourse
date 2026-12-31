@@ -768,7 +768,7 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
                 + "TradingOverlayPanelV1.java");
-    assertTrue(overlayPanel.contains("UiRoundedGlassPaintV1.outlinePanel("));
+    assertTrue(overlayPanel.contains("UiRoundedGlassPaintV1.fillArmorLayered("));
     assertFalse(overlayPanel.contains("paintGlassAccents("));
     assertFalse(overlayPanel.contains("paintEdgeGlitches("));
     assertFalse(overlayPanel.contains("AsciiGlitchPatternV1"));
@@ -1781,6 +1781,10 @@ class GameEntryContractTest {
         read("tools/ui_preview/org/sectorbourse/preview/PreviewCompanyRailV1.java");
     String previewData =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewReadOnlyDataV1.java");
+    String accountFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "AccountFixtureContentV1.java");
     String english = read("src/main/resources/data/config/sector_bourse/i18n/en-US/ui.json");
     String chinese = read("src/main/resources/data/config/sector_bourse/i18n/zh-Hans/ui.json");
 
@@ -1831,12 +1835,12 @@ class GameEntryContractTest {
     assertTrue(previewOrders.contains("\"活动\""));
     assertTrue(previewOrders.contains("\"历史\""));
     assertTrue(previewOrders.contains("new OrdersDashboardContentV1.OrderCardV1("));
-    assertTrue(previewData.contains("账本流水"));
-    assertTrue(previewData.contains("风险事件"));
+    // 账户活动标签只保留在生产夹具；预览侧不得再写第二份账本/风险内容。
+    assertTrue(accountFixture.contains("账本流水"));
+    assertTrue(accountFixture.contains("风险事件"));
     assertTrue(preview.contains("总负债"));
     assertTrue(preview.contains("可用保证金"));
     assertTrue(previewData.contains("数据 已提交"));
-    assertTrue(previewData.contains("风险缓冲 967.40K cr"));
     assertTrue(preview.contains("workspace == Workspace.ACCOUNT"));
     assertTrue(english.contains("\"sxb.ui.market.period.half_year\""));
     assertTrue(chinese.contains("\"sxb.ui.market.period.half_year\""));
@@ -2282,7 +2286,10 @@ class GameEntryContractTest {
 
     assertTrue(dialog.contains("WorkstationTextBudgetV1.availableWidth"));
     assertFalse(dialog.matches("(?s).*Math\\.max\\((?:120|220|240|260)f,\\s*width\\s*-.*"));
-    assertTrue(preview.contains("buttonText(label)"));
+    // 预览按钮文字只能由生产 retained Button 测量；旧手绘按钮已删除。
+    assertFalse(preview.contains("drawButton("));
+    assertFalse(preview.contains("buttonText("));
+    assertTrue(preview.contains("new TradingWorkstationHeaderViewV1("));
   }
 
   @Test
@@ -2388,6 +2395,10 @@ class GameEntryContractTest {
                 + "Tabs.java");
     String preview =
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
+    String glassPaint =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "UiRoundedGlassPaintV1.java");
 
     assertTrue(button.contains("UiRoundedGlassPaintV1.fill"));
     assertTrue(button.contains("colors.surfaceAlternate()"));
@@ -2410,10 +2421,13 @@ class GameEntryContractTest {
             "theme.colors().readableText(theme.colors().inkFor(selectedFill), selectedFill)"));
     assertTrue(tabs.contains("unselectedTextArgb"));
     assertFalse(tabs.contains("paintGlassSheen"));
-    assertTrue(preview.contains("buttonRoundedShape("));
+    // 预览不再手绘按钮背景和文字；所有按钮由生产 retained Button 执行。
+    assertFalse(preview.contains("drawButton("));
+    assertFalse(preview.contains("buttonRoundedShape("));
+    assertFalse(preview.contains("mixColor(PANEL_ALT, color, toneMix"));
     assertFalse(button.contains("UiChamferPaintV1"));
-    assertFalse(preview.contains("Chamfer"));
-    assertTrue(preview.contains("mixColor(PANEL_ALT, color, toneMix"));
+    assertTrue(glassPaint.contains("MIN_OUTLINE_WIDTH = 1.5f"));
+    assertTrue(glassPaint.contains("fillArmorLayered("));
   }
 
   @Test
@@ -2486,14 +2500,10 @@ class GameEntryContractTest {
     String geometry = read("src/main/java/org/sectorbourse/ui/TradingWorkstationPortholeV1.java");
     assertTrue(geometry.contains("MIN_VISIBLE_HEIGHT = 84f"));
     assertTrue(geometry.contains("OPENING_RADIUS = 64f"));
-    assertTrue(geometry.contains("GLASS_TINT_MIN_ALPHA = 0.010f"));
-    assertTrue(geometry.contains("GLASS_TINT_MAX_ALPHA = 0.028f"));
-    assertTrue(geometry.contains("GLASS_EDGE_GLOW_LAYERS = 5"));
-    assertTrue(geometry.contains("GLASS_REFLECTION_STRIDE = 6"));
-    assertTrue(geometry.contains("GLASS_GLINT_SEGMENTS = 16"));
-    assertFalse(geometry.contains("glassWhiteAlpha"));
-    assertFalse(geometry.contains("glassSheenAlpha"));
-    assertTrue(geometry.contains("GLASS_TINT_RGB = 0x62bfca"));
+    assertTrue(geometry.contains("FRAME_BAND = 6f"));
+    assertFalse(geometry.contains("GLASS_TINT"));
+    assertFalse(geometry.contains("GLASS_REFLECTION"));
+    assertFalse(geometry.contains("writeGlassReflectionGlints"));
     assertTrue(geometry.contains("BREATH_PERIOD_NANOS = 7_200_000_000L"));
     assertTrue(geometry.contains("remainingInViewport("));
     assertTrue(geometry.contains("CONTENT_GAP"));
@@ -2514,25 +2524,26 @@ class GameEntryContractTest {
     String previewReadOnly =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewReadOnlyDataV1.java");
     assertTrue(previewReadOnly.contains("paintPorthole("));
-    assertTrue(previewReadOnly.contains("AlphaComposite.Clear"));
     assertTrue(previewReadOnly.contains("view.portholeBounds()"));
-    assertTrue(previewReadOnly.contains("TradingWorkstationPortholeV1.FRAME_BAND"));
-    assertTrue(previewReadOnly.contains("TradingWorkstationPortholeV1.openingRadius("));
-    assertTrue(previewReadOnly.contains("effectiveAnimationTimeNanos(animationTimeNanos)"));
-    assertTrue(previewReadOnly.contains("glassTintAlpha(effectiveTimeNanos)"));
-    assertTrue(previewReadOnly.contains("glassRimAlpha(effectiveTimeNanos)"));
-    assertTrue(previewReadOnly.contains("PreviewPortholeGlowV1.paintEdgeGlow("));
-    assertTrue(previewReadOnly.contains("writeGlassReflectionGlints("));
-    assertFalse(previewReadOnly.contains("glassWhiteAlpha"));
-    assertFalse(previewReadOnly.contains("glassSheenAlpha"));
+    assertTrue(previewReadOnly.contains("PreviewPortholeEnvironmentV1.paintPassThrough("));
+    String previewPorthole =
+        read("tools/ui_preview/org/sectorbourse/preview/PreviewPortholeEnvironmentV1.java");
+    assertTrue(previewPorthole.contains("AlphaComposite.Clear"));
+    assertTrue(previewPorthole.contains("TradingWorkstationPortholeV1.FRAME_BAND"));
+    assertTrue(previewPorthole.contains("TradingWorkstationPortholeV1.openingRadius("));
+    assertTrue(previewPorthole.contains("paintObservationAids("));
+    assertTrue(previewPorthole.contains("settings.reinforcedFrame()"));
+    assertFalse(previewPorthole.contains("writeGlassReflectionGlints("));
+    assertFalse(previewPorthole.contains("glassTint"));
     String runtimePortholePaint =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
                 + "TradingTerminalWorkstationPaintV1.java");
-    assertTrue(runtimePortholePaint.contains("drawPortholeGlassEdgeGlow("));
-    assertTrue(runtimePortholePaint.contains("writeGlassReflectionGlints("));
-    assertFalse(runtimePortholePaint.contains("glassWhiteAlpha"));
-    assertFalse(runtimePortholePaint.contains("glassSheenAlpha"));
+    assertTrue(runtimePortholePaint.contains("drawPortholeObservationAids("));
+    assertTrue(runtimePortholePaint.contains("frameGlowMultiplier()"));
+    assertTrue(runtimePortholePaint.contains("reinforcedFrame()"));
+    assertFalse(runtimePortholePaint.contains("writeGlassReflectionGlints("));
+    assertFalse(runtimePortholePaint.contains("glassTint"));
     String preview =
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
     assertTrue(preview.contains("PreviewReadOnlyDataV1.paintPorthole("));
@@ -2553,8 +2564,8 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("drawWorkstationChassis("));
     assertTrue(dialog.contains("GL11.glScissor("));
     assertTrue(dialog.contains("System.nanoTime()"));
-    assertTrue(dialog.contains("effectiveAnimationTimeNanos(animationTimeNanos)"));
-    assertTrue(dialog.contains("glassRimAlpha(effectiveTimeNanos)"));
+    assertTrue(dialog.contains("frameGlowMultiplier()"));
+    assertTrue(dialog.contains("drawPortholeObservationAids("));
     assertTrue(dialog.contains("setWorkstationPortholes("));
     assertTrue(dialog.contains("readOnlyDataView.portholeBoundsList()"));
     assertTrue(dialog.contains("companyResearchView.portholeBounds()"));
@@ -2739,6 +2750,10 @@ class GameEntryContractTest {
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
     String previewData =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewReadOnlyDataV1.java");
+    String accountFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "AccountFixtureContentV1.java");
 
     assertTrue(dialog.contains("OPTION_ACCOUNT_ACTIVITY_PREFIX"));
     assertTrue(dialog.contains("TradingTerminalSessionController.OPTION_ACCOUNT_ACTIVITY_PREFIX"));
@@ -2753,9 +2768,11 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("new ReadOnlyDataContentV1.PagerV1("));
     assertFalse(preview.contains("PreviewReadOnlyDataV1.secondaryTrayContent("));
     assertTrue(dialog.contains("blocks.addAll(activity.blocks())"));
-    assertTrue(previewData.contains("new ReadOnlyDataContentV1.PagerV1("));
-    assertTrue(previewData.contains("\"风险事件\""));
-    assertTrue(previewData.contains("\"页 1/2\""));
+    // 预览只委托生产账户夹具与生产 View，不再复制页签和分页数据。
+    assertTrue(previewData.contains("AccountFixtureContentV1.dashboard("));
+    assertFalse(previewData.contains("new ReadOnlyDataContentV1.PagerV1("));
+    assertTrue(accountFixture.contains("\"风险事件\""));
+    assertTrue(accountFixture.contains("账本流水"));
   }
 
   @Test
@@ -3669,6 +3686,10 @@ class GameEntryContractTest {
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
     String previewData =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewReadOnlyDataV1.java");
+    String accountFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "AccountFixtureContentV1.java");
 
     assertFalse(dialog.contains("activityTrayContent("));
     assertFalse(dialog.contains("buildWorkstationBlotter("));
@@ -3688,11 +3709,10 @@ class GameEntryContractTest {
             .contains("boolean candidate"));
     assertFalse(preview.contains("PreviewReadOnlyDataV1.unifiedTrayContent("));
     assertFalse(preview.contains("PreviewReadOnlyDataV1.secondaryTrayContent("));
-    assertTrue(
-        previewData.contains("translated(Arrays.asList(\"账本流水\", \"交易日历\", \"成交\", \"风险事件\"))"));
-    assertTrue(previewData.contains("\"账本流水\""));
-    assertTrue(previewData.contains("\"交易日历\""));
-    assertTrue(previewData.contains("\"风险事件\""));
+    assertTrue(previewData.contains("AccountFixtureContentV1.dashboard("));
+    assertTrue(accountFixture.contains("\"账本流水\""));
+    assertTrue(accountFixture.contains("\"交易日历\""));
+    assertTrue(accountFixture.contains("\"风险事件\""));
   }
 
   @Test
@@ -3716,6 +3736,10 @@ class GameEntryContractTest {
                 + "MarketScreenerFixtureContentV1.java");
     String previewReadOnly =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewReadOnlyDataV1.java");
+    String accountFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "AccountFixtureContentV1.java");
     String previewSide =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewSecondarySidePanelsV1.java");
     String previewControls =
@@ -3786,7 +3810,7 @@ class GameEntryContractTest {
     assertFalse(previewRail.contains("\"[\" + GROUPED_FACTIONS"));
     assertFalse(marketFixture.contains("boolean selected = index == 0"));
     assertFalse(marketFixture.contains("\"preview-sector-row-0\""));
-    assertTrue(previewReadOnly.contains("账本流水"));
+    assertTrue(accountFixture.contains("账本流水"));
     assertFalse(previewReadOnly.contains("游戏日 124   工业投产"));
     assertFalse(previewReadOnly.contains("警告 · 保证金"));
     assertTrue(previewSide.contains("preview-company-migration-review"));
@@ -4265,8 +4289,10 @@ class GameEntryContractTest {
     assertTrue(surfaces.contains("CHART = 1f"));
     assertFalse(surfaces.contains("BLOTTER"));
     String porthole = read("src/main/java/org/sectorbourse/ui/TradingWorkstationPortholeV1.java");
-    assertTrue(porthole.contains("GLASS_TINT_MIN_ALPHA"));
-    assertTrue(porthole.contains("GLASS_TINT_RGB"));
+    assertTrue(porthole.contains("FRAME_BAND = 6f"));
+    assertTrue(porthole.contains("breathingPhase("));
+    assertFalse(porthole.contains("GLASS_TINT"));
+    assertFalse(porthole.contains("GLASS_REFLECTION"));
     assertFalse(dialog.contains("SmallAsciiGlyphAtlasV1"));
     assertFalse(
         Files.exists(
@@ -4416,6 +4442,8 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
                 + "TradingTextFieldV1.java");
+    String chromeAdapter =
+        read("tools/ui_preview/org/sectorbourse/preview/PreviewWorkstationChromeAdapterV1.java");
     String gate = methodBody(preview, "private static void verifyContrastGate(");
 
     assertTrue(preview.contains("verifyContrastGate();"));
@@ -4423,8 +4451,12 @@ class GameEntryContractTest {
     assertTrue(gate.contains("System.out.println(audit.summary());"));
     assertTrue(gate.contains("if (!audit.passed())"));
     assertTrue(gate.contains("throw new IllegalStateException("));
-    assertTrue(preview.contains("TradingWorkstationSurfaceV1.panelTopAlpha(alpha)"));
-    assertTrue(preview.contains("TradingWorkstationSurfaceV1.headerTopAlpha(alpha)"));
+    assertFalse(preview.contains("TradingWorkstationSurfaceV1.panelTopAlpha(alpha)"));
+    assertFalse(preview.contains("TradingWorkstationSurfaceV1.headerTopAlpha(alpha)"));
+    assertTrue(chromeAdapter.contains("TradingWorkstationPaletteV1.PANEL"));
+    assertTrue(chromeAdapter.contains("TradingWorkstationPaletteV1.PANEL_ALTERNATE"));
+    assertTrue(chromeAdapter.contains("TradingWorkstationPaletteV1.CHART"));
+    assertTrue(chromeAdapter.contains("TradingWorkstationChromeV1.SHELL_LARGE_CUT"));
     assertTrue(navigation.contains("TradingWorkstationSurfaceV1.HEADER_STATUS_BED"));
     assertTrue(navigation.contains("context.theme().colors().surface()"));
     assertFalse(header.contains("HEADER_TEXT_BED"));
@@ -4747,6 +4779,10 @@ class GameEntryContractTest {
                 + "StarsectorUiRenderContext.java");
     String previewRenderer =
         read("tools/ui_preview/org/sectorbourse/preview/Java2DUiRenderContext.java");
+    String chromeAdapter =
+        read("tools/ui_preview/org/sectorbourse/preview/PreviewWorkstationChromeAdapterV1.java");
+    String previewPorthole =
+        read("tools/ui_preview/org/sectorbourse/preview/PreviewPortholeEnvironmentV1.java");
     String renderBelow = methodBody(dialog, "private void renderBelowFrame(");
     String shell = methodBody(preview, "private static void renderShell(");
     String panelOutline = methodBody(dialog, "private void drawWorkstationPanelOutline(");
@@ -4774,13 +4810,19 @@ class GameEntryContractTest {
     assertTrue(roundedContour.contains("emitRoundedVertex(left, top, top, bottom,"));
     assertTrue(shell.contains("if (decorations && hoverChart)"));
     assertTrue(
-        preview.contains("fillWindowBackground(graphics, layout, decorations, frameTimeNanos)"));
-    assertTrue(dialog.contains("GL11.glScissor("));
-    assertTrue(preview.contains("TradingWorkstationPortholeV1.glassTintAlpha("));
-    assertTrue(
         preview.contains(
-            "fillRoundedPanel(graphics, color, bounds, alpha, radius, true, outline, animationTimeNanos)"));
-    assertTrue(preview.contains("if (outline)"));
+            "PreviewWorkstationChromeAdapterV1.fillWindowBackground(graphics, layout)"));
+    assertTrue(dialog.contains("GL11.glScissor("));
+    assertFalse(preview.contains("TradingWorkstationPortholeV1.glassTintAlpha("));
+    assertFalse(preview.contains("fillRoundedPanel(graphics, color, bounds"));
+    assertTrue(chromeAdapter.contains("static void panel("));
+    assertTrue(chromeAdapter.contains("g.setColor(LINE)"));
+    assertFalse(chromeAdapter.contains("drawString("));
+    assertTrue(previewPorthole.contains("settings.reinforcedFrame()"));
+    assertTrue(previewPorthole.contains("paintObservationAids("));
+    assertFalse(previewPorthole.contains("writeGlassReflectionGlints("));
+    assertTrue(renderer.contains("disable2dRasterObstructions();"));
+    assertTrue(renderer.contains("GL11.glDisable(GL11.GL_POLYGON_SMOOTH);"));
     assertTrue(renderer.contains("clips.peekLast()"));
     assertTrue(renderer.contains(".intersection(requested)"));
     String applyClip = methodBody(renderer, "private void applyClip(");
@@ -4842,15 +4884,21 @@ class GameEntryContractTest {
   void panelHoverAccentsUseSharedAngularSegmentsWithoutArcs() throws IOException {
     String preview =
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
+    String chromeAdapter =
+        read("tools/ui_preview/org/sectorbourse/preview/PreviewWorkstationChromeAdapterV1.java");
     String dialog =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
                 + "TradingTerminalDialogPlugin.java");
-    String previewAccents = methodBody(preview, "private static void drawPreviewHoverAccents(");
+    String previewAccents = methodBody(chromeAdapter, "private static void drawHoverAccents(");
+    if (previewAccents.isEmpty()) {
+      previewAccents = methodBody(chromeAdapter, "static void drawHoverAccents(");
+    }
     String runtimeAccentSource = methodBody(dialog, "private void drawWorkstationHoverAccents(");
     String runtimeAccents = methodBody(dialog, "private void drawHoveredPanelAccents(");
 
     assertTrue(previewAccents.contains("TradingWorkstationChromeV1.hoverAccentSegments("));
+    assertTrue(preview.contains("PreviewWorkstationChromeAdapterV1.drawHoverAccents("));
     assertTrue(runtimeAccentSource.contains("TradingWorkstationChromeV1.hoverAccentSegments("));
     assertFalse(previewAccents.contains("drawArc"));
     assertFalse(runtimeAccents.contains("Math.cos"));

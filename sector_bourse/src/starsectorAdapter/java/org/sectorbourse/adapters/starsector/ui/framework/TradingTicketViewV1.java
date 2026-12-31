@@ -116,17 +116,6 @@ public final class TradingTicketViewV1 extends UiContainer {
   @Override
   public void paint(UiRenderContext context) {
     Objects.requireNonNull(context, "context");
-    if (bounds().isPositive()) {
-      UiTheme.Colors colors = context.theme().colors();
-      UiRoundedGlassPaintV1.paintGlassAccents(
-          context,
-          bounds(),
-          colors.focus(),
-          colors.info(),
-          colors.warning(),
-          0.72f,
-          UiRoundedGlassPaintV1.panelRadius(context));
-    }
     super.paint(context);
   }
 

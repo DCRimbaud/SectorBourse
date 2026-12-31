@@ -202,7 +202,6 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
     private AccountDashboardUiSupportV1.PreparedText[] values;
     private AccountDashboardUiSupportV1.PreparedText[] baselines;
     private UiRect[] tiles = new UiRect[4];
-    private final MetricCornerFacetV1[] facets = new MetricCornerFacetV1[4];
 
     MetricsNode(List<OrdersDashboardContentV1.MetricV1> metrics) {
       super(UiStyle.of());
@@ -220,7 +219,6 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
         labels[index] = AccountDashboardUiSupportV1.left(metric.label(), "default12", 16);
         values[index] = AccountDashboardUiSupportV1.left(metric.value(), "default22bold", 28);
         baselines[index] = AccountDashboardUiSupportV1.right(metric.baseline(), "default11", 14);
-        facets[index] = MetricCornerFacetV1.empty();
       }
       invalidateLayout();
     }
@@ -245,8 +243,8 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
                 assignedBounds.y(),
                 tileW,
                 assignedBounds.height());
-        facets[index] = MetricCornerFacetV1.layout(tiles[index], CARD_RADIUS, true);
-        int textWidth = Math.max(1, Math.round(tileW - 32f - facets[index].reservedWidth()));
+        // 冷色单一边框替代旧暖色角块，整张卡都可用于标签、金额和基准值，不再预留装饰宽度。
+        int textWidth = Math.max(1, Math.round(tileW - 32f));
         labels[index].layout(textWidth, context);
         values[index].layout(textWidth, context);
         baselines[index].layout(textWidth, context);
@@ -259,10 +257,7 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
       for (int index = 0; index < 4; index++) {
         UiRect tile = tiles[index];
         AccountDashboardUiSupportV1.paintPanel(context, tile, CARD_RADIUS, index == 0);
-        // 顶部卡与账户/公司指标条共用右上双层切面；颜色只读取独立装饰 token，
-        // 不随指标涨跌语义或首卡状态改变，保证同类组件位置、形状与配色一致。
-        facets[index].paint(context, colors);
-        float textWidth = Math.max(1f, tile.width() - 28f - facets[index].reservedWidth());
+        float textWidth = Math.max(1f, tile.width() - 28f);
         labels[index].draw(
             context, tile.x() + 14f, tile.y() + 9f, textWidth, 19f, colors.mutedText(), 1f);
         values[index].draw(
@@ -471,7 +466,17 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
       float total = 0f;
       for (int index = 0; index < filterButtons.length; index++) {
         OrdersDashboardContentV1.ActionV1 action = currentFilter(index);
-        widths[index] = action == null ? 0f : (index == filterButtons.length - 1 ? 66f : 76f);
+        if (action == null) {
+          widths[index] = 0f;
+          continue;
+        }
+        // 筛选胶囊必须先容纳当前语言真实文本；固定 76/66px 在英文 Cancelled 2 上必然截断。
+        // Button 测得的是文字加自身 8px 内边距，再留 8px 呼吸空间；64px 下限维持短标签节奏。
+        float measured =
+            filterButtons[index]
+                .measure(MeasureSpec.unspecified(), MeasureSpec.unspecified(), context)
+                .width();
+        widths[index] = Math.max(64f, Math.round(measured) + 8f);
         if (widths[index] > 0f) {
           total += widths[index] + 4f;
         }

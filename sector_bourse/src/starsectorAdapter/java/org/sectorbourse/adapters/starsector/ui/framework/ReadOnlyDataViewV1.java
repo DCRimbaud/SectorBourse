@@ -226,17 +226,6 @@ public final class ReadOnlyDataViewV1 extends UiContainer implements RetainedPag
             context, row, Math.max(1f, UiRoundedGlassPaintV1.controlRadius(context)));
       }
     }
-    if (bounds().isPositive()) {
-      UiTheme.Colors colors = context.theme().colors();
-      UiRoundedGlassPaintV1.paintGlassAccents(
-          context,
-          bounds(),
-          colors.focus(),
-          colors.info(),
-          colors.warning(),
-          0.70f,
-          UiRoundedGlassPaintV1.panelRadius(context));
-    }
     super.paint(context);
   }
 
@@ -847,34 +836,9 @@ public final class ReadOnlyDataViewV1 extends UiContainer implements RetainedPag
       }
       UiTheme.Colors colors = context.theme().colors();
       UiRoundedGlassPaintV1.fillPanel(context, bounds, colors.surface(), 1f, 12f);
-      // 白卡负责主要层级，左侧短强调条只给分组一个视觉锚点；深色主题下边框略清楚但不形成黑盒。
-      UiRoundedGlassPaintV1.outlinePanel(context, bounds, colors.border(), 0.52f, 1f, 12f);
-      UiRoundedGlassPaintV1.fill(
-          context,
-          UiRect.of(bounds.x() + 12f, bounds.y() + 1.2f, Math.max(1f, bounds.width() - 24f), 1f),
-          colors.surface(),
-          0.56f,
-          1f);
-      UiRoundedGlassPaintV1.fill(
-          context,
-          UiRect.of(
-              bounds.x() + 1.2f,
-              bounds.y() + 12f,
-              3f,
-              Math.max(8f, Math.min(34f, bounds.height() - 24f))),
-          colors.focus(),
-          0.78f,
-          1.5f);
-      uiRectBottomHairline(context, bounds, colors.border());
-    }
-
-    private static void uiRectBottomHairline(UiRenderContext context, UiRect bounds, int argb) {
-      UiRoundedGlassPaintV1.fill(
-          context,
-          UiRect.of(bounds.x() + 12f, bounds.bottom() - 1f, Math.max(1f, bounds.width() - 24f), 1f),
-          argb,
-          0.20f,
-          1f);
+      // 分组卡不再叠左竖条、顶部高光和底部横线；单层清晰边框 + 白色表面承担层级，
+      // 避免每个资料组都长出无意义的装饰线。
+      UiRoundedGlassPaintV1.outlinePanel(context, bounds, colors.border(), 0.58f, 1.4f, 12f);
     }
   }
 

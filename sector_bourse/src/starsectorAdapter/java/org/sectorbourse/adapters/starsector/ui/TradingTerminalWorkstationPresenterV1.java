@@ -2630,16 +2630,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             portholeLocalMarketName() + " · " + localMarketStatus,
             ContextHeaderContentV1.ToneV1.MUTED)
         .detailRight(
-            session()
-                    .label(
-                        visualSettings.dynamicLight()
-                            ? "sxb.ui.porthole.dynamic_light"
-                            : "sxb.ui.porthole.dynamic_light_off",
-                        visualSettings.dynamicLight() ? "Dynamic light on" : "Dynamic light off")
+            session().label("sxb.ui.porthole.controls.frame_glow", "Frame glow")
                 + " · "
-                + session().label("sxb.ui.porthole.glass_reflection", "Glare")
-                + " "
-                + visualSettings.glassReflectionPercent()
+                + visualSettings.frameGlowPercent()
                 + "%",
             ContextHeaderContentV1.ToneV1.INFO);
   }
@@ -2647,7 +2640,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   /**
    * 只刷新观景台顶部状态条，不重建 1760px 主页面。
    *
-   * <p>滑杆拖动或开关变化时，右侧控件自己已经完成局部重绘；这里仅把“动态光影/玻璃反光” 的新读数同步到旧 ContextHeader，避免整页重建打断拖动，也避免顶栏继续显示旧百分比。
+   * <p>滑杆拖动或开关变化时，右侧控件自己已经完成局部重绘；这里仅把“边框高光”的新读数 同步到旧 ContextHeader，避免整页重建打断拖动，也避免顶栏继续显示旧百分比。
    */
   void refreshPortholeContextHeader() {
     if (contextHeaderView == null) {
@@ -6552,7 +6545,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   /**
    * 构造观景台完整内容：左侧透明大舷窗由布局测量，右侧只放真正改变画面的视觉设置。
    *
-   * <p>玻璃反光、流光速度、动态光影、窗框高光与玻璃色调都会写入当前会话视觉设置， 壳层绘制器下一帧即可读取；返回按钮只切回交易终端，不改变市场或账务状态。
+   * <p>边框高光、十字准线、方位刻度和强化装甲框都会写入当前会话设置，壳层绘制器下一帧 即可读取；返回按钮只切回交易终端，不改变市场或账务状态。
    */
   PortholeDeckContentV1 portholeDeckContent(CommittedSnapshotV1 snapshot) {
     PortholeVisualSettingsV1 settings = session().portholeVisualSettings;
@@ -6565,72 +6558,54 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         marketStatus = session().availabilityText(selected.get().availability());
       }
     }
-    String ambientTint =
-        session().label(settings.glassTint().labelKey(), settings.glassTint().fallbackLabel());
-    String selectedCaption = session().label("sxb.ui.porthole.tint.selected", "Selected");
-    String presetCaption = session().label("sxb.ui.porthole.tint.preset", "Preset");
-    List<PortholeDeckContentV1.TintV1> tints = new ArrayList<PortholeDeckContentV1.TintV1>();
-    for (PortholeVisualSettingsV1.GlassTintV1 tint :
-        PortholeVisualSettingsV1.GlassTintV1.values()) {
-      final PortholeVisualSettingsV1.GlassTintV1 chosen = tint;
-      tints.add(
-          new PortholeDeckContentV1.TintV1(
-              tint.id(),
-              session().label(tint.labelKey(), tint.fallbackLabel()),
-              selectedCaption,
-              presetCaption,
-              tint.rgb(),
-              settings.glassTint() == tint,
-              () -> {
-                session().portholeVisualSettings =
-                    session().portholeVisualSettings.withGlassTint(chosen);
-                refreshPortholeContextHeader();
-              }));
-    }
     return new PortholeDeckContentV1(
         settings,
         session().label("sxb.ui.porthole.controls.title", "Observation controls"),
-        session().label("sxb.ui.porthole.controls.mode", "Porthole mode"),
+        session().label("sxb.ui.porthole.controls.mode", "Armored observation"),
         Arrays.asList(
             new PortholeDeckContentV1.SliderV1(
-                "glass-reflection",
-                session().label("sxb.ui.porthole.controls.glass_reflection", "Glass reflection"),
-                settings.glassReflectionPercent(),
+                "frame-glow",
+                session().label("sxb.ui.porthole.controls.frame_glow", "Frame glow"),
+                settings.frameGlowPercent(),
                 (value, committed) -> {
                   session().portholeVisualSettings =
-                      session().portholeVisualSettings.withGlassReflectionPercent(value);
-                  refreshPortholeContextHeader();
-                }),
-            new PortholeDeckContentV1.SliderV1(
-                "flow-speed",
-                session().label("sxb.ui.porthole.controls.flow_speed", "Flow speed"),
-                settings.flowSpeedPercent(),
-                (value, committed) -> {
-                  session().portholeVisualSettings =
-                      session().portholeVisualSettings.withFlowSpeedPercent(value);
+                      session().portholeVisualSettings.withFrameGlowPercent(value);
                   refreshPortholeContextHeader();
                 })),
         Arrays.asList(
             new PortholeDeckContentV1.ToggleV1(
-                "dynamic-light",
-                session().label("sxb.ui.porthole.controls.dynamic_light", "Dynamic light"),
-                settings.dynamicLight(),
+                "crosshair",
+                session().label("sxb.ui.porthole.controls.crosshair", "Crosshair"),
+                settings.crosshairEnabled(),
                 () -> {
                   session().portholeVisualSettings =
                       session()
                           .portholeVisualSettings
-                          .withDynamicLight(!session().portholeVisualSettings.dynamicLight());
+                          .withCrosshairEnabled(
+                              !session().portholeVisualSettings.crosshairEnabled());
                   refreshPortholeContextHeader();
                 }),
             new PortholeDeckContentV1.ToggleV1(
-                "frame-highlight",
-                session().label("sxb.ui.porthole.controls.frame_highlight", "Frame highlight"),
-                settings.frameHighlight(),
+                "bearing-ticks",
+                session().label("sxb.ui.porthole.controls.bearing_ticks", "Bearing ticks"),
+                settings.bearingTicksEnabled(),
                 () -> {
                   session().portholeVisualSettings =
                       session()
                           .portholeVisualSettings
-                          .withFrameHighlight(!session().portholeVisualSettings.frameHighlight());
+                          .withBearingTicksEnabled(
+                              !session().portholeVisualSettings.bearingTicksEnabled());
+                  refreshPortholeContextHeader();
+                }),
+            new PortholeDeckContentV1.ToggleV1(
+                "reinforced-frame",
+                session().label("sxb.ui.porthole.controls.reinforced_frame", "Reinforced frame"),
+                settings.reinforcedFrame(),
+                () -> {
+                  session().portholeVisualSettings =
+                      session()
+                          .portholeVisualSettings
+                          .withReinforcedFrame(!session().portholeVisualSettings.reinforcedFrame());
                   refreshPortholeContextHeader();
                 })),
         session().label("sxb.ui.porthole.environment.title", "Environment"),
@@ -6643,10 +6618,29 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 session().label("sxb.ui.porthole.environment.market_status", "Market status"),
                 marketStatus),
             new PortholeDeckContentV1.InfoRowV1(
-                session().label("sxb.ui.porthole.environment.ambient", "Ambient tint"),
-                ambientTint)),
-        session().label("sxb.ui.porthole.tint.title", "Glass tint"),
-        tints,
+                session().label("sxb.ui.porthole.environment.observation", "Observation"),
+                settings.reinforcedFrame()
+                    ? session()
+                        .label(
+                            "sxb.ui.porthole.environment.observation_reinforced",
+                            "Reinforced armor")
+                    : session()
+                        .label(
+                            "sxb.ui.porthole.environment.observation_standard", "Standard armor"))),
+        session().label("sxb.ui.porthole.assist.title", "Observation aids"),
+        Arrays.asList(
+            session()
+                .label(
+                    "sxb.ui.porthole.assist.crosshair",
+                    "Crosshair centers the observation window without covering the star map."),
+            session()
+                .label(
+                    "sxb.ui.porthole.assist.ticks",
+                    "Bearing ticks follow the window rim for quick direction checks."),
+            session()
+                .label(
+                    "sxb.ui.porthole.assist.frame",
+                    "Reinforced armor adds structural depth without changing fleet or market state.")),
         Arrays.asList(
             new PortholeDeckContentV1.StatusItemV1(
                 session().label("sxb.ui.porthole.status.system", "Current system"), systemName),

@@ -123,8 +123,11 @@ class PreviewRuntimeParityContractTest {
         "\"开仓价\"",
         "上市 51   停牌 27   退市 4   结算 0   其他 0",
         "市场点 240   风险   警告   风险预警",
-        "成交结算  206-01-10  市场点 9  可用现金 +3.65K cr",
-        "权重 1x");
+        "权重 1x",
+        "new ReadOnlyDataViewV1(",
+        "new AccountDashboardViewV1(",
+        "AccountFixtureContentV1.dashboard(",
+        "AccountFixtureContentV1.calendar(");
     assertFalse(readOnly.contains("已结算 0"));
     assertFalse(readOnly.contains("风险 警告  保证金"));
     assertFalse(readOnly.contains("科尔文材料 40 股"));
@@ -281,9 +284,17 @@ class PreviewRuntimeParityContractTest {
         "preview read-only page content",
         readOnly,
         "new ReadOnlyDataViewV1(",
-        "accountCalendarBlocks()",
-        "accountFillsTable()",
-        "accountRiskEventBlocks()");
+        "new AccountDashboardViewV1(",
+        "AccountFixtureContentV1.dashboard(",
+        "AccountFixtureContentV1.calendar(",
+        "PreviewPortholeEnvironmentV1.paintPassThrough(");
+    // 账户活动样本只能来自生产框架夹具；旧预览自建账本、成交、风险和日历块已删除，
+    // 防止修过实机账户页后离线截图仍留在另一套内容树上。
+    assertFalse(readOnly.contains("accountContent("));
+    assertFalse(readOnly.contains("accountLedgerTable("));
+    assertFalse(readOnly.contains("accountFillsTable("));
+    assertFalse(readOnly.contains("accountRiskEventBlocks("));
+    assertFalse(readOnly.contains("accountCalendarBlocks("));
     assertFalse(allSources.contains("PreviewCompanyRedesignV1"));
     assertFalse(allSources.contains("PreviewOrdersRedesignV1"));
     assertFalse(allSources.contains("PreviewAccountRedesignV1"));
@@ -504,25 +515,23 @@ class PreviewRuntimeParityContractTest {
         "portholeClockStamp()",
         "portholeLocalMarketName()",
         "sxb.ui.porthole.local_market_open",
-        "sxb.ui.porthole.dynamic_light",
-        "sxb.ui.porthole.dynamic_light_off",
-        "sxb.ui.porthole.glass_reflection",
-        "visualSettings.glassReflectionPercent()",
+        "sxb.ui.porthole.controls.frame_glow",
+        "visualSettings.frameGlowPercent()",
         "ContextHeaderContentV1.ToneV1.INFO");
     assertContainsAll(
         "runtime porthole controls",
         methodBody(presenter, "PortholeDeckContentV1 portholeDeckContent("),
         "sxb.ui.porthole.controls.title",
-        "withGlassReflectionPercent",
-        "withFlowSpeedPercent",
-        "withDynamicLight",
-        "withFrameHighlight",
-        "withGlassTint",
+        "withFrameGlowPercent",
+        "withCrosshairEnabled",
+        "withBearingTicksEnabled",
+        "withReinforcedFrame",
+        "sxb.ui.porthole.assist.title",
         "sxb.ui.porthole.return");
-    assertTrue(
-        previewHeader.contains("TradingWorkstationPortholeV1.DISPLAY_GLASS_REFLECTION_PERCENT"));
+    assertTrue(previewHeader.contains("PortholeVisualSettingsV1.DEFAULT_FRAME_GLOW_PERCENT"));
     assertTrue(previewHeader.contains("深锚站 · 本地市场正常交易"));
-    assertTrue(previewHeader.contains("动态光影 开启 · 玻璃反光 "));
+    assertTrue(previewHeader.contains("装甲观测 · 边框高光 "));
+    assertFalse(previewHeader.contains("动态光影"));
     assertContainsAll(
         "preview porthole deck reuses production retained view",
         previewDeck,
@@ -535,7 +544,13 @@ class PreviewRuntimeParityContractTest {
         portholeFixtureContent,
         "PortholeDeckContentV1.SliderV1",
         "PortholeDeckContentV1.ToggleV1",
-        "PortholeDeckContentV1.TintV1");
+        "\"frame-glow\"",
+        "\"crosshair\"",
+        "\"bearing-ticks\"",
+        "\"reinforced-frame\"");
+    assertFalse(portholeFixtureContent.contains("TintV1"));
+    assertFalse(portholeFixtureContent.contains("glass-reflection"));
+    assertFalse(portholeFixtureContent.contains("flow-speed"));
     assertTrue(
         previewMain.contains("Boolean.getBoolean(\"sxb.preview.ordersHistory\")"),
         "scenario property must drive the historical-orders preview instead of an ignored extra");
@@ -551,6 +566,63 @@ class PreviewRuntimeParityContractTest {
     assertTrue(zh.contains("\"sxb.ui.workstation.market_watch\""));
     assertTrue(zh.contains("\"text\": \"自选行情\""));
     assertTrue(en.contains("\"text\": \"Watchlist\""));
+  }
+
+  @Test
+  void previewDirectJava2DPaintIsLimitedToExplicitHostAdapters() throws IOException {
+    Pattern directPaint =
+        Pattern.compile(
+            "\\b(?:graphics|g)\\s*\\.\\s*"
+                + "(?:draw|fill|setColor|setPaint|setStroke|setFont|drawString|drawLine|"
+                + "fillRect|fillRoundRect)\\s*\\(");
+    Path directory = Paths.get(PREVIEW);
+    try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory, "*.java")) {
+      for (Path path : stream) {
+        Path fileNamePath = path.getFileName();
+        String fileName = fileNamePath == null ? "" : fileNamePath.toString();
+        if (isPreviewHostAdapter(fileName)) {
+          continue;
+        }
+        assertFalse(
+            directPaint.matcher(read(path.toString())).find(),
+            fileName
+                + " must route painting through production retained views or an explicit host adapter");
+      }
+    }
+    assertFalse(Files.exists(directory.resolve("PreviewRedesignPrimitivesV1.java")));
+    assertFalse(Files.exists(directory.resolve("PreviewPortholeGlowV1.java")));
+
+    String chrome = read(PREVIEW + "PreviewWorkstationChromeAdapterV1.java");
+    assertFalse(chrome.contains("drawString("));
+    assertFalse(chrome.contains("segmented("));
+    assertFalse(chrome.contains("progressBar("));
+    assertFalse(chrome.contains("scrollbar("));
+    assertFalse(chrome.contains("tooltip("));
+
+    String porthole = read(PREVIEW + "PreviewPortholeEnvironmentV1.java");
+    assertContainsAll(
+        "single porthole host adapter",
+        porthole,
+        "TradingWorkstationPortholeV1.FRAME_BAND",
+        "TradingWorkstationPortholeV1.openingRadius(",
+        "settings.reinforcedFrame()",
+        "paintObservationAids(",
+        "AlphaComposite.Clear");
+    assertFalse(porthole.contains("glassTint"));
+    assertFalse(porthole.contains("writeGlassReflectionGlints("));
+
+    String migration = read(PREVIEW + "PreviewCompanyCatalogMigrationV1.java");
+    assertTrue(migration.contains("CompanyMigrationFixtureContentV1.content("));
+    assertFalse(migration.contains("\"preview-company-migration-confirm\""));
+    String scene = read(FRAMEWORK + "TradingWorkstationProductionSceneV1.java");
+    assertTrue(scene.contains("return CompanyMigrationFixtureContentV1.content(actions::press);"));
+  }
+
+  private static boolean isPreviewHostAdapter(String fileName) {
+    return "Java2DUiRenderContext.java".equals(fileName)
+        || "PreviewCampaignBackdropV1.java".equals(fileName)
+        || "PreviewPortholeEnvironmentV1.java".equals(fileName)
+        || "PreviewWorkstationChromeAdapterV1.java".equals(fileName);
   }
 
   private static void assertContainsAll(String label, String source, String... expected) {

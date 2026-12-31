@@ -34,6 +34,20 @@ public final class TradingWorkstationChromeV1 {
   public static final float HEADER_RADIUS = 14f;
   public static final float MODAL_RADIUS = 22f;
 
+  /** 工作台一级面板的主切角；与 5.6px 装甲厚度一起建立清楚的凹凸边框。 */
+  public static final float PANEL_LARGE_CUT = 12f;
+
+  /** 主切角对角的短切角，保留原版装甲不对称轮廓而不退化成圆角矩形。 */
+  public static final float PANEL_SMALL_CUT = 4f;
+
+  /** 一级容器装甲框的三段实色厚度：蓝色外沿、亮色倒角、深色内槽。 */
+  public static final float PANEL_ARMOR_OUTER_BAND = 2.2f;
+
+  public static final float PANEL_ARMOR_HIGHLIGHT_BAND = 1.2f;
+  public static final float PANEL_ARMOR_CHANNEL_BAND = 2.2f;
+  public static final float PANEL_ARMOR_TOTAL_BAND =
+      PANEL_ARMOR_OUTER_BAND + PANEL_ARMOR_HIGHLIGHT_BAND + PANEL_ARMOR_CHANNEL_BAND;
+
   /** 外壳与命令栏的非对称八边形切角尺寸（逻辑像素）。 */
   public static final float SHELL_LARGE_CUT = 13f;
 
@@ -60,8 +74,6 @@ public final class TradingWorkstationChromeV1 {
   public static final float GLASS_RIM_HIGHLIGHT_ALPHA = 0.72f;
 
   public static final int GLASS_RIM_HIGHLIGHT_RGB = 0xffffffff;
-
-  private static final int ARC_STEPS = 20;
 
   /** 装饰段色调。 */
   public enum Tone {
@@ -116,21 +128,39 @@ public final class TradingWorkstationChromeV1 {
 
   private TradingWorkstationChromeV1() {}
 
-  /** 返回 hover 面板的圆角玻璃轮廓与短高光；不使用斜切、三角或菱点。 */
+  /** 按面板短边夹紧主切角，避免小面板削角过度，也避免大面板只有 1px 圆角观感。 */
+  public static float panelLargeCut(float width, float height, float requestedRadius) {
+    float safeWidth = Float.isFinite(width) ? Math.max(0f, width) : 0f;
+    float safeHeight = Float.isFinite(height) ? Math.max(0f, height) : 0f;
+    float requested = Float.isFinite(requestedRadius) ? Math.max(0f, requestedRadius) : 0f;
+    if (safeWidth <= 0f || safeHeight <= 0f || requested <= 0f) {
+      return 0f;
+    }
+    return Math.max(
+        2f,
+        Math.min(PANEL_LARGE_CUT, Math.min(requested, Math.min(safeWidth, safeHeight) * 0.18f)));
+  }
+
+  /** 返回与主切角配对的小切角；内层缩进后允许归零，保持闭合凸八边形不自交。 */
+  public static float panelSmallCut(float largeCut, float inset) {
+    float shrink = Float.isFinite(inset) ? Math.max(0f, inset) * 2f : 0f;
+    return Math.max(0f, Math.min(PANEL_SMALL_CUT, Math.max(0f, largeCut) * 0.34f) - shrink);
+  }
+
+  /** 返回 hover 面板的切角装甲轮廓与短高光，几何与静态面板厚度框保持同形。 */
   public static List<SegmentV1> hoverAccentSegments(TradingWorkstationLayoutV1.Bounds bounds) {
     Objects.requireNonNull(bounds, "bounds");
     if (bounds.width() < 24f || bounds.height() < 18f) {
       return Collections.emptyList();
     }
     List<SegmentV1> segments = new ArrayList<SegmentV1>();
-    float radius = Math.min(PANEL_RADIUS, Math.min(bounds.width(), bounds.height()) * 0.5f);
-    addRoundedOutline(segments, bounds, 0.85f, radius, Tone.ACCENT, 0.72f);
-    addRoundedOutline(segments, bounds, 2.35f, radius, Tone.INFO, 0.20f);
+    addArmorOutline(segments, bounds, 0.85f, Tone.ACCENT, 0.72f);
+    addArmorOutline(segments, bounds, 2.35f, Tone.INFO, 0.20f);
     float left = bounds.x() + 1.25f;
     float top = bounds.y() + 1.25f;
     float right = bounds.right() - 1.25f;
     float bottom = bounds.bottom() - 1.25f;
-    float corner = Math.max(0f, Math.min(radius, Math.min(right - left, bottom - top) * 0.5f));
+    float corner = panelLargeCut(right - left, bottom - top, PANEL_RADIUS);
     float run = Math.min(34f, Math.max(12f, bounds.width() * 0.14f));
     add(
         segments,
@@ -171,11 +201,10 @@ public final class TradingWorkstationChromeV1 {
     return true;
   }
 
-  private static void addRoundedOutline(
+  private static void addArmorOutline(
       List<SegmentV1> segments,
       TradingWorkstationLayoutV1.Bounds bounds,
       float inset,
-      float radius,
       Tone tone,
       float alpha) {
     float left = bounds.x() + inset;
@@ -187,45 +216,23 @@ public final class TradingWorkstationChromeV1 {
     if (width <= 2f || height <= 2f) {
       return;
     }
-    float corner = Math.max(0f, Math.min(radius, Math.min(width, height) * 0.5f));
-    if (corner <= 0.5f) {
+    float large = panelLargeCut(width, height, Math.max(0f, PANEL_RADIUS - inset));
+    float small = panelSmallCut(PANEL_LARGE_CUT, inset);
+    if (large <= 0.5f) {
       add(segments, left, top, right, top, tone, alpha);
       add(segments, right, top, right, bottom, tone, alpha);
       add(segments, right, bottom, left, bottom, tone, alpha);
       add(segments, left, bottom, left, top, tone, alpha);
       return;
     }
-    add(segments, left + corner, top, right - corner, top, tone, alpha);
-    add(segments, right, top + corner, right, bottom - corner, tone, alpha);
-    add(segments, right - corner, bottom, left + corner, bottom, tone, alpha);
-    add(segments, left, bottom - corner, left, top + corner, tone, alpha);
-    addArc(segments, right - corner, top + corner, corner, -Math.PI * 0.5, tone, alpha);
-    addArc(segments, right - corner, bottom - corner, corner, 0.0, tone, alpha);
-    addArc(segments, left + corner, bottom - corner, corner, Math.PI * 0.5, tone, alpha);
-    addArc(segments, left + corner, top + corner, corner, Math.PI, tone, alpha);
-  }
-
-  private static void addArc(
-      List<SegmentV1> segments,
-      float centerX,
-      float centerY,
-      float radius,
-      double startAngle,
-      Tone tone,
-      float alpha) {
-    if (!(radius > 0.5f)) {
-      return;
-    }
-    float previousX = centerX + (float) Math.cos(startAngle) * radius;
-    float previousY = centerY + (float) Math.sin(startAngle) * radius;
-    for (int step = 1; step <= ARC_STEPS; step++) {
-      double angle = startAngle + (Math.PI * 0.5) * step / ARC_STEPS;
-      float x = centerX + (float) Math.cos(angle) * radius;
-      float y = centerY + (float) Math.sin(angle) * radius;
-      add(segments, previousX, previousY, x, y, tone, alpha);
-      previousX = x;
-      previousY = y;
-    }
+    add(segments, left + large, top, right - small, top, tone, alpha);
+    add(segments, right - small, top, right, top + small, tone, alpha);
+    add(segments, right, top + small, right, bottom - large, tone, alpha);
+    add(segments, right, bottom - large, right - large, bottom, tone, alpha);
+    add(segments, right - large, bottom, left + small, bottom, tone, alpha);
+    add(segments, left + small, bottom, left, bottom - small, tone, alpha);
+    add(segments, left, bottom - small, left, top + large, tone, alpha);
+    add(segments, left, top + large, left + large, top, tone, alpha);
   }
 
   private static void add(
@@ -252,7 +259,8 @@ public final class TradingWorkstationChromeV1 {
         || y >= height - PANEL_CHROME_BAND) {
       return true;
     }
-    if (inRoundedCornerBand(0f, 0f, width, height, OUTER_RADIUS, x, y, PANEL_CHROME_BAND)) {
+    if (inArmorCornerBand(
+        0f, 0f, width, height, SHELL_LARGE_CUT, SHELL_SMALL_CUT, x, y, PANEL_CHROME_BAND)) {
       return true;
     }
     if (inVerticalGutter(layout, x) || inHorizontalGutter(layout, y, x)) {
@@ -269,12 +277,15 @@ public final class TradingWorkstationChromeV1 {
       if (inInsetRail(bounds, x, y)) {
         return true;
       }
-      if (inRoundedCornerBand(
+      float large = panelLargeCut(bounds.width(), bounds.height(), PANEL_RADIUS);
+      float small = panelSmallCut(large, 0f);
+      if (inArmorCornerBand(
           bounds.x(),
           bounds.y(),
           bounds.width(),
           bounds.height(),
-          PANEL_RADIUS,
+          large,
+          small,
           x,
           y,
           PANEL_CHROME_BAND)) {
@@ -293,40 +304,37 @@ public final class TradingWorkstationChromeV1 {
     return false;
   }
 
-  private static boolean inRoundedCornerBand(
+  private static boolean inArmorCornerBand(
       float left,
       float top,
       float width,
       float height,
-      float requestedRadius,
+      float large,
+      float small,
       float x,
       float y,
       float tolerance) {
-    float radius = Math.min(requestedRadius, Math.min(width, height) * 0.5f);
-    if (radius <= 0.5f) {
+    if (large <= 0.5f || width <= 2f || height <= 2f) {
       return false;
     }
     float right = left + width;
     float bottom = top + height;
-    if (x <= left + radius && y <= top + radius) {
-      return nearCorner(x, y, left + radius, top + radius, radius, tolerance);
-    }
-    if (x >= right - radius && y <= top + radius) {
-      return nearCorner(x, y, right - radius, top + radius, radius, tolerance);
-    }
-    if (x >= right - radius && y >= bottom - radius) {
-      return nearCorner(x, y, right - radius, bottom - radius, radius, tolerance);
-    }
-    if (x <= left + radius && y >= bottom - radius) {
-      return nearCorner(x, y, left + radius, bottom - radius, radius, tolerance);
-    }
-    return false;
+    return nearSegment(x, y, right - small, top, right, top + small, tolerance)
+        || nearSegment(x, y, right, bottom - large, right - large, bottom, tolerance)
+        || nearSegment(x, y, left + small, bottom, left, bottom - small, tolerance)
+        || nearSegment(x, y, left, top + large, left + large, top, tolerance);
   }
 
-  private static boolean nearCorner(
-      float x, float y, float centerX, float centerY, float radius, float tolerance) {
-    double distance = Math.hypot(x - centerX, y - centerY);
-    return Math.abs(distance - radius) <= tolerance;
+  private static boolean nearSegment(
+      float x, float y, float x1, float y1, float x2, float y2, float tolerance) {
+    float dx = x2 - x1;
+    float dy = y2 - y1;
+    float lengthSquared = dx * dx + dy * dy;
+    if (lengthSquared <= 1.0e-6f) {
+      return Math.hypot(x - x1, y - y1) <= tolerance;
+    }
+    float ratio = Math.max(0f, Math.min(1f, ((x - x1) * dx + (y - y1) * dy) / lengthSquared));
+    return Math.hypot(x - (x1 + dx * ratio), y - (y1 + dy * ratio)) <= tolerance;
   }
 
   private static boolean inInsetRail(TradingWorkstationLayoutV1.Bounds bounds, float x, float y) {

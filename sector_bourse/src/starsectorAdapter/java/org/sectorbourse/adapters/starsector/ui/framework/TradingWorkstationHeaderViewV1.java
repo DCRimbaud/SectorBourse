@@ -173,15 +173,15 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
   }
 
   private static final UiTextStyle CLOCK_DATE_STYLE =
-      UiTextStyle.singleLine("default11", 14).alignment(UiTextAlignment.CENTER).ellipsize(true);
+      UiTextStyle.singleLine("default11", 18).alignment(UiTextAlignment.CENTER).ellipsize(true);
   private static final UiTextStyle CLOCK_TIME_STYLE =
-      UiTextStyle.singleLine("default12bold", 16).alignment(UiTextAlignment.CENTER).ellipsize(true);
+      UiTextStyle.singleLine("default12bold", 20).alignment(UiTextAlignment.CENTER).ellipsize(true);
   private static final UiTextStyle METRIC_LABEL_STYLE =
-      UiTextStyle.singleLine("default10", 14).ellipsize(true);
+      UiTextStyle.singleLine("default10", 18).ellipsize(true);
   private static final UiTextStyle METRIC_VALUE_STYLE =
-      UiTextStyle.singleLine("default12bold", 15).alignment(UiTextAlignment.RIGHT).ellipsize(true);
+      UiTextStyle.singleLine("default12bold", 20).alignment(UiTextAlignment.RIGHT).ellipsize(true);
   private static final UiTextStyle CONTROL_LABEL_STYLE =
-      UiTextStyle.singleLine("default12", 16).ellipsize(true);
+      UiTextStyle.singleLine("default12", 20).ellipsize(true);
 
   private final int width;
   private final int height;

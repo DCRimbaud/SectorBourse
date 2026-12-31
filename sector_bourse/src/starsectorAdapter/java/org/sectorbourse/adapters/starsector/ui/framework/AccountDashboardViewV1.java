@@ -420,7 +420,9 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
     @Override
     protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
       float width = assignedBounds.width();
-      float leftWidth = AccountDashboardUiSupportV1.clamp(width * 0.19f, 170f, 260f);
+      // 英文风险卡要同时放下 “Risk Status” 与 “Margin ratio”；170px 旧卡宽只能容纳中文四字标签。
+      // 放大到 204px 起，并把余量优先留给风险/保证金读数，避免用省略号隐藏状态含义。
+      float leftWidth = AccountDashboardUiSupportV1.clamp(width * 0.22f, 204f, 280f);
       float rightWidth = AccountDashboardUiSupportV1.clamp(width * 0.178f, 160f, 244f);
       float remaining = Math.max(1f, width - leftWidth - rightWidth - INNER_GAP * 2f);
       if (remaining < 180f && width > 360f) {
@@ -443,13 +445,14 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
       gaugeBar =
           UiRect.of(
               gaugeCard.x() + 14f, gaugeCard.y() + 28f, Math.max(1f, gaugeCard.width() - 28f), 12f);
-      // 左卡内部是“风险状态”和“保证金率”两列：状态列必须在第二列起点前结束，
-      // 不能拿整张左卡宽度排版，否则两列文本矩形会横向相交。
-      int statusColumnWidth = Math.max(1, Math.round(90f - 14f - 8f));
+      // 左卡内部是“风险状态”和“保证金率”两列：两列宽度和起点必须共用同一公式，
+      // 否则重排后绘制仍按旧 90px 起点，英文标签会被省略号截断或横向相交。
+      int statusColumnWidth = Math.max(1, Math.round(statusColumnWidth(leftWidth)));
       statusLabel.layout(statusColumnWidth, context);
       statusValue.layout(64, context);
-      marginLabel.layout(Math.max(1, Math.round(leftWidth - 106)), context);
-      marginValue.layout(Math.max(1, Math.round(leftWidth - 106)), context);
+      int marginColumnWidth = Math.max(1, Math.round(marginColumnWidth(leftWidth)));
+      marginLabel.layout(marginColumnWidth, context);
+      marginValue.layout(marginColumnWidth, context);
       int gaugeTextWidth = Math.max(1, Math.round(gaugeCard.width() - 28));
       gaugeLabel.layout(Math.max(1, gaugeTextWidth - 54), context);
       maximumLabel.layout(48, context);
@@ -483,7 +486,7 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
           context,
           leftCard.x() + 14f,
           leftCard.y() + 8f,
-          Math.max(1f, 90f - 14f - 8f),
+          statusColumnWidth(leftCard.width()),
           18f,
           colors.mutedText(),
           1f);
@@ -497,8 +500,8 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
           chip.height(),
           AccountDashboardUiSupportV1.softChipText(colors, risk.statusTone()),
           1f);
-      float marginX = leftCard.x() + 90f;
-      float marginWidth = Math.max(1f, leftCard.right() - marginX - 12f);
+      float marginX = leftCard.x() + 14f + statusColumnWidth(leftCard.width()) + 8f;
+      float marginWidth = marginColumnWidth(leftCard.width());
       marginLabel.draw(
           context, marginX, leftCard.y() + 8f, marginWidth, 18f, colors.mutedText(), 1f);
       marginValue.draw(
@@ -510,6 +513,16 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
           AccountDashboardUiSupportV1.toneText(
               colors, risk.statusTone(), AccountDashboardUiSupportV1.panelSurface(colors)),
           1f);
+    }
+
+    /** 左卡状态列按卡宽分配，宽度下限覆盖英文 Risk Status 的完整字宽。 */
+    private static float statusColumnWidth(float cardWidth) {
+      return AccountDashboardUiSupportV1.clamp(cardWidth * 0.42f, 76f, 102f);
+    }
+
+    /** 保证金列吃掉状态列与两侧安全边距之后的剩余宽度，测量和绘制共用避免双口径。 */
+    private static float marginColumnWidth(float cardWidth) {
+      return Math.max(1f, cardWidth - 14f - statusColumnWidth(cardWidth) - 8f - 12f);
     }
 
     private void paintGauge(UiRenderContext context, UiTheme.Colors colors) {
@@ -781,7 +794,7 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
       if (!content.countChip().isEmpty()) {
         float chipX = bounds().x() + 16f + Math.max(34f, title.measuredWidth()) + 8f;
         UiRect chip = UiRect.of(chipX, bounds().y() + 10f, 44f, 23f);
-        UiRoundedGlassPaintV1.fill(context, chip, colors.rail(), 0.96f, 8f);
+        UiRoundedGlassPaintV1.fillArmor(context, chip, colors.rail(), 0.96f, 8f);
         countChip.draw(
             context,
             chip.x() + 3f,
@@ -817,7 +830,7 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
               bounds().bottom() - 29f,
               Math.max(1f, bounds().width() - 16f),
               23f);
-      UiRoundedGlassPaintV1.fill(context, footer, colors.rail(), 0.72f, 8f);
+      UiRoundedGlassPaintV1.fillArmor(context, footer, colors.rail(), 0.86f, 8f);
       footerStatus.draw(
           context, bounds().x() + 18f, footer.y(), 100f, footer.height(), colors.mutedText(), 1f);
       super.paint(context);
@@ -894,11 +907,12 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
         float rowY = bounds().y() + rowIndex * ROW_HEIGHT;
         UiRect rowBounds = UiRect.of(bounds().x(), rowY, bounds().width(), ROW_HEIGHT - 1f);
         if (rowIndex == selectedIndex) {
-          UiRoundedGlassPaintV1.fill(context, rowBounds.inset(1f), colors.surface(), 1f, 10f);
-          UiRoundedGlassPaintV1.outline(
-              context, rowBounds.inset(1f), colors.focus(), 0.30f, 1.1f, 10f);
+          UiRoundedGlassPaintV1.fillArmor(context, rowBounds.inset(1f), colors.surface(), 1f, 10f);
+          UiRoundedGlassPaintV1.outlineArmor(
+              context, rowBounds.inset(1f), colors.focus(), 0.38f, 1.1f, 10f);
         } else if (rowIndex == hoveredIndex) {
-          UiRoundedGlassPaintV1.fill(context, rowBounds.inset(1f), colors.surface(), 0.56f, 10f);
+          UiRoundedGlassPaintV1.fillArmor(
+              context, rowBounds.inset(1f), colors.surface(), 0.70f, 10f);
         } else {
           AccountDashboardUiSupportV1.hairline(
               context, bounds().x() + 2f, rowY, bounds().right() - 2f, false);

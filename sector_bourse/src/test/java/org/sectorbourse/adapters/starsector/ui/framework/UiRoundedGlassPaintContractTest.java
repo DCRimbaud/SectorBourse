@@ -53,6 +53,23 @@ class UiRoundedGlassPaintContractTest {
   }
 
   @Test
+  void layeredArmorContainerPaintsThicknessBandsInsteadOfRepeatedOutlineStrokes() {
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    UiRect bounds = UiRect.hostBounds(0f, 0f, 420f, 260f);
+
+    UiRoundedGlassPaintV1.fillArmorLayered(context, bounds, 0xfff7fafc, 1f, 18f);
+
+    // 外沿、亮倒角、暗槽、内嵌面各是一层实心凸八边形；不再提交任何细描边冒充体积。
+    assertEquals(4, context.chamferedFillBounds().size());
+    assertTrue(context.chamferedStrokes().isEmpty());
+    assertTrue(context.roundedStrokes().isEmpty());
+    assertTrue(
+        context.chamferedFillBounds().get(0).width()
+            > context.chamferedFillBounds().get(3).width() + 10f);
+  }
+
+  @Test
   void glassAccentsAreRestrainedStaticSheenWithoutFlowOrStrokes() {
     UiRect bounds = UiRect.hostBounds(10f, 20f, 180f, 80f);
     UiFrameworkTestSupport.RecordingRenderContext first =

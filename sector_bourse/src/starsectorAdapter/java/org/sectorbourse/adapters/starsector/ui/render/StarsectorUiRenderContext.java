@@ -35,6 +35,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTexture;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.ui.TradingWorkstationPortholeV1;
+import org.sectorbourse.ui.UiRingArcGeometryV1;
 
 /** Starsector 的框架绘制后端。 */
 public final class StarsectorUiRenderContext implements UiRenderContext {
@@ -164,6 +165,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       return;
     }
     GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
+    disable2dRasterObstructions();
     GL11.glDisable(GL11.GL_TEXTURE_2D);
     GL11.glEnable(GL11.GL_BLEND);
     GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -252,11 +254,8 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     GL11.glPushAttrib(
         GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT | GL11.GL_COLOR_BUFFER_BIT);
     try {
+      disable2dRasterObstructions();
       GL11.glDisable(GL11.GL_TEXTURE_2D);
-      GL11.glDisable(GL11.GL_CULL_FACE);
-      GL11.glDisable(GL11.GL_DEPTH_TEST);
-      GL11.glDisable(GL11.GL_STENCIL_TEST);
-      GL11.glDisable(GL11.GL_ALPHA_TEST);
       GL11.glEnable(GL11.GL_BLEND);
       GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
       GL11.glShadeModel(GL11.GL_FLAT);
@@ -323,9 +322,11 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
         || Math.abs(sweepDegrees) < 0.01f) {
       return;
     }
-    // 每段控制在约 7.5 度，既保持小圆环平滑，也避免为每个资产分类提交数千个顶点。
-    int segments = Math.max(2, (int) Math.ceil(Math.min(360f, Math.abs(sweepDegrees)) / 7.5f));
+    // 分段数由 API 逻辑半径、宿主内容和屏幕缩放共同决定；固定 7.5° 会让大圆环在高 DPI 下
+    // 出现肉眼可见折角，而小圆环又会无谓增加顶点。顶点与后面同色轮廓共用同一组角度。
+    int segments = UiRingArcGeometryV1.segmentCount(outerRadius, contentScale, sweepDegrees);
     GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
+    disable2dRasterObstructions();
     GL11.glDisable(GL11.GL_TEXTURE_2D);
     GL11.glEnable(GL11.GL_BLEND);
     GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -341,7 +342,52 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       vertexForRingPoint(originX, originTop, centerX, centerY, outerRadius, sin, cos);
     }
     GL11.glEnd();
+    // 三角带的直边在多边形平滑关闭后仍是硬像素阶梯；沿外弧正向、内弧反向闭合描一条同色
+    // 1px 平滑线，只覆盖轮廓像素，不改变扇形面积、颜色或分类数据含义。极小环也至少保留
+    // 两个线段端点，避免退化描边把细小资产切片抹掉。
+    GL11.glEnable(GL11.GL_LINE_SMOOTH);
+    GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
+    GL11.glLineWidth(scaledLineWidth(1f));
+    GL11.glBegin(GL11.GL_LINE_LOOP);
+    for (int index = 0; index <= segments; index++) {
+      emitRingContourPoint(
+          originX,
+          originTop,
+          centerX,
+          centerY,
+          outerRadius,
+          contentScale,
+          startDegrees + sweepDegrees * (index / (double) segments));
+    }
+    for (int index = segments; index >= 0; index--) {
+      emitRingContourPoint(
+          originX,
+          originTop,
+          centerX,
+          centerY,
+          innerRadius,
+          contentScale,
+          startDegrees + sweepDegrees * (index / (double) segments));
+    }
+    GL11.glEnd();
     GL11.glPopAttrib();
+  }
+
+  /** 沿环轮廓发射单个逻辑坐标顶点；角度与填充三角带保持完全一致。 */
+  private static void emitRingContourPoint(
+      float originX,
+      float originTop,
+      float centerX,
+      float centerY,
+      float radius,
+      float contentScale,
+      double degrees) {
+    double radians = Math.toRadians(degrees);
+    float sin = (float) Math.sin(radians);
+    float cos = (float) Math.cos(radians);
+    float localX = centerX + sin * radius;
+    float localY = centerY - cos * radius;
+    GL11.glVertex2f(originX + localX * contentScale, originTop - localY * contentScale);
   }
 
   private void vertexForRingPoint(
@@ -369,6 +415,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       return;
     }
     GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
+    disable2dRasterObstructions();
     GL11.glDisable(GL11.GL_TEXTURE_2D);
     GL11.glEnable(GL11.GL_BLEND);
     GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -391,6 +438,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       return;
     }
     GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
+    disable2dRasterObstructions();
     GL11.glDisable(GL11.GL_TEXTURE_2D);
     GL11.glEnable(GL11.GL_BLEND);
     GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -438,6 +486,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   private void fillScreenRect(
       float x, float y, float width, float height, int argb, float opacity) {
     GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
+    disable2dRasterObstructions();
     GL11.glDisable(GL11.GL_TEXTURE_2D);
     GL11.glEnable(GL11.GL_BLEND);
     GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -456,6 +505,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       return;
     }
     GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
+    disable2dRasterObstructions();
     GL11.glDisable(GL11.GL_TEXTURE_2D);
     GL11.glEnable(GL11.GL_BLEND);
     GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -536,6 +586,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     float bottom = bounds.bottom() * contentScale;
     GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
     try {
+      disable2dRasterObstructions();
       GL11.glDisable(GL11.GL_TEXTURE_2D);
       GL11.glEnable(GL11.GL_BLEND);
       GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -619,6 +670,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     float right = bounds.right() * contentScale;
     float bottom = bounds.bottom() * contentScale;
     GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
+    disable2dRasterObstructions();
     GL11.glDisable(GL11.GL_TEXTURE_2D);
     GL11.glEnable(GL11.GL_BLEND);
     GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
@@ -893,6 +945,9 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     float originTop = position.getY() + position.getHeight();
     GL11.glPushAttrib(SPRITE_STATE_MASK);
     try {
+      // 字体图集按 ILP 四边形批绘；若宿主或其它 Mod 留下了多边形平滑、剔除或深度测试状态，
+      // 四边形内部的两枚三角形会沿对角线出现缺片或亮边，因此每个 UI 纹理批都先显式关闭这些状态。
+      disable2dRasterObstructions();
       sprite.bindTexture();
       GL11.glEnable(GL11.GL_TEXTURE_2D);
       GL11.glEnable(GL11.GL_BLEND);
@@ -1237,6 +1292,21 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
 
   private static float clamp(float value) {
     return Math.max(0f, Math.min(1f, value));
+  }
+
+  /**
+   * 关闭会破坏二维 UI 三角扇/四边形的宿主 OpenGL 状态。
+   *
+   * <p>壳体 GL 路径已经显式关闭剔除、深度、模板、Alpha 测试和多边形平滑；retained 路径同样必须 自洽，不能假设上一帧或其它 Mod
+   * 会替我们清理状态。尤其是多边形平滑会把三角扇内部的径向边 当成轮廓边处理，在 Intel 驱动上表现为跨卡片、按钮和行背景的白色刀片状缺片。调用方必须用 {@code
+   * GL_ENABLE_BIT} 的 push/pop 包住本方法，保证绘制后完整恢复宿主状态。
+   */
+  private static void disable2dRasterObstructions() {
+    GL11.glDisable(GL11.GL_CULL_FACE);
+    GL11.glDisable(GL11.GL_DEPTH_TEST);
+    GL11.glDisable(GL11.GL_STENCIL_TEST);
+    GL11.glDisable(GL11.GL_ALPHA_TEST);
+    GL11.glDisable(GL11.GL_POLYGON_SMOOTH);
   }
 
   private float scaledLineWidth(float logicalWidth) {

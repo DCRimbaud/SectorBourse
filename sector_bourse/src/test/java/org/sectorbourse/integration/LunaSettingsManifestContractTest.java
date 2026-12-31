@@ -56,11 +56,14 @@ class LunaSettingsManifestContractTest {
                 "sxb_reduceMotion",
                 "sxb_secondaryOrderQuantity",
                 "sxb_shortSellingEnabled",
+                "sxb_showDiagnosticsWorkspace",
                 "sxb_showEconomyPreview",
                 "sxb_showParticipantAttribution",
                 "sxb_stopLossPercent",
                 "sxb_stopProtectionPercent",
                 "sxb_themeMode",
+                "sxb_uiLoggingDetailed",
+                "sxb_uiLoggingEnabled",
                 "sxb_walletDepositCredits",
                 "sxb_walletWithdrawalCredits"));
     assertEquals(expected, identifiers);
@@ -117,11 +120,11 @@ class LunaSettingsManifestContractTest {
     assertFalse(identifiers.contains("sxb_followExecutionDifficulty"));
     assertFalse(identifiers.contains("sxb_ticksPerDay"));
     assertFalse(identifiers.contains("sxb_bootstrapSharesOutstandingBillions"));
-    assertFalse(identifiers.contains("sxb_uiLoggingEnabled"));
     assertFalse(identifiers.contains("sxb_testingEnabled"));
     assertTrue(plugin.contains("LunaSettingsRegistrar.register()"));
     assertFalse(registrar.contains("java.lang.reflect"));
     assertTrue(registrar.contains("LunaSettingsForeignEntryGuardV1.removeForeignEntries()"));
+    assertTrue(registrar.contains("LunaSettingsForeignEntryGuardV1.removeObsoleteEntries("));
     assertTrue(registrar.contains("LunaSettings.SettingsCreator"));
     Path guardPath =
         Paths.get(

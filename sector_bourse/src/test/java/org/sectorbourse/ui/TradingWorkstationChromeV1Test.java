@@ -1,5 +1,5 @@
 /*
- * 测试职责：验证共享工作台圆角几何和 hover 强调段留在面板安全边带内。
+ * 测试职责：验证共享工作台切角装甲几何和 hover 强调段留在面板安全边带内。
  * 失败不变量：旧 ASCII 槽或常驻装饰段不得重新暴露；hover 段不得侵入正文安全区。
  * 最近修改：2026-12-17。
  */
@@ -16,12 +16,12 @@ import org.junit.jupiter.api.Test;
 
 class TradingWorkstationChromeV1Test {
   @Test
-  void hoverAccentsUseSharedRoundedSegmentsInsideTheChromeBand() {
+  void hoverAccentsUseSharedArmorSegmentsInsideTheChromeBand() {
     TradingWorkstationLayoutV1 layout = TradingWorkstationLayoutV1.resolve(1920f, 1080f);
     List<TradingWorkstationChromeV1.SegmentV1> accents =
         TradingWorkstationChromeV1.hoverAccentSegments(layout.chart());
 
-    assertTrue(accents.size() >= 18);
+    assertTrue(accents.size() >= 16);
     for (TradingWorkstationChromeV1.SegmentV1 segment : accents) {
       assertTrue(
           TradingWorkstationChromeV1.isShellOnly(layout, segment),

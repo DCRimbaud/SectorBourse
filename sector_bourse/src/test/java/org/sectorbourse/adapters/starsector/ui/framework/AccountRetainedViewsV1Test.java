@@ -56,9 +56,11 @@ class AccountRetainedViewsV1Test {
   void logicalFontKeysResolveRequestedPixelSizeAndWeight() {
     UiLogicalFontV1.SpecV1 small = UiLogicalFontV1.resolve("default11");
     UiLogicalFontV1.SpecV1 strong = UiLogicalFontV1.resolve("default14bold");
-    assertEquals(11, small.pixelSize());
+    // 逻辑字号别名保留调用方层级，但最小三档统一抬到 13px；普通正文档在 12..15 上各加 2px。
+    // 该下限只作用于 default 别名，显式字体键和展示型字号仍按原尺寸解析。
+    assertEquals(13, small.pixelSize());
     assertFalse(small.bold());
-    assertEquals(14, strong.pixelSize());
+    assertEquals(16, strong.pixelSize());
     assertTrue(strong.bold());
   }
 

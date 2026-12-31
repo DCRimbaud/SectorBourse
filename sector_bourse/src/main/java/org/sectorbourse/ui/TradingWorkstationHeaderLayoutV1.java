@@ -17,24 +17,35 @@ public final class TradingWorkstationHeaderLayoutV1 {
   public static final float NAVIGATION_VERTICAL_INSET = 5f;
   public static final float NAVIGATION_BUTTON_VERTICAL_INSET = 4f;
 
-  public static final float SECTOR_WIDTH = 430f;
+  // 顶栏原先把行业条限制在 430px，字号提升后会迫使四列各缩到 105px，四字行业名与涨幅
+  // 只能互相挤压。加宽到 520px 正好利用“指数”和“时间”之间原有的大段空白，不改变右侧卡片。
+  public static final float SECTOR_WIDTH = 520f;
   public static final float MIN_SECTOR_WIDTH = 128f;
   public static final float SECTOR_GAP = 8f;
   public static final float TRADE_DIRECTOR_WIDTH = 68f;
-  public static final float INDEX_WIDTH = 54f;
+  // 英文 “Indices” 在 14px 正文字号下加按钮内边距超过旧 54px；扩到 72px 保持原中文布局
+  // 不跳字，同时让宽屏英文入口无需缩写或省略号。
+  public static final float INDEX_WIDTH = 72f;
   public static final float FUTURE_GAP = 4f;
   public static final float FUTURE_TO_RIGHT_GAP = 6f;
 
   public static final float RIGHT_MARGIN = 8f;
   public static final float TIME_WIDTH = 128f;
-  public static final float ACCOUNT_WIDTH = 330f;
-  public static final float PORTHOLE_WIDTH = 60f;
-  public static final float CLOSE_WIDTH = 82f;
+  // 两组“标签 + 右对齐金额”各占 5/9 宽度；370px 保证 824.20K cr 这类完整金额不再省略。
+  public static final float ACCOUNT_WIDTH = 370f;
+  // 英文 Porthole 与 Close [ESC] 在提升正文后分别需要约 64px/96px 含内边距；
+  // 宽屏只扩到 72px/104px，旧 60px/82px 只作为最小宽度合成视口的紧凑回退值。
+  public static final float PORTHOLE_WIDTH = 72f;
+  public static final float CLOSE_WIDTH = 104f;
   public static final float CARD_GAP = 8f;
   public static final float ACTION_GAP = 6f;
 
   public static final float COMPACT_TIME_WIDTH = 116f;
-  public static final float COMPACT_ACCOUNT_WIDTH = 280f;
+  public static final float COMPACT_ACCOUNT_WIDTH = 315f;
+  // 最小支持宽度 1170 下，英文五项导航、行业条和右侧动作同时保留时只能回收 31px 资金宽度。
+  // 284px 是该边界仍能放下“标签 + 右对齐金额”的最小值；1366 及以上仍使用 315px 完整紧凑卡。
+  public static final float COMPACT_MIN_ACCOUNT_WIDTH = 284f;
+  public static final float COMPACT_INDEX_WIDTH = 54f;
   public static final float COMPACT_PORTHOLE_WIDTH = 54f;
   public static final float COMPACT_CLOSE_WIDTH = 74f;
   public static final float COMPACT_GAP = 6f;
@@ -136,6 +147,7 @@ public final class TradingWorkstationHeaderLayoutV1 {
 
     float timeWidth = TIME_WIDTH;
     float accountWidth = ACCOUNT_WIDTH;
+    float indexWidth = INDEX_WIDTH;
     float portholeWidth = PORTHOLE_WIDTH;
     float closeWidth = CLOSE_WIDTH;
     float cardGap = CARD_GAP;
@@ -154,6 +166,7 @@ public final class TradingWorkstationHeaderLayoutV1 {
     if (fullTickerWidth < 360f) {
       timeWidth = COMPACT_TIME_WIDTH;
       accountWidth = COMPACT_ACCOUNT_WIDTH;
+      indexWidth = COMPACT_INDEX_WIDTH;
       portholeWidth = COMPACT_PORTHOLE_WIDTH;
       closeWidth = COMPACT_CLOSE_WIDTH;
       cardGap = COMPACT_GAP;
@@ -169,9 +182,27 @@ public final class TradingWorkstationHeaderLayoutV1 {
             - SECTOR_GAP
             - TRADE_DIRECTOR_WIDTH
             - FUTURE_GAP
-            - INDEX_WIDTH
+            - indexWidth
             - FUTURE_TO_RIGHT_GAP;
     float tickerWidth = Math.min(SECTOR_WIDTH, tickerAvailable);
+    if (tickerWidth < MIN_SECTOR_WIDTH && accountWidth > COMPACT_MIN_ACCOUNT_WIDTH) {
+      // 窗口缩到最小时优先守住导航、账户动作和行业条的最小可读宽度；只回收账户卡的弹性部分，
+      // 不压缩导航点击区或行业条，避免 1170 宽英文界面重新出现重叠或不可读槽位。
+      float deficit = MIN_SECTOR_WIDTH - tickerWidth;
+      accountWidth = Math.max(COMPACT_MIN_ACCOUNT_WIDTH, accountWidth - deficit);
+      rightSpan =
+          timeWidth + cardGap + accountWidth + cardGap + portholeWidth + actionGap + closeWidth;
+      rightStart = width - RIGHT_MARGIN - rightSpan;
+      tickerAvailable =
+          rightStart
+              - tickerX
+              - SECTOR_GAP
+              - TRADE_DIRECTOR_WIDTH
+              - FUTURE_GAP
+              - indexWidth
+              - FUTURE_TO_RIGHT_GAP;
+      tickerWidth = Math.min(SECTOR_WIDTH, tickerAvailable);
+    }
     if (tickerWidth < MIN_SECTOR_WIDTH) {
       throw new IllegalArgumentException(
           "header cannot keep readable navigation, sector and account regions: " + tickerWidth);
@@ -191,7 +222,7 @@ public final class TradingWorkstationHeaderLayoutV1 {
         bounds(navigationX, navigationY, navigationWidth, navigationHeight),
         bounds(tickerX, cardY, tickerWidth, cardHeight),
         bounds(tradeDirectorX, actionY, TRADE_DIRECTOR_WIDTH, actionHeight),
-        bounds(indexX, actionY, INDEX_WIDTH, actionHeight),
+        bounds(indexX, actionY, indexWidth, actionHeight),
         bounds(timeX, cardY, timeWidth, cardHeight),
         bounds(accountX, cardY, accountWidth, cardHeight),
         bounds(portholeX, actionY, portholeWidth, actionHeight),

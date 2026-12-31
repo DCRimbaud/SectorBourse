@@ -14,12 +14,12 @@ import java.util.Objects;
 
 /** 顶部行业涨跌行情表。 */
 public final class SectorBreadthTableViewV1 extends UiContainer {
-  // 目标命令栏是两行小字号行情；与旧 15px 表格字体相比，compact default8 才能让完整
-  // 英文行业名与涨跌幅在 430px 宽的 4 列卡片内保持两行，不会把名称挤成省略号。
-  private static final int LINE_HEIGHT = 14;
+  // 逻辑字号别名最小已提升到 13px，共享视觉行盒为 16px。每个单元格使用 16px 行槽后，
+  // 58px 顶栏的 50px 行业卡可容纳三行；英文长行业名因此能自动退到三列三行而不是被省略。
+  private static final int LINE_HEIGHT = 16;
   private static final int TEXT_LINE_HEIGHT = LINE_HEIGHT;
   private static final int MAX_ROWS = 3;
-  // 高度 40px 的导航槽必须容纳两行；用无间隙分隔线替代额外 2px 行距。
+  // 无间隙排布让三行 16px 字形带正好落入 50px 行业卡，不再为行距挤出额外高度。
   private static final int ROW_GAP = 0;
   private static final int CELL_GAP = 1;
   private static final int CELL_PADDING_X = 2;
@@ -154,8 +154,8 @@ public final class SectorBreadthTableViewV1 extends UiContainer {
           Math.max(
               desiredWidth,
               Math.round(
-                  textWidth(entry.name(), context)
-                      + textWidth(entry.value(), context)
+                  textWidth(entry.name(), "default8", context)
+                      + textWidth(entry.value(), "default8bold", context)
                       + CELL_PADDING_X * 2f
                       + 4f));
     }
@@ -199,7 +199,9 @@ public final class SectorBreadthTableViewV1 extends UiContainer {
           Math.max(
               maximumCellWidth,
               Math.round(
-                  textWidth(entry.name(), context) + textWidth(entry.value(), context) + 4f));
+                  textWidth(entry.name(), "default8", context)
+                      + textWidth(entry.value(), "default8bold", context)
+                      + 4f));
     }
     int minimumRows = count >= 5 ? Math.min(2, maxRows) : 1;
     int rows = maxRows;
@@ -230,7 +232,9 @@ public final class SectorBreadthTableViewV1 extends UiContainer {
       int valueWidth =
           Math.max(
               MINIMUM_VALUE_WIDTH,
-              Math.min(innerWidth, Math.round(textWidth(valueText.text(), context)) + 1));
+              Math.min(
+                  innerWidth,
+                  Math.round(textWidth(valueText.text(), "default8bold", context)) + 1));
       // 0.10.0 行业条把“名称 + 涨跌幅”当成紧凑词组左对齐，而不是把涨跌幅推到单元格右缘。
       // 名称仍按真实宽度测量并受剩余空间裁剪，既保留词组节奏，也不会和下一列重叠。
       int nameWidth =
@@ -238,7 +242,7 @@ public final class SectorBreadthTableViewV1 extends UiContainer {
               1,
               Math.min(
                   Math.max(1, innerWidth - valueWidth - 1),
-                  Math.round(textWidth(nameText.text(), context)) + 1));
+                  Math.round(textWidth(nameText.text(), "default8", context)) + 1));
       int textY = Math.round(cellY + (rowHeight - TEXT_LINE_HEIGHT) * 0.5f);
       UiLayoutPass.layoutChild(
           nameText,
@@ -292,10 +296,10 @@ public final class SectorBreadthTableViewV1 extends UiContainer {
     return checked;
   }
 
-  private static float textWidth(String text, UiTextMeasureContext context) {
+  private static float textWidth(String text, String fontKey, UiTextMeasureContext context) {
     float measured;
     try {
-      measured = context.textWidth(text, "default");
+      measured = context.textWidth(text, fontKey);
     } catch (RuntimeException failure) {
       measured = Float.NaN;
     }

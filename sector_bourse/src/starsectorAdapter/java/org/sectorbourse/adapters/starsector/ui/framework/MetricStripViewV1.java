@@ -15,10 +15,10 @@ import java.util.Objects;
 /** 账户、观景台、公司概览和后续只读页面共用的紧凑指标卡条。 */
 public final class MetricStripViewV1 extends UiContainer {
   private static final String LABEL_FONT = "default12";
-  private static final String VALUE_FONT = "default20bold";
+  private static final String VALUE_FONT = "default24bold";
   private static final String CAPTION_FONT = "default11";
-  private static final float PADDING = 8f;
-  private static final float LINE_GAP = 1f;
+  private static final float PADDING = 10f;
+  private static final float LINE_GAP = 3f;
   private static final float LABEL_HEIGHT =
       Math.max(14f, UiLogicalFontV1.visualLineHeight(LABEL_FONT));
   private static final float VALUE_HEIGHT =
@@ -165,8 +165,7 @@ public final class MetricStripViewV1 extends UiContainer {
       float radius = Math.min(10f, Math.min(rect.width(), rect.height()) * 0.5f);
       // 同组指标卡共用同一中性表面；不再按奇偶混入不同底色，让数值与真实走势决定注意力。
       UiRoundedGlassPaintV1.fillPanel(context, rect, colors.surface(), 1f, radius);
-      card.paintCornerFacet(context, colors);
-      UiRoundedGlassPaintV1.outlinePanel(context, rect, colors.border(), 0.34f, 1f, radius);
+      UiRoundedGlassPaintV1.outlinePanel(context, rect, colors.border(), 0.54f, 1.4f, radius);
     }
     super.paint(context);
   }
@@ -385,7 +384,6 @@ public final class MetricStripViewV1 extends UiContainer {
     private List<UiRenderContext.LineSegment> sparklineSegments =
         Collections.<UiRenderContext.LineSegment>emptyList();
     private float sparklineLastY;
-    private MetricCornerFacetV1 cornerFacet = MetricCornerFacetV1.empty();
 
     private MetricCard(MetricV1 metric, UiTheme.Colors colors) {
       super(UiStyle.of().fillWidth(true).fillHeight(true));
@@ -447,16 +445,10 @@ public final class MetricStripViewV1 extends UiContainer {
       float height = Math.max(1f, assignedBounds.height());
       boolean hasSparkline =
           normalizedSparkline.length > 0 && assignedBounds.width() >= MIN_SPARKLINE_CARD_WIDTH;
-      // 真实走势线已经占据右侧数据安全区，此时不再叠加纯装饰切面，避免两层图形争抢同一角落。
-      cornerFacet =
-          MetricCornerFacetV1.layout(
-              assignedBounds,
-              Math.min(10f, Math.min(assignedBounds.width(), assignedBounds.height()) * 0.5f),
-              !hasSparkline);
       float sparkWidth =
           hasSparkline ? Math.max(84f, Math.min(136f, Math.round(width * 0.42f))) : 0f;
-      float facetReserve = cornerFacet.reservedWidth();
-      float textWidth = Math.max(1f, width - (hasSparkline ? sparkWidth + 8f : 0f) - facetReserve);
+      // 删除右上暖色角块后，原先被角块占用的宽度全部归还给标签和数值，长中文不再贴着装饰裁断。
+      float textWidth = Math.max(1f, width - (hasSparkline ? sparkWidth + 8f : 0f));
       float contentHeight =
           LABEL_HEIGHT
               + LINE_GAP
@@ -496,10 +488,6 @@ public final class MetricStripViewV1 extends UiContainer {
       float bottom = Math.max(top + 1f, sparklineBounds.bottom() - 5f);
       sparklineLastY =
           bottom - normalizedSparkline[normalizedSparkline.length - 1] * (bottom - top);
-    }
-
-    private void paintCornerFacet(UiRenderContext context, UiTheme.Colors colors) {
-      cornerFacet.paint(context, colors);
     }
 
     @Override

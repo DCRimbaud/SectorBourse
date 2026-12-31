@@ -92,7 +92,8 @@ class UiComponentKitTest {
   @Test
   void logicalFontVisualLineHeightMatchesBmFontScaleRoundedUp() {
     assertEquals(18, UiLogicalFontV1.visualLineHeight("default"));
-    assertEquals(14, UiLogicalFontV1.visualLineHeight("default11"));
+    // default11 已提升到 13px，视觉行盒按 18/15 向上取整为 16px，不能再沿用旧的 14px。
+    assertEquals(16, UiLogicalFontV1.visualLineHeight("default11"));
     assertEquals(24, UiLogicalFontV1.visualLineHeight("default20bold"));
   }
 
@@ -493,7 +494,8 @@ class UiComponentKitTest {
       assertEquals(2, view.rowCount());
       assertEquals(4, view.columnCount());
       assertEquals(14, view.children().size());
-      int expectedLineHeight = 14;
+      // 16px 行槽由共享视觉行盒推导，既容纳三行又避免中英文字形顶部或底部被裁切。
+      int expectedLineHeight = 16;
       assertTrue(expectedLineHeight < UiTheme.defaults().typography().tableLineHeight());
       assertEquals(colors.positive(), ((Text) view.children().get(1)).colorArgb());
       assertEquals(colors.negative(), ((Text) view.children().get(3)).colorArgb());
@@ -1167,10 +1169,13 @@ class UiComponentKitTest {
     root.layout(viewport, modalContext);
     root.paint(modalContext);
     assertTrue(modalContext.strokes().isEmpty());
-    assertEquals(5, modalContext.roundedStrokes().size());
+    // 一级模态框和动作按钮都改为切角装甲轮廓；滚动条等圆形/胶囊滑轨仍允许保留圆角。
     assertFalse(
         modalContext.chamferedStrokes().isEmpty(),
         "modal and action controls must keep the shared armored-ish cut contour");
+    assertFalse(
+        modalContext.chamferedFillBounds().isEmpty(),
+        "modal surface must retain its layered armored fill geometry");
     for (UiNode target : overlay.focusTargets()) {
       root.registerFocusTarget(target);
     }
@@ -1428,12 +1433,8 @@ class UiComponentKitTest {
     root.layout(UiRect.viewport(320f, 84f), focusedContext);
     root.paint(focusedContext);
     assertTrue(focusedContext.strokes().isEmpty());
-    assertEquals(1, focusedContext.roundedStrokes().size());
-    assertTrue(
-        focusedContext
-            .roundedStrokes()
-            .get(0)
-            .contains(":r=" + UiTheme.defaults().borders().controlRadius() + ".0"));
+    assertEquals(1, focusedContext.chamferedStrokes().size());
+    assertTrue(focusedContext.chamferedStrokes().get(0).contains(":cuts="));
 
     assertTrue(
         root.dispatchInput(
@@ -1647,7 +1648,7 @@ class UiComponentKitTest {
   }
 
   @Test
-  void tableUsesRoundedHeaderWithoutVerticalGridDividers() {
+  void tableUsesAngularArmorHeaderWithoutVerticalGridDividers() {
     Table table =
         new Table(
             UiStyle.fixed(240, 120),
@@ -1678,8 +1679,8 @@ class UiComponentKitTest {
       }
     }
     assertTrue(
-        context.roundedFills().stream().anyMatch(value -> value.contains(":r=14.0:")),
-        "rounded table header should use the new card radius");
+        !context.chamferedFillBounds().isEmpty(),
+        "table header must use shared chamfered armor geometry rather than a rounded capsule");
   }
 
   @Test

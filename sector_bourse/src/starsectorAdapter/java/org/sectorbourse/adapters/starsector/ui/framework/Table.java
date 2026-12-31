@@ -264,8 +264,8 @@ public final class Table extends UiNode {
     context.pushClip(content.toRect());
     try {
       UiRect header = UiRect.of(content.x(), content.y(), content.width(), headerHeight);
-      UiRoundedGlassPaintV1.fill(context, header, theme.colors().rail(), 0.96f, 14f);
-      UiRoundedGlassPaintV1.outline(context, header, theme.colors().border(), 0.28f, 1f, 14f);
+      UiRoundedGlassPaintV1.fillArmor(context, header, theme.colors().rail(), 0.96f, 14f);
+      UiRoundedGlassPaintV1.outlineArmor(context, header, theme.colors().border(), 0.34f, 1f, 14f);
       int y = content.y() + headerHeight;
       for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
         int height = rowHeights.get(rowIndex).intValue();
@@ -276,15 +276,15 @@ public final class Table extends UiNode {
         }
         if (rowIndex == selectedIndex) {
           // 选中行是本页少数铺满语义色的组件；白字由后续单元格颜色分支统一保证。
-          UiRoundedGlassPaintV1.fill(
+          UiRoundedGlassPaintV1.fillArmor(
               context, rowBounds.inset(1f), theme.colors().primaryAction(), 0.96f, 12f);
         } else if (rowIndex == hoveredIndex) {
-          UiRoundedGlassPaintV1.fill(
+          UiRoundedGlassPaintV1.fillArmor(
               context, rowBounds.inset(1f), theme.colors().surface(), 0.92f, 10f);
-          UiRoundedGlassPaintV1.outline(
+          UiRoundedGlassPaintV1.outlineArmor(
               context, rowBounds.inset(1f), theme.colors().focus(), 0.24f, 1f, 10f);
         } else if ((rowIndex & 1) != 0) {
-          UiRoundedGlassPaintV1.fill(
+          UiRoundedGlassPaintV1.fillArmor(
               context, rowBounds.inset(2f), theme.colors().surfaceAlternate(), 0.62f, 10f);
         }
         y += height;
@@ -366,9 +366,6 @@ public final class Table extends UiNode {
         rowY = y;
         x += width;
       }
-      int lineY = content.y() + headerHeight - 1;
-      context.fill(
-          UiRect.of(content.x(), lineY, content.width(), 1f), theme.colors().border(), 0.20f);
     } finally {
       context.popClip();
     }

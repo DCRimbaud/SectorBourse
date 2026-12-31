@@ -99,7 +99,6 @@ abstract class TradingTerminalWorkstationStateV1
   static Color WORKSTATION_ARMOR_HIGHLIGHT;
   static Color WORKSTATION_ARMOR_SHADE;
   static Color WORKSTATION_ARMOR_LIGHT;
-  static Color WORKSTATION_FLOW_LIGHT;
   static Color WORKSTATION_FLOW_CORE;
   static Color WORKSTATION_ARMOR_HALO_OUTER;
   static Color WORKSTATION_ARMOR_HALO_INNER;
@@ -112,7 +111,6 @@ abstract class TradingTerminalWorkstationStateV1
   static Color WORKSTATION_MA10;
   static Color WORKSTATION_MA20;
 
-  static Color WORKSTATION_PORTHOLE_EDGE_LIGHT;
   static final Color[] WORKSTATION_PORTHOLE_BAND_COLORS = new Color[4];
   static Color WORKSTATION_PORTHOLE_OUTER;
   static Color WORKSTATION_PORTHOLE_INNER;
@@ -147,7 +145,6 @@ abstract class TradingTerminalWorkstationStateV1
     WORKSTATION_ARMOR_HIGHLIGHT = color(TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT);
     WORKSTATION_ARMOR_SHADE = color(TradingWorkstationPaletteV1.ARMOR_SHADE);
     WORKSTATION_ARMOR_LIGHT = color(TradingWorkstationPaletteV1.ARMOR_LIGHT);
-    WORKSTATION_FLOW_LIGHT = color(TradingWorkstationPaletteV1.FLOW_LIGHT);
     WORKSTATION_FLOW_CORE = color(TradingWorkstationPaletteV1.FLOW_CORE);
     WORKSTATION_ARMOR_HALO_OUTER = color(TradingWorkstationPaletteV1.ARMOR_LIGHT_HALO_OUTER);
     WORKSTATION_ARMOR_HALO_INNER = color(TradingWorkstationPaletteV1.ARMOR_LIGHT_HALO_INNER);
@@ -158,7 +155,6 @@ abstract class TradingTerminalWorkstationStateV1
     WORKSTATION_MA20 = color(TradingWorkstationPaletteV1.CHART_MA20);
 
     // 深色主题下舷窗使用暗金属阶梯；浅色主题继续沿用同一金属层次公式，不另写第二套硬编码。
-    WORKSTATION_PORTHOLE_EDGE_LIGHT = color(TradingWorkstationPaletteV1.FLOW_CORE);
     WORKSTATION_PORTHOLE_BAND_COLORS[0] =
         color(
             TradingWorkstationPaletteV1.mixRgb(

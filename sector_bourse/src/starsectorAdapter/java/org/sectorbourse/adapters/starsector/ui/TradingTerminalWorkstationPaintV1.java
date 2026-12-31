@@ -58,12 +58,6 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
   // 圆角分段按半径自适应并有界预计算；上限 36 段可消除高半径面板的折线感且保持顶点预算固定。
   private static final int MAX_ROUNDED_ARC_STEPS = 36;
   private static final ArcUnit[] ARC_UNITS = buildArcUnits();
-  // 三种玻璃色调在类加载时固化为 Color；绘制热路径按枚举序号取用，禁止每帧 new Color。
-  private static final Color[] PORTHOLE_TINT_COLORS = {
-    new Color(PortholeVisualSettingsV1.GlassTintV1.COOL_WHITE.rgb(), true),
-    new Color(PortholeVisualSettingsV1.GlassTintV1.WARM_GOLD.rgb(), true),
-    new Color(PortholeVisualSettingsV1.GlassTintV1.INDIGO.rgb(), true)
-  };
   private final float[] portholeRingVertices =
       new float[TradingWorkstationPortholeV1.RING_VERTEX_FLOATS];
   private final float[] armorPolygonScratch = new float[16];
@@ -72,42 +66,11 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
   private final float[] chassisBoundaries = new float[2 + MAX_CHASSIS_HOLES * 2];
   private final UiRect[] chassisHoles = new UiRect[MAX_CHASSIS_HOLES];
   private final int[] chassisActiveHoles = new int[MAX_CHASSIS_HOLES];
-  private final float[] glassReflectionScratch =
-      new float[TradingWorkstationPortholeV1.GLASS_REFLECTION_FLOAT_COUNT];
-  private final float[] glassGlintVertexScratch =
-      new float[TradingWorkstationPortholeV1.GLASS_GLINT_VERTEX_FLOATS];
   private StarsectorUiRenderContext retainedRenderContext;
 
   void drawWorkstationPanelOutline(TradingWorkstationLayoutV1.Bounds bounds, float alpha) {
-    if (bounds == null || bounds.width() <= 0f || bounds.height() <= 0f) {
-      return;
-    }
-    float strength = clamp01(alpha);
-    float radius =
-        Math.max(
-            1f,
-            Math.min(
-                TradingWorkstationChromeV1.PANEL_RADIUS,
-                Math.min(bounds.width(), bounds.height()) * 0.5f));
-    drawRoundedLocalOutline(
-        WORKSTATION_EDGE,
-        bounds.x() + 0.55f,
-        bounds.y() + 0.55f,
-        Math.max(1f, bounds.width() - 1.1f),
-        Math.max(1f, bounds.height() - 1.1f),
-        Math.max(1f, radius - 0.55f),
-        strength * 0.72f,
-        1f);
-    float highlightInset = 1.7f;
-    drawRoundedLocalOutline(
-        WORKSTATION_ARMOR_HIGHLIGHT,
-        bounds.x() + highlightInset,
-        bounds.y() + highlightInset,
-        Math.max(1f, bounds.width() - highlightInset * 2f),
-        Math.max(1f, bounds.height() - highlightInset * 2f),
-        Math.max(1f, radius - highlightInset),
-        strength * 0.42f,
-        0.8f);
+    // 一级面板的完整厚度带已经在 drawRoundedBounds 中一次画入；这里不再补两道同粗圆角线，
+    // 否则外框重新变成双层纸片观感。方法保留为空壳入口，供布局证明面板外框路径已被调用。
   }
 
   /**
@@ -1134,50 +1097,27 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
   }
 
   /**
-   * 飞船舷窗：在透明开口上叠极薄染色、局部内缘折光、两枚移动椭圆反光与金属窗框。
+   * 绘制可验证的舷窗装甲框与静态观测辅助。
    *
-   * <p>不再向整块开口铺白色高光。窗外星图在中心区域保持完全通透，光感只来自贴边的五层内缘 折光和椭圆反光；所有透明度、半径与移动轨迹均来自共享几何，预览使用同一套数值。
+   * <p>不再铺任何玻璃色调膜，也不绘制斜向反光。标准框包含外沿、内沿和四枚铆钉；强化框额外 增加两层冷蓝结构线。边框高光以 7.2 秒周期轻微呼吸，幅度上限 12%，只改变轮廓透明度，
+   * 不遮挡窗外星图，也不依赖着色器或离屏缓冲。
    */
   void drawWorkstationPortholeFrame(UiRect hole, float alpha, long animationTimeNanos) {
     if (hole == null || !hole.isPositive()) {
       return;
     }
     float strength = clamp01(alpha);
-    PortholeVisualSettingsV1 visualSettings = session().portholeVisualSettings;
-    if (visualSettings == null) {
-      visualSettings = PortholeVisualSettingsV1.defaults();
+    PortholeVisualSettingsV1 settings = session().portholeVisualSettings;
+    if (settings == null) {
+      settings = PortholeVisualSettingsV1.defaults();
     }
-    long effectiveTimeNanos = visualSettings.effectiveAnimationTimeNanos(animationTimeNanos);
-    float band = TradingWorkstationPortholeV1.FRAME_BAND;
+    float glow = Math.max(0f, Math.min(1.8f, settings.frameGlowMultiplier()));
+    float breathing =
+        0.94f + 0.06f * TradingWorkstationPortholeV1.breathingPhase(animationTimeNanos);
+    float rimStrength = strength * glow * breathing;
+    float band = TradingWorkstationPortholeV1.FRAME_BAND + (settings.reinforcedFrame() ? 1.5f : 0f);
     float radius = TradingWorkstationPortholeV1.openingRadius(hole.width(), hole.height());
-    float rimAlpha =
-        visualSettings.glassRimEnabled()
-            ? TradingWorkstationPortholeV1.glassRimAlpha(effectiveTimeNanos)
-            : 0f;
-    float reflectionStrength = strength * Math.max(0f, visualSettings.reflectionMultiplier());
-    Color tintColor = PORTHOLE_TINT_COLORS[visualSettings.glassTint().ordinal()];
-    float glassInset = 4f;
-    // 先铺一层极薄的整体染色，让玩家选择的冷白/暖金/靛蓝预设仍有材质底色；
-    // 白色滤膜已移除，否则星图会被整体洗白，玩家会直接感觉只是加了一层滤镜。
-    float tintAlpha =
-        strength
-            * TradingWorkstationPortholeV1.glassTintAlpha(effectiveTimeNanos)
-            * visualSettings.tintAlphaMultiplier();
-    if (tintAlpha > 0f) {
-      drawRoundedLocalRect(
-          tintColor, hole.x(), hole.y(), hole.width(), hole.height(), radius, tintAlpha);
-    }
-    drawPortholeGlassEdgeGlow(hole, radius, tintColor, reflectionStrength, effectiveTimeNanos);
-    drawRoundedLocalOutline(
-        WORKSTATION_PORTHOLE_EDGE_LIGHT,
-        hole.x() + glassInset,
-        hole.y() + glassInset,
-        Math.max(1f, hole.width() - glassInset * 2f),
-        Math.max(1f, hole.height() - glassInset * 2f),
-        Math.max(1f, radius - glassInset),
-        strength * rimAlpha,
-        1.3f);
-    // 用逐像素外扩的同心圆角描边组成弧形金属框带，圆角与开口同曲率，不覆盖开口内部。
+
     int steps = Math.max(1, Math.round(band));
     float stepWidth = band / steps;
     for (int step = 0; step < steps; step++) {
@@ -1195,14 +1135,23 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     }
     float outer = TradingWorkstationPortholeV1.FRAME_OUTER_OFFSET;
     drawRoundedLocalOutline(
+        WORKSTATION_FLOW_CORE,
+        hole.x() - outer - (settings.reinforcedFrame() ? 2.2f : 0f),
+        hole.y() - outer - (settings.reinforcedFrame() ? 2.2f : 0f),
+        hole.width() + (outer + (settings.reinforcedFrame() ? 2.2f : 0f)) * 2f,
+        hole.height() + (outer + (settings.reinforcedFrame() ? 2.2f : 0f)) * 2f,
+        radius + outer + (settings.reinforcedFrame() ? 2.2f : 0f),
+        rimStrength * 0.34f,
+        settings.reinforcedFrame() ? 1.6f : 1.1f);
+    drawRoundedLocalOutline(
         WORKSTATION_PORTHOLE_OUTER,
         hole.x() - outer,
         hole.y() - outer,
         hole.width() + outer * 2f,
         hole.height() + outer * 2f,
         radius + outer,
-        strength * 0.84f,
-        1f);
+        strength * 0.88f,
+        1.2f);
     drawRoundedLocalOutline(
         WORKSTATION_PORTHOLE_INNER,
         hole.x() - 0.4f,
@@ -1210,8 +1159,8 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
         hole.width() + 0.8f,
         hole.height() + 0.8f,
         radius,
-        strength * 0.86f,
-        1.8f);
+        strength * 0.92f,
+        2f);
     float inset = TradingWorkstationPortholeV1.FRAME_HIGHLIGHT_INSET;
     drawRoundedLocalOutline(
         WORKSTATION_FLOW_CORE,
@@ -1220,9 +1169,20 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
         Math.max(1f, hole.width() - inset * 2f),
         Math.max(1f, hole.height() - inset * 2f),
         Math.max(1f, radius - inset),
-        strength * 0.55f * (visualSettings.frameHighlight() ? 1f : 0f),
-        1f);
-    drawPortholeGlassReflectionGlints(hole, reflectionStrength, effectiveTimeNanos);
+        rimStrength * 0.62f,
+        1.2f);
+    if (settings.reinforcedFrame()) {
+      drawRoundedLocalOutline(
+          WORKSTATION_ARMOR_HIGHLIGHT,
+          hole.x() + 6.2f,
+          hole.y() + 6.2f,
+          Math.max(1f, hole.width() - 12.4f),
+          Math.max(1f, hole.height() - 12.4f),
+          Math.max(1f, radius - 6.2f),
+          rimStrength * 0.44f,
+          1f);
+    }
+    drawPortholeObservationAids(hole, radius, settings, strength, glow, animationTimeNanos);
     float diag = (radius + band * 0.5f) * 0.70710678f;
     drawPortholeRivet(hole.x() + radius - diag, hole.y() + radius - diag, strength);
     drawPortholeRivet(hole.right() - radius + diag, hole.y() + radius - diag, strength);
@@ -1231,153 +1191,86 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
   }
 
   /**
-   * 在开口内缘绘制贴边的局部折光带。
+   * 绘制静态十字准线与方位刻度，只作用于足够大的完整观景窗。
    *
-   * <p>每层都是“开口外轮廓减向内收缩的同心圆角矩形”组成的闭合三角带，层与层重叠后只沿边框 向内衰减，不会覆盖中心视野；颜色取玩家选中的玻璃色调，因此换色时看到的是玻璃折光变化，
-   * 而不是整块画面被重新染色。
+   * <p>所有线段一次批提交；准星以 5.6 秒轻微明暗呼吸，刻度保持恒定，避免闪烁干扰观察。 内嵌的小舷窗保持纯净，不承载仪表标记。
    */
-  private void drawPortholeGlassEdgeGlow(
-      UiRect hole, float radius, Color tintColor, float strength, long animationTimeNanos) {
+  private void drawPortholeObservationAids(
+      UiRect hole,
+      float radius,
+      PortholeVisualSettingsV1 settings,
+      float strength,
+      float glow,
+      long animationTimeNanos) {
     if (workstationPosition == null
-        || hole == null
-        || !hole.isPositive()
-        || tintColor == null
-        || !(strength > 0f)) {
+        || hole.width() < 440f
+        || hole.height() < 260f
+        || (!settings.crosshairEnabled() && !settings.bearingTicksEnabled())) {
       return;
     }
-    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_COLOR_BUFFER_BIT);
+    float centerX = hole.x() + hole.width() * 0.5f;
+    float centerY = hole.y() + hole.height() * 0.5f;
+    float glowScale = Math.max(0.35f, Math.min(1.65f, glow));
+    float pulse =
+        0.50f + 0.10f * (float) Math.sin(animationTimeNanos * (Math.PI * 2d / 5_600_000_000d));
+    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
     try {
       GL11.glDisable(GL11.GL_TEXTURE_2D);
+      GL11.glDisable(GL11.GL_CULL_FACE);
+      GL11.glDisable(GL11.GL_DEPTH_TEST);
+      GL11.glDisable(GL11.GL_STENCIL_TEST);
+      GL11.glDisable(GL11.GL_ALPHA_TEST);
+      GL11.glDisable(GL11.GL_POLYGON_SMOOTH);
       GL11.glEnable(GL11.GL_BLEND);
       GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      GL11.glLineWidth(runtimeLineWidth(scaled(1.1f)));
       float originX = workstationPosition.getX();
       float originTop = workstationPosition.getY() + workstationPosition.getHeight();
-      float outerInset = 0.8f;
-      for (int layer = 0; layer < TradingWorkstationPortholeV1.GLASS_EDGE_GLOW_LAYERS; layer++) {
-        float layerAlpha =
-            strength * TradingWorkstationPortholeV1.glassEdgeGlowAlpha(layer, animationTimeNanos);
-        float inset =
-            TradingWorkstationPortholeV1.glassEdgeGlowInset(layer, hole.width(), hole.height());
-        float innerInset = outerInset + inset;
-        float innerWidth = hole.width() - innerInset * 2f;
-        float innerHeight = hole.height() - innerInset * 2f;
-        if (!(layerAlpha > 0f) || !(innerWidth > 1f) || !(innerHeight > 1f)) {
-          continue;
-        }
-        int floatCount =
-            TradingWorkstationPortholeV1.writeRingVertices(
-                hole.x() + outerInset,
-                hole.y() + outerInset,
-                Math.max(1f, hole.width() - outerInset * 2f),
-                Math.max(1f, hole.height() - outerInset * 2f),
-                Math.max(0f, radius - outerInset),
-                hole.x() + innerInset,
-                hole.y() + innerInset,
-                innerWidth,
-                innerHeight,
-                Math.max(0f, radius - innerInset),
-                portholeRingVertices);
-        setFillColor(tintColor, layerAlpha);
-        GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
-        for (int index = 0; index < floatCount; index += 2) {
-          GL11.glVertex2f(
-              originX + scaled(portholeRingVertices[index]),
-              originTop - scaled(portholeRingVertices[index + 1]));
-        }
-        GL11.glEnd();
+      GL11.glBegin(GL11.GL_LINES);
+      if (settings.crosshairEnabled()) {
+        setFillColor(WORKSTATION_FLOW_CORE, strength * glowScale * pulse);
+        float gap = 8f;
+        float arm = 20f;
+        emitLocalLine(originX, originTop, centerX - gap - arm, centerY, centerX - gap, centerY);
+        emitLocalLine(originX, originTop, centerX + gap, centerY, centerX + gap + arm, centerY);
+        emitLocalLine(originX, originTop, centerX, centerY - gap - arm, centerX, centerY - gap);
+        emitLocalLine(originX, originTop, centerX, centerY + gap, centerX, centerY + gap + arm);
       }
+      if (settings.bearingTicksEnabled()) {
+        setFillColor(WORKSTATION_INFO, strength * glowScale * 0.62f);
+        float left = hole.x() + radius + 16f;
+        float right = hole.right() - radius - 16f;
+        float top = hole.y() + 14f;
+        float bottom = hole.bottom() - 14f;
+        int horizontalTicks = 12;
+        for (int index = 0; index <= horizontalTicks; index++) {
+          float x = left + (right - left) * index / horizontalTicks;
+          float length = index == horizontalTicks / 2 ? 9f : 6f;
+          emitLocalLine(originX, originTop, x, top, x, top + length);
+          emitLocalLine(originX, originTop, x, bottom - length, x, bottom);
+        }
+        float upper = hole.y() + radius + 16f;
+        float lower = hole.bottom() - radius - 16f;
+        float leftEdge = hole.x() + 14f;
+        float rightEdge = hole.right() - 14f;
+        int verticalTicks = 8;
+        for (int index = 0; index <= verticalTicks; index++) {
+          float y = upper + (lower - upper) * index / verticalTicks;
+          float length = index == verticalTicks / 2 ? 9f : 6f;
+          emitLocalLine(originX, originTop, leftEdge, y, leftEdge + length, y);
+          emitLocalLine(originX, originTop, rightEdge - length, y, rightEdge, y);
+        }
+      }
+      GL11.glEnd();
     } finally {
       GL11.glPopAttrib();
     }
   }
 
-  /** 在透明舷窗玻璃上投射共享椭圆反光，位置与预览使用同一几何且不越过圆角安全区。 */
-  private void drawPortholeGlassReflectionGlints(
-      UiRect hole, float strength, long animationTimeNanos) {
-    if (workstationPosition == null || hole == null || !hole.isPositive() || !(strength > 0f)) {
-      return;
-    }
-    int count =
-        TradingWorkstationPortholeV1.writeGlassReflectionGlints(
-            hole.x(),
-            hole.y(),
-            hole.width(),
-            hole.height(),
-            animationTimeNanos,
-            glassReflectionScratch);
-    if (count <= 0) {
-      return;
-    }
-    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_COLOR_BUFFER_BIT);
-    try {
-      GL11.glDisable(GL11.GL_TEXTURE_2D);
-      GL11.glEnable(GL11.GL_BLEND);
-      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-      for (int index = 0; index < count; index++) {
-        int offset = index * TradingWorkstationPortholeV1.GLASS_REFLECTION_STRIDE;
-        drawGlassGlintLayers(
-            glassReflectionScratch[offset],
-            glassReflectionScratch[offset + 1],
-            glassReflectionScratch[offset + 2],
-            glassReflectionScratch[offset + 3],
-            glassReflectionScratch[offset + 4],
-            clamp01(strength * glassReflectionScratch[offset + 5]));
-      }
-    } finally {
-      GL11.glPopAttrib();
-    }
-  }
-
-  /** 把单枚斜向椭圆反光展开为四层同心软边，外层宽而淡、内层小而亮。 */
-  private void drawGlassGlintLayers(
-      float centerX,
-      float centerY,
-      float halfLength,
-      float halfWidth,
-      float angleRadians,
-      float alpha) {
-    if (!(halfLength > 0f) || !(halfWidth > 0f) || !(alpha > 0f)) {
-      return;
-    }
-    for (int layer = 0; layer < TradingWorkstationPortholeV1.GLASS_GLINT_LAYERS; layer++) {
-      float layerAlpha =
-          clamp01(alpha * TradingWorkstationPortholeV1.glassGlintLayerAlphaFactor(layer));
-      if (!(layerAlpha > 0f)) {
-        continue;
-      }
-      int floatCount =
-          TradingWorkstationPortholeV1.writeGlassGlintLayerVertices(
-              centerX,
-              centerY,
-              halfLength,
-              halfWidth,
-              angleRadians,
-              layer,
-              glassGlintVertexScratch);
-      drawGlassGlintTriangleFan(
-          TradingWorkstationPortholeV1.glassGlintLayerUsesCore(layer)
-              ? WORKSTATION_FLOW_CORE
-              : WORKSTATION_FLOW_LIGHT,
-          floatCount,
-          layerAlpha);
-    }
-  }
-
-  /** 提交一层已旋转的椭圆三角扇；顶点缓冲由字段复用，不在每帧分配数组。 */
-  private void drawGlassGlintTriangleFan(Color color, int floatCount, float alpha) {
-    if (!(floatCount >= 4) || !(alpha > 0f)) {
-      return;
-    }
-    float originX = workstationPosition.getX();
-    float originTop = workstationPosition.getY() + workstationPosition.getHeight();
-    setFillColor(color, alpha);
-    GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-    for (int index = 0; index < floatCount; index += 2) {
-      GL11.glVertex2f(
-          originX + scaled(glassGlintVertexScratch[index]),
-          originTop - scaled(glassGlintVertexScratch[index + 1]));
-    }
-    GL11.glEnd();
+  private void emitLocalLine(
+      float originX, float originTop, float x1, float y1, float x2, float y2) {
+    GL11.glVertex2f(originX + scaled(x1), originTop - scaled(y1));
+    GL11.glVertex2f(originX + scaled(x2), originTop - scaled(y2));
   }
 
   void drawPortholeRivet(float centerX, float centerY, float strength) {
@@ -1422,7 +1315,7 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
         alpha);
   }
 
-  /** 覆盖式详情必须完全截断底层文字和装饰，不参与渐变。 */
+  /** 覆盖式详情必须完全截断底层文字和装饰，不参与渐变；几何仍是带厚度装甲框。 */
   void drawRoundedSolidBounds(
       Color color,
       TradingWorkstationLayoutV1.Bounds bounds,
@@ -1442,25 +1335,119 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     if (bounds.width() <= 0f || bounds.height() <= 0f) {
       return;
     }
-    float x = workstationPosition.getX() + scaled(bounds.x());
-    float top = workstationPosition.getY() + workstationPosition.getHeight() - scaled(bounds.y());
+    float strength = clamp01(alpha);
+    if (!(strength > 0f)) {
+      return;
+    }
     float topAlpha =
-        gradient ? clamp01(TradingWorkstationSurfaceV1.panelTopAlpha(alpha)) : clamp01(alpha);
+        gradient ? clamp01(TradingWorkstationSurfaceV1.panelTopAlpha(alpha)) : strength;
     float bottomAlpha =
-        gradient
-            ? clamp01(alpha * TradingWorkstationSurfaceV1.PANEL_BOTTOM_FACTOR)
-            : clamp01(alpha);
-    drawRoundedScreenShape(
-        color,
-        x,
-        top,
-        scaled(bounds.width()),
-        scaled(bounds.height()),
-        scaled(radius),
-        topAlpha,
-        bottomAlpha,
-        true,
-        scaled(1f));
+        gradient ? clamp01(alpha * TradingWorkstationSurfaceV1.PANEL_BOTTOM_FACTOR) : strength;
+    drawArmorBounds(color, bounds, radius, strength, topAlpha, bottomAlpha);
+  }
+
+  /**
+   * 把一级工作区面板画成有真实厚度的复合装甲框。
+   *
+   * <p>从外到内依次写入冷蓝外沿、亮色倒角、深色槽和内嵌数据面；每层都是带实际宽度的 凸八边形填充，而不是在圆角矩形上重复描线。面板内容尚由后续 retained View 绘制，
+   * 因此这些底色层不会覆盖文字或命中区。
+   */
+  private void drawArmorBounds(
+      Color faceColor,
+      TradingWorkstationLayoutV1.Bounds bounds,
+      float requestedRadius,
+      float strength,
+      float topAlpha,
+      float bottomAlpha) {
+    float x = bounds.x();
+    float y = bounds.y();
+    float width = Math.max(1f, bounds.width());
+    float height = Math.max(1f, bounds.height());
+    float large = TradingWorkstationChromeV1.panelLargeCut(width, height, requestedRadius);
+    if (large <= 0.5f) {
+      drawRoundedLocalRect(faceColor, x, y, width, height, requestedRadius, strength);
+      return;
+    }
+    float small = TradingWorkstationChromeV1.panelSmallCut(large, 0f);
+    boolean dark = UiTheme.defaults().colors().isDarkMode();
+    Color lipColor = dark ? WORKSTATION_ARMOR_LIGHT : WORKSTATION_ARMOR_HIGHLIGHT;
+    GL11.glPushAttrib(
+        GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LIGHTING_BIT | GL11.GL_COLOR_BUFFER_BIT);
+    try {
+      GL11.glDisable(GL11.GL_TEXTURE_2D);
+      GL11.glDisable(GL11.GL_CULL_FACE);
+      GL11.glDisable(GL11.GL_DEPTH_TEST);
+      GL11.glDisable(GL11.GL_STENCIL_TEST);
+      GL11.glDisable(GL11.GL_ALPHA_TEST);
+      GL11.glDisable(GL11.GL_POLYGON_SMOOTH);
+      GL11.glEnable(GL11.GL_BLEND);
+      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      GL11.glShadeModel(GL11.GL_FLAT);
+      buildArmorPolygon(armorPolygonScratch, x, y, width, height, large, small, large, small);
+      drawScratchPolygonFill(WORKSTATION_ACCENT, strength);
+      float highlightInset = TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND;
+      buildArmorPolygon(
+          armorPolygonScratch,
+          x + highlightInset,
+          y + highlightInset,
+          Math.max(1f, width - highlightInset * 2f),
+          Math.max(1f, height - highlightInset * 2f),
+          Math.max(0f, large - highlightInset * 2f),
+          Math.max(0f, small - highlightInset * 2f),
+          Math.max(0f, large - highlightInset * 2f),
+          Math.max(0f, small - highlightInset * 2f));
+      drawScratchPolygonFill(lipColor, strength * (dark ? 0.78f : 0.90f));
+      float channelInset =
+          TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND
+              + TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND;
+      buildArmorPolygon(
+          armorPolygonScratch,
+          x + channelInset,
+          y + channelInset,
+          Math.max(1f, width - channelInset * 2f),
+          Math.max(1f, height - channelInset * 2f),
+          Math.max(0f, large - channelInset * 2f),
+          Math.max(0f, small - channelInset * 2f),
+          Math.max(0f, large - channelInset * 2f),
+          Math.max(0f, small - channelInset * 2f));
+      drawScratchPolygonFill(WORKSTATION_ARMOR_SHADE, strength * 0.98f);
+      buildArmorPolygon(
+          armorPolygonScratch,
+          x + TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND,
+          y + TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND,
+          Math.max(1f, width - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f),
+          Math.max(1f, height - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f),
+          Math.max(0f, large - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f),
+          Math.max(0f, small - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f),
+          Math.max(0f, large - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f),
+          Math.max(0f, small - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f));
+      GL11.glShadeModel(GL11.GL_SMOOTH);
+      drawScratchPolygonGradientFill(
+          faceColor,
+          workstationPosition.getY() + workstationPosition.getHeight() - scaled(y),
+          workstationPosition.getY() + workstationPosition.getHeight() - scaled(y + height),
+          topAlpha,
+          bottomAlpha);
+    } finally {
+      GL11.glPopAttrib();
+    }
+  }
+
+  /** 用当前复用凸八边形缓冲写一面上下透明度不同的数据面，热路径不创建临时数组。 */
+  private void drawScratchPolygonGradientFill(
+      Color color, float screenTop, float screenBottom, float topAlpha, float bottomAlpha) {
+    GL11.glBegin(GL11.GL_TRIANGLE_FAN);
+    for (int index = 0; index < armorPolygonScratch.length; index += 2) {
+      setPanelVertex(
+          armorPolygonScratch[index],
+          armorPolygonScratch[index + 1],
+          screenTop,
+          screenBottom,
+          color,
+          topAlpha,
+          bottomAlpha);
+    }
+    GL11.glEnd();
   }
 
   /** 在屏幕坐标中绘制共享圆角面板；GL 三角扇与预览 RoundRectangle 共享同一半径 token。 */

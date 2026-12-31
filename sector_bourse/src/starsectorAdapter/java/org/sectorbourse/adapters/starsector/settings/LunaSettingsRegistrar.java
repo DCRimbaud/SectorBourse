@@ -11,6 +11,8 @@
 package org.sectorbourse.adapters.starsector.settings;
 
 import com.fs.starfarer.api.Global;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import lunalib.lunaSettings.LunaSettings;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.ui.TerminalLocalization;
@@ -90,8 +92,8 @@ public final class LunaSettingsRegistrar {
           text.value("Workspace opened by default.", "默认打开的工作区。"),
           text.value("Instrument", "行情"),
           text.value(
-              "Overview,Markets,Instrument,Orders,Account,Company research,Diagnostics",
-              "总览,市场,行情,订单,账户,公司研究,诊断"),
+              "Overview,Markets,Instrument,Orders,Account,Company research,Porthole,Diagnostics",
+              "总览,市场,行情,订单,账户,公司研究,舷窗,诊断"),
           general);
       api.bool(
           "sxb_reduceMotion",
@@ -211,6 +213,30 @@ public final class LunaSettingsRegistrar {
               "作用域：中途可改，重开终端生效。修改不会改写已保存的战役数据。"),
           diagnostics);
       api.bool(
+          "sxb_showDiagnosticsWorkspace",
+          text.value("Show diagnostics workspace", "显示诊断工作区"),
+          text.value(
+              "Show the developer-facing diagnostics workspace in workstation navigation.",
+              "在交易工作台导航中显示面向开发者的诊断工作区。"),
+          true,
+          diagnostics);
+      api.bool(
+          "sxb_uiLoggingEnabled",
+          text.value("UI runtime logging", "界面运行日志"),
+          text.value(
+              "Write bounded UI runtime diagnostics for troubleshooting.",
+              "写入有上限的界面运行诊断日志，便于排查问题。"),
+          true,
+          diagnostics);
+      api.bool(
+          "sxb_uiLoggingDetailed",
+          text.value("Detailed UI logging", "详细界面日志"),
+          text.value(
+              "Include detailed UI state transitions; keep off during normal play.",
+              "记录详细的界面状态变化；正常游玩时建议关闭。"),
+          false,
+          diagnostics);
+      api.bool(
           "sxb_developerMode",
           text.value("Developer diagnostics", "开发者诊断"),
           text.value(
@@ -229,6 +255,12 @@ public final class LunaSettingsRegistrar {
           diagnostics);
 
       api.refresh();
+      // 动态注册完成后清掉本模组旧版本遗留条目。只保留本次真实注册的 ID，
+      // 这样 LunaLib 数据文件里的废弃语言与旧显示字段不会继续出现在面板里。
+      int removed = LunaSettingsForeignEntryGuardV1.removeObsoleteEntries(api.registeredIds());
+      if (removed > 0) {
+        api.refresh();
+      }
       LOG.info("[SXB][SETTINGS] curated player settings registered.");
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][SETTINGS] external settings registration failed.", failure);
@@ -262,16 +294,21 @@ public final class LunaSettingsRegistrar {
   }
 
   private static final class LunaApi {
+    private final Set<String> registeredIds = new LinkedHashSet<String>();
+
     private void header(String id, String title, String tab) {
+      registeredIds.add(id);
       LunaSettings.SettingsCreator.addHeader(LunaSettingsBridge.MOD_ID, id, title, tab);
     }
 
     private void text(String id, String text, String tab) {
+      registeredIds.add(id);
       LunaSettings.SettingsCreator.addText(LunaSettingsBridge.MOD_ID, id, text, tab);
     }
 
     private void bool(
         String id, String name, String description, boolean defaultValue, String tab) {
+      registeredIds.add(id);
       LunaSettings.SettingsCreator.addBoolean(
           LunaSettingsBridge.MOD_ID, id, name, description, defaultValue, tab);
     }
@@ -284,6 +321,7 @@ public final class LunaSettingsRegistrar {
         int minimum,
         int maximum,
         String tab) {
+      registeredIds.add(id);
       LunaSettings.SettingsCreator.addInt(
           LunaSettingsBridge.MOD_ID, id, name, description, defaultValue, minimum, maximum, tab);
     }
@@ -296,6 +334,7 @@ public final class LunaSettingsRegistrar {
         double minimum,
         double maximum,
         String tab) {
+      registeredIds.add(id);
       LunaSettings.SettingsCreator.addDouble(
           LunaSettingsBridge.MOD_ID, id, name, description, defaultValue, minimum, maximum, tab);
     }
@@ -307,8 +346,13 @@ public final class LunaSettingsRegistrar {
         String defaultValue,
         String options,
         String tab) {
+      registeredIds.add(id);
       LunaSettings.SettingsCreator.addRadio(
           LunaSettingsBridge.MOD_ID, id, name, description, defaultValue, options, tab);
+    }
+
+    private Set<String> registeredIds() {
+      return java.util.Collections.unmodifiableSet(registeredIds);
     }
 
     private void refresh() {

@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 公司新闻列表和概览页共用的只读卡片。 */
 final class CompanyNewsCardViewV1 extends UiContainer {
@@ -222,9 +223,10 @@ final class CompanyNewsCardViewV1 extends UiContainer {
     UiTheme.Colors colors = context.theme().colors();
     // 使用极轻的语义表面染色代替旧左侧竖条：卡片身份由分类胶囊和文字承担，
     // 反复排列时不会出现一排抢占注意力的细线。
-    UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.surface(), 1f, RADIUS);
-    UiRoundedGlassPaintV1.fillPanel(
-        context, bounds(), card.tone().argb(colors), compact ? 0.028f : 0.042f, RADIUS);
+    int cardSurface =
+        TradingWorkstationPaletteV1.mixRgb(
+            colors.surface(), card.tone().argb(colors), compact ? 0.028f : 0.042f);
+    UiRoundedGlassPaintV1.fillPanel(context, bounds(), cardSurface, 1f, RADIUS);
     UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.border(), 0.34f, 1f, RADIUS);
     super.paint(context);
   }

@@ -2128,40 +2128,28 @@
       "text": "本地市场正常交易",
       "maxLength": 48
     },
-    "sxb.ui.porthole.dynamic_light": {
-      "text": "动态光影 开启",
-      "maxLength": 32
-    },
-    "sxb.ui.porthole.glass_reflection": {
-      "text": "玻璃反光",
-      "maxLength": 16
-    },
-    "sxb.ui.porthole.dynamic_light_off": {
-      "text": "动态光影 关闭",
-      "maxLength": 32
-    },
     "sxb.ui.porthole.controls.title": {
       "text": "观景控制",
       "maxLength": 32
     },
     "sxb.ui.porthole.controls.mode": {
-      "text": "舷窗模式",
+      "text": "装甲观测",
       "maxLength": 32
     },
-    "sxb.ui.porthole.controls.glass_reflection": {
-      "text": "玻璃反光",
+    "sxb.ui.porthole.controls.frame_glow": {
+      "text": "边框高光",
       "maxLength": 32
     },
-    "sxb.ui.porthole.controls.flow_speed": {
-      "text": "流光速度",
+    "sxb.ui.porthole.controls.crosshair": {
+      "text": "十字准线",
       "maxLength": 32
     },
-    "sxb.ui.porthole.controls.dynamic_light": {
-      "text": "动态光影",
+    "sxb.ui.porthole.controls.bearing_ticks": {
+      "text": "方位刻度",
       "maxLength": 32
     },
-    "sxb.ui.porthole.controls.frame_highlight": {
-      "text": "窗框高光",
+    "sxb.ui.porthole.controls.reinforced_frame": {
+      "text": "强化装甲框",
       "maxLength": 32
     },
     "sxb.ui.porthole.environment.title": {
@@ -2180,33 +2168,33 @@
       "text": "市场状态",
       "maxLength": 32
     },
-    "sxb.ui.porthole.environment.ambient": {
-      "text": "环境光",
+    "sxb.ui.porthole.environment.observation": {
+      "text": "观测模式",
       "maxLength": 32
     },
-    "sxb.ui.porthole.tint.title": {
-      "text": "玻璃色调",
+    "sxb.ui.porthole.environment.observation_reinforced": {
+      "text": "强化装甲",
       "maxLength": 32
     },
-    "sxb.ui.porthole.tint.cool": {
-      "text": "冷白",
+    "sxb.ui.porthole.environment.observation_standard": {
+      "text": "标准装甲",
       "maxLength": 32
     },
-    "sxb.ui.porthole.tint.warm": {
-      "text": "暖金",
+    "sxb.ui.porthole.assist.title": {
+      "text": "观测辅助",
       "maxLength": 32
     },
-    "sxb.ui.porthole.tint.indigo": {
-      "text": "靛蓝",
-      "maxLength": 32
+    "sxb.ui.porthole.assist.crosshair": {
+      "text": "十字准线提供观察窗中心定位，不遮挡星图主体。",
+      "maxLength": 160
     },
-    "sxb.ui.porthole.tint.selected": {
-      "text": "选中",
-      "maxLength": 32
+    "sxb.ui.porthole.assist.ticks": {
+      "text": "方位刻度沿窗缘排列，快速判断观察方向。",
+      "maxLength": 160
     },
-    "sxb.ui.porthole.tint.preset": {
-      "text": "预设",
-      "maxLength": 32
+    "sxb.ui.porthole.assist.frame": {
+      "text": "强化装甲框增加内外结构层次，不改变舰队或市场状态。",
+      "maxLength": 160
     },
     "sxb.ui.porthole.status.system": {
       "text": "当前星系",

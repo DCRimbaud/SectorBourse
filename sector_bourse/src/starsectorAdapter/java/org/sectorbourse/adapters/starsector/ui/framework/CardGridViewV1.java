@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 订单与摘要页面共用的高密度卡片网格。 */
 public final class CardGridViewV1 extends UiContainer {
@@ -235,9 +236,13 @@ public final class CardGridViewV1 extends UiContainer {
       UiTheme.Colors colors = context.theme().colors();
       float radius = UiRoundedGlassPaintV1.CARD_RADIUS;
       int tone = card.tone().argb(colors);
-      UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.surface(), 1f, radius);
+      int surface = colors.surface();
       if (card.selected()) {
-        UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.focus(), 0.075f, radius);
+        surface = TradingWorkstationPaletteV1.mixRgb(surface, colors.focus(), 0.075f);
+      }
+      surface = TradingWorkstationPaletteV1.mixRgb(surface, tone, card.enabled() ? 0.028f : 0.014f);
+      UiRoundedGlassPaintV1.fillPanel(context, bounds(), surface, 1f, radius);
+      if (card.selected()) {
         UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.focus(), 0.90f, 1.7f, radius);
       } else {
         UiRoundedGlassPaintV1.outlinePanel(
@@ -248,10 +253,6 @@ public final class CardGridViewV1 extends UiContainer {
             1f,
             radius);
       }
-      // 重复卡片身份由徽标、状态文字与浅语义底共同表达；左侧竖条会在列表中形成
-      // 连续噪声且与真实方向/状态混淆，因此只保留整卡轻微染色。
-      UiRoundedGlassPaintV1.fillPanel(
-          context, bounds(), tone, card.enabled() ? 0.028f : 0.014f, radius);
       if (card.hasProgress()) {
         float progressY = Math.max(bounds().y() + 48f, bounds().bottom() - 32f);
         UiRect track =

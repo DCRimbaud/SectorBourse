@@ -670,9 +670,10 @@ public final class CompanyRailViewV1 extends UiContainer {
         continue;
       }
       CompanyRailContentV1.SelectionV1 selection = content.selections().get(index);
-      context.fillRounded(strip, 5f, colors.surface(), 0.78f);
-      context.fillRounded(strip, 5f, selection.tone().argb(), 0.08f);
-      context.strokeRounded(strip, 5f, colors.border(), 0.70f, 0.62f);
+      int stripSurface =
+          TradingWorkstationPaletteV1.mixRgb(colors.surface(), selection.tone().argb(), 0.08f);
+      UiRoundedGlassPaintV1.fillArmor(context, strip, stripSurface, 0.90f, 5f);
+      UiRoundedGlassPaintV1.outlineArmor(context, strip, colors.border(), 0.70f, 1f, 5f);
       float labelWidth =
           Math.min(
               strip.width() * 0.44f,
@@ -762,18 +763,6 @@ public final class CompanyRailViewV1 extends UiContainer {
               Math.max(1f, rowButton.bounds().width() - 4f),
               ROW_HEIGHT - 2f);
       boolean hovered = row.id().equals(hoveredRowId);
-      if (row.selected()) {
-        UiRoundedGlassPaintV1.fill(context, rowRect, colors.surface(), 0.98f, 7f);
-        UiRoundedGlassPaintV1.fill(context, rowRect, colors.focus(), 0.055f, 7f);
-        UiRoundedGlassPaintV1.outline(context, rowRect, colors.focus(), 0.82f, 1.2f, 7f);
-      } else if (hovered) {
-        UiRoundedGlassPaintV1.fill(context, rowRect, colors.surface(), 0.98f, 7f);
-        UiRoundedGlassPaintV1.outline(context, rowRect, colors.focus(), 0.44f, 1f, 7f);
-      } else {
-        UiRoundedGlassPaintV1.fill(
-            context, rowRect, colors.surfaceAlternate(), (index & 1) == 0 ? 0.66f : 0.48f, 7f);
-        UiRoundedGlassPaintV1.outline(context, rowRect, colors.border(), 0.20f, 1f, 7f);
-      }
       int rowSurface =
           row.selected()
               ? TradingWorkstationPaletteV1.mixRgb(colors.surface(), colors.focus(), 0.055f)
@@ -783,13 +772,24 @@ public final class CompanyRailViewV1 extends UiContainer {
                       colors.surface(),
                       colors.surfaceAlternate(),
                       (index & 1) == 0 ? 0.66f : 0.48f);
+      if (row.selected()) {
+        UiRoundedGlassPaintV1.fillArmor(context, rowRect, rowSurface, 1f, 7f);
+        UiRoundedGlassPaintV1.outlineArmor(context, rowRect, colors.focus(), 0.82f, 1.2f, 7f);
+      } else if (hovered) {
+        UiRoundedGlassPaintV1.fillArmor(context, rowRect, rowSurface, 1f, 7f);
+        UiRoundedGlassPaintV1.outlineArmor(context, rowRect, colors.focus(), 0.44f, 1f, 7f);
+      } else {
+        UiRoundedGlassPaintV1.fillArmor(context, rowRect, rowSurface, 1f, 7f);
+        UiRoundedGlassPaintV1.outlineArmor(context, rowRect, colors.border(), 0.30f, 1f, 7f);
+      }
       int statusWidth =
           Math.min(
               74, Math.max(46, Math.round(context.textWidth(row.statusText(), BODY_FONT) + 14f)));
       int statusLeft = Math.round(rowRect.right() - 8f - statusWidth);
       UiRect statusRect = UiRect.of(statusLeft, rowRect.y() + 9f, statusWidth, 20f);
-      UiRoundedGlassPaintV1.fill(context, statusRect, row.statusTone().argb(), 0.13f, 9f);
-      UiRoundedGlassPaintV1.outline(context, statusRect, row.statusTone().argb(), 0.28f, 1f, 9f);
+      UiRoundedGlassPaintV1.fillArmor(context, statusRect, row.statusTone().argb(), 0.16f, 7f);
+      UiRoundedGlassPaintV1.outlineArmor(
+          context, statusRect, row.statusTone().argb(), 0.38f, 1f, 7f);
       int nameLeft = Math.round(rowRect.x() + 9f);
       int nameWidth = Math.max(1, statusLeft - 7 - nameLeft);
       int preferredName =

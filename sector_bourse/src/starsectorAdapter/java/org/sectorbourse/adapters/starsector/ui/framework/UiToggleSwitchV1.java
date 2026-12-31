@@ -111,10 +111,10 @@ final class UiToggleSwitchV1 extends UiNode {
         hovered = nextHovered;
         invalidate(bounds());
       }
-      if (pressed && !event.primaryButtonDown()) {
-        pressed = false;
-        invalidate(bounds());
-      }
+      // 开关是“按下再抬起”的点击语义，不能在释放帧的鼠标移动中因为物理键已松就清掉
+      // pressed：宿主常先投递 primaryButtonDown=false 的 POINTER_MOVE，再投递 POINTER_UP。
+      // 若提前清状态，后续抬起不会切换，玩家只能靠已聚焦后的空格键触发；移出范围仍由
+      // onPointerExit 明确取消，丢失抬起则由 UiRoot 捕获取消兜底。
       return false;
     }
     if (!enabled) {

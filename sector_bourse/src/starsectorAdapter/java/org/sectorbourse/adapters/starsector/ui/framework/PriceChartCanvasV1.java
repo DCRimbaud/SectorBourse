@@ -1773,7 +1773,8 @@ public final class PriceChartCanvasV1 extends UiNode {
         1f,
         UiTextAlignment.RIGHT);
     if (header.hasChange) {
-      context.fillRounded(header.quoteChangeRect, 6f, header.directionColor, 0.14f);
+      UiRoundedGlassPaintV1.fillArmor(
+          context, header.quoteChangeRect, header.directionColor, 0.14f, 6f);
       context.drawText(
           header.changeText,
           header.quoteChangeTextRect,
@@ -1783,7 +1784,7 @@ public final class PriceChartCanvasV1 extends UiNode {
           UiTextAlignment.CENTER);
     }
     if (header.hasPeriod) {
-      context.fillRounded(header.periodPill, 6f, colors.rail(), 0.96f);
+      UiRoundedGlassPaintV1.fillArmor(context, header.periodPill, colors.rail(), 0.96f, 6f);
       context.drawText(
           header.periodText,
           header.periodTextRect,
@@ -1814,8 +1815,8 @@ public final class PriceChartCanvasV1 extends UiNode {
     for (int index = 0; index < cells.size(); index++) {
       MetricCellLayoutV1 cellLayout = cells.get(index);
       UiRect cell = cellLayout.cell;
-      context.fillRounded(cell, 5f, colors.surfaceAlternate(), 0.74f);
-      context.strokeRounded(cell, 5f, colors.border(), 1f, 0.22f);
+      UiRoundedGlassPaintV1.fillArmor(context, cell, colors.surfaceAlternate(), 0.82f, 5f);
+      UiRoundedGlassPaintV1.outlineArmor(context, cell, colors.border(), 0.34f, 1f, 5f);
       int cellSurface =
           TradingWorkstationPaletteV1.mixRgb(colors.surface(), colors.surfaceAlternate(), 0.74f);
       context.pushClip(cell);
@@ -1880,8 +1881,10 @@ public final class PriceChartCanvasV1 extends UiNode {
       UiRenderContext context,
       PriceChartContentV1.PaletteV1 palette,
       StaticPaintLayoutV1 staticLayout) {
-    context.fillRounded(staticLayout.axisStrip, 6f, context.theme().colors().rail(), 0.96f);
-    context.strokeRounded(staticLayout.axisStrip, 6f, palette.grid(), 1f, 0.90f);
+    UiRoundedGlassPaintV1.fillArmor(
+        context, staticLayout.axisStrip, context.theme().colors().rail(), 0.96f, 6f);
+    UiRoundedGlassPaintV1.outlineArmor(
+        context, staticLayout.axisStrip, palette.grid(), 0.90f, 1f, 6f);
     context.fill(staticLayout.separatorRect, palette.grid(), 0.24f);
     if (staticLayout.volumeDivider.isPositive()) {
       context.fill(staticLayout.volumeDivider, palette.grid(), 0.90f);
@@ -1947,8 +1950,8 @@ public final class PriceChartCanvasV1 extends UiNode {
             1f,
             0.8f);
       }
-      context.fillRounded(label.rect, 8f, colors.surface(), 0.94f);
-      context.strokeRounded(label.rect, 8f, label.argb, 1f, 0.72f);
+      UiRoundedGlassPaintV1.fillArmor(context, label.rect, colors.surface(), 0.97f, 8f);
+      UiRoundedGlassPaintV1.outlineArmor(context, label.rect, label.argb, 0.72f, 1f, 8f);
       context.drawText(
           label.text,
           label.textRect,
@@ -2026,8 +2029,8 @@ public final class PriceChartCanvasV1 extends UiNode {
       return;
     }
     UiTheme.Colors colors = context.theme().colors();
-    context.fillRounded(layout.veil, 5f, colors.surface(), 0.92f);
-    context.strokeRounded(layout.veil, 5f, colors.border(), 1f, 0.42f);
+    UiRoundedGlassPaintV1.fillArmor(context, layout.veil, colors.surface(), 0.96f, 5f);
+    UiRoundedGlassPaintV1.outlineArmor(context, layout.veil, colors.border(), 0.48f, 1f, 5f);
     paintTextParts(context, layout.paintedParts);
     if (!layout.paintedParts.drewAny && layout.hasFallback) {
       context.drawText(
@@ -2096,7 +2099,8 @@ public final class PriceChartCanvasV1 extends UiNode {
           0.92f);
       drawTagConnector(
           context, staticLayout.latestTag, staticLayout.latestLineY, current.latestColor);
-      context.fillRounded(staticLayout.latestTag, 4f, current.latestColor, 0.96f);
+      UiRoundedGlassPaintV1.fillArmor(
+          context, staticLayout.latestTag, current.latestColor, 0.96f, 4f);
       context.drawText(
           staticLayout.latestPriceText,
           staticLayout.latestPriceTextRect,
@@ -2111,8 +2115,10 @@ public final class PriceChartCanvasV1 extends UiNode {
         drawTagConnector(
             context, hoverLayout.previousCloseTag, staticLayout.previousCloseY, palette.muted());
       }
-      context.fillRounded(hoverLayout.previousCloseTag, 4f, colors.surface(), 0.96f);
-      context.strokeRounded(hoverLayout.previousCloseTag, 4f, palette.muted(), 1f, 0.72f);
+      UiRoundedGlassPaintV1.fillArmor(
+          context, hoverLayout.previousCloseTag, colors.surface(), 0.96f, 4f);
+      UiRoundedGlassPaintV1.outlineArmor(
+          context, hoverLayout.previousCloseTag, palette.muted(), 0.72f, 1f, 4f);
       context.drawText(
           staticLayout.previousCloseText,
           hoverLayout.previousCloseTextRect,
@@ -2132,7 +2138,8 @@ public final class PriceChartCanvasV1 extends UiNode {
           0.76f);
       drawTagConnector(
           context, hoverLayout.cursorPriceTag, hoverLayout.cursorLineY, palette.text());
-      context.fillRounded(hoverLayout.cursorPriceTag, 4f, palette.text(), 0.95f);
+      UiRoundedGlassPaintV1.fillArmor(
+          context, hoverLayout.cursorPriceTag, palette.text(), 0.95f, 4f);
       context.drawText(
           hoverLayout.cursorPriceText,
           hoverLayout.cursorPriceTextRect,
@@ -2225,9 +2232,10 @@ public final class PriceChartCanvasV1 extends UiNode {
         int fillColor =
             TradingWorkstationPaletteV1.mixRgb(
                 colors.warm(), colors.surface(), active ? 0.78f : 0.88f);
-        context.fillRounded(rect, 4f, fillColor, 0.98f);
-        context.strokeRounded(rect, 4f, palette.warm(), active ? 1.3f : 1f, active ? 0.96f : 0.72f);
-        context.fillRounded(tag.accentRect, 1f, palette.warm(), 0.90f);
+        UiRoundedGlassPaintV1.fillArmor(context, rect, fillColor, 0.98f, 4f);
+        UiRoundedGlassPaintV1.outlineArmor(
+            context, rect, palette.warm(), active ? 0.96f : 0.72f, active ? 1.3f : 1f, 4f);
+        UiRoundedGlassPaintV1.fillArmor(context, tag.accentRect, palette.warm(), 0.90f, 1f);
         int textColor;
         if (tag.summary == null) {
           textColor = colors.readableText(palette.muted(), fillColor);
@@ -2338,8 +2346,8 @@ public final class PriceChartCanvasV1 extends UiNode {
     context.fillRounded(card.dotOuter, 3.5f, colors.surface(), 0.98f);
     context.strokeRounded(card.dotOuter, 3.5f, palette.warm(), 1.5f, 0.96f);
     context.fillRounded(card.dotInner, 1.6f, palette.warm(), 0.98f);
-    context.fillRounded(card.card, 10f, colors.surface(), 0.98f);
-    context.strokeRounded(card.card, 10f, palette.warm(), 1.2f, 0.78f);
+    UiRoundedGlassPaintV1.fillArmor(context, card.card, colors.surface(), 0.98f, 10f);
+    UiRoundedGlassPaintV1.outlineArmor(context, card.card, palette.warm(), 0.78f, 1.2f, 10f);
     paintCardLabeledValue(context, card.pnlValue, palette);
     if (card.hasReturn) {
       context.drawText(
@@ -2582,7 +2590,7 @@ public final class PriceChartCanvasV1 extends UiNode {
           UiTextAlignment.LEFT);
     }
     // 常驻最新日期深色标签。
-    context.fillRounded(staticLayout.latestDateTag, 4f, palette.text(), 0.95f);
+    UiRoundedGlassPaintV1.fillArmor(context, staticLayout.latestDateTag, palette.text(), 0.95f, 4f);
     context.drawText(
         staticLayout.latestDateText,
         staticLayout.latestDateTextRect,
@@ -2591,7 +2599,8 @@ public final class PriceChartCanvasV1 extends UiNode {
         1f,
         UiTextAlignment.CENTER);
     if (hoverLayout.cursorDateTag.isPositive()) {
-      context.fillRounded(hoverLayout.cursorDateTag, 4f, palette.text(), 0.95f);
+      UiRoundedGlassPaintV1.fillArmor(
+          context, hoverLayout.cursorDateTag, palette.text(), 0.95f, 4f);
       context.drawText(
           frameLayout.cursorDateText,
           hoverLayout.cursorDateTextRect,
