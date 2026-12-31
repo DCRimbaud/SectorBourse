@@ -158,14 +158,8 @@ final class AccountDashboardUiSupportV1 {
     UiTheme.Colors colors = context.theme().colors();
     UiSemanticToneV1 checked = Objects.requireNonNull(tone, "chip tone");
     int fill = softChipSurface(colors, checked);
-    if (checked.isDirectional()) {
-      UiRoundedGlassPaintV1.fill(context, bounds, fill, 1f, radius);
-    } else {
-      // 非方向标签一次预混成不透明切角色面，不再先铺白面再叠第二层透明色。
-      int chipSurface =
-          TradingWorkstationPaletteV1.mixRgb(colors.surface(), checked.argb(colors), 0.14f);
-      UiRoundedGlassPaintV1.fillPanel(context, bounds, chipSurface, 1f, radius);
-    }
+    // 方向与非方向标签统一使用单层切角表面；底色先预混为不透明色，文字对比度也基于同一底色计算。
+    UiRoundedGlassPaintV1.fillArmor(context, bounds, fill, 1f, radius);
   }
 
   static void paintProgressTrack(
@@ -175,13 +169,13 @@ final class AccountDashboardUiSupportV1 {
     }
     UiTheme.Colors colors = context.theme().colors();
     float radius = Math.max(1f, track.height() * 0.5f);
-    UiRoundedGlassPaintV1.fill(context, track, colors.rail(), 1f, radius);
+    UiRoundedGlassPaintV1.fillArmor(context, track, colors.rail(), 1f, radius);
     float clamped = clamp(fraction, 0f, 1f);
     if (clamped <= 0f) {
       return;
     }
     float width = Math.max(track.height(), track.width() * clamped);
-    UiRoundedGlassPaintV1.fill(
+    UiRoundedGlassPaintV1.fillArmor(
         context,
         UiRect.of(track.x(), track.y(), Math.min(track.width(), width), track.height()),
         fillColor,
@@ -192,8 +186,8 @@ final class AccountDashboardUiSupportV1 {
   /**
    * 按语义角色绘制进度条，避免把文字方向色直接放大成高亮色块。
    *
-   * <p>方向性色调读取 {@link UiTheme.Colors#directionalDataFill(UiSemanticToneV1)}， 因此仍跟随主题与 LunaLib
-   * 涨跌交换；非方向性色调继续使用自身语义色。所有调用点 共用轨道、圆角和最小可见宽度规则，不在单个页面另调填充色。
+   * <p>方向性色调读取 {@link UiTheme.Colors#directionalDataFill(UiSemanticToneV1)}，因此仍跟随主题与 LunaLib
+   * 涨跌交换；非方向性色调继续使用自身语义色。所有调用点共用切角轨道、切角填充和最小可见 宽度规则，不在单个页面另调填充色。
    */
   static void paintSemanticProgressTrack(
       UiRenderContext context, UiRect track, float fraction, UiSemanticToneV1 tone) {
@@ -221,7 +215,7 @@ final class AccountDashboardUiSupportV1 {
     }
     UiTheme.Colors colors = context.theme().colors();
     float radius = Math.max(1f, track.height() * 0.5f);
-    UiRoundedGlassPaintV1.fill(context, track, colors.rail(), 1f, radius);
+    UiRoundedGlassPaintV1.fillArmor(context, track, colors.rail(), 1f, radius);
     float cursor = track.x();
     for (AccountDashboardContentV1.ProgressSegmentV1 segment : segments) {
       if (segment == null || segment.fraction() <= 0f || cursor >= track.right()) {
@@ -231,7 +225,7 @@ final class AccountDashboardUiSupportV1 {
       float available = Math.max(0f, track.right() - cursor);
       float painted = Math.min(available, width);
       if (painted > 0f) {
-        UiRoundedGlassPaintV1.fill(
+        UiRoundedGlassPaintV1.fillArmor(
             context,
             UiRect.of(cursor, track.y(), painted, track.height()),
             segment.tone().argb(colors),

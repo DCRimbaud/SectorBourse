@@ -266,7 +266,7 @@ public final class SectorBreadthTableViewV1 extends UiContainer {
     }
     context.pushClip(bounds());
     try {
-      // 0.10.0 顶栏行业条用留白区分列与行，不绘制表格网格；边线留给父级圆角卡片。
+      // 顶栏行业条用留白区分列与行，不绘制表格网格；边线留给父级切角装甲卡片。
       super.paint(context);
     } finally {
       context.popClip();

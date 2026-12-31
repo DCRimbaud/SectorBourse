@@ -244,6 +244,107 @@ final class Java2DUiRenderContext implements UiRenderContext {
     graphics.setComposite(previous);
   }
 
+  /**
+   * 用偶奇填充规则绘制切角外轮廓与圆角舷窗之间的环带。
+   *
+   * <p>Java2D 预览与实机 OpenGL 共用同一几何语义：外轮廓按四角切角构造，内孔保留舷窗圆角；任一 边界无效时退化到完整切角面，不能留下未扣孔的实心块冒充透明窗口。
+   */
+  @Override
+  public void fillChamferedWithRoundedHole(
+      UiRect outerBounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      UiRect holeBounds,
+      float holeRadius,
+      int argb,
+      float opacity) {
+    if (!validHole(outerBounds, holeBounds) || !(opacity > 0f)) {
+      fillChamfered(
+          outerBounds, topLeftCut, topRightCut, bottomRightCut, bottomLeftCut, argb, opacity);
+      return;
+    }
+    float safeHoleRadius =
+        Math.max(
+            0f, Math.min(holeRadius, Math.min(holeBounds.width(), holeBounds.height()) * 0.5f));
+    Path2D.Float path =
+        chamferPath(outerBounds, topLeftCut, topRightCut, bottomRightCut, bottomLeftCut);
+    path.setWindingRule(Path2D.WIND_EVEN_ODD);
+    path.append(
+        new RoundRectangle2D.Float(
+            holeBounds.x(),
+            holeBounds.y(),
+            holeBounds.width(),
+            holeBounds.height(),
+            safeHoleRadius * 2f,
+            safeHoleRadius * 2f),
+        false);
+    fillEvenOdd(path, argb, opacity);
+  }
+
+  /**
+   * 绘制切角背板并扣除至多两个矩形舷窗安全带。
+   *
+   * <p>矩形孔代表金属框外侧需要完整透出底层场景的安全区；越界或退化的孔会被忽略，其余有效孔仍按 偶奇规则扣除，避免单个异常开口破坏整张订单页背板。
+   */
+  @Override
+  public void fillChamferedWithRectHoles(
+      UiRect outerBounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      UiRect firstHole,
+      UiRect secondHole,
+      int argb,
+      float opacity) {
+    boolean firstValid = validHole(outerBounds, firstHole);
+    boolean secondValid = validHole(outerBounds, secondHole);
+    if ((!firstValid && !secondValid) || !(opacity > 0f)) {
+      fillChamfered(
+          outerBounds, topLeftCut, topRightCut, bottomRightCut, bottomLeftCut, argb, opacity);
+      return;
+    }
+    Path2D.Float path =
+        chamferPath(outerBounds, topLeftCut, topRightCut, bottomRightCut, bottomLeftCut);
+    path.setWindingRule(Path2D.WIND_EVEN_ODD);
+    if (firstValid) {
+      path.append(
+          new java.awt.geom.Rectangle2D.Float(
+              firstHole.x(), firstHole.y(), firstHole.width(), firstHole.height()),
+          false);
+    }
+    if (secondValid) {
+      path.append(
+          new java.awt.geom.Rectangle2D.Float(
+              secondHole.x(), secondHole.y(), secondHole.width(), secondHole.height()),
+          false);
+    }
+    fillEvenOdd(path, argb, opacity);
+  }
+
+  private void fillEvenOdd(Path2D.Float path, int argb, float opacity) {
+    Composite previous = graphics.getComposite();
+    graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
+    graphics.setColor(color(argb));
+    graphics.fill(path);
+    graphics.setComposite(previous);
+  }
+
+  private static boolean validHole(UiRect outerBounds, UiRect holeBounds) {
+    return outerBounds != null
+        && outerBounds.isPositive()
+        && holeBounds != null
+        && holeBounds.isPositive()
+        && holeBounds.x() >= outerBounds.x()
+        && holeBounds.y() >= outerBounds.y()
+        && holeBounds.right() <= outerBounds.right()
+        && holeBounds.bottom() <= outerBounds.bottom()
+        && holeBounds.width() < outerBounds.width()
+        && holeBounds.height() < outerBounds.height();
+  }
+
   @Override
   public void fillChamfered(
       UiRect bounds,

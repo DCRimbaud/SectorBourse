@@ -105,9 +105,17 @@ public final class UiRoot {
         && keyboardFocus != null
         && keyboardFocus.usesRootFocusRing()
         && keyboardFocus.bounds().isPositive()) {
-      requiredContext.strokeRounded(
-          keyboardFocus.bounds(),
-          Math.max(0f, keyboardFocus.rootFocusRingRadius(requiredContext)),
+      // 焦点环与控件外轮廓共用同一交错切角公式，避免键盘焦点在装甲按钮/卡片上退化成圆角胶囊。
+      UiRect focusBounds = keyboardFocus.bounds();
+      float requestedRadius = Math.max(0f, keyboardFocus.rootFocusRingRadius(requiredContext));
+      float largeCut = UiRoundedGlassPaintV1.armorLargeCut(focusBounds, requestedRadius);
+      float smallCut = UiRoundedGlassPaintV1.armorSmallCut(largeCut);
+      requiredContext.strokeChamfered(
+          focusBounds,
+          largeCut,
+          smallCut,
+          largeCut,
+          smallCut,
           requiredContext.theme().colors().focus(),
           requiredContext.theme().borders().focusWidth(),
           1f);

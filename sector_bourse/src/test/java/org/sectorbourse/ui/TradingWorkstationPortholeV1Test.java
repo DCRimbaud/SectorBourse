@@ -72,6 +72,54 @@ class TradingWorkstationPortholeV1Test {
   }
 
   @Test
+  void chamferedPanelRingClosesAroundRoundedOpeningWithoutChangingContours() {
+    float outerX = 0f;
+    float outerY = 0f;
+    float outerWidth = 520f;
+    float outerHeight = 320f;
+    float holeX = 90f;
+    float holeY = 72f;
+    float holeWidth = 340f;
+    float holeHeight = 176f;
+    float holeRadius = 28f;
+    float[] vertices = new float[TradingWorkstationPortholeV1.RING_VERTEX_FLOATS];
+
+    int written =
+        TradingWorkstationPortholeV1.writeChamferedRingVertices(
+            outerX,
+            outerY,
+            outerWidth,
+            outerHeight,
+            22f,
+            8f,
+            22f,
+            8f,
+            holeX,
+            holeY,
+            holeWidth,
+            holeHeight,
+            holeRadius,
+            vertices);
+
+    assertEquals(TradingWorkstationPortholeV1.RING_VERTEX_FLOATS, written);
+    for (int index = 0; index < written; index += 4) {
+      float outerPointX = vertices[index];
+      float outerPointY = vertices[index + 1];
+      float innerPointX = vertices[index + 2];
+      float innerPointY = vertices[index + 3];
+      assertTrue(outerPointX >= outerX && outerPointX <= outerX + outerWidth);
+      assertTrue(outerPointY >= outerY && outerPointY <= outerY + outerHeight);
+      assertTrue(innerPointX >= holeX && innerPointX <= holeX + holeWidth);
+      assertTrue(innerPointY >= holeY && innerPointY <= holeY + holeHeight);
+    }
+    int last = written - 4;
+    assertEquals(vertices[0], vertices[last], 0.001f);
+    assertEquals(vertices[1], vertices[last + 1], 0.001f);
+    assertEquals(vertices[2], vertices[last + 2], 0.001f);
+    assertEquals(vertices[3], vertices[last + 3], 0.001f);
+  }
+
+  @Test
   void breathingPhaseStaysBoundedAndIsDeterministic() {
     long period = TradingWorkstationPortholeV1.BREATH_PERIOD_NANOS;
     long high = period / 4L;

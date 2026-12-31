@@ -373,15 +373,16 @@ public final class CompanyInspectorViewV1 extends UiContainer {
       }
       float progressY = card.y() + 42f;
       UiRect track = UiRect.of(card.x() + 14f, progressY, Math.max(1f, card.width() - 28f), 8f);
-      context.fillRounded(track, 4f, colors.rail(), 1f);
+      UiRoundedGlassPaintV1.fillArmor(context, track, colors.rail(), 1f, 4f);
       float fillWidth =
           Math.max(holding.progress() > 0f ? 4f : 0f, track.width() * holding.progress());
       if (fillWidth > 0f) {
-        context.fillRounded(
+        UiRoundedGlassPaintV1.fillArmor(
+            context,
             UiRect.of(track.x(), track.y(), Math.min(track.width(), fillWidth), track.height()),
-            4f,
             colors.focus(),
-            0.92f);
+            0.92f,
+            4f);
       }
       super.paint(context);
     }
@@ -594,28 +595,30 @@ public final class CompanyInspectorViewV1 extends UiContainer {
         context.fill(UiRect.of(x, top + 46 + index * 24 + 22.5f, w, 1f), colors.border(), 0.22f);
       }
       UiRect track = UiRect.of(x, coverageLabelTop + 20f, w, 8f);
-      context.fillRounded(track, 4f, colors.rail(), 1f);
+      UiRoundedGlassPaintV1.fillArmor(context, track, colors.rail(), 1f, 4f);
       float fillWidth = Math.max(4f, track.width() * status.coverageProgress());
-      context.fillRounded(
+      UiRoundedGlassPaintV1.fillArmor(
+          context,
           UiRect.of(track.x(), track.y(), Math.min(track.width(), fillWidth), track.height()),
-          4f,
           colors.focus(),
-          0.92f);
+          0.92f,
+          4f);
 
       int firstRowLabelTop = coverageLabelTop + 32 + (showCoverageBreakdownTitle ? 22 : 0);
       for (int index = 0; index < status.coverageRows().size(); index++) {
         CompanyInspectorContentV1.CoverageRowV1 row = status.coverageRows().get(index);
         UiRect rowTrack = UiRect.of(x, firstRowLabelTop + index * 32 + 19, w, 6f);
-        context.fillRounded(rowTrack, 3f, colors.rail(), 1f);
-        context.fillRounded(
+        UiRoundedGlassPaintV1.fillArmor(context, rowTrack, colors.rail(), 1f, 3f);
+        UiRoundedGlassPaintV1.fillArmor(
+            context,
             UiRect.of(
                 rowTrack.x(),
                 rowTrack.y(),
                 Math.max(4f, Math.min(rowTrack.width(), rowTrack.width() * row.progress())),
                 rowTrack.height()),
-            3f,
             row.tone().argb(colors),
-            0.92f);
+            0.92f,
+            3f);
       }
       super.paint(context);
     }

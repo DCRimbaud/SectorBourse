@@ -176,10 +176,9 @@ public final class CompanyFilterPopoverV1 extends UiContainer {
         TradingWorkstationPaletteV1.mixRgb(colors.surfaceAlternate(), colors.focus(), 0.035f);
     UiRoundedGlassPaintV1.fillPanel(context, bounds(), popoverSurface, 1f, radius);
     UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.focus(), 0.82f, 1.2f, radius);
-    context.fillRounded(
+    context.fill(
         UiRect.of(
             bounds().x() + 8f, bounds().y() + 1.5f, Math.max(1f, bounds().width() - 16f), 1.5f),
-        0.75f,
         colors.focus(),
         0.38f);
     super.paint(context);

@@ -67,6 +67,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   private float screenScaleMult;
   private final float[] roundedHoleRingVertices =
       new float[TradingWorkstationPortholeV1.RING_VERTEX_FLOATS];
+  private final float[] chamferHoleBreakpoints = new float[10];
 
   /** 创建绑定到当前工作站位置和主题的绘制上下文。 */
   public StarsectorUiRenderContext(PositionAPI position, float alphaMult, UiTheme theme) {
@@ -280,6 +281,308 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
             outerX + outerWidth,
             outerY + outerHeight,
             scaledOuterRadius);
+        GL11.glEnd();
+      }
+    } finally {
+      GL11.glPopAttrib();
+    }
+  }
+
+  /**
+   * 用切角外轮廓减圆角内孔绘制真实透明面板。
+   *
+   * <p>外、内轮廓沿用同一采样数和固定复用缓冲：外侧四角按切角直线插值，内侧舷窗按圆弧采样，随后 用一条三角形带闭合。输入越界或退化时退回完整切角面，不能把异常孔洞画成穿出面板的透明缺口。
+   */
+  @Override
+  public void fillChamferedWithRoundedHole(
+      UiRect outerBounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      UiRect holeBounds,
+      float holeRadius,
+      int argb,
+      float opacity) {
+    if (outerBounds == null
+        || !outerBounds.isPositive()
+        || !(opacity > 0f)
+        || !validHole(outerBounds, holeBounds)) {
+      drawChamferedGeometry(
+          outerBounds,
+          topLeftCut,
+          topRightCut,
+          bottomRightCut,
+          bottomLeftCut,
+          argb,
+          opacity,
+          1f,
+          true);
+      return;
+    }
+    float left = outerBounds.x() * contentScale;
+    float top = outerBounds.y() * contentScale;
+    float width = outerBounds.width() * contentScale;
+    float height = outerBounds.height() * contentScale;
+    float cutLimit = Math.min(width, height) * 0.48f;
+    float topLeft = clampCut(topLeftCut * contentScale, cutLimit);
+    float topRight = clampCut(topRightCut * contentScale, cutLimit);
+    float bottomRight = clampCut(bottomRightCut * contentScale, cutLimit);
+    float bottomLeft = clampCut(bottomLeftCut * contentScale, cutLimit);
+    float holeX = holeBounds.x() * contentScale;
+    float holeY = holeBounds.y() * contentScale;
+    float holeWidth = holeBounds.width() * contentScale;
+    float holeHeight = holeBounds.height() * contentScale;
+    float scaledHoleRadius =
+        Math.max(0f, Math.min(holeRadius * contentScale, Math.min(holeWidth, holeHeight) * 0.5f));
+    int floatCount =
+        TradingWorkstationPortholeV1.writeChamferedRingVertices(
+            left,
+            top,
+            width,
+            height,
+            topLeft,
+            topRight,
+            bottomRight,
+            bottomLeft,
+            holeX,
+            holeY,
+            holeWidth,
+            holeHeight,
+            scaledHoleRadius,
+            roundedHoleRingVertices);
+    float originX = position.getX();
+    float originTop = position.getY() + position.getHeight();
+    GL11.glPushAttrib(
+        GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT | GL11.GL_COLOR_BUFFER_BIT);
+    try {
+      disable2dRasterObstructions();
+      GL11.glDisable(GL11.GL_TEXTURE_2D);
+      GL11.glEnable(GL11.GL_BLEND);
+      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      GL11.glShadeModel(GL11.GL_FLAT);
+      setColor(argb, opacity);
+      GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
+      for (int index = 0; index < floatCount; index += 2) {
+        GL11.glVertex2f(
+            originX + roundedHoleRingVertices[index],
+            originTop - roundedHoleRingVertices[index + 1]);
+      }
+      GL11.glEnd();
+      if (Math.max(Math.max(topLeft, topRight), Math.max(bottomRight, bottomLeft)) > 0.5f) {
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
+        GL11.glLineWidth(scaledLineWidth(1f));
+        GL11.glBegin(GL11.GL_LINE_LOOP);
+        emitChamferContour(
+            originX,
+            originTop,
+            left,
+            top,
+            left + width,
+            top + height,
+            topLeft,
+            topRight,
+            bottomRight,
+            bottomLeft);
+        GL11.glEnd();
+      }
+    } finally {
+      GL11.glPopAttrib();
+    }
+  }
+
+  /**
+   * 用切角外轮廓减至多两个矩形安全带绘制透明背板。
+   *
+   * <p>矩形孔按纵坐标切成有限水平带，每带用切角外轮廓的左右边界与有效孔区间相减，再以三角形直接 提交；全过程复用固定断点数组，不在每帧分配多边形集合。只有一个有效孔时直接转入单孔三角带，
+   * 没有有效孔时退回完整切角面。
+   */
+  @Override
+  public void fillChamferedWithRectHoles(
+      UiRect outerBounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      UiRect firstHole,
+      UiRect secondHole,
+      int argb,
+      float opacity) {
+    boolean firstValid = validHole(outerBounds, firstHole);
+    boolean secondValid = validHole(outerBounds, secondHole);
+    if (!firstValid && !secondValid) {
+      drawChamferedGeometry(
+          outerBounds,
+          topLeftCut,
+          topRightCut,
+          bottomRightCut,
+          bottomLeftCut,
+          argb,
+          opacity,
+          1f,
+          true);
+      return;
+    }
+    if (firstValid != secondValid) {
+      fillChamferedWithRoundedHole(
+          outerBounds,
+          topLeftCut,
+          topRightCut,
+          bottomRightCut,
+          bottomLeftCut,
+          firstValid ? firstHole : secondHole,
+          0f,
+          argb,
+          opacity);
+      return;
+    }
+    if (secondHole.x() < firstHole.x()) {
+      UiRect swap = firstHole;
+      firstHole = secondHole;
+      secondHole = swap;
+    }
+    float left = outerBounds.x() * contentScale;
+    float top = outerBounds.y() * contentScale;
+    float right = outerBounds.right() * contentScale;
+    float bottom = outerBounds.bottom() * contentScale;
+    float cutLimit = Math.min(right - left, bottom - top) * 0.48f;
+    float topLeft = clampCut(topLeftCut * contentScale, cutLimit);
+    float topRight = clampCut(topRightCut * contentScale, cutLimit);
+    float bottomRight = clampCut(bottomRightCut * contentScale, cutLimit);
+    float bottomLeft = clampCut(bottomLeftCut * contentScale, cutLimit);
+    float firstLeft = firstHole.x() * contentScale;
+    float firstTop = firstHole.y() * contentScale;
+    float firstRight = firstHole.right() * contentScale;
+    float firstBottom = firstHole.bottom() * contentScale;
+    float secondLeft = secondHole.x() * contentScale;
+    float secondTop = secondHole.y() * contentScale;
+    float secondRight = secondHole.right() * contentScale;
+    float secondBottom = secondHole.bottom() * contentScale;
+    int breakpointCount = 0;
+    breakpointCount =
+        addChamferBreakpoint(chamferHoleBreakpoints, breakpointCount, top, top, bottom);
+    breakpointCount =
+        addChamferBreakpoint(chamferHoleBreakpoints, breakpointCount, top + topLeft, top, bottom);
+    breakpointCount =
+        addChamferBreakpoint(chamferHoleBreakpoints, breakpointCount, top + topRight, top, bottom);
+    breakpointCount =
+        addChamferBreakpoint(chamferHoleBreakpoints, breakpointCount, firstTop, top, bottom);
+    breakpointCount =
+        addChamferBreakpoint(chamferHoleBreakpoints, breakpointCount, firstBottom, top, bottom);
+    breakpointCount =
+        addChamferBreakpoint(chamferHoleBreakpoints, breakpointCount, secondTop, top, bottom);
+    breakpointCount =
+        addChamferBreakpoint(chamferHoleBreakpoints, breakpointCount, secondBottom, top, bottom);
+    breakpointCount =
+        addChamferBreakpoint(
+            chamferHoleBreakpoints, breakpointCount, bottom - bottomRight, top, bottom);
+    breakpointCount =
+        addChamferBreakpoint(
+            chamferHoleBreakpoints, breakpointCount, bottom - bottomLeft, top, bottom);
+    breakpointCount =
+        addChamferBreakpoint(chamferHoleBreakpoints, breakpointCount, bottom, top, bottom);
+    Arrays.sort(chamferHoleBreakpoints, 0, breakpointCount);
+    float originX = position.getX();
+    float originTop = position.getY() + position.getHeight();
+    GL11.glPushAttrib(
+        GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT | GL11.GL_COLOR_BUFFER_BIT);
+    try {
+      disable2dRasterObstructions();
+      GL11.glDisable(GL11.GL_TEXTURE_2D);
+      GL11.glEnable(GL11.GL_BLEND);
+      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      GL11.glShadeModel(GL11.GL_FLAT);
+      setColor(argb, opacity);
+      GL11.glBegin(GL11.GL_TRIANGLES);
+      for (int index = 0; index + 1 < breakpointCount; index++) {
+        float upperY = chamferHoleBreakpoints[index];
+        float lowerY = chamferHoleBreakpoints[index + 1];
+        if (lowerY <= upperY + 0.01f) {
+          continue;
+        }
+        float midY = (upperY + lowerY) * 0.5f;
+        float upperLeft = chamferLeftAt(upperY, left, top, bottom, topLeft, bottomLeft);
+        float upperRight = chamferRightAt(upperY, right, top, bottom, topRight, bottomRight);
+        float lowerLeft = chamferLeftAt(lowerY, left, top, bottom, topLeft, bottomLeft);
+        float lowerRight = chamferRightAt(lowerY, right, top, bottom, topRight, bottomRight);
+        boolean firstActive = midY > firstTop && midY < firstBottom;
+        boolean secondActive = midY > secondTop && midY < secondBottom;
+        if (!firstActive && !secondActive) {
+          emitChamferTrapezoid(
+              originX, originTop, upperLeft, upperRight, upperY, lowerLeft, lowerRight, lowerY);
+          continue;
+        }
+        float intervalLeft;
+        float intervalRight;
+        float trailingLeft = Float.NaN;
+        float trailingRight = Float.NaN;
+        if (firstActive && secondActive) {
+          if (secondLeft <= firstRight + 0.01f) {
+            intervalLeft = firstLeft;
+            intervalRight = Math.max(firstRight, secondRight);
+          } else {
+            intervalLeft = firstLeft;
+            intervalRight = firstRight;
+            trailingLeft = secondLeft;
+            trailingRight = secondRight;
+          }
+        } else if (firstActive) {
+          intervalLeft = firstLeft;
+          intervalRight = firstRight;
+        } else {
+          intervalLeft = secondLeft;
+          intervalRight = secondRight;
+        }
+        emitChamferGap(
+            originX,
+            originTop,
+            upperLeft,
+            Math.min(upperRight, Math.max(upperLeft, intervalLeft)),
+            upperY,
+            lowerLeft,
+            Math.min(lowerRight, Math.max(lowerLeft, intervalLeft)),
+            lowerY);
+        if (!Float.isNaN(trailingLeft)) {
+          emitChamferGap(
+              originX,
+              originTop,
+              Math.min(upperRight, Math.max(upperLeft, intervalRight)),
+              Math.min(upperRight, Math.max(upperLeft, trailingLeft)),
+              upperY,
+              Math.min(lowerRight, Math.max(lowerLeft, intervalRight)),
+              Math.min(lowerRight, Math.max(lowerLeft, trailingLeft)),
+              lowerY);
+        }
+        float trailingEdgeLeft =
+            Float.isNaN(trailingLeft) ? intervalRight : Math.max(intervalRight, trailingRight);
+        emitChamferGap(
+            originX,
+            originTop,
+            Math.min(upperRight, Math.max(upperLeft, trailingEdgeLeft)),
+            upperRight,
+            upperY,
+            Math.min(lowerRight, Math.max(lowerLeft, trailingEdgeLeft)),
+            lowerRight,
+            lowerY);
+      }
+      GL11.glEnd();
+      if (Math.max(Math.max(topLeft, topRight), Math.max(bottomRight, bottomLeft)) > 0.5f) {
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
+        GL11.glLineWidth(scaledLineWidth(1f));
+        GL11.glBegin(GL11.GL_LINE_LOOP);
+        emitChamferContour(
+            originX,
+            originTop,
+            left,
+            top,
+            right,
+            bottom,
+            topLeft,
+            topRight,
+            bottomRight,
+            bottomLeft);
         GL11.glEnd();
       }
     } finally {
@@ -644,6 +947,88 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
 
   private static float clampCut(float value, float limit) {
     return Math.max(0f, Math.min(value, Math.max(0f, limit)));
+  }
+
+  private static boolean validHole(UiRect outerBounds, UiRect holeBounds) {
+    return outerBounds != null
+        && outerBounds.isPositive()
+        && holeBounds != null
+        && holeBounds.isPositive()
+        && holeBounds.x() >= outerBounds.x()
+        && holeBounds.y() >= outerBounds.y()
+        && holeBounds.right() <= outerBounds.right()
+        && holeBounds.bottom() <= outerBounds.bottom()
+        && holeBounds.width() < outerBounds.width()
+        && holeBounds.height() < outerBounds.height();
+  }
+
+  private static int addChamferBreakpoint(
+      float[] values, int count, float value, float top, float bottom) {
+    if (!Float.isFinite(value) || value <= top + 0.01f || value >= bottom - 0.01f) {
+      return count;
+    }
+    for (int index = 0; index < count; index++) {
+      if (Math.abs(values[index] - value) <= 0.01f) {
+        return count;
+      }
+    }
+    values[count] = value;
+    return count + 1;
+  }
+
+  private static float chamferLeftAt(
+      float y, float left, float top, float bottom, float topLeft, float bottomLeft) {
+    if (y < top + topLeft) {
+      return left + (top + topLeft - y);
+    }
+    if (y > bottom - bottomLeft) {
+      return left + (y - (bottom - bottomLeft));
+    }
+    return left;
+  }
+
+  private static float chamferRightAt(
+      float y, float right, float top, float bottom, float topRight, float bottomRight) {
+    if (y < top + topRight) {
+      return right - (top + topRight - y);
+    }
+    if (y > bottom - bottomRight) {
+      return right - (y - (bottom - bottomRight));
+    }
+    return right;
+  }
+
+  private static void emitChamferGap(
+      float originX,
+      float originTop,
+      float upperLeft,
+      float upperRight,
+      float upperY,
+      float lowerLeft,
+      float lowerRight,
+      float lowerY) {
+    if (upperRight - upperLeft <= 0.01f || lowerRight - lowerLeft <= 0.01f) {
+      return;
+    }
+    emitChamferTrapezoid(
+        originX, originTop, upperLeft, upperRight, upperY, lowerLeft, lowerRight, lowerY);
+  }
+
+  private static void emitChamferTrapezoid(
+      float originX,
+      float originTop,
+      float upperLeft,
+      float upperRight,
+      float upperY,
+      float lowerLeft,
+      float lowerRight,
+      float lowerY) {
+    chamferVertex(originX, originTop, upperLeft, upperY);
+    chamferVertex(originX, originTop, upperRight, upperY);
+    chamferVertex(originX, originTop, lowerRight, lowerY);
+    chamferVertex(originX, originTop, upperLeft, upperY);
+    chamferVertex(originX, originTop, lowerRight, lowerY);
+    chamferVertex(originX, originTop, lowerLeft, lowerY);
   }
 
   private void drawRoundedGeometry(

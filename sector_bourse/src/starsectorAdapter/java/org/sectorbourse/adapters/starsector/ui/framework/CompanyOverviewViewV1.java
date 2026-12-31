@@ -212,13 +212,14 @@ final class CompanyOverviewViewV1 extends UiContainer {
       }
       UiTheme.Colors colors = context.theme().colors();
       UiRect track = UiRect.of(bounds().x(), bounds().y() + 24f, bounds().width(), 7f);
-      context.fillRounded(track, 3.5f, colors.rail(), 1f);
+      UiRoundedGlassPaintV1.fillArmor(context, track, colors.rail(), 1f, 3.5f);
       float fill = Math.max(3f, track.width() * item.progress());
-      context.fillRounded(
+      UiRoundedGlassPaintV1.fillArmor(
+          context,
           UiRect.of(track.x(), track.y(), Math.min(track.width(), fill), track.height()),
-          3.5f,
           item.tone().argb(colors),
-          0.92f);
+          0.92f,
+          3.5f);
       super.paint(context);
     }
   }
@@ -399,7 +400,7 @@ final class CompanyOverviewViewV1 extends UiContainer {
                 baseline - barHeight,
                 barWidth,
                 barHeight);
-        context.fillRounded(column, 2f, bar.tone().argb(colors), 0.92f);
+        UiRoundedGlassPaintV1.fillArmor(context, column, bar.tone().argb(colors), 0.92f, 2f);
         String label =
             UiSingleLineTextFitV1.fit(context, bar.label(), "default11", Math.max(1, barSlot - 2));
         context.drawText(
@@ -640,13 +641,14 @@ final class CompanyOverviewViewV1 extends UiContainer {
       int y = Math.round(bounds().y()) + PANEL_PADDING;
       int w = Math.max(1, Math.round(bounds().width()) - PANEL_PADDING * 2);
       UiRect track = UiRect.of(x, y + 32f, w, 8f);
-      context.fillRounded(track, 4f, colors.rail(), 1f);
+      UiRoundedGlassPaintV1.fillArmor(context, track, colors.rail(), 1f, 4f);
       float fill = Math.max(4f, track.width() * content.coverageProgress());
-      context.fillRounded(
+      UiRoundedGlassPaintV1.fillArmor(
+          context,
           UiRect.of(track.x(), track.y(), Math.min(track.width(), fill), track.height()),
-          4f,
           colors.focus(),
-          0.92f);
+          0.92f,
+          4f);
       super.paint(context);
     }
   }

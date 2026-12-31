@@ -13,9 +13,8 @@ import java.util.Objects;
 public final class Button extends UiNode {
   private static final long CLICK_PULSE_NANOS = 240_000_000L;
 
-  /** 按钮外轮廓；默认使用飞船装甲切角，圆角仅保留给显式旧调用或特殊日历单元。 */
+  /** 按钮外轮廓；所有文本按钮统一使用飞船装甲切角。 */
   public enum ContourV1 {
-    ROUNDED,
     SPACECRAFT
   }
 
@@ -177,7 +176,7 @@ public final class Button extends UiNode {
   /**
    * 设置按钮外轮廓。
    *
-   * <p>命令栏内的独立动作通过同一 retained Button 切换为切角轮廓；按钮的测量、命中、 焦点以及禁用契约保持不变，绘制层只替换几何和对应边框。
+   * <p>当前唯一合法轮廓是切角装甲；保留该方法用于调用方显式声明轮廓契约，并让未来新增轮廓时仍经过 同一处校验与失效通知。按钮的测量、命中、焦点以及禁用契约不因轮廓声明改变。
    */
   public void setContour(ContourV1 value) {
     ContourV1 next = Objects.requireNonNull(value, "contour");
@@ -335,95 +334,7 @@ public final class Button extends UiNode {
       paintCalendarSurface(context, theme);
       return;
     }
-    if (contour == ContourV1.SPACECRAFT) {
-      paintSpacecraftSurface(context, theme);
-      return;
-    }
-    UiTheme.Colors colors = theme.colors();
-    float radius = UiRoundedGlassPaintV1.controlRadius(context);
-    float inset = grouped ? 2f : 0.5f;
-    UiRect surface =
-        UiRect.of(
-            bounds().x() + inset,
-            bounds().y() + inset,
-            Math.max(1f, bounds().width() - inset * 2f),
-            Math.max(1f, bounds().height() - inset * 2f));
-    if (!enabled) {
-      if (!grouped) {
-        UiRoundedGlassPaintV1.fillArmor(context, surface, colors.rail(), 0.72f, radius);
-      }
-      UiRoundedGlassPaintV1.outlineArmor(context, surface, colors.border(), 0.42f, 1f, radius);
-      return;
-    }
-    if (selected) {
-      if (selectionFillSuppressed) {
-        return;
-      }
-      // 强选中态：实心蓝（或语义色）装甲切角块 + 白字，无高光叠层。
-      int fill = selectedSurfaceFill(theme);
-      UiRoundedGlassPaintV1.fillArmor(context, surface, fill, 0.97f, radius);
-      UiRoundedGlassPaintV1.outlineArmor(
-          context,
-          surface,
-          colors.isDarkMode() ? colors.focus() : mixRgb(fill, 0xff000000, 0.18f),
-          colors.isDarkMode() ? 0.58f : 0.64f,
-          1f,
-          radius);
-      return;
-    }
-    if (pressed) {
-      int pressedFill =
-          colors.isDarkMode()
-              ? mixRgb(colors.primaryAction(), 0xff000000, 0.12f)
-              : colors.surface();
-      UiRoundedGlassPaintV1.fillArmor(context, surface, pressedFill, 0.97f, radius);
-      UiRoundedGlassPaintV1.fillArmor(context, surface, colors.focus(), 0.12f, radius);
-      UiRoundedGlassPaintV1.outlineArmor(context, surface, colors.focus(), 0.68f, 1f, radius);
-      return;
-    }
-    boolean accentText = textArgb == colors.focus() || textArgb == colors.info();
-    if (accentText) {
-      // 原版暗青实体按钮：深色主题不用空心胶囊，未选中项也有清楚色面；浅色主题保持柔和蓝底。
-      UiRoundedGlassPaintV1.fillArmor(
-          context, surface, accentButtonFill(theme, hovered), 0.98f, radius);
-      UiRoundedGlassPaintV1.outlineArmor(
-          context, surface, colors.focus(), hovered ? 0.78f : 0.50f, 1f, radius);
-      return;
-    }
-    boolean mutedText =
-        textArgb == colors.mutedText() || textArgb == colors.border() || textArgb == colors.rail();
-    if (mutedText) {
-      // 分段页签和筛选按钮与选中项使用同一暗青色系，靠明度与描边区分，衔接成原版的一条装甲带。
-      UiRoundedGlassPaintV1.fillArmor(
-          context, surface, neutralButtonFill(theme, hovered), 0.98f, radius);
-      UiRoundedGlassPaintV1.outlineArmor(
-          context,
-          surface,
-          colors.isDarkMode() ? colors.focus() : colors.border(),
-          hovered ? 0.74f : colors.isDarkMode() ? 0.44f : 0.38f,
-          1f,
-          radius);
-      return;
-    }
-    boolean neutral = textArgb == colors.text() || textArgb == colors.background();
-    if (neutral) {
-      UiRoundedGlassPaintV1.fillArmor(
-          context, surface, neutralButtonFill(theme, hovered), 0.98f, radius);
-      UiRoundedGlassPaintV1.outlineArmor(
-          context,
-          surface,
-          hovered || colors.isDarkMode() ? colors.focus() : colors.border(),
-          hovered ? 0.76f : colors.isDarkMode() ? 0.48f : 0.58f,
-          1f,
-          radius);
-      return;
-    }
-    // 语义动作（做多/做空/提醒等）：浅色语义底 + 语义色文字 + 同色克制的边线。
-    UiRoundedGlassPaintV1.fillArmor(
-        context, surface, colors.surface(), hovered ? 1f : 0.98f, radius);
-    UiRoundedGlassPaintV1.fillArmor(context, surface, textArgb, hovered ? 0.20f : 0.12f, radius);
-    UiRoundedGlassPaintV1.outlineArmor(
-        context, surface, textArgb, hovered ? 0.78f : 0.62f, 1f, radius);
+    paintSpacecraftSurface(context, theme);
   }
 
   /**
@@ -489,13 +400,13 @@ public final class Button extends UiNode {
             Math.max(1f, bounds().width() - 2f),
             Math.max(1f, bounds().height() - 2f));
     int fill = calendarSurfaceFill(theme);
-    UiRoundedGlassPaintV1.fill(context, surface, fill, 0.98f, radius);
+    UiRoundedGlassPaintV1.fillArmor(context, surface, fill, 0.98f, radius);
     if (selected) {
-      UiRoundedGlassPaintV1.outline(context, surface, colors.focus(), 0.96f, 2f, radius);
+      UiRoundedGlassPaintV1.outlineArmor(context, surface, colors.focus(), 0.96f, 2f, radius);
     } else if (hovered) {
-      UiRoundedGlassPaintV1.outline(context, surface, colors.focus(), 0.62f, 1f, radius);
+      UiRoundedGlassPaintV1.outlineArmor(context, surface, colors.focus(), 0.62f, 1f, radius);
     } else {
-      UiRoundedGlassPaintV1.outline(context, surface, colors.border(), 0.20f, 1f, radius);
+      UiRoundedGlassPaintV1.outlineArmor(context, surface, colors.border(), 0.20f, 1f, radius);
     }
   }
 
@@ -617,29 +528,7 @@ public final class Button extends UiNode {
     if (calendarCell) {
       return calendarSurfaceFill(theme);
     }
-    if (contour == ContourV1.SPACECRAFT) {
-      return spacecraftSurfaceFill(theme);
-    }
-    if (!enabled) {
-      return mixRgb(colors.surface(), colors.rail(), 0.28f);
-    }
-    if (selected) {
-      return selectedSurfaceFill(theme);
-    }
-    if (pressed) {
-      return pressedButtonFill(theme);
-    }
-    if (textArgb == colors.focus() || textArgb == colors.info()) {
-      return accentButtonFill(theme, hovered);
-    }
-    if (textArgb == colors.mutedText()
-        || textArgb == colors.border()
-        || textArgb == colors.rail()
-        || textArgb == colors.text()
-        || textArgb == colors.background()) {
-      return neutralButtonFill(theme, hovered);
-    }
-    return mixRgb(colors.surface(), textArgb, hovered ? 0.20f : 0.12f);
+    return spacecraftSurfaceFill(theme);
   }
 
   private int selectedFillColor(UiTheme theme) {
@@ -680,7 +569,6 @@ public final class Button extends UiNode {
     }
     float progress = elapsed / (float) CLICK_PULSE_NANOS;
     float fade = 1f - progress;
-    float radius = UiRoundedGlassPaintV1.controlRadius(context);
     float inset = grouped ? 2.5f : 1f;
     UiRect surface =
         UiRect.of(
@@ -690,16 +578,10 @@ public final class Button extends UiNode {
             Math.max(1f, bounds().height() - inset * 2f));
     int pulse = selected ? 0xffffffff : theme.colors().focus();
     float opacity = fade * (selected ? 0.20f : 0.12f);
-    if (contour == ContourV1.SPACECRAFT) {
-      float large = Math.max(2f, Math.min(7f, surface.height() * 0.22f));
-      float small = Math.max(1f, Math.min(3f, large * 0.45f));
-      UiRoundedGlassPaintV1.fillChamfered(
-          context, surface, large, small, large, small, pulse, opacity);
-    } else if (calendarCell) {
-      UiRoundedGlassPaintV1.fill(context, surface, pulse, opacity, radius);
-    } else {
-      UiRoundedGlassPaintV1.fillArmor(context, surface, pulse, opacity, radius);
-    }
+    float large = Math.max(2f, Math.min(7f, surface.height() * 0.22f));
+    float small = Math.max(1f, Math.min(3f, large * 0.45f));
+    UiRoundedGlassPaintV1.fillChamfered(
+        context, surface, large, small, large, small, pulse, opacity);
   }
 
   @Override

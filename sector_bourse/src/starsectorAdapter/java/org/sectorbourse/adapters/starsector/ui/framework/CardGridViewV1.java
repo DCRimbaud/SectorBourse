@@ -257,13 +257,14 @@ public final class CardGridViewV1 extends UiContainer {
         float progressY = Math.max(bounds().y() + 48f, bounds().bottom() - 32f);
         UiRect track =
             UiRect.of(bounds().x() + 10f, progressY, Math.max(1f, bounds().width() - 20f), 8f);
-        context.fillRounded(track, 4f, colors.rail(), 1f);
+        UiRoundedGlassPaintV1.fillArmor(context, track, colors.rail(), 1f, 4f);
         float fillWidth = Math.max(4f, track.width() * card.progress());
-        context.fillRounded(
+        UiRoundedGlassPaintV1.fillArmor(
+            context,
             UiRect.of(track.x(), track.y(), Math.min(track.width(), fillWidth), track.height()),
-            4f,
             tone,
-            card.enabled() ? 0.96f : 0.45f);
+            card.enabled() ? 0.96f : 0.45f,
+            4f);
       }
       super.paint(context);
     }

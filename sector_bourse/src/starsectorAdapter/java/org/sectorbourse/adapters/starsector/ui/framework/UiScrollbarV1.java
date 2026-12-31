@@ -144,12 +144,15 @@ final class UiScrollbarV1 {
     float thumbHeight = thumbHeight(track, visible);
     float travel = Math.max(1f, track.height() - thumbHeight);
     float thumbY = track.y() + travel * scroll;
-    context.fillRounded(track, TRACK_WIDTH * 0.5f, colors.border(), dragging ? 0.52f : 0.32f);
-    context.fillRounded(
+    // 轨道和滑块沿用紧凑切角几何；实际切口会按 5px 可视宽度夹紧，不会撑大滚动条命中区。
+    UiRoundedGlassPaintV1.fillArmor(
+        context, track, colors.border(), dragging ? 0.52f : 0.32f, TRACK_WIDTH * 0.5f);
+    UiRoundedGlassPaintV1.fillArmor(
+        context,
         UiRect.of(track.x(), thumbY, track.width(), thumbHeight),
-        TRACK_WIDTH * 0.5f,
         colors.mutedText(),
-        dragging ? 0.96f : hovered ? 0.82f : 0.62f);
+        dragging ? 0.96f : hovered ? 0.82f : 0.62f,
+        TRACK_WIDTH * 0.5f);
   }
 
   /**

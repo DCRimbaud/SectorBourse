@@ -630,11 +630,13 @@ class UiComponentKitTest {
     String chineseBear = Integer.toHexString(chinese.colors().negative());
     assertTrue(chineseContext.texts().stream().noneMatch(text -> text.contains("市场驱动多空 PK")));
     assertTrue(
-        chineseContext.roundedFills().stream()
-            .anyMatch(fill -> fill.contains(":r=") && fill.contains(":" + chineseBull + ":0.88")));
+        chineseContext.chamferedFills().stream()
+            .anyMatch(
+                fill -> fill.contains(":cuts=") && fill.contains(":" + chineseBull + ":0.88")));
     assertTrue(
-        chineseContext.roundedFills().stream()
-            .anyMatch(fill -> fill.contains(":r=") && fill.contains(":" + chineseBear + ":0.88")));
+        chineseContext.chamferedFills().stream()
+            .anyMatch(
+                fill -> fill.contains(":cuts=") && fill.contains(":" + chineseBear + ":0.88")));
 
     UiTheme international =
         UiTheme.forDirectionConvention(PriceDirectionColorConvention.INTERNATIONAL, "en-US");
@@ -642,19 +644,19 @@ class UiComponentKitTest {
         new UiFrameworkTestSupport.RecordingRenderContext(international);
     root.paint(internationalContext);
     assertTrue(
-        internationalContext.roundedFills().stream()
+        internationalContext.chamferedFills().stream()
             .anyMatch(
                 fill ->
-                    fill.contains(":r=")
+                    fill.contains(":cuts=")
                         && fill.contains(
                             ":"
                                 + Integer.toHexString(international.colors().positive())
                                 + ":0.88")));
     assertTrue(
-        internationalContext.roundedFills().stream()
+        internationalContext.chamferedFills().stream()
             .anyMatch(
                 fill ->
-                    fill.contains(":r=")
+                    fill.contains(":cuts=")
                         && fill.contains(
                             ":"
                                 + Integer.toHexString(international.colors().negative())
@@ -673,11 +675,13 @@ class UiComponentKitTest {
     ticketRoot.layout(UiRect.viewport(340f, 80f), ticketContext);
     ticketRoot.paint(ticketContext);
     assertTrue(
-        ticketContext.roundedFills().stream()
-            .anyMatch(fill -> fill.contains(":r=") && fill.contains(":" + chineseBull + ":0.88")));
+        ticketContext.chamferedFills().stream()
+            .anyMatch(
+                fill -> fill.contains(":cuts=") && fill.contains(":" + chineseBull + ":0.88")));
     assertTrue(
-        ticketContext.roundedFills().stream()
-            .anyMatch(fill -> fill.contains(":r=") && fill.contains(":" + chineseBear + ":0.88")));
+        ticketContext.chamferedFills().stream()
+            .anyMatch(
+                fill -> fill.contains(":cuts=") && fill.contains(":" + chineseBear + ":0.88")));
   }
 
   @Test
@@ -1060,7 +1064,7 @@ class UiComponentKitTest {
     root.paint(context);
     assertTrue(context.strokes().isEmpty());
     // 未选中的凹槽按钮也保留可见边框，避免浅色轨道内控件失去轮廓。
-    assertEquals(5, context.roundedStrokes().size());
+    assertEquals(5, context.chamferedStrokes().size());
 
     assertTrue(root.dispatchInput(UiInputEventV1.keyDown(0, 0, '3')));
     assertEquals("12.53", modal.text());

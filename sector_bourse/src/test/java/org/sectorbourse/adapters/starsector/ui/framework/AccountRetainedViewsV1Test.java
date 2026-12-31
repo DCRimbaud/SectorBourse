@@ -53,6 +53,32 @@ class AccountRetainedViewsV1Test {
   }
 
   @Test
+  void compactCalendarCellsUseChamferedArmorInsteadOfRoundedCapsules() {
+    UiTheme.Colors colors = UiTheme.defaults().colors();
+    Button cell =
+        new Button(
+            UiStyle.fixed(48, 42),
+            "3\n+1.0K",
+            UiTextStyle.singleLine("default11", 13),
+            colors.text(),
+            colors.focus(),
+            ignored -> true,
+            true);
+    cell.setCalendarCell(true);
+    UiRoot root = new UiRoot(cell);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(48f, 42f), context);
+    root.paint(context);
+
+    assertFalse(context.chamferedFillBounds().isEmpty());
+    assertFalse(context.chamferedStrokes().isEmpty());
+    assertTrue(
+        context.roundedFills().isEmpty(),
+        "calendar day cells must not regress to rounded capsule fills");
+  }
+
+  @Test
   void logicalFontKeysResolveRequestedPixelSizeAndWeight() {
     UiLogicalFontV1.SpecV1 small = UiLogicalFontV1.resolve("default11");
     UiLogicalFontV1.SpecV1 strong = UiLogicalFontV1.resolve("default14bold");

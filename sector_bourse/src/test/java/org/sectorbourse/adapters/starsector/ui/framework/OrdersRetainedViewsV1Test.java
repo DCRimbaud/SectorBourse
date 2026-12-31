@@ -25,13 +25,16 @@ class OrdersRetainedViewsV1Test {
     root.paint(context);
 
     assertEquals(2, view.portholeBoundsList().size());
-    // 顶部四张指标卡已删去双层装饰切面，只保留单层卡片轮廓；两张内嵌舷窗仍必须使用圆角开孔。
-    assertEquals(
-        0L,
+    // 整页背板用切角外轮廓避让两处矩形安全带；两张子面板保留圆角舷窗内孔，不再退回圆角外框。
+    assertEquals(0, context.roundedHoleFills().size());
+    assertEquals(1, context.chamferedRectHoleFills().size());
+    assertEquals(2, context.chamferedRoundedHoleFills().size());
+    assertTrue(
         context.chamferedFillBounds().stream()
-            .filter(rect -> rect.width() <= 50f && rect.height() <= 40f)
-            .count());
-    assertEquals(2, context.roundedHoleFills().size());
+                .filter(rect -> rect.width() <= 60f && rect.height() <= 30f)
+                .count()
+            >= 3L,
+        "small status and type chips must use the shared chamfered component surface");
     for (UiRect hole : view.portholeBoundsList()) {
       assertTrue(hole.isPositive());
       assertTrue(hole.x() >= 0f && hole.y() >= 0f);

@@ -70,6 +70,37 @@ class UiRoundedGlassPaintContractTest {
   }
 
   @Test
+  void armorWithRoundedHoleKeepsOuterChamferAndCircularOpeningOnOnePrimitive() {
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    UiRect bounds = UiRect.hostBounds(0f, 0f, 420f, 260f);
+    UiRect hole = UiRect.hostBounds(110f, 60f, 180f, 96f);
+
+    UiRoundedGlassPaintV1.fillArmorWithRoundedHole(context, bounds, 0xfff7fafc, 1f, 16f, hole, 20f);
+
+    assertEquals(1, context.chamferedRoundedHoleFills().size());
+    assertTrue(context.chamferedRoundedHoleFills().get(0).contains(":cuts="));
+    assertTrue(context.chamferedRoundedHoleFills().get(0).contains(":rh=20.0"));
+    assertTrue(context.roundedHoleFills().isEmpty());
+  }
+
+  @Test
+  void armorWithRectHolesPublishesBothTransparentSafetyBeltsOnce() {
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    UiRect bounds = UiRect.hostBounds(0f, 0f, 720f, 420f);
+    UiRect first = UiRect.hostBounds(70f, 80f, 160f, 110f);
+    UiRect second = UiRect.hostBounds(430f, 210f, 190f, 120f);
+
+    UiRoundedGlassPaintV1.fillArmorWithRectHoles(
+        context, bounds, 0xfff7fafc, 0.96f, 18f, first, second);
+
+    assertEquals(1, context.chamferedRectHoleFills().size());
+    assertTrue(context.chamferedRectHoleFills().get(0).contains(first.toString()));
+    assertTrue(context.chamferedRectHoleFills().get(0).contains(second.toString()));
+  }
+
+  @Test
   void glassAccentsAreRestrainedStaticSheenWithoutFlowOrStrokes() {
     UiRect bounds = UiRect.hostBounds(10f, 20f, 180f, 80f);
     UiFrameworkTestSupport.RecordingRenderContext first =

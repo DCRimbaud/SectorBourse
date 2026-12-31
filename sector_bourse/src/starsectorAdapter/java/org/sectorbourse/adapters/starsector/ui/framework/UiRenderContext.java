@@ -95,6 +95,46 @@ public interface UiRenderContext extends UiTextMeasureContext {
   }
 
   /**
+   * 绘制“切角外轮廓减去单个圆角内孔”的实心面板。
+   *
+   * <p>订单卡片和分批执行面板本身改为切角装甲后，仍需在内部保留真实透明舷窗；该原语把外层四角切角 与内层圆孔交给同一套几何实现，避免调用方退回圆角矩形，也避免用矩形开孔切掉舷窗金属框圆角。
+   * 默认测试桩只退化到完整切角面板；正式 OpenGL 与 Java2D 后端必须实现真实扣孔。
+   */
+  default void fillChamferedWithRoundedHole(
+      UiRect outerBounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      UiRect holeBounds,
+      float holeRadius,
+      int argb,
+      float opacity) {
+    fillChamfered(
+        outerBounds, topLeftCut, topRightCut, bottomRightCut, bottomLeftCut, argb, opacity);
+  }
+
+  /**
+   * 绘制“切角外轮廓减去至多两个矩形安全孔”的实心底板。
+   *
+   * <p>订单页最外层背板同时避让列表和执行面板中的两处舷窗，孔内必须真实透出底层场景；安全孔本身是 已按金属框外沿扩展的轴对齐矩形，因此不需要圆角采样。任一孔无效时按剩余有效孔绘制，两个孔都
+   * 无效时退化为完整切角面板；正式 OpenGL 与 Java2D 后端必须支持透明扣孔。
+   */
+  default void fillChamferedWithRectHoles(
+      UiRect outerBounds,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      UiRect firstHole,
+      UiRect secondHole,
+      int argb,
+      float opacity) {
+    fillChamfered(
+        outerBounds, topLeftCut, topRightCut, bottomRightCut, bottomLeftCut, argb, opacity);
+  }
+
+  /**
    * 绘制四角各自独立切角的实心装甲轮廓。
    *
    * <p>命令栏按钮、舷窗入口和关闭键共享同一几何，避免预览用 Path2D、实机却退化成圆角矩形。 切角按左上、右上、右下、左下顺时针传入；旧测试桩默认退化为圆角，正式两个后端必须实现。

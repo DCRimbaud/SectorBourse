@@ -78,8 +78,8 @@ final class UiToggleSwitchV1 extends UiNode {
     float radius = track.height() * 0.5f;
     int trackColor = on ? colors.focus() : colors.rail();
     float trackAlpha = enabled ? (on ? (hovered ? 1f : 0.94f) : (hovered ? 0.96f : 0.86f)) : 0.42f;
-    UiRoundedGlassPaintV1.fill(context, track, trackColor, trackAlpha, radius);
-    UiRoundedGlassPaintV1.outline(
+    UiRoundedGlassPaintV1.fillArmor(context, track, trackColor, trackAlpha, radius);
+    UiRoundedGlassPaintV1.outlineArmor(
         context,
         track,
         on && enabled ? colors.focus() : colors.border(),

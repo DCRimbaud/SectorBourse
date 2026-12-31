@@ -274,12 +274,10 @@ public final class NumericInputModalV1 extends UiContainer {
     UiRoundedGlassPaintV1.fillPanel(context, bounds(), modalSurface, 1f, radius);
     UiRoundedGlassPaintV1.outlinePanel(
         context, bounds(), theme.colors().focus(), 0.88f, 1.25f, radius);
-    UiRoundedGlassPaintV1.fill(
-        context,
+    context.fill(
         UiRect.of(bounds().x() + PADDING, bounds().y() + 42f, bounds().width() - PADDING * 2f, 1f),
         theme.colors().border(),
-        0.58f,
-        1f);
+        0.58f);
     super.paint(context);
   }
 

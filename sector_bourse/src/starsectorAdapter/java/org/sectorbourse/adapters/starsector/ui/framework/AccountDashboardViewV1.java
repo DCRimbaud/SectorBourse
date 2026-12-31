@@ -527,8 +527,8 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
 
     private void paintGauge(UiRenderContext context, UiTheme.Colors colors) {
       float radius = gaugeBar.height() * 0.5f;
-      UiRoundedGlassPaintV1.fill(context, gaugeBar, colors.rail(), 1f, radius);
-      UiRoundedGlassPaintV1.outline(context, gaugeBar, colors.border(), 0.58f, 1f, radius);
+      UiRoundedGlassPaintV1.fillArmor(context, gaugeBar, colors.rail(), 1f, radius);
+      UiRoundedGlassPaintV1.outlineArmor(context, gaugeBar, colors.border(), 0.58f, 1f, radius);
       float progress = AccountDashboardUiSupportV1.clamp(risk.gaugeProgress(), 0f, 1f);
       int progressFill =
           AccountDashboardUiSupportV1.semanticProgressFill(colors, risk.statusTone());
@@ -536,7 +536,7 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
         // 当前风险比例用厚数据填充直接表达；轨道整条保持中性，避免把整个风险条涂满语义色。
         float fillWidth = Math.max(3f, gaugeBar.width() * progress);
         UiRect fill = UiRect.of(gaugeBar.x(), gaugeBar.y(), fillWidth, gaugeBar.height());
-        UiRoundedGlassPaintV1.fill(context, fill, progressFill, 0.96f, radius);
+        UiRoundedGlassPaintV1.fillArmor(context, fill, progressFill, 0.96f, radius);
       }
       paintThreshold(context, colors, risk.liquidationProgress(), UiSemanticToneV1.NEGATIVE);
       paintThreshold(context, colors, risk.maintenanceProgress(), UiSemanticToneV1.WARNING);

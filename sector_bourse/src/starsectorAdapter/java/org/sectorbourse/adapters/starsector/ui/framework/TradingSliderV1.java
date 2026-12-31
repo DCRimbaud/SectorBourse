@@ -151,11 +151,9 @@ public final class TradingSliderV1 extends UiNode {
     float centerY = bounds().y() + bounds().height() * 0.5f;
     float selectedX = left + width * fraction(value);
 
-    UiRoundedGlassPaintV1.fill(
-        context, UiRect.of(left, centerY - 1f, width, 2f), track, trackOpacity, 1f);
+    context.fill(UiRect.of(left, centerY - 1f, width, 2f), track, trackOpacity);
     if (selectedX > left) {
-      UiRoundedGlassPaintV1.fill(
-          context, UiRect.of(left, centerY - 1f, selectedX - left, 2f), active, activeOpacity, 1f);
+      context.fill(UiRect.of(left, centerY - 1f, selectedX - left, 2f), active, activeOpacity);
     }
     for (int marker : effectiveMarkers()) {
       float markerX = left + width * fraction(marker);

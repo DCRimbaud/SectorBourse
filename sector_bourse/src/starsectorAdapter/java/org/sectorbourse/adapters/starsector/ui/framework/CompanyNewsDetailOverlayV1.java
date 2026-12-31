@@ -210,16 +210,14 @@ public final class CompanyNewsDetailOverlayV1 extends UiContainer {
     float radius = Math.max(10f, UiRoundedGlassPaintV1.modalRadius(context) - 4f);
     UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.surfaceAlternate(), 1f, radius);
     UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.focus(), 0.84f, 1.2f, radius);
-    UiRoundedGlassPaintV1.fill(
-        context,
+    context.fill(
         UiRect.of(
             bounds().x() + PADDING,
             bounds().y() + PADDING + HEADER_HEIGHT + SECTION_GAP * 0.5f,
             Math.max(1f, bounds().width() - PADDING * 2f),
             1f),
         colors.border(),
-        0.28f,
-        1f);
+        0.28f);
     super.paint(context);
   }
 

@@ -202,6 +202,138 @@ public final class TradingWorkstationPortholeV1 {
     return writer.index;
   }
 
+  /**
+   * 把“切角外轮廓减圆角内孔”写成单条闭合三角形带。
+   *
+   * <p>外层四个切角与内层圆角使用相同采样数，逐段交替写入外、内顶点；直线边和斜切边也保持相同的 顶点顺序，因此 GL 只需一次三角形带绘制即可得到无接缝的透明开孔。该原语供嵌有真实舷窗的切角
+   * 卡片复用，避免为保留开孔把整块组件退回圆角矩形。
+   *
+   * @param outerX 外轮廓左边界
+   * @param outerY 外轮廓上边界
+   * @param outerWidth 外轮廓宽度
+   * @param outerHeight 外轮廓高度
+   * @param topLeftCut 左上切角
+   * @param topRightCut 右上切角
+   * @param bottomRightCut 右下切角
+   * @param bottomLeftCut 左下切角
+   * @param holeX 内孔左边界
+   * @param holeY 内孔上边界
+   * @param holeWidth 内孔宽度
+   * @param holeHeight 内孔高度
+   * @param holeRadius 内孔圆角半径
+   * @param target 复用的顶点缓冲
+   * @return 实际写入的浮点数数量
+   */
+  public static int writeChamferedRingVertices(
+      float outerX,
+      float outerY,
+      float outerWidth,
+      float outerHeight,
+      float topLeftCut,
+      float topRightCut,
+      float bottomRightCut,
+      float bottomLeftCut,
+      float holeX,
+      float holeY,
+      float holeWidth,
+      float holeHeight,
+      float holeRadius,
+      float[] target) {
+    requireFinite(outerX, "outerX");
+    requireFinite(outerY, "outerY");
+    requireFinite(outerWidth, "outerWidth");
+    requireFinite(outerHeight, "outerHeight");
+    requireFinite(topLeftCut, "topLeftCut");
+    requireFinite(topRightCut, "topRightCut");
+    requireFinite(bottomRightCut, "bottomRightCut");
+    requireFinite(bottomLeftCut, "bottomLeftCut");
+    requireFinite(holeX, "holeX");
+    requireFinite(holeY, "holeY");
+    requireFinite(holeWidth, "holeWidth");
+    requireFinite(holeHeight, "holeHeight");
+    requireFinite(holeRadius, "holeRadius");
+    if (outerWidth <= 0f || outerHeight <= 0f || holeWidth <= 0f || holeHeight <= 0f) {
+      throw new IllegalArgumentException("chamfered ring geometry requires positive dimensions");
+    }
+    if (target == null || target.length < RING_VERTEX_FLOATS) {
+      throw new IllegalArgumentException("ring vertex buffer is too small");
+    }
+    float cutLimit = Math.min(outerWidth, outerHeight) * 0.48f;
+    float tl = Math.max(0f, Math.min(topLeftCut, cutLimit));
+    float tr = Math.max(0f, Math.min(topRightCut, cutLimit));
+    float br = Math.max(0f, Math.min(bottomRightCut, cutLimit));
+    float bl = Math.max(0f, Math.min(bottomLeftCut, cutLimit));
+    float safeHoleRadius =
+        Math.max(0f, Math.min(holeRadius, Math.min(holeWidth, holeHeight) * 0.5f));
+    float left = outerX;
+    float top = outerY;
+    float right = outerX + outerWidth;
+    float bottom = outerY + outerHeight;
+    Writer writer = new Writer(target);
+    emitPair(writer, left + tl, top, holeX + safeHoleRadius, holeY);
+    emitPair(writer, right - tr, top, holeX + holeWidth - safeHoleRadius, holeY);
+    for (int step = 1; step <= RING_CORNER_STEPS; step++) {
+      float ratio = step / (float) RING_CORNER_STEPS;
+      emitInnerCorner(
+          writer,
+          right - tr + tr * ratio,
+          top + tr * ratio,
+          holeX,
+          holeY,
+          holeWidth,
+          holeHeight,
+          safeHoleRadius,
+          0,
+          step);
+    }
+    emitPair(writer, right, bottom - br, holeX + holeWidth, holeY + holeHeight - safeHoleRadius);
+    for (int step = 1; step <= RING_CORNER_STEPS; step++) {
+      float ratio = step / (float) RING_CORNER_STEPS;
+      emitInnerCorner(
+          writer,
+          right - br * ratio,
+          bottom - br * (1f - ratio),
+          holeX,
+          holeY,
+          holeWidth,
+          holeHeight,
+          safeHoleRadius,
+          1,
+          step);
+    }
+    emitPair(writer, left + bl, bottom, holeX + safeHoleRadius, holeY + holeHeight);
+    for (int step = 1; step <= RING_CORNER_STEPS; step++) {
+      float ratio = step / (float) RING_CORNER_STEPS;
+      emitInnerCorner(
+          writer,
+          left + bl * (1f - ratio),
+          bottom - bl * ratio,
+          holeX,
+          holeY,
+          holeWidth,
+          holeHeight,
+          safeHoleRadius,
+          2,
+          step);
+    }
+    emitPair(writer, left, top + tl, holeX, holeY + safeHoleRadius);
+    for (int step = 1; step <= RING_CORNER_STEPS; step++) {
+      float ratio = step / (float) RING_CORNER_STEPS;
+      emitInnerCorner(
+          writer,
+          left + tl * ratio,
+          top + tl * (1f - ratio),
+          holeX,
+          holeY,
+          holeWidth,
+          holeHeight,
+          safeHoleRadius,
+          3,
+          step);
+    }
+    return writer.index;
+  }
+
   private static void emitQuadrant(
       Writer writer,
       float outerX,
@@ -217,32 +349,22 @@ public final class TradingWorkstationPortholeV1 {
       int quadrant) {
     float outerCenterX;
     float outerCenterY;
-    float innerCenterX;
-    float innerCenterY;
     switch (quadrant) {
       case 0:
         outerCenterX = outerX + outerWidth - outerRadius;
         outerCenterY = outerY + outerRadius;
-        innerCenterX = holeX + holeWidth - holeRadius;
-        innerCenterY = holeY + holeRadius;
         break;
       case 1:
         outerCenterX = outerX + outerWidth - outerRadius;
         outerCenterY = outerY + outerHeight - outerRadius;
-        innerCenterX = holeX + holeWidth - holeRadius;
-        innerCenterY = holeY + holeHeight - holeRadius;
         break;
       case 2:
         outerCenterX = outerX + outerRadius;
         outerCenterY = outerY + outerHeight - outerRadius;
-        innerCenterX = holeX + holeRadius;
-        innerCenterY = holeY + holeHeight - holeRadius;
         break;
       default:
         outerCenterX = outerX + outerRadius;
         outerCenterY = outerY + outerRadius;
-        innerCenterX = holeX + holeRadius;
-        innerCenterY = holeY + holeRadius;
         break;
     }
     for (int step = 1; step <= RING_CORNER_STEPS; step++) {
@@ -250,37 +372,83 @@ public final class TradingWorkstationPortholeV1 {
       float sine = RING_SINE[step];
       float outerPointX;
       float outerPointY;
-      float innerPointX;
-      float innerPointY;
       switch (quadrant) {
         case 0:
           outerPointX = outerCenterX + sine * outerRadius;
           outerPointY = outerCenterY - cosine * outerRadius;
-          innerPointX = innerCenterX + sine * holeRadius;
-          innerPointY = innerCenterY - cosine * holeRadius;
           break;
         case 1:
           outerPointX = outerCenterX + cosine * outerRadius;
           outerPointY = outerCenterY + sine * outerRadius;
-          innerPointX = innerCenterX + cosine * holeRadius;
-          innerPointY = innerCenterY + sine * holeRadius;
           break;
         case 2:
           outerPointX = outerCenterX - sine * outerRadius;
           outerPointY = outerCenterY + cosine * outerRadius;
-          innerPointX = innerCenterX - sine * holeRadius;
-          innerPointY = innerCenterY + cosine * holeRadius;
           break;
         default:
           outerPointX = outerCenterX - cosine * outerRadius;
           outerPointY = outerCenterY - sine * outerRadius;
-          innerPointX = innerCenterX - cosine * holeRadius;
-          innerPointY = innerCenterY - sine * holeRadius;
           break;
       }
-      writer.outer(outerPointX, outerPointY);
-      writer.inner(innerPointX, innerPointY);
+      emitInnerCorner(
+          writer,
+          outerPointX,
+          outerPointY,
+          holeX,
+          holeY,
+          holeWidth,
+          holeHeight,
+          holeRadius,
+          quadrant,
+          step);
     }
+  }
+
+  private static void emitInnerCorner(
+      Writer writer,
+      float outerPointX,
+      float outerPointY,
+      float holeX,
+      float holeY,
+      float holeWidth,
+      float holeHeight,
+      float holeRadius,
+      int quadrant,
+      int step) {
+    float cosine = RING_COSINE[step];
+    float sine = RING_SINE[step];
+    float innerCenterX;
+    float innerCenterY;
+    float innerPointX;
+    float innerPointY;
+    switch (quadrant) {
+      case 0:
+        innerCenterX = holeX + holeWidth - holeRadius;
+        innerCenterY = holeY + holeRadius;
+        innerPointX = innerCenterX + sine * holeRadius;
+        innerPointY = innerCenterY - cosine * holeRadius;
+        break;
+      case 1:
+        innerCenterX = holeX + holeWidth - holeRadius;
+        innerCenterY = holeY + holeHeight - holeRadius;
+        innerPointX = innerCenterX + cosine * holeRadius;
+        innerPointY = innerCenterY + sine * holeRadius;
+        break;
+      case 2:
+        innerCenterX = holeX + holeRadius;
+        innerCenterY = holeY + holeHeight - holeRadius;
+        innerPointX = innerCenterX - sine * holeRadius;
+        innerPointY = innerCenterY + cosine * holeRadius;
+        break;
+      default:
+        innerCenterX = holeX + holeRadius;
+        innerCenterY = holeY + holeRadius;
+        innerPointX = innerCenterX - cosine * holeRadius;
+        innerPointY = innerCenterY - sine * holeRadius;
+        break;
+    }
+    writer.outer(outerPointX, outerPointY);
+    writer.inner(innerPointX, innerPointY);
   }
 
   private static void emitPair(

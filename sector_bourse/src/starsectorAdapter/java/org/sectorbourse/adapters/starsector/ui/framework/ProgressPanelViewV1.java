@@ -152,13 +152,14 @@ public final class ProgressPanelViewV1 extends UiContainer {
         UiTheme.Colors colors = context.theme().colors();
         float trackY = bounds().bottom() - 9f;
         UiRect track = UiRect.of(bounds().x(), trackY, bounds().width(), 5f);
-        context.fillRounded(track, 2.5f, colors.rail(), 1f);
+        UiRoundedGlassPaintV1.fillArmor(context, track, colors.rail(), 1f, 2.5f);
         float fillWidth = Math.max(4f, track.width() * row.progress());
-        context.fillRounded(
+        UiRoundedGlassPaintV1.fillArmor(
+            context,
             UiRect.of(track.x(), track.y(), Math.min(track.width(), fillWidth), track.height()),
-            2.5f,
             row.tone().argb(colors),
-            0.94f);
+            0.94f,
+            2.5f);
       }
       super.paint(context);
     }

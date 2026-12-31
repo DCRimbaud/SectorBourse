@@ -2395,7 +2395,7 @@ class GameEntryContractTest {
   }
 
   @Test
-  void sharedButtonsUseFlatLightHierarchyWithRoundedEdgeTreatment() throws IOException {
+  void sharedButtonsUseFlatArmorHierarchyWithoutRoundedBranches() throws IOException {
     String button =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
@@ -2411,19 +2411,23 @@ class GameEntryContractTest {
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
                 + "UiRoundedGlassPaintV1.java");
 
-    assertTrue(button.contains("UiRoundedGlassPaintV1.fill"));
+    assertTrue(button.contains("SPACECRAFT"));
+    assertFalse(button.contains("ROUNDED"));
+    assertTrue(button.contains("paintSpacecraftSurface(context, theme);"));
+    assertTrue(button.contains("UiRoundedGlassPaintV1.fillChamfered("));
+    assertTrue(button.contains("UiRoundedGlassPaintV1.outlineChamfered("));
     assertTrue(button.contains("colors.surfaceAlternate()"));
-    assertTrue(button.contains("if (selected) {"));
-    assertTrue(button.contains("int fill = selectedSurfaceFill(theme);"));
+    assertTrue(button.contains("selectedSurfaceFill(theme)"));
+    assertTrue(button.contains("paintCalendarSurface(context, theme);"));
+    assertTrue(button.contains("UiRoundedGlassPaintV1.fillArmor(context, surface, fill"));
     assertTrue(button.contains("mixRgb(fill, 0xffffffff, 0.10f)"));
     assertTrue(button.contains("color = theme.colors().inkFor(textSurface);"));
     assertTrue(button.contains("color = theme.colors().readableText(color, textSurface);"));
-    assertTrue(
-        button.contains(
-            "boolean accentText = textArgb == colors.focus() || textArgb == colors.info();"));
-    assertTrue(button.contains("boolean mutedText ="));
+    assertTrue(button.contains("return accentButtonFill(theme, hovered);"));
+    assertTrue(button.contains("return neutralButtonFill(theme, hovered);"));
     assertFalse(button.contains("paintGlassSheen"));
-    assertTrue(button.contains("UiRoundedGlassPaintV1.outline"));
+    assertFalse(button.contains("UiRoundedGlassPaintV1.fill(context"));
+    assertFalse(button.contains("UiRoundedGlassPaintV1.outline(context"));
     assertTrue(tabs.contains("selectedFillColor(theme),"));
     assertTrue(tabs.contains("0.96f"));
     assertTrue(tabs.contains("return colors.primaryAction();"));
@@ -2439,6 +2443,8 @@ class GameEntryContractTest {
     assertFalse(button.contains("UiChamferPaintV1"));
     assertTrue(glassPaint.contains("MIN_OUTLINE_WIDTH = 1.5f"));
     assertTrue(glassPaint.contains("fillArmorLayered("));
+    assertTrue(glassPaint.contains("fillArmorWithRoundedHole("));
+    assertTrue(glassPaint.contains("fillArmorWithRectHoles("));
   }
 
   @Test

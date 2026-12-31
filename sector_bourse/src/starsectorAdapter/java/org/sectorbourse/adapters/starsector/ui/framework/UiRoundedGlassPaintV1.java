@@ -75,6 +75,50 @@ final class UiRoundedGlassPaintV1 {
     fillChamfered(context, bounds, large, small, large, small, argb, opacity);
   }
 
+  /**
+   * 绘制内部带单个圆角舷窗开口的切角装甲面板。
+   *
+   * <p>外轮廓与普通切角卡片共用同一大切角/小切角公式，内孔保留舷窗真实圆角；边界非法或尺寸不足时 由渲染后端退化为完整切角填充，调用方无需自行拼矩形补片。
+   */
+  static void fillArmorWithRoundedHole(
+      UiRenderContext context,
+      UiRect bounds,
+      int argb,
+      float opacity,
+      float radius,
+      UiRect hole,
+      float holeRadius) {
+    if (context == null || bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
+      return;
+    }
+    float large = armorLargeCut(bounds, radius);
+    float small = armorSmallCut(large);
+    context.fillChamferedWithRoundedHole(
+        bounds, large, small, large, small, hole, holeRadius, argb, clamp01(opacity));
+  }
+
+  /**
+   * 绘制内部避让至多两个矩形舷窗安全带的切角背板。
+   *
+   * <p>安全孔只覆盖需要真实透明的开口区域；底板其余部分仍使用交错切角几何和同一透明度，不把每个 开口周围拆成多张独立卡片，避免阴影与边界重复叠加。
+   */
+  static void fillArmorWithRectHoles(
+      UiRenderContext context,
+      UiRect bounds,
+      int argb,
+      float opacity,
+      float radius,
+      UiRect firstHole,
+      UiRect secondHole) {
+    if (context == null || bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
+      return;
+    }
+    float large = armorLargeCut(bounds, radius);
+    float small = armorSmallCut(large);
+    context.fillChamferedWithRectHoles(
+        bounds, large, small, large, small, firstHole, secondHole, argb, clamp01(opacity));
+  }
+
   /** 计算装甲面板大切角；上限与原版风格命令栏按钮一致，避免大面板过度削角。 */
   static float armorLargeCut(UiRect bounds, float requestedRadius) {
     if (bounds == null || !bounds.isPositive() || !(requestedRadius > 0f)) {

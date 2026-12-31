@@ -356,14 +356,12 @@ public final class MarketScreenerViewV1 extends UiContainer {
       float fillOpacity,
       float outlineOpacity,
       float radius) {
-    UiRoundedGlassPaintV1.fill(context, rect, fillArgb, fillOpacity, radius);
-    UiRoundedGlassPaintV1.outline(context, rect, colors.border(), outlineOpacity, 1f, radius);
-    UiRoundedGlassPaintV1.fill(
-        context,
+    UiRoundedGlassPaintV1.fillArmor(context, rect, fillArgb, fillOpacity, radius);
+    UiRoundedGlassPaintV1.outlineArmor(context, rect, colors.border(), outlineOpacity, 1f, radius);
+    context.fill(
         UiRect.of(rect.x() + radius, rect.y() + 1.2f, Math.max(1f, rect.width() - radius * 2f), 1f),
         colors.surface(),
-        0.58f,
-        1f);
+        0.58f);
   }
 
   @SuppressFBWarnings(
@@ -810,8 +808,8 @@ public final class MarketScreenerViewV1 extends UiContainer {
         return;
       }
       UiTheme.Colors colors = context.theme().colors();
-      UiRoundedGlassPaintV1.fill(context, bounds, colors.rail(), 0.96f, 3.5f);
-      UiRoundedGlassPaintV1.outline(context, bounds, colors.border(), 0.26f, 1f, 3.5f);
+      UiRoundedGlassPaintV1.fillArmor(context, bounds, colors.rail(), 0.96f, 3.5f);
+      UiRoundedGlassPaintV1.outlineArmor(context, bounds, colors.border(), 0.26f, 1f, 3.5f);
       int nonZero = (declining > 0 ? 1 : 0) + (unchanged > 0 ? 1 : 0) + (advancing > 0 ? 1 : 0);
       // 每个非零分段后统一留 2px 呼吸缝，可用宽度先扣除全部间隙，三段加总不会越过轨道右边。
       float usable = Math.max(1f, bounds.width() - nonZero * 2f);
@@ -832,7 +830,7 @@ public final class MarketScreenerViewV1 extends UiContainer {
         return x;
       }
       float painted = Math.max(1.5f, width);
-      UiRoundedGlassPaintV1.fill(context, UiRect.of(x, y, painted, 7f), color, opacity, 3.5f);
+      UiRoundedGlassPaintV1.fillArmor(context, UiRect.of(x, y, painted, 7f), color, opacity, 3.5f);
       return x + painted + 2f;
     }
   }

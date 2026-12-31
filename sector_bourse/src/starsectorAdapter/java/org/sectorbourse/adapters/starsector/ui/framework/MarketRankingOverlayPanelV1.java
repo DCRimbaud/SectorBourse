@@ -231,26 +231,22 @@ public final class MarketRankingOverlayPanelV1 extends UiContainer {
     float radius = Math.max(10f, UiRoundedGlassPaintV1.modalRadius(context) - 4f);
     UiRoundedGlassPaintV1.fillPanel(context, bounds(), colors.surfaceAlternate(), 1f, radius);
     UiRoundedGlassPaintV1.outlinePanel(context, bounds(), colors.focus(), 0.78f, 1.2f, radius);
-    UiRoundedGlassPaintV1.fill(
-        context,
+    context.fill(
         UiRect.of(
             bounds().x() + radius,
             bounds().y() + 1.2f,
             Math.max(1f, bounds().width() - radius * 2f),
             1f),
         colors.surface(),
-        0.52f,
-        1f);
-    UiRoundedGlassPaintV1.fill(
-        context,
+        0.52f);
+    context.fill(
         UiRect.of(
             bounds().x() + PADDING,
             bounds().y() + PADDING + HEADER_HEIGHT + SECTION_GAP * 0.5f,
             Math.max(1f, bounds().width() - PADDING * 2f),
             1f),
         colors.border(),
-        0.24f,
-        1f);
+        0.24f);
     super.paint(context);
   }
 }

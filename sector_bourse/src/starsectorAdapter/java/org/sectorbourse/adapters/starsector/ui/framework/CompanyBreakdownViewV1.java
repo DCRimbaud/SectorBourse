@@ -348,16 +348,17 @@ final class CompanyBreakdownViewV1 extends UiContainer {
               bounds().y() + 9,
               Math.max(1, w - labelWidth - valueWidth - 16),
               7f);
-      context.fillRounded(track, 3.5f, colors.rail(), 1f);
-      context.fillRounded(
+      UiRoundedGlassPaintV1.fillArmor(context, track, colors.rail(), 1f, 3.5f);
+      UiRoundedGlassPaintV1.fillArmor(
+          context,
           UiRect.of(
               track.x(),
               track.y(),
               Math.max(3f, Math.min(track.width(), track.width() * item.progress())),
               track.height()),
-          3.5f,
           item.tone().argb(colors),
-          0.92f);
+          0.92f,
+          3.5f);
       super.paint(context);
     }
   }
@@ -468,12 +469,13 @@ final class CompanyBreakdownViewV1 extends UiContainer {
       int chipBand = chips.isEmpty() ? 0 : 34;
       int barY = Math.max(y + 32 + chipBand + 48, Math.round(bounds().bottom()) - 50);
       UiRect track = UiRect.of(x, barY, w, 8f);
-      context.fillRounded(track, 4f, colors.rail(), 1f);
-      context.fillRounded(
+      UiRoundedGlassPaintV1.fillArmor(context, track, colors.rail(), 1f, 4f);
+      UiRoundedGlassPaintV1.fillArmor(
+          context,
           UiRect.of(track.x(), track.y(), Math.max(4f, track.width() * progress), track.height()),
-          4f,
           colors.focus(),
-          0.92f);
+          0.92f,
+          4f);
       super.paint(context);
     }
   }

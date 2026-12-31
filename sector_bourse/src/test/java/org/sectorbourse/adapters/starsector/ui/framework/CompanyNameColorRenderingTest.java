@@ -152,7 +152,8 @@ class CompanyNameColorRenderingTest {
     String primary = primaryFill == 0 ? "" : hex(primaryFill);
     int selectedInk = UiTheme.defaults().colors().inkFor(primaryFill);
     assertTrue(
-        context.roundedFills().stream().anyMatch(value -> value.contains(":" + primary + ":0.96")),
+        context.chamferedFills().stream()
+            .anyMatch(value -> value.contains(":cuts=") && value.contains(":" + primary + ":0.96")),
         "selected market row must keep one primary armored fill under the white name");
     assertDrawColor(context.texts(), "晶格材料集团", selectedInk);
     assertDrawColor(context.texts(), "采矿", selectedInk);

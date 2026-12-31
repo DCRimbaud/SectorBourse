@@ -721,7 +721,7 @@ class UiFrameworkContractTest {
   }
 
   @Test
-  void focusedNodeReceivesSingleRoundedThemeFocusStroke() {
+  void focusedNodeReceivesSingleChamferedArmorThemeFocusStroke() {
     InputNode base = new InputNode();
     UiRoot root = new UiRoot(base);
     root.layout(UiRect.viewport(100f, 100f));
@@ -732,15 +732,12 @@ class UiFrameworkContractTest {
     root.paint(context);
 
     assertTrue(context.strokes().isEmpty());
-    assertEquals(1, context.roundedStrokes().size());
+    assertTrue(context.roundedStrokes().isEmpty());
+    assertEquals(1, context.chamferedStrokes().size());
+    assertTrue(context.chamferedStrokes().get(0).contains(":cuts="));
     assertTrue(
         context
-            .roundedStrokes()
-            .get(0)
-            .contains(":r=" + UiTheme.defaults().borders().controlRadius() + ".0"));
-    assertTrue(
-        context
-            .roundedStrokes()
+            .chamferedStrokes()
             .get(0)
             .contains(Integer.toHexString(TradingWorkstationPaletteV1.ACCENT)));
   }

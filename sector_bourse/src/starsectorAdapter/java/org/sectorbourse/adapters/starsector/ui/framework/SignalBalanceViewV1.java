@@ -37,8 +37,8 @@ final class SignalBalanceViewV1 extends UiNode {
     UiTheme.Colors colors = context.theme().colors();
     UiRect track = UiRect.of(bounds.x(), bounds.y() + BAR_TOP, bounds.width(), BAR_HEIGHT);
     float radius = BAR_HEIGHT * 0.5f;
-    context.fillRounded(track, radius, colors.rail(), 1f);
-    context.strokeRounded(track, radius, colors.border(), 1f, 0.55f);
+    UiRoundedGlassPaintV1.fillArmor(context, track, colors.rail(), 1f, radius);
+    UiRoundedGlassPaintV1.outlineArmor(context, track, colors.border(), 0.55f, 1f, radius);
 
     long bullishWeight = content.bullishWeight();
     long bearishWeight = content.bearishWeight();
@@ -80,11 +80,11 @@ final class SignalBalanceViewV1 extends UiNode {
             Math.max(1f, track.width() - inset * 2f),
             Math.max(1f, track.height() - inset * 2f));
     if (bullishWeight == 0L) {
-      context.fillRounded(inner, radius - inset, bearishColor, 0.88f);
+      UiRoundedGlassPaintV1.fillArmor(context, inner, bearishColor, 0.88f, radius - inset);
       return;
     }
     if (bearishWeight == 0L) {
-      context.fillRounded(inner, radius - inset, bullishColor, 0.88f);
+      UiRoundedGlassPaintV1.fillArmor(context, inner, bullishColor, 0.88f, radius - inset);
       return;
     }
     float dividerGap = 4f;
@@ -101,15 +101,17 @@ final class SignalBalanceViewV1 extends UiNode {
     if (bullishWidth + bearishWidth > Math.round(usable)) {
       bullishWidth = Math.max(2, Math.round(usable) - bearishWidth);
     }
-    context.fillRounded(
+    UiRoundedGlassPaintV1.fillArmor(
+        context,
         UiRect.of(inner.x(), inner.y(), bullishWidth, inner.height()),
-        Math.max(1f, radius - inset),
         bullishColor,
-        0.88f);
-    context.fillRounded(
+        0.88f,
+        Math.max(1f, radius - inset));
+    UiRoundedGlassPaintV1.fillArmor(
+        context,
         UiRect.of(inner.x() + bullishWidth + dividerGap, inner.y(), bearishWidth, inner.height()),
-        Math.max(1f, radius - inset),
         bearishColor,
-        0.88f);
+        0.88f,
+        Math.max(1f, radius - inset));
   }
 }
