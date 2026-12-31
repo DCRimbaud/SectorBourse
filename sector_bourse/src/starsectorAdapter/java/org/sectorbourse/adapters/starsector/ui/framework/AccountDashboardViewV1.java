@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
-import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 账户主工作区的生产 retained 仪表盘。 */
 public final class AccountDashboardViewV1 extends UiContainer implements RetainedPageViewV1 {
@@ -649,17 +648,16 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
   }
 
   private static final class PositionsPanelView extends UiContainer {
-    private static final float[] FRACTIONS = {
-      0.25f, 0.08f, 0.10f, 0.11f, 0.11f, 0.13f, 0.12f, 0.10f
-    };
-    private static final int FIRST_COLUMN_INSET = 8;
-    private static final int FIRST_COLUMN_TRAILING_GAP = 8;
-    private static final int CELL_TRAILING_GAP = 6;
+    private static final float[] FRACTIONS = AccountPositionRowsViewV1.FRACTIONS;
+    private static final int FIRST_COLUMN_INSET = AccountPositionRowsViewV1.FIRST_COLUMN_INSET;
+    private static final int FIRST_COLUMN_TRAILING_GAP =
+        AccountPositionRowsViewV1.FIRST_COLUMN_TRAILING_GAP;
+    private static final int CELL_TRAILING_GAP = AccountPositionRowsViewV1.CELL_TRAILING_GAP;
     private final AccountDashboardContentV1.PositionsV1 content;
     private final AccountDashboardUiSupportV1.PreparedText title;
     private final AccountDashboardUiSupportV1.PreparedText countChip;
     private final Tabs filters;
-    private final PositionRowsNode rowsNode;
+    private final AccountPositionRowsViewV1 rowsNode;
     private final ScrollView scrollView;
     private final Button footerLink;
     private final AccountDashboardUiSupportV1.PreparedText footerStatus;
@@ -693,7 +691,8 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
               content.selectedFilter(),
               content.filterListener());
       UiProductionDataChainV1.bindControl(filters, "@account-positions-filter");
-      rowsNode = new PositionRowsNode(content.rows(), content.selectedRowId());
+      rowsNode = new AccountPositionRowsViewV1(content.rows(), content.selectedRowId());
+      UiProductionDataChainV1.bindControl(rowsNode, "@account-position-row");
       scrollView =
           new ScrollView(UiStyle.of().fillWidth(true).fillHeight(true).padding(2), rowsNode);
       footerStatus = AccountDashboardUiSupportV1.left(content.footerStatus(), "default", 12);
@@ -834,190 +833,6 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
       footerStatus.draw(
           context, bounds().x() + 18f, footer.y(), 100f, footer.height(), colors.mutedText(), 1f);
       super.paint(context);
-    }
-  }
-
-  private static final class PositionRowsNode extends UiNode {
-    private static final int ROW_HEIGHT = 52;
-    private final List<AccountDashboardContentV1.PositionRowV1> rows;
-    private final AccountDashboardUiSupportV1.PreparedText[][] cells;
-    private int selectedIndex = -1;
-    private int hoveredIndex = -1;
-
-    PositionRowsNode(List<AccountDashboardContentV1.PositionRowV1> rows, String selectedRowId) {
-      super(UiStyle.of().fillWidth(true));
-      this.rows = rows;
-      cells = new AccountDashboardUiSupportV1.PreparedText[rows.size()][8];
-      for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
-        AccountDashboardContentV1.PositionRowV1 row = rows.get(rowIndex);
-        if (row.rowId().equals(selectedRowId)) {
-          selectedIndex = rowIndex;
-        }
-        cells[rowIndex][0] =
-            AccountDashboardUiSupportV1.left(row.companyName(), "insignia15LTaa", 15);
-        cells[rowIndex][1] =
-            AccountDashboardUiSupportV1.center(row.directionLabel(), "insignia15LTaa", 13);
-        cells[rowIndex][2] = AccountDashboardUiSupportV1.right(row.quantity(), "default", 14);
-        cells[rowIndex][3] = AccountDashboardUiSupportV1.right(row.averageCost(), "default", 14);
-        cells[rowIndex][4] = AccountDashboardUiSupportV1.right(row.lastPrice(), "default", 14);
-        cells[rowIndex][5] =
-            AccountDashboardUiSupportV1.right(row.marketValue(), "insignia15LTaa", 14);
-        cells[rowIndex][6] = AccountDashboardUiSupportV1.right(row.pnl(), "insignia15LTaa", 14);
-        cells[rowIndex][7] = AccountDashboardUiSupportV1.right(row.shareLabel(), "default", 13);
-      }
-    }
-
-    @Override
-    public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
-      return UiSizing.resolve(
-          style(), widthSpec, heightSpec, 400, Math.max(1, rows.size() * ROW_HEIGHT));
-    }
-
-    @Override
-    protected void onLayout(UiRect assignedBounds) {
-      onLayout(assignedBounds, UiTextMeasureContext.FALLBACK);
-    }
-
-    @Override
-    protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
-      int width = Math.max(1, Math.round(assignedBounds.width()));
-      for (int rowIndex = 0; rowIndex < cells.length; rowIndex++) {
-        for (int column = 0; column < 8; column++) {
-          int columnWidth =
-              Math.max(
-                  1,
-                  Math.round(width * PositionsPanelView.FRACTIONS[column])
-                      - (column == 0
-                          ? PositionsPanelView.FIRST_COLUMN_INSET
-                              + PositionsPanelView.FIRST_COLUMN_TRAILING_GAP
-                          : column == 1 ? 12 : PositionsPanelView.CELL_TRAILING_GAP));
-          cells[rowIndex][column].layout(columnWidth, context);
-        }
-      }
-    }
-
-    @Override
-    public void paint(UiRenderContext context) {
-      if (!bounds().isPositive() || rows.isEmpty()) {
-        return;
-      }
-      UiTheme.Colors colors = context.theme().colors();
-      for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
-        AccountDashboardContentV1.PositionRowV1 row = rows.get(rowIndex);
-        float rowY = bounds().y() + rowIndex * ROW_HEIGHT;
-        UiRect rowBounds = UiRect.of(bounds().x(), rowY, bounds().width(), ROW_HEIGHT - 1f);
-        if (rowIndex == selectedIndex) {
-          UiRoundedGlassPaintV1.fillArmor(context, rowBounds.inset(1f), colors.surface(), 1f, 10f);
-          UiRoundedGlassPaintV1.outlineArmor(
-              context, rowBounds.inset(1f), colors.focus(), 0.38f, 1.1f, 10f);
-        } else if (rowIndex == hoveredIndex) {
-          UiRoundedGlassPaintV1.fillArmor(
-              context, rowBounds.inset(1f), colors.surface(), 0.70f, 10f);
-        } else {
-          AccountDashboardUiSupportV1.hairline(
-              context, bounds().x() + 2f, rowY, bounds().right() - 2f, false);
-        }
-        int rowSurface =
-            rowIndex == selectedIndex
-                ? TradingWorkstationPaletteV1.mixRgb(colors.surface(), colors.focus(), 0.04f)
-                : rowIndex == hoveredIndex
-                    ? TradingWorkstationPaletteV1.mixRgb(
-                        AccountDashboardUiSupportV1.panelSurface(colors), colors.surface(), 0.56f)
-                    : AccountDashboardUiSupportV1.panelSurface(colors);
-        float cursor = bounds().x();
-        for (int column = 0; column < 8; column++) {
-          float columnWidth = bounds().width() * PositionsPanelView.FRACTIONS[column];
-          if (column == 1) {
-            float chipWidth = Math.min(44f, Math.max(32f, columnWidth - 4f));
-            UiRect chip = UiRect.of(cursor, rowY + (ROW_HEIGHT - 24f) * 0.5f, chipWidth, 24f);
-            AccountDashboardUiSupportV1.paintSoftChip(context, chip, row.directionTone(), 8f);
-            cells[rowIndex][column].draw(
-                context,
-                chip.x() + 3f,
-                chip.y(),
-                Math.max(1f, chip.width() - 6f),
-                chip.height(),
-                AccountDashboardUiSupportV1.softChipText(colors, row.directionTone()),
-                1f);
-          } else if (column == 7) {
-            cells[rowIndex][column].draw(
-                context,
-                cursor,
-                rowY + 4f,
-                Math.max(1f, columnWidth - 6f),
-                22f,
-                colors.mutedText(),
-                1f);
-            UiRect track =
-                UiRect.of(cursor, rowY + ROW_HEIGHT - 12f, Math.max(1f, columnWidth - 10f), 8f);
-            AccountDashboardUiSupportV1.paintProgressTrack(
-                context, track, Math.min(1f, row.shareFraction() / 0.45f), row.companyColorArgb());
-          } else {
-            float cellX = cursor + (column == 0 ? PositionsPanelView.FIRST_COLUMN_INSET : 0f);
-            float cellWidth =
-                Math.max(
-                    1f,
-                    columnWidth
-                        - (column == 0
-                            ? PositionsPanelView.FIRST_COLUMN_INSET
-                                + PositionsPanelView.FIRST_COLUMN_TRAILING_GAP
-                            : PositionsPanelView.CELL_TRAILING_GAP));
-            int color =
-                column == 0
-                    ? colors.ensureContrast(
-                        row.companyColorArgb() != 0 ? row.companyColorArgb() : colors.text(),
-                        rowSurface,
-                        7.0d)
-                    : column == 6
-                        ? AccountDashboardUiSupportV1.toneText(colors, row.pnlTone(), rowSurface)
-                        : colors.readableText(colors.text(), rowSurface);
-            cells[rowIndex][column].draw(
-                context, cellX, rowY, cellWidth, rowBounds.height(), color, 1f);
-          }
-          cursor += columnWidth;
-        }
-      }
-    }
-
-    @Override
-    public boolean handleInput(UiInputEventV1 event) {
-      Objects.requireNonNull(event, "event");
-      if (event.kind() == UiInputEventV1.Kind.POINTER_MOVE) {
-        int next = rowAt(event.x(), event.y());
-        if (hoveredIndex != next) {
-          hoveredIndex = next;
-          invalidate(bounds());
-        }
-        return false;
-      }
-      if (event.kind() != UiInputEventV1.Kind.POINTER_DOWN) {
-        return false;
-      }
-      int index = rowAt(event.x(), event.y());
-      if (index < 0) {
-        return false;
-      }
-      selectedIndex = index;
-      rows.get(index).selectionAction().run();
-      invalidate(bounds());
-      return true;
-    }
-
-    @Override
-    protected void onPointerExit() {
-      if (hoveredIndex == -1) {
-        return;
-      }
-      hoveredIndex = -1;
-      invalidate(bounds());
-    }
-
-    private int rowAt(float x, float y) {
-      if (bounds() == null || !bounds().contains(x, y) || rows.isEmpty()) {
-        return -1;
-      }
-      int index = (int) ((y - bounds().y()) / ROW_HEIGHT);
-      return index >= 0 && index < rows.size() ? index : -1;
     }
   }
 

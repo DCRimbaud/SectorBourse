@@ -1,8 +1,8 @@
 /*
  * 职责：为账户仪表盘、检查器和全屏交易日历提供唯一一份确定性夹具 Content。
- * 数据流：生产 retained 证据场景与离线预览共用同一内容模型，像素全部由生产 View 绘制。
+ * 数据流：生产 retained 证据场景与离线预览共用同一内容模型；筛选、选择、钱包和日历动作统一经调用方出口路由。
  * 不变量：夹具日历遵循 12 月×30 日游戏历；金额/百分比与月历/年历共享同一组样本盈亏。
- * 边界：不读取游戏、存档或运行时，不代表真实业务数值；真实页面仍由 Presenter 注入 committed 投影。
+ * 边界：不读取游戏、存档或运行时，不代表真实业务数值；预览传空出口，生产证据场景记录动作，真实页面仍由 Presenter 注入 committed 投影。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.Consumer;
 import org.sectorbourse.ui.AccountActivityModeV1;
 import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TextInputStateV1;
@@ -25,7 +26,7 @@ public final class AccountFixtureContentV1 {
   private static final int GAME_DAYS = 30;
   private static final int DAY_BLOCK_SIZE = 5;
   private static final double RETURN_BASE = 180_000d;
-  private static final Tabs.SelectionListener NO_TAB = index -> noOp();
+  private static final String[] POSITION_FILTER_IDS = {"all", "long", "short"};
 
   private AccountFixtureContentV1() {}
 
@@ -92,7 +93,9 @@ public final class AccountFixtureContentV1 {
         .build();
   }
 
-  public static AccountDashboardContentV1 dashboard(AccountActivityModeV1 mode) {
+  public static AccountDashboardContentV1 dashboard(
+      AccountActivityModeV1 mode, Consumer<String> actionSink) {
+    Consumer<String> actions = Objects.requireNonNull(actionSink, "actionSink");
     AccountActivityModeV1 checked =
         mode == null || mode == AccountActivityModeV1.CALENDAR
             ? AccountActivityModeV1.LEDGER
@@ -184,9 +187,10 @@ public final class AccountFixtureContentV1 {
     for (int index = 0; index < positionsSource.length; index++) {
       String[] row = positionsSource[index];
       boolean isLong = "多".equals(row[1]);
+      String rowId = "preview-position-" + index;
       positions.add(
           new AccountDashboardContentV1.PositionRowV1(
-              "preview-position-" + index,
+              rowId,
               row[0],
               row[1],
               isLong ? UiSemanticToneV1.POSITIVE : UiSemanticToneV1.NEGATIVE,
@@ -201,7 +205,7 @@ public final class AccountFixtureContentV1 {
               PlayerFactionColorPresetV1.values()[
                   index % PlayerFactionColorPresetV1.values().length]
                   .displayArgb(),
-              AccountFixtureContentV1::noOp));
+              () -> actions.accept("sxb.account.position.select:" + rowId)));
     }
     AccountDashboardContentV1.PositionsV1 positionsContent =
         new AccountDashboardContentV1.PositionsV1(
@@ -211,12 +215,16 @@ public final class AccountFixtureContentV1 {
                 Arrays.asList("公司", "方向", "数量", "成本", "现价", "市值", "盈亏", "占比")),
             AccountFixtureContentV1.translated(Arrays.asList("全部", "多头", "空头")),
             0,
-            NO_TAB,
+            index ->
+                actions.accept(
+                    "sxb.account.positions.filter:"
+                        + POSITION_FILTER_IDS[
+                            Math.max(0, Math.min(POSITION_FILTER_IDS.length - 1, index))]),
             positions,
             "preview-position-0",
             "6 / 12",
             "查看全部 →",
-            AccountFixtureContentV1::noOp);
+            () -> actions.accept("sxb.account.positions.filter:all"));
     List<AccountDashboardContentV1.AllocationSliceV1> slices =
         Arrays.asList(
             new AccountDashboardContentV1.AllocationSliceV1(
@@ -242,29 +250,42 @@ public final class AccountFixtureContentV1 {
                     "可用", "124.00K cr", 0.50f, UiSemanticToneV1.INFO),
                 new AccountDashboardContentV1.MarginRowV1(
                     "强平缓冲", "196.00K cr", 0.88f, UiSemanticToneV1.INFO)));
-    AccountDashboardContentV1.ActivityV1 activity = activity(checked);
+    AccountDashboardContentV1.ActivityV1 activity = activity(checked, actions);
     return new AccountDashboardContentV1(
         metrics, risk, positionsContent, allocation, margin, activity);
   }
 
-  private static AccountDashboardContentV1.ActivityV1 activity(AccountActivityModeV1 mode) {
+  private static AccountDashboardContentV1.ActivityV1 activity(
+      AccountActivityModeV1 mode, Consumer<String> actions) {
     List<AccountDashboardContentV1.ActivityTabV1> tabs =
         Arrays.asList(
             new AccountDashboardContentV1.ActivityTabV1(
                 "账本流水",
                 AccountDashboardContentV1.ActivityKindV1.LEDGER,
                 mode == AccountActivityModeV1.LEDGER,
-                AccountFixtureContentV1::noOp),
+                () ->
+                    actions.accept(
+                        "sxb.account.activity:"
+                            + accountActivityModeId(
+                                AccountDashboardContentV1.ActivityKindV1.LEDGER))),
             new AccountDashboardContentV1.ActivityTabV1(
                 "成交",
                 AccountDashboardContentV1.ActivityKindV1.FILLS,
                 mode == AccountActivityModeV1.FILLS,
-                AccountFixtureContentV1::noOp),
+                () ->
+                    actions.accept(
+                        "sxb.account.activity:"
+                            + accountActivityModeId(
+                                AccountDashboardContentV1.ActivityKindV1.FILLS))),
             new AccountDashboardContentV1.ActivityTabV1(
                 "风险事件",
                 AccountDashboardContentV1.ActivityKindV1.RISK,
                 mode == AccountActivityModeV1.RISK,
-                AccountFixtureContentV1::noOp));
+                () ->
+                    actions.accept(
+                        "sxb.account.activity:"
+                            + accountActivityModeId(
+                                AccountDashboardContentV1.ActivityKindV1.RISK))));
     AccountDashboardContentV1.ActivityKindV1 selected =
         mode == AccountActivityModeV1.FILLS
             ? AccountDashboardContentV1.ActivityKindV1.FILLS
@@ -366,10 +387,11 @@ public final class AccountFixtureContentV1 {
         "共 4 笔",
         "暂无记录",
         "本月",
-        AccountFixtureContentV1::noOp);
+        () -> actions.accept("sxb.account.activity.period.toggle"));
   }
 
-  public static AccountInspectorContentV1 walletInspector() {
+  public static AccountInspectorContentV1 walletInspector(Consumer<String> actionSink) {
+    Consumer<String> actions = Objects.requireNonNull(actionSink, "actionSink");
     AccountInspectorContentV1.TransferV1 transfer =
         new AccountInspectorContentV1.TransferV1(
             "资金划转",
@@ -384,26 +406,62 @@ public final class AccountFixtureContentV1 {
                 true,
                 new TradingFormContentV1.TextInputListenerV1() {
                   @Override
-                  public void changed(String value) {}
+                  public void changed(String value) {
+                    actions.accept("sxb.wallet.amount.input");
+                  }
 
                   @Override
-                  public void submitted(String value) {}
+                  public void submitted(String value) {
+                    actions.accept("sxb.wallet.amount.input");
+                  }
 
                   @Override
-                  public void cancelled() {}
+                  public void cancelled() {
+                    // 取消只结束输入焦点，不提交金额。
+                  }
                 },
                 null),
             Arrays.asList(
                 previewInspectorAction(
-                    "account-wallet-preset-1k", "1K", true, false, UiSemanticToneV1.MUTED),
+                    "account-wallet-preset-1k",
+                    "1K",
+                    true,
+                    false,
+                    UiSemanticToneV1.MUTED,
+                    "sxb.account.wallet.preset:1k",
+                    actions),
                 previewInspectorAction(
-                    "account-wallet-preset-10k", "10K", true, false, UiSemanticToneV1.MUTED),
+                    "account-wallet-preset-10k",
+                    "10K",
+                    true,
+                    false,
+                    UiSemanticToneV1.MUTED,
+                    "sxb.account.wallet.preset:10k",
+                    actions),
                 previewInspectorAction(
-                    "account-wallet-preset-all", "全部", true, false, UiSemanticToneV1.MUTED)),
+                    "account-wallet-preset-all",
+                    "全部",
+                    true,
+                    false,
+                    UiSemanticToneV1.MUTED,
+                    "sxb.account.wallet.preset:all",
+                    actions)),
             previewInspectorAction(
-                "wallet-deposit-submit", "存入", true, false, UiSemanticToneV1.INFO),
+                "wallet-deposit-submit",
+                "存入",
+                true,
+                false,
+                UiSemanticToneV1.INFO,
+                "sxb.wallet.deposit.inline",
+                actions),
             previewInspectorAction(
-                "wallet-withdraw-submit", "取出", true, false, UiSemanticToneV1.INFO));
+                "wallet-withdraw-submit",
+                "取出",
+                true,
+                false,
+                UiSemanticToneV1.INFO,
+                "sxb.wallet.withdraw.inline",
+                actions));
     List<ReadOnlyDataContentV1.CalendarDayV1> days = new ArrayList<>();
     for (int day = 1; day <= 30; day++) {
       boolean observed = day <= SAMPLE_TODAY;
@@ -416,6 +474,7 @@ public final class AccountFixtureContentV1 {
               : pnl > 0d
                   ? UiSemanticToneV1.POSITIVE
                   : pnl < 0d ? UiSemanticToneV1.NEGATIVE : UiSemanticToneV1.TEXT;
+      long gameDay = sampleGameDay(SAMPLE_MONTH, day);
       days.add(
           new ReadOnlyDataContentV1.CalendarDayV1(
               day,
@@ -423,7 +482,7 @@ public final class AccountFixtureContentV1 {
               readOnlyTone(tone),
               observed,
               day == SAMPLE_TODAY,
-              AccountFixtureContentV1::noOp));
+              () -> actions.accept("sxb.account.calendar.day:" + gameDay)));
     }
     AccountInspectorContentV1.CalendarV1 calendar =
         new AccountInspectorContentV1.CalendarV1(
@@ -440,7 +499,13 @@ public final class AccountFixtureContentV1 {
                     "预估" + " +2.40K",
                     UiSemanticToneV1.POSITIVE)),
             previewInspectorAction(
-                "open-trading-calendar", "打开交易日历", true, false, UiSemanticToneV1.ACCENT));
+                "open-trading-calendar",
+                "打开交易日历",
+                true,
+                false,
+                UiSemanticToneV1.ACCENT,
+                "sxb.account.calendar.open",
+                actions));
     AccountInspectorContentV1.ObligationsV1 obligations =
         new AccountInspectorContentV1.ObligationsV1(
             "结算待办",
@@ -454,28 +519,39 @@ public final class AccountFixtureContentV1 {
                 new org.sectorbourse.adapters.starsector.ui.framework.UiProgressPanelContentV1
                     .RowV1("下次扣费", "明日", 0f, UiSemanticToneV1.TEXT)),
             previewInspectorAction(
-                "account-repay-debt", "偿还负债", true, false, UiSemanticToneV1.ACCENT));
+                "account-repay-debt",
+                "偿还负债",
+                true,
+                false,
+                UiSemanticToneV1.ACCENT,
+                "sxb.account.repay.debt",
+                actions));
     return new AccountInspectorContentV1(transfer, calendar, obligations);
   }
 
-  public static AccountCalendarContentV1 calendar(boolean year, boolean percent) {
+  public static AccountCalendarContentV1 calendar(
+      boolean year, boolean percent, Consumer<String> actionSink) {
+    Consumer<String> actions = Objects.requireNonNull(actionSink, "actionSink");
     AccountCalendarContentV1.ToolbarV1 toolbar =
         new AccountCalendarContentV1.ToolbarV1(
             translated(Arrays.asList("月历", "年历")),
             year ? 1 : 0,
-            NO_TAB,
+            index ->
+                actions.accept("sxb.account.calendar.scope:" + (index == 1 ? "year" : "month")),
             "<",
             true,
-            AccountFixtureContentV1::noOp,
+            () -> actions.accept("sxb.account.calendar.previous"),
             year ? copy("206 年", "Year 206") : copy("206 年 3 月", "Mar 206"),
             ">",
             false,
-            AccountFixtureContentV1::noOp,
+            () -> actions.accept("sxb.account.calendar.next"),
             translated(Arrays.asList("金额", "百分比")),
             percent ? 1 : 0,
-            NO_TAB,
+            index ->
+                actions.accept(
+                    "sxb.account.calendar.metric:" + (index == 1 ? "percent" : "amount")),
             copy("返回", "Back"),
-            AccountFixtureContentV1::noOp);
+            () -> actions.accept("sxb.account.calendar.close"));
     if (!year) {
       List<AccountCalendarContentV1.CellV1> cells = new ArrayList<>();
       for (int day = 1; day <= 30; day++) {
@@ -489,6 +565,7 @@ public final class AccountFixtureContentV1 {
                     : pnl < 0d ? UiSemanticToneV1.NEGATIVE : UiSemanticToneV1.TEXT;
         String value =
             !observed ? "" : pnl == 0d ? (percent ? "0%" : "0") : formatCalendarValue(pnl, percent);
+        long gameDay = sampleGameDay(SAMPLE_MONTH, day);
         cells.add(
             new AccountCalendarContentV1.CellV1(
                 day,
@@ -498,7 +575,7 @@ public final class AccountFixtureContentV1 {
                 observed,
                 day == SAMPLE_TODAY,
                 observed,
-                AccountFixtureContentV1::noOp));
+                () -> actions.accept("sxb.account.calendar.day:" + gameDay)));
       }
       double[] totals = dayBlockTotals();
       double max = 1d;
@@ -597,6 +674,7 @@ public final class AccountFixtureContentV1 {
                     : pnl < 0d ? UiSemanticToneV1.NEGATIVE : UiSemanticToneV1.TEXT;
         String value =
             !observed ? "" : pnl == 0d ? (percent ? "0%" : "0") : formatYearCellValue(pnl, percent);
+        long gameDay = sampleGameDay(month, day);
         days.add(
             new AccountCalendarContentV1.CellV1(
                 day,
@@ -606,7 +684,7 @@ public final class AccountFixtureContentV1 {
                 observed,
                 month == SAMPLE_MONTH && day == SAMPLE_TODAY,
                 observed,
-                AccountFixtureContentV1::noOp));
+                () -> actions.accept("sxb.account.calendar.day:" + gameDay)));
       }
       months.add(
           new AccountCalendarContentV1.YearMonthV1(
@@ -689,9 +767,31 @@ public final class AccountFixtureContentV1 {
   }
 
   private static AccountInspectorContentV1.ActionV1 previewInspectorAction(
-      String id, String label, boolean enabled, boolean selected, UiSemanticToneV1 tone) {
+      String id,
+      String label,
+      boolean enabled,
+      boolean selected,
+      UiSemanticToneV1 tone,
+      String actionId,
+      Consumer<String> actions) {
     return new AccountInspectorContentV1.ActionV1(
-        id, label, enabled, selected, readOnlyTone(tone), AccountFixtureContentV1::noOp);
+        id, label, enabled, selected, readOnlyTone(tone), () -> actions.accept(actionId));
+  }
+
+  private static String accountActivityModeId(AccountDashboardContentV1.ActivityKindV1 kind) {
+    switch (kind) {
+      case FILLS:
+        return AccountActivityModeV1.FILLS.id();
+      case RISK:
+        return AccountActivityModeV1.RISK.id();
+      case LEDGER:
+      default:
+        return AccountActivityModeV1.LEDGER.id();
+    }
+  }
+
+  private static long sampleGameDay(int month, int day) {
+    return SAMPLE_YEAR * 360L + (month - 1L) * 30L + (day - 1L);
   }
 
   private static ReadOnlyDataContentV1.ToneV1 readOnlyTone(UiSemanticToneV1 tone) {
@@ -720,10 +820,6 @@ public final class AccountFixtureContentV1 {
       copied.add(value);
     }
     return copied;
-  }
-
-  private static void noOp() {
-    return;
   }
 
   private static boolean hasObservation(int month, int day) {

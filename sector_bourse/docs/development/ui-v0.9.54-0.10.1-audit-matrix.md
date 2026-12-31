@@ -16,7 +16,7 @@
 | 交易票据、仓位卡、退出计划、数值输入 | `TradingTicketViewV1`、`TradingPanelViewV1`、`TradingPositionCardViewV1`、`NumericInputModalV1`、`TradingFormViewV1` | `trading`、`input`、`exit-plan`、`PreviewTradingControlsV1`、`TradingFormFixtureContentV1` | 已接入 / 共用 | 生产证据场景与预览共用同一票据/仓位卡/退出计划/输入 Content；按钮使用 `ticket-*`、`position-*`、`exit-plan-*` 视图 ID 并路由真实 `sxb.*` 动作；输入使用 `TradingTextFieldV1`，模态层由 `UiRoot` 统一路由 |
 | 行情列表、分组、行业/公司热力图、板块/公司排行浮层 | `MarketScreenerViewV1`、`SectorHeatmapV1`、`SectorBreadthTableViewV1`、`MarketRankingOverlayPanelV1` | `markets-list`、`markets-grouped`、`markets-heatmap`、`markets-heatmap-companies`、`markets-ranking-sectors`、`markets-ranking-companies`、`MarketScreenerFixtureContentV1` | 已接入 / 共用 | 列表、行业/公司热力图、两种排行浮层和市场检查器共享同一 Content；排行按确认后的设计改为按钮浮层；热力图使用平方化矩形与月度权重取样 |
 | 订单活动、订单历史、订单检查器 | `OrdersDashboardViewV1`、`OrdersInspectorViewV1`、`TradingFormViewV1` | `orders-active`、`orders-history`、`OrdersFixtureContentV1` | 已接入 / 共用 | 活动/历史共用同一卡片与详情检查器；页签、筛选、排序、搜索、委托选择、撤单与查看公司全部通过调用方动作出口：生产证据记录真实动作，预览传空出口，不再内置空操作 |
-| 账户总览、成交、风险事件、交易流水 | `AccountDashboardViewV1`、`AccountActivityPanelViewV1`、`AccountInspectorViewV1`、`UiRingArcGeometryV1` | `account-ledger`、`account-fills`、`account-risk-events`、`AccountFixtureContentV1` | 已接入 / 共用 | 指标条、仓位表、风险面板、活动滚动区、钱包、日历检查器共享同一夹具；资产环图在生产 OpenGL 侧按缩放半径自适应分段并补同色抗锯齿轮廓，风险卡按真实语言宽度分列 |
+| 账户总览、成交、风险事件、交易流水 | `AccountDashboardViewV1`、`AccountActivityPanelViewV1`、`AccountInspectorViewV1`、`UiRingArcGeometryV1` | `account-ledger`、`account-fills`、`account-risk-events`、`AccountFixtureContentV1` | 已接入 / 共用 | 指标条、仓位表、风险面板、活动滚动区、钱包、日历检查器共享同一夹具；持仓行选择、筛选、活动页签、钱包、日期格与还款全部经调用方动作出口，持仓行同时登记为可见交互控件；资产环图按缩放半径自适应分段并补同色抗锯齿轮廓，风险卡按真实语言宽度分列 |
 | 交易日历（月/年 × 金额/百分比） | `AccountCalendarViewV1`、`AccountCalendarInspectorViewV1` | `account-calendar-month-amount`、`account-calendar-month-percent`、`account-calendar-year-amount`、`account-calendar-year-percent` | 已接入 / 共用 | 每年 12 月、每月 30 日；未来与缺失日期禁用/占位 |
 | 陈旧数据检查器 | `TradingTerminalWorkstationLayoutV1`、`TradingTerminalWorkstationPresenterV1`、`ReadOnlyDataViewV1` | `PreviewReadOnlyDataV1.drawStaleInspector`、`StaleInspectorFixtureContentV1` | 已接入 / 共用 | 预览与生产证据场景共用 Warning 标题、最后快照说明、标的报价、账户、持仓、活动订单与最近成交区块；无动作出口，生产证据视口已纳入 `uiViewportEvidence` |
 | 公司左轨、搜索、势力/行业/状态筛选 | `CompanyRailViewV1`、`CompanyFilterPopoverV1` | `company-*` 场景中的左侧轨道与 `company-filter-faction`、`company-filter-industry`、`CompanyRailFixtureContentV1` | 已接入 / 共用 | 生产证据场景与预览共用搜索、三类筛选、持久摘要、清除、真实选择动作和滚动内容；浮窗选项来自同一夹具；行容量按真实视口计算，多行副标题使用 16px 字形槽避免纵向裁切 |
@@ -58,7 +58,7 @@
 ## 当前验证证据
 
 - `compileStarsectorAdapterJava -PstarsectorApiJar=...`：通过。
-- 完整 `gradlew check -PstarsectorApiJar=...`：通过，覆盖 559 项 Java 测试、219 项 UI 框架测试、1628 条源码注释审计、Java 边界清单、Checkstyle、PMD、SpotBugs、本地化与发布产物校验。
+- 完整 `gradlew check -PstarsectorApiJar=...`：通过，覆盖 559 项 Java 测试、219 项 UI 框架测试、1629 条源码注释审计、Java 边界清单、Checkstyle、PMD、SpotBugs、本地化与发布产物校验。
 - `uiFrameworkTest`：通过；`uiViewportEvidence` 在 1366×768、1920×1080、2560×1440 输出 `structure=PASS text=PASS hit=PASS`。
 - `GameEntryContractTest`、`PreviewRuntimeParityContractTest`、`UiPlayerCopyContractTest`、`PortholeVisualSettingsV1Test`、`TradingWorkstationPortholeV1Test`：通过。
 - `tools/render-redesign-preview.ps1 -Locale all -Theme all`：31 个场景 × 2 语言 × 浅色/深色，共 124 张，`PREVIEW_ARTIFACTS=PASS scenarios=31 locales=2 themes=2` 且诊断数 0。

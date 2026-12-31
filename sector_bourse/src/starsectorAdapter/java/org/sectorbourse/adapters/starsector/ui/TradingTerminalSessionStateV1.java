@@ -355,6 +355,9 @@ abstract class TradingTerminalSessionStateV1 {
   /** 账户持仓区筛选动作前缀；后缀严格由 AccountPositionFilterV1 解析。 */
   static final String OPTION_ACCOUNT_POSITION_FILTER_PREFIX = "sxb.account.positions.filter:";
 
+  /** 选择持仓行以联动右侧检查器；后缀是真实 instrumentId，不修改仓位或账本。 */
+  static final String OPTION_ACCOUNT_POSITION_SELECT_PREFIX = "sxb.account.position.select:";
+
   /** 打开/关闭账户全屏交易日历；只切换展示层级，不改变账务或日期数据。 */
   static final String OPTION_ACCOUNT_CALENDAR_OPEN = "sxb.account.calendar.open";
 

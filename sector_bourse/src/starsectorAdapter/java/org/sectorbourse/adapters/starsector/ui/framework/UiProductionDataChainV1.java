@@ -42,6 +42,7 @@ public final class UiProductionDataChainV1 {
   private static final List<ControlSpec> PREFIX_CONTROLS = prefixes();
   private static final Set<Class<?>> PAINT_OVERRIDE_TYPES =
       immutableTypes(
+          AccountPositionRowsViewV1.class,
           AccountActivityPanelViewV1.class,
           AccountCalendarInspectorViewV1.class,
           AccountCalendarViewV1.class,
@@ -93,6 +94,7 @@ public final class UiProductionDataChainV1 {
           UiPillV1.class);
   private static final Set<Class<?>> INPUT_OVERRIDE_TYPES =
       immutableTypes(
+          AccountPositionRowsViewV1.class,
           Button.class,
           CompanyFilterPopoverV1.class,
           CompanyRailViewV1.class,
@@ -1893,6 +1895,13 @@ public final class UiProductionDataChainV1 {
         "account",
         "account.positions",
         "sxb.account.positions.filter:all",
+        "account.positions");
+    addControl(
+        result,
+        "@account-position-row",
+        "account",
+        "account.positions",
+        "sxb.account.position.select:*",
         "account.positions");
     addControl(
         result,

@@ -139,7 +139,8 @@ final class PreviewReadOnlyDataV1 {
     int viewWidth = Math.max(1, Math.round(width));
     int viewHeight = Math.max(1, Math.round(height));
     AccountDashboardViewV1 view =
-        new AccountDashboardViewV1(viewWidth, viewHeight, AccountFixtureContentV1.dashboard(mode));
+        new AccountDashboardViewV1(
+            viewWidth, viewHeight, AccountFixtureContentV1.dashboard(mode, ignored -> {}));
     UiRoot root = new UiRoot(view);
     for (org.sectorbourse.adapters.starsector.ui.framework.UiNode target : view.focusTargets()) {
       root.registerFocusTarget(target);
@@ -171,7 +172,7 @@ final class PreviewReadOnlyDataV1 {
     int viewHeight = Math.max(1, Math.round(height));
     AccountCalendarViewV1 view =
         new AccountCalendarViewV1(
-            viewWidth, viewHeight, AccountFixtureContentV1.calendar(year, percent));
+            viewWidth, viewHeight, AccountFixtureContentV1.calendar(year, percent, ignored -> {}));
     drawRetainedView(
         graphics, x, y, viewWidth, viewHeight, view, view.focusTargets(), animationTimeNanos);
   }

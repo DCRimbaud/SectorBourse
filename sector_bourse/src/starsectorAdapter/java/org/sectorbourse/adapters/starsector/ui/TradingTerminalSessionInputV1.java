@@ -863,6 +863,18 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       return;
     }
     if (optionData instanceof String
+        && ((String) optionData).startsWith(OPTION_ACCOUNT_POSITION_SELECT_PREFIX)) {
+      String instrumentId =
+          ((String) optionData).substring(OPTION_ACCOUNT_POSITION_SELECT_PREFIX.length()).trim();
+      // 持仓行选择只影响检查器联动，不改变真实仓位、资金或账本；仍经过统一按钮路由，
+      // 这样数据链清单、输入日志和焦点恢复都能看见同一条生产动作。
+      if (!instrumentId.isEmpty() && !instrumentId.equals(selectedAccountPositionRowId)) {
+        selectedAccountPositionRowId = instrumentId;
+        ui().renderLocal();
+      }
+      return;
+    }
+    if (optionData instanceof String
         && ((String) optionData).startsWith(OPTION_ACCOUNT_CALENDAR_DAY_PREFIX)) {
       String raw = ((String) optionData).substring(OPTION_ACCOUNT_CALENDAR_DAY_PREFIX.length());
       try {

@@ -1810,6 +1810,18 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
                 + "AccountFixtureContentV1.java");
+    String accountInput =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalSessionInputV1.java");
+    String accountView =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "AccountDashboardViewV1.java");
+    String positionPresenter =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationPresenterV1.java");
     String english = read("src/main/resources/data/config/sector_bourse/i18n/en-US/ui.json");
     String chinese = read("src/main/resources/data/config/sector_bourse/i18n/zh-Hans/ui.json");
 
@@ -1868,6 +1880,14 @@ class GameEntryContractTest {
     // 账户活动标签只保留在生产夹具；预览侧不得再写第二份账本/风险内容。
     assertTrue(accountFixture.contains("账本流水"));
     assertTrue(accountFixture.contains("风险事件"));
+    assertFalse(accountFixture.contains("noOp"));
+    assertTrue(accountFixture.contains("sxb.account.position.select:"));
+    assertTrue(accountFixture.contains("sxb.account.calendar.day:"));
+    assertTrue(accountFixture.contains("sxb.wallet.amount.input"));
+    assertTrue(accountView.contains("bindControl(rowsNode, \"@account-position-row\")"));
+    assertTrue(positionPresenter.contains("OPTION_ACCOUNT_POSITION_SELECT_PREFIX"));
+    assertTrue(accountInput.contains("startsWith(OPTION_ACCOUNT_POSITION_SELECT_PREFIX)"));
+    assertTrue(accountInput.contains("selectedAccountPositionRowId = instrumentId"));
     assertTrue(preview.contains("WorkstationHeaderFixtureContentV1.create("));
     assertTrue(headerFixture.contains("总负债"));
     assertTrue(headerFixture.contains("可用保证金"));
@@ -3272,7 +3292,7 @@ class GameEntryContractTest {
     assertTrue(previewTicket.contains("\"ticket-price-input\""));
     assertFalse(previewTicket.contains("\"preview-ticket-"));
     assertFalse(previewTicket.contains("\"编辑数量\""));
-    assertTrue(preview.contains("AccountFixtureContentV1.walletInspector()"));
+    assertTrue(preview.contains("AccountFixtureContentV1.walletInspector("));
     assertTrue(previewAccount.contains("\"wallet-amount-input\""));
     assertTrue(previewAccount.contains("\"wallet-deposit-submit\""));
     assertFalse(previewWallet.contains("\"preview-wallet-custom-deposit\""));
@@ -4359,7 +4379,7 @@ class GameEntryContractTest {
     assertTrue(terminal.contains("OPTION_CUSTOM_WITHDRAW"));
     assertTrue(preview.contains("PreviewTradingControlsV1.drawWalletTicket("));
     assertTrue(controls.contains("new AccountInspectorViewV1("));
-    assertTrue(controls.contains("AccountFixtureContentV1.walletInspector()"));
+    assertTrue(controls.contains("AccountFixtureContentV1.walletInspector("));
     assertTrue(previewAccount.contains("\"wallet-amount-input\""));
     assertTrue(previewAccount.contains("\"wallet-deposit-submit\""));
   }

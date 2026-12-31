@@ -105,7 +105,8 @@ final class PreviewTradingControlsV1 {
           animationTimeNanos);
     } else {
       AccountInspectorViewV1 view =
-          new AccountInspectorViewV1(width, height, AccountFixtureContentV1.walletInspector());
+          new AccountInspectorViewV1(
+              width, height, AccountFixtureContentV1.walletInspector(ignored -> {}));
       drawRetainedView(
           graphics,
           ticket.x(),

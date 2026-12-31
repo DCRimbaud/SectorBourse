@@ -95,6 +95,10 @@ class AccountRetainedViewsV1Test {
     UiDataChainCollectorV1 collector = new UiDataChainCollectorV1();
     UiProductionDataChainV1.Scope scope = UiProductionDataChainV1.collect(collector);
     try {
+      new AccountDashboardViewV1(
+          1366,
+          768,
+          AccountFixtureContentV1.dashboard(AccountActivityModeV1.LEDGER, ignored -> {}));
       new AccountInspectorViewV1(430, 900, inspectorContent(false));
       new AccountCalendarViewV1(1100, 760, calendarContent(() -> {}));
     } finally {
@@ -104,6 +108,76 @@ class AccountRetainedViewsV1Test {
     assertTrue(
         collector.inventory().validate().passed(), collector.inventory().validate().summary());
     assertFalse(collector.inventory().entries().isEmpty());
+    assertTrue(
+        collector.inventory().entries().stream()
+            .anyMatch(entry -> "account.position.row".equals(entry.id)),
+        "position row selection must be registered as a production control");
+  }
+
+  @Test
+  void accountFixtureRoutesEveryInteractiveActionThroughTheSharedSink() {
+    List<String> actual = new ArrayList<String>();
+    AccountDashboardContentV1 dashboard =
+        AccountFixtureContentV1.dashboard(AccountActivityModeV1.LEDGER, actual::add);
+    for (AccountDashboardContentV1.PositionRowV1 row : dashboard.positions().rows()) {
+      row.selectionAction().run();
+    }
+    dashboard.positions().filterListener().selected(0);
+    dashboard.positions().filterListener().selected(1);
+    dashboard.positions().filterListener().selected(2);
+    dashboard.positions().footerAction().run();
+    for (AccountDashboardContentV1.ActivityTabV1 tab : dashboard.activity().tabs()) {
+      tab.activation().run();
+    }
+    dashboard.activity().periodAction().run();
+
+    AccountInspectorContentV1 wallet = AccountFixtureContentV1.walletInspector(actual::add);
+    wallet.transfer().amountInput().listener().changed("1000");
+    wallet.transfer().amountInput().listener().submitted("1000");
+    for (AccountInspectorContentV1.ActionV1 preset : wallet.transfer().presets()) {
+      preset.activation().run();
+    }
+    wallet.transfer().depositAction().activation().run();
+    wallet.transfer().withdrawAction().activation().run();
+    for (ReadOnlyDataContentV1.CalendarDayV1 day : wallet.calendar().days()) {
+      day.activation().run();
+    }
+    wallet.calendar().openAction().activation().run();
+    wallet.obligations().action().activation().run();
+
+    AccountCalendarContentV1 month = AccountFixtureContentV1.calendar(false, false, actual::add);
+    month.toolbar().scopeListener().selected(0);
+    month.toolbar().scopeListener().selected(1);
+    month.toolbar().previousAction().run();
+    month.toolbar().nextAction().run();
+    month.toolbar().metricListener().selected(0);
+    month.toolbar().metricListener().selected(1);
+    month.toolbar().closeAction().run();
+    for (AccountCalendarContentV1.CellV1 day : ((AccountCalendarContentV1.MonthV1) month).days()) {
+      day.activation().run();
+    }
+    AccountCalendarContentV1 year = AccountFixtureContentV1.calendar(true, false, actual::add);
+    for (AccountCalendarContentV1.YearMonthV1 monthContent :
+        ((AccountCalendarContentV1.YearV1) year).months()) {
+      for (AccountCalendarContentV1.CellV1 day : monthContent.days()) {
+        day.activation().run();
+      }
+    }
+
+    assertTrue(actual.contains("sxb.account.position.select:preview-position-0"));
+    assertTrue(actual.contains("sxb.account.positions.filter:long"));
+    assertTrue(actual.contains("sxb.account.activity:fills"));
+    assertTrue(actual.contains("sxb.wallet.amount.input"));
+    assertTrue(actual.contains("sxb.account.wallet.preset:10k"));
+    assertTrue(actual.contains("sxb.account.calendar.day:74220"));
+    assertTrue(actual.contains("sxb.account.calendar.scope:year"));
+    assertTrue(actual.contains("sxb.account.calendar.metric:percent"));
+    assertTrue(actual.contains("sxb.account.repay.debt"));
+    for (String action : actual) {
+      assertTrue(
+          UiProductionDataChainV1.handlesAction(action),
+          "account fixture emitted unregistered action: " + action);
+    }
   }
 
   @Test
@@ -168,7 +242,7 @@ class AccountRetainedViewsV1Test {
   @Test
   void accountDashboardRiskScaleAndSparklineUseRealPolicyAndSeries() {
     AccountDashboardContentV1 content =
-        AccountFixtureContentV1.dashboard(AccountActivityModeV1.LEDGER);
+        AccountFixtureContentV1.dashboard(AccountActivityModeV1.LEDGER, ignored -> {});
     assertEquals(0.115f, content.risk().liquidationProgress(), 0.0001f);
     assertEquals(0.150f, content.risk().maintenanceProgress(), 0.0001f);
     assertEquals(0.175f, content.risk().warningProgress(), 0.0001f);
@@ -191,15 +265,16 @@ class AccountRetainedViewsV1Test {
 
   @Test
   void selectedPositionCompanyNameKeepsInnerPaddingFromRowOutline() {
+    List<String> emittedActions = new ArrayList<String>();
     AccountDashboardContentV1 content =
-        AccountFixtureContentV1.dashboard(AccountActivityModeV1.LEDGER);
+        AccountFixtureContentV1.dashboard(AccountActivityModeV1.LEDGER, emittedActions::add);
     AccountDashboardViewV1 view = new AccountDashboardViewV1(1366, 768, content);
     UiRoot root = new UiRoot(view);
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
     root.layout(UiRect.viewport(1366, 768), context);
     root.paint(context);
-    UiNode rows = nodeBySimpleName(view, "PositionRowsNode");
+    UiNode rows = nodeBySimpleName(view, "AccountPositionRowsViewV1");
     assertTrue(rows != null && rows.bounds().isPositive(), "position rows node must be retained");
     UiRect companyText = null;
     List<String> painted = context.texts();
@@ -216,6 +291,13 @@ class AccountRetainedViewsV1Test {
     assertTrue(
         companyText.x() >= rows.bounds().x() + 6f,
         companyText + " must stay inside selected row outline " + rows.bounds());
+    float rowX = rows.bounds().x() + 16f;
+    float rowY = rows.bounds().y() + 16f;
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(rowX, rowY, 0)));
+    root.dispatchInput(UiInputEventV1.pointerUp(rowX, rowY, 0));
+    assertEquals(
+        Collections.singletonList("sxb.account.position.select:preview-position-0"),
+        emittedActions);
   }
 
   private static UiNode nodeBySimpleName(UiNode root, String simpleName) {

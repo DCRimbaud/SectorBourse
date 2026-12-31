@@ -271,7 +271,7 @@ public final class TradingWorkstationProductionSceneV1 {
         new AccountDashboardViewV1(
             sizeWidth(shell.chart()),
             sizeHeight(shell.chart()),
-            AccountFixtureContentV1.dashboard(AccountActivityModeV1.LEDGER)));
+            AccountFixtureContentV1.dashboard(AccountActivityModeV1.LEDGER, actions::press)));
     addSurface(
         surfaces,
         "account.calendar.page",
@@ -280,7 +280,7 @@ public final class TradingWorkstationProductionSceneV1 {
         new AccountCalendarViewV1(
             sizeWidth(shell.chart()),
             sizeHeight(shell.chart()),
-            AccountFixtureContentV1.calendar(false, false)));
+            AccountFixtureContentV1.calendar(false, false, actions::press)));
     addSurface(
         surfaces,
         "account.calendar.inspector",
@@ -305,7 +305,7 @@ public final class TradingWorkstationProductionSceneV1 {
         new AccountInspectorViewV1(
             sizeWidth(shell.ticket()),
             sizeHeight(shell.ticket()),
-            AccountFixtureContentV1.walletInspector()));
+            AccountFixtureContentV1.walletInspector(actions::press)));
     addSurface(
         surfaces,
         "company.rail",

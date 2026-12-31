@@ -7169,12 +7169,10 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
               String.format(Locale.ROOT, "%.1f%%", share * 100f),
               share,
               session().companyNameColor(instrumentId),
-              () -> {
-                // 点击只改变检查器选择，不改变真实仓位或账本；立即重绘才能让高亮轮廓和右侧
-                // 持仓详情在同一输入帧更新，而不是拖到下一次行情刷新才生效。
-                session().selectedAccountPositionRowId = instrumentId;
-                renderLocal();
-              }));
+              () ->
+                  buttonPressed(
+                      TradingTerminalSessionController.OPTION_ACCOUNT_POSITION_SELECT_PREFIX
+                          + instrumentId)));
     }
     return rows;
   }
