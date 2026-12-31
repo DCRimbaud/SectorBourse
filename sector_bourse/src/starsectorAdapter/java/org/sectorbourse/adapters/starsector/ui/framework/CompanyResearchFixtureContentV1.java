@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import org.sectorbourse.ui.CompanyResearchSectionV1;
 import org.sectorbourse.ui.PlayerFactionColorPresetV1;
@@ -22,12 +23,14 @@ public final class CompanyResearchFixtureContentV1 {
   private static final String CANDIDATE_CATEGORY = "边疆";
   private static final String CANDIDATE_CATALOG_STATUS = "候选 / 产业未覆盖";
   private static final String DEFAULT_COMPANY = "科尔文材料集团";
-  private static final Runnable NO_OP = () -> {};
 
   private final Function<String, String> localizer;
+  private final Consumer<String> actionSink;
 
-  private CompanyResearchFixtureContentV1(Function<String, String> localizer) {
+  private CompanyResearchFixtureContentV1(
+      Function<String, String> localizer, Consumer<String> actionSink) {
     this.localizer = Objects.requireNonNull(localizer, "localizer");
+    this.actionSink = Objects.requireNonNull(actionSink, "actionSink");
   }
 
   /**
@@ -41,22 +44,25 @@ public final class CompanyResearchFixtureContentV1 {
       CompanyResearchSectionV1 section,
       boolean candidate,
       int viewHeight,
-      Function<String, String> localizer) {
+      Function<String, String> localizer,
+      Consumer<String> actionSink) {
     CompanyResearchSectionV1 checkedSection = Objects.requireNonNull(section, "section");
     Function<String, String> checkedLocalizer = localizer == null ? value -> value : localizer;
-    return new CompanyResearchFixtureContentV1(checkedLocalizer)
+    Consumer<String> checkedActions = Objects.requireNonNull(actionSink, "actionSink");
+    return new CompanyResearchFixtureContentV1(checkedLocalizer, checkedActions)
         .content(candidate, Math.max(0, viewHeight), checkedSection);
   }
 
-  /** 生产证据场景使用的简体中文默认入口。 */
-  public static CompanyResearchContentV1 content() {
-    return content(CompanyResearchSectionV1.NEWS);
+  /** 使用指定动作出口构造默认资讯页。 */
+  public static CompanyResearchContentV1 content(Consumer<String> actionSink) {
+    return content(CompanyResearchSectionV1.NEWS, false, 1080, null, actionSink);
   }
 
-  /** 指定页签的简体中文入口。 */
-  public static CompanyResearchContentV1 content(CompanyResearchSectionV1 section) {
+  /** 使用指定动作出口构造指定页签。 */
+  public static CompanyResearchContentV1 content(
+      CompanyResearchSectionV1 section, Consumer<String> actionSink) {
     // 1080 是生产证据场景的参考视口高度；新闻板使用同一纵向滚动容器承载全部卡片。
-    return content(section, false, 1080, null);
+    return content(section, false, 1080, null, actionSink);
   }
 
   private CompanyResearchContentV1 content(
@@ -345,7 +351,10 @@ public final class CompanyResearchFixtureContentV1 {
                 progress(t("成本资料"), "89%", 0.89f, CompanyResearchContentV1.ToneV1.FOCUS)));
     CompanyResearchContentV1.NewsFeedBlockV1 news =
         CompanyResearchContentV1.newsFeed(
-            t("近期资讯"), t("查看全部 →"), NO_OP, newsCards(false).subList(0, 3));
+            t("近期资讯"),
+            t("查看全部 →"),
+            () -> actionSink.accept("company.research.tab"),
+            newsCards(false).subList(0, 3));
     return new CompanyResearchContentV1(
         labels,
         selected,
@@ -372,7 +381,11 @@ public final class CompanyResearchFixtureContentV1 {
       String id, String label, int selectedIndex) {
     int index = id.equals("all") ? 0 : id.equals("operations") ? 1 : id.equals("risk") ? 2 : 3;
     return new CompanyResearchContentV1.NewsFilterV1(
-        id, label, selectedIndex == index, true, NO_OP);
+        id,
+        label,
+        selectedIndex == index,
+        true,
+        () -> actionSink.accept("sxb.company.news.filter:" + id));
   }
 
   private List<CompanyResearchContentV1.NewsCardV1> newsCards(boolean full) {
@@ -522,7 +535,7 @@ public final class CompanyResearchFixtureContentV1 {
             new CompanyResearchContentV1.NewsHighlightV1(
                 t("风险"), CompanyResearchContentV1.ToneV1.WARNING),
             new CompanyResearchContentV1.NewsHighlightV1(bias, tone)),
-        NO_OP);
+        () -> actionSink.accept("sxb.company.news.open:" + id));
   }
 
   private static CompanyResearchContentV1.MetricV1 metric(

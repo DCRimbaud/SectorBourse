@@ -323,7 +323,7 @@ public final class TradingWorkstationProductionSceneV1 {
         new CompanyResearchViewV1(
             sizeWidth(shell.chart()),
             sizeHeight(shell.chart()),
-            companyResearchContent(),
+            companyResearchContent(actions),
             index -> actions.press("company.research.tab")));
     addSurface(
         surfaces,
@@ -566,9 +566,9 @@ public final class TradingWorkstationProductionSceneV1 {
     return PortholeDeckFixtureContentV1.create(text -> text, actions::press);
   }
 
-  private static CompanyResearchContentV1 companyResearchContent() {
+  private static CompanyResearchContentV1 companyResearchContent(ActionPortV1 actions) {
     // 证据场景与离线预览共用同一夹具，避免两处新闻卡、分页和栏目文案再次漂移。
-    return CompanyResearchFixtureContentV1.content();
+    return CompanyResearchFixtureContentV1.content(actions::press);
   }
 
   private static CompanyInspectorContentV1 companyInspectorContent(ActionPortV1 actions) {

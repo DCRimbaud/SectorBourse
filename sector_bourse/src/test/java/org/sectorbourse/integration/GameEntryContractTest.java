@@ -1442,6 +1442,11 @@ class GameEntryContractTest {
     assertTrue(preview.contains("PreviewCompanyRailV1.draw("));
     assertTrue(preview.contains("CompanyResearchFixtureContentV1.content("));
     assertTrue(companyFixture.contains("公司资讯"));
+    assertFalse(companyFixture.contains("NO_OP"));
+    assertFalse(companyFixture.contains("() -> {}"));
+    assertTrue(companyFixture.contains("actionSink.accept(\"company.research.tab\")"));
+    assertTrue(companyFixture.contains("actionSink.accept(\"sxb.company.news.filter:\" + id)"));
+    assertTrue(companyFixture.contains("actionSink.accept(\"sxb.company.news.open:\" + id)"));
     assertFalse(dialog.contains("Seat reserved / unassigned"));
     assertFalse(dialog.contains("signal.sourceId()"));
     assertTrue(english.contains("\"sxb.ui.company.list_title\""));

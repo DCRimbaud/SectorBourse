@@ -19,6 +19,50 @@ import org.junit.jupiter.api.Test;
 
 class CompanyResearchDashboardViewsV1Test {
   @Test
+  void sharedFixtureRoutesOverviewAndNewsActionsThroughCallerSink() {
+    List<String> actual = new ArrayList<String>();
+    CompanyResearchContentV1 overview =
+        CompanyResearchFixtureContentV1.content(
+            org.sectorbourse.ui.CompanyResearchSectionV1.OVERVIEW,
+            false,
+            1080,
+            text -> text,
+            actual::add);
+    CompanyResearchContentV1.OverviewBlockV1 overviewBlock =
+        (CompanyResearchContentV1.OverviewBlockV1) overview.blocks().get(0);
+    overviewBlock.news().viewAllAction().run();
+    for (CompanyResearchContentV1.NewsCardV1 card : overviewBlock.news().cards()) {
+      card.openAction().run();
+    }
+
+    CompanyResearchContentV1 news =
+        CompanyResearchFixtureContentV1.content(
+            org.sectorbourse.ui.CompanyResearchSectionV1.NEWS,
+            false,
+            1080,
+            text -> text,
+            actual::add);
+    CompanyResearchContentV1.NewsBoardBlockV1 board =
+        (CompanyResearchContentV1.NewsBoardBlockV1) news.blocks().get(0);
+    for (CompanyResearchContentV1.NewsFilterV1 filter : board.filters()) {
+      filter.activation().run();
+    }
+    for (CompanyResearchContentV1.NewsCardV1 card : board.cards()) {
+      card.openAction().run();
+    }
+
+    assertTrue(actual.contains("company.research.tab"));
+    assertTrue(actual.contains("sxb.company.news.filter:operations"));
+    assertTrue(actual.contains("sxb.company.news.open:q1"));
+    assertTrue(actual.contains("sxb.company.news.open:risk-3"));
+    for (String action : actual) {
+      assertTrue(
+          UiProductionDataChainV1.handlesAction(action),
+          "company fixture emitted unregistered action: " + action);
+    }
+  }
+
+  @Test
   void overviewShowsMetricsSignalCoverageAndWorkingNewsActions() {
     AtomicInteger viewAll = new AtomicInteger();
     AtomicInteger openNews = new AtomicInteger();

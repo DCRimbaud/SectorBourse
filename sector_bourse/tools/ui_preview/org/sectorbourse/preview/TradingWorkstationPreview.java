@@ -1094,7 +1094,11 @@ public final class TradingWorkstationPreview {
     int viewHeight = Math.max(1, Math.round(area.height()));
     CompanyResearchContentV1 content =
         CompanyResearchFixtureContentV1.content(
-            COMPANY_RESEARCH_SECTION, candidate, viewHeight, PreviewCopyV1::t);
+            COMPANY_RESEARCH_SECTION,
+            candidate,
+            viewHeight,
+            PreviewCopyV1::t,
+            ignored -> previewNoOp());
     CompanyResearchViewV1 view =
         new CompanyResearchViewV1(viewWidth, viewHeight, content, index -> previewNoOp());
     UiRoot root = new UiRoot(view);
