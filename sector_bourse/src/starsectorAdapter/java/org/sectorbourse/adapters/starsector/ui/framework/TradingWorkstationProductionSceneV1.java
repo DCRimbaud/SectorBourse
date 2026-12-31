@@ -354,6 +354,13 @@ public final class TradingWorkstationProductionSceneV1 {
             6));
     addSurface(
         surfaces,
+        "trading.stale.inspector",
+        "trading",
+        shell.ticket(),
+        new ReadOnlyDataViewV1(
+            sizeWidth(shell.ticket()), sizeHeight(shell.ticket()), staleInspectorContent()));
+    addSurface(
+        surfaces,
         "watchlist.toggles",
         "overlay",
         shell.marketWatch(),
@@ -571,6 +578,12 @@ public final class TradingWorkstationProductionSceneV1 {
 
   private static ReadOnlyDataContentV1 diagnosticsPageContent() {
     return DiagnosticsFixtureContentV1.page(Function.identity());
+  }
+
+  private static ReadOnlyDataContentV1 staleInspectorContent() {
+    // 陈旧数据检查器与预览消费同一 Warning/Last-committed 区块树，防止实机仍显示另一套
+    // 文案或缺失账户、订单、成交分支，而离线图只看得到旧版手写样例。
+    return StaleInspectorFixtureContentV1.create(Function.identity());
   }
 
   private static TradingFormContentV1 diagnosticsSideContent(ActionPortV1 actions) {

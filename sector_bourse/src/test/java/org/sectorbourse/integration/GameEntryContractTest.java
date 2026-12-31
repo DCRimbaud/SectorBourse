@@ -1802,6 +1802,10 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
                 + "WorkstationHeaderFixtureContentV1.java");
+    String staleFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "StaleInspectorFixtureContentV1.java");
     String accountFixture =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
@@ -1865,6 +1869,9 @@ class GameEntryContractTest {
     assertTrue(headerFixture.contains("总负债"));
     assertTrue(headerFixture.contains("可用保证金"));
     assertTrue(previewData.contains("DiagnosticsFixtureContentV1.page("));
+    assertTrue(previewData.contains("StaleInspectorFixtureContentV1.create("));
+    assertTrue(staleFixture.contains("数据暂不可用 / 已暂停交易"));
+    assertTrue(staleFixture.contains("实时数据暂不可用，交易已暂停。"));
     assertTrue(diagnosticsFixture.contains("数据 已提交"));
     assertTrue(preview.contains("workspace == Workspace.ACCOUNT"));
     assertTrue(english.contains("\"sxb.ui.market.period.half_year\""));
@@ -4577,6 +4584,16 @@ class GameEntryContractTest {
     String clearInspector = methodBody(dialog, "private void clearTradingInspectorView(");
     String preview =
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
+    String previewReadOnly =
+        read("tools/ui_preview/org/sectorbourse/preview/PreviewReadOnlyDataV1.java");
+    String scene =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "TradingWorkstationProductionSceneV1.java");
+    String fixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "StaleInspectorFixtureContentV1.java");
     String diagnostics =
         methodBody(dialog, "private ReadOnlyDataContentV1 diagnosticsMainContent(");
 
@@ -4596,6 +4613,13 @@ class GameEntryContractTest {
     assertFalse(stale.contains("commandProvider"));
     assertFalse(stale.contains("previewMarginLong"));
     assertTrue(preview.contains("PreviewReadOnlyDataV1.drawStaleInspector("));
+    assertTrue(previewReadOnly.contains("StaleInspectorFixtureContentV1.create("));
+    assertFalse(
+        previewReadOnly.contains("private static ReadOnlyDataContentV1 staleInspectorContent("));
+    assertTrue(scene.contains("\"trading.stale.inspector\""));
+    assertTrue(scene.contains("StaleInspectorFixtureContentV1.create("));
+    assertTrue(fixture.contains("数据暂不可用 / 已暂停交易"));
+    assertTrue(fixture.contains("持仓  100  持仓均价 1326.00"));
   }
 
   @Test
@@ -4947,6 +4971,9 @@ class GameEntryContractTest {
     assertFalse(setColor.contains("new Color"));
     assertTrue(previewRenderer.contains("graphics.setClip(0, 0, 0, 0)"));
     assertTrue(previewRenderer.contains("UiLogicalFontV1.resolve(fontKey)"));
+    assertTrue(previewRenderer.contains("visualBounds.getHeight()"));
+    assertTrue(previewRenderer.contains("desiredVisualTop"));
+    assertFalse(previewRenderer.contains("bounds.height() - metrics.getHeight()"));
   }
 
   @Test

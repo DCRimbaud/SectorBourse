@@ -301,6 +301,7 @@ class PreviewRuntimeParityContractTest {
     String previewSide = read(PREVIEW + "PreviewSecondarySidePanelsV1.java");
     String scene = read(FRAMEWORK + "TradingWorkstationProductionSceneV1.java");
     String headerFixture = read(FRAMEWORK + "WorkstationHeaderFixtureContentV1.java");
+    String staleFixture = read(FRAMEWORK + "StaleInspectorFixtureContentV1.java");
     String companyInspectorFixture = read(FRAMEWORK + "CompanyInspectorFixtureContentV1.java");
     String diagnosticsFixture = read(FRAMEWORK + "DiagnosticsFixtureContentV1.java");
     String tradingFormFixture = read(FRAMEWORK + "TradingFormFixtureContentV1.java");
@@ -339,6 +340,18 @@ class PreviewRuntimeParityContractTest {
     assertFalse(readOnly.contains("accountFillsTable("));
     assertFalse(readOnly.contains("accountRiskEventBlocks("));
     assertFalse(readOnly.contains("accountCalendarBlocks("));
+    assertTrue(readOnly.contains("StaleInspectorFixtureContentV1.create("));
+    assertFalse(readOnly.contains("private static ReadOnlyDataContentV1 staleInspectorContent("));
+    assertTrue(scene.contains("\"trading.stale.inspector\""));
+    assertTrue(scene.contains("StaleInspectorFixtureContentV1.create("));
+    assertContainsAll(
+        "shared stale inspector fixture",
+        staleFixture,
+        "\"数据暂不可用 / 已暂停交易\"",
+        "\"实时数据暂不可用，交易已暂停。\"",
+        "\"活动订单\"",
+        "\"最近成交\"",
+        "Collections.<ReadOnlyDataContentV1.ActionV1>emptyList()");
     assertFalse(allSources.contains("PreviewCompanyRedesignV1"));
     assertFalse(allSources.contains("PreviewOrdersRedesignV1"));
     assertFalse(allSources.contains("PreviewAccountRedesignV1"));

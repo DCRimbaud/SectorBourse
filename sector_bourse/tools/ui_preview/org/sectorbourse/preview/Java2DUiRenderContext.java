@@ -590,9 +590,12 @@ final class Java2DUiRenderContext implements UiRenderContext {
     } else if (alignment == UiTextAlignment.RIGHT) {
       x += Math.max(0, Math.round(bounds.width() - width));
     }
-    int baseline =
-        Math.round(bounds.y() + (bounds.height() - metrics.getHeight()) * 0.5f)
-            + metrics.getAscent();
+    // 垂直居中必须按 GlyphVector 的真实可视字形带计算；FontMetrics.getHeight() 包含平台行距，
+    // 用它对齐会把接近逻辑行高的文本整体下推并在节点自身 clip 处削掉几个像素。实机 FNT 按真实字形行高居中，
+    // 预览也必须采用同一视觉盒语义，才能让证据失败对应真实裁切而不是 Java2D 平台度量差异。
+    float visualHeight = (float) visualBounds.getHeight();
+    float desiredVisualTop = bounds.y() + (bounds.height() - visualHeight) * 0.5f;
+    float baseline = desiredVisualTop - (float) visualBounds.getMinY();
     float visualTop = baseline + (float) visualBounds.getMinY();
     float visualBottom = baseline + (float) visualBounds.getMaxY();
     UiRect clip = logicalClip;

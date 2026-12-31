@@ -112,8 +112,13 @@ class UiPlayerCopyContractTest {
   @Test
   void previewOrdinaryPagesUseOnlyReadablePlayerLanguage() throws IOException {
     String readOnly = read(PREVIEW_ROOT + "PreviewReadOnlyDataV1.java");
+    String staleFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "StaleInspectorFixtureContentV1.java");
+    assertTrue(readOnly.contains("StaleInspectorFixtureContentV1.create("));
     assertNoTokens(
-        readOnly,
+        readOnly + staleFixture,
         "\"BUY\"",
         "\"SELL\"",
         "\"LIMIT\"",

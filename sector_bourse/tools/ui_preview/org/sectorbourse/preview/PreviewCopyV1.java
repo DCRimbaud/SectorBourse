@@ -1066,6 +1066,22 @@ final class PreviewCopyV1 {
         map,
         "风险  206-03-11  市场点 237  信息  无风险敞口",
         "Risk · 206-03-11 · Tick 237 · Info · No exposure");
+    put(
+        map,
+        "参考价 1367.70  买价 1367.10  卖价 1368.30",
+        "Reference 1367.70 · Bid 1367.10 · Ask 1368.30");
+    put(
+        map,
+        "账户  现金余额 824.20K cr  订单预占 126.40K cr",
+        "Account · Cash 824.20K cr · Reserved 126.40K cr");
+    put(
+        map,
+        "持仓价值 136.77K cr  持仓批次 2  活动订单 2",
+        "Position value 136.77K cr · Lots 2 · Active orders 2");
+    put(map, "持仓  100  持仓均价 1326.00", "Position 100 · Avg cost 1326.00");
+    put(map, "活动中  限价 买入 40", "Active · Limit · Buy 40");
+    put(map, "等待触发  止损 卖出 25", "Pending trigger · Stop · Sell 25");
+    put(map, "买入 20 @ 1353.00", "Buy 20 @ 1353.00");
     put(map, "视图：活动 >", "View: Active >");
     put(map, "视图：历史 >", "View: History >");
     put(map, "状态：全部  >", "Filter: All >");

@@ -7,6 +7,7 @@ package org.sectorbourse.adapters.starsector.ui.framework;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TextInputStateV1;
 import org.sectorbourse.ui.TradingWorkstationHeaderLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
@@ -1858,6 +1860,29 @@ class UiComponentKitTest {
     assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(closeX, closeY, 0)));
     assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(closeX, closeY, 0)));
     assertEquals("sxb.close", actions.get(actions.size() - 1));
+  }
+
+  @Test
+  void staleInspectorFixtureCoversCommittedSnapshotWithoutFakeActions() {
+    ReadOnlyDataContentV1 content = StaleInspectorFixtureContentV1.create(text -> "EN:" + text);
+
+    assertEquals(12, content.blocks().size());
+    assertTrue(content.toolbarActions().isEmpty());
+    assertNull(content.pager());
+    ReadOnlyDataContentV1.TextV1 warning = (ReadOnlyDataContentV1.TextV1) content.blocks().get(0);
+    assertEquals(ReadOnlyDataContentV1.TextRoleV1.SECTION, warning.role());
+    assertEquals(ReadOnlyDataContentV1.ToneV1.WARNING, warning.tone());
+    assertEquals("EN:数据暂不可用 / 已暂停交易", warning.text());
+    ReadOnlyDataContentV1.TextV1 company = (ReadOnlyDataContentV1.TextV1) content.blocks().get(2);
+    assertEquals("EN:科尔文材料集团", company.text());
+    assertEquals(PlayerFactionColorPresetV1.PURPLE.displayArgb(), company.colorArgb());
+    ReadOnlyDataContentV1.TextV1 activeSection =
+        (ReadOnlyDataContentV1.TextV1) content.blocks().get(7);
+    assertEquals(ReadOnlyDataContentV1.ToneV1.MUTED, activeSection.tone());
+    assertEquals("EN:活动订单", activeSection.text());
+    ReadOnlyDataContentV1.TextV1 fillsSection =
+        (ReadOnlyDataContentV1.TextV1) content.blocks().get(10);
+    assertEquals("EN:最近成交", fillsSection.text());
   }
 
   @Test

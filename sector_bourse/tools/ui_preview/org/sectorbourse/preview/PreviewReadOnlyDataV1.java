@@ -20,6 +20,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.AccountFixtureContentV1
 import org.sectorbourse.adapters.starsector.ui.framework.DiagnosticsFixtureContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.StaleInspectorFixtureContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.Table;
 import org.sectorbourse.adapters.starsector.ui.framework.UiNode;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
@@ -124,7 +125,12 @@ final class PreviewReadOnlyDataV1 {
 
   static void drawStaleInspector(Graphics2D graphics, TradingWorkstationLayoutV1.Bounds ticket) {
     draw(
-        graphics, ticket.x(), ticket.y(), ticket.width(), ticket.height(), staleInspectorContent());
+        graphics,
+        ticket.x(),
+        ticket.y(),
+        ticket.width(),
+        ticket.height(),
+        StaleInspectorFixtureContentV1.create(PreviewCopyV1::t));
   }
 
   /** 使用生产账户仪表盘 retained 视图绘制预览，不维护第二套账户布局。 */
@@ -223,72 +229,6 @@ final class PreviewReadOnlyDataV1 {
 
   static ReadOnlyDataContentV1 diagnosticsContent() {
     return DiagnosticsFixtureContentV1.page(PreviewCopyV1::t);
-  }
-
-  private static ReadOnlyDataContentV1 staleInspectorContent() {
-    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<>();
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.SECTION,
-            ReadOnlyDataContentV1.ToneV1.WARNING,
-            "数据暂不可用 / 已暂停交易"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            "实时数据暂不可用，交易已暂停。"));
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            ReadOnlyDataContentV1.ToneV1.TEXT,
-            PreviewCopyV1.t(PreviewCatalogSampleV1.DEFAULT_COMPANY),
-            PlayerFactionColorPresetV1.PURPLE.displayArgb()));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            "参考价 1367.70  买价 1367.10  卖价 1368.30"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            ReadOnlyDataContentV1.ToneV1.TEXT,
-            "账户  现金余额 824.20K cr  订单预占 126.40K cr"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            "持仓价值 136.77K cr  持仓批次 2  活动订单 2"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            ReadOnlyDataContentV1.ToneV1.INFO,
-            "持仓  100  持仓均价 1326.00"));
-    blocks.add(
-        text(ReadOnlyDataContentV1.TextRoleV1.SECTION, ReadOnlyDataContentV1.ToneV1.MUTED, "活动订单"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.TEXT,
-            "活动中  限价 买入 40"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.TEXT,
-            "等待触发  止损 卖出 25"));
-    blocks.add(
-        text(ReadOnlyDataContentV1.TextRoleV1.SECTION, ReadOnlyDataContentV1.ToneV1.MUTED, "最近成交"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.TEXT,
-            "买入 20 @ 1353.00"));
-    return new ReadOnlyDataContentV1(
-        Collections.<String>emptyList(),
-        0,
-        null,
-        Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(),
-        blocks,
-        null);
   }
 
   private static ReadOnlyDataContentV1 singleText(String value, ReadOnlyDataContentV1.ToneV1 tone) {
