@@ -34,6 +34,7 @@
 - 交易、行情、订单、账户、公司、迁移、输入、退出计划与观景台页面均由生产 retained View 绘制；离线脚本只构造样例 Content 和宿主背景。
 - 订单页的切角卡片、整页双开孔背板和内嵌单圆角舷窗共用 `UiRoundedGlassPaintV1` 与双后端扣孔原语；预览用偶奇路径，实机用复用顶点缓冲和有限水平带三角化，透明开口不退回圆角卡片或矩形黑角。
 - 顶部命令栏、顶部上下文条、自选轨道、公司左轨与筛选浮窗、公司检查器、诊断主区/右栏、陈旧数据检查器与交易输入页已收敛至 `WorkstationHeaderFixtureContentV1`、`ContextHeaderFixtureContentV1`、`MarketRailFixtureContentV1`、`CompanyRailFixtureContentV1`、`CompanyInspectorFixtureContentV1`、`DiagnosticsFixtureContentV1`、`StaleInspectorFixtureContentV1`、`TradingFormFixtureContentV1`；预览与生产证据场景共享同一 Content 分支，仅注入不同翻译函数和动作出口。
+- Java2D 预览后端直接消费当前活动 `UiTheme`，不再私下抬高正文、表格或微字号；文本按 `GlyphVector` 真实可视盒居中，布局与文本边界证据基于生产排版 token。
 - 控件动作通过 `UiProductionDataChainV1` 登记；`ProductionUiDataChainInventoryV1Test` 核验真实生产场景的自动清单与 checked-in Rust fixture 一致。
 - 公司新闻详情的打开、关闭、ESC、空/禁用状态以及观景台边框高光滑杆、三个观测辅助开关和返回动作均有定向 retained 测试。
 

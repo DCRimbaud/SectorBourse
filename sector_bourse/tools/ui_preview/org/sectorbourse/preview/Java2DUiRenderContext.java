@@ -3,7 +3,7 @@
  * 输入/输出：Graphics2D 与逻辑 UiRect 输出离屏像素；不创建第二套页面布局。
  * 边界：仅供 LAYOUT SCHEMATIC 预览，不证明游戏 GL 字体、纹理绑定、DPI 或输入。
  * 失败语义：纹理缺失返回 false；绘制异常由调用方保留，不用于伪造视觉通过。
- * 最近修改：2026-12-14。
+ * 最近修改：2026-12-16。
  */
 package org.sectorbourse.preview;
 
@@ -63,38 +63,10 @@ final class Java2DUiRenderContext implements UiRenderContext {
 
   Java2DUiRenderContext(Graphics2D graphics, long animationTimeNanos) {
     this.graphics = Objects.requireNonNull(graphics, "graphics");
-    theme = previewTheme();
+    // 预览直接复用当前活动主题；正文、表格和微字号不得在这里偷偷加 px，否则断行、列宽和
+    // 文本边界证据会基于另一套排版，无法代表游戏中的 UiTheme.defaults()。
+    theme = UiTheme.defaults();
     this.animationTimeNanos = animationTimeNanos;
-  }
-
-  private static UiTheme previewTheme() {
-    UiTheme base = UiTheme.defaults();
-    UiTheme.Typography typography = base.typography();
-    // 预览只做字号可读性修正，不再覆盖正文/次级文字颜色；颜色必须完全跟随当前深浅主题与对比度派生。
-    UiTheme.Typography readableType =
-        new UiTheme.Typography(
-            typography.fontFamily(),
-            typography.titleSize(),
-            typography.titleLineHeight(),
-            typography.sectionSize(),
-            typography.sectionLineHeight(),
-            Math.max(13, typography.bodySize() + 1),
-            Math.max(17, typography.bodyLineHeight() + 1),
-            Math.max(13, typography.tableSize() + 1),
-            Math.max(17, typography.tableLineHeight() + 1),
-            typography.numericSize(),
-            typography.numericLineHeight(),
-            Math.max(12, typography.microSize()),
-            Math.max(15, typography.microLineHeight()),
-            typography.tabularNumbers());
-    return new UiTheme(
-        base.id(),
-        base.schemaVersion(),
-        base.colors(),
-        readableType,
-        base.metrics(),
-        base.borders(),
-        base.numberFormats());
   }
 
   @Override

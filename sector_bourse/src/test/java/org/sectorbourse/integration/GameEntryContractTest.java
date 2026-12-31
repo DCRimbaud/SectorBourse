@@ -4974,6 +4974,9 @@ class GameEntryContractTest {
     assertTrue(previewRenderer.contains("visualBounds.getHeight()"));
     assertTrue(previewRenderer.contains("desiredVisualTop"));
     assertFalse(previewRenderer.contains("bounds.height() - metrics.getHeight()"));
+    assertTrue(previewRenderer.contains("theme = UiTheme.defaults();"));
+    assertFalse(previewRenderer.contains("previewTheme("));
+    assertFalse(previewRenderer.contains("typography.bodySize() + 1"));
   }
 
   @Test
