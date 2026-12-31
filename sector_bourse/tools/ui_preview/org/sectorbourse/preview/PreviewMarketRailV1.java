@@ -93,7 +93,7 @@ final class PreviewMarketRailV1 {
           name.equals(PreviewCatalogSampleV1.DEFAULT_COMPANY) || name.equals("三相基因集团");
       int nameColor =
           PlayerFactionColorPresetV1.values()[source % PlayerFactionColorPresetV1.values().length]
-              .argb();
+              .displayArgb();
       rows.add(
           new MarketRailContentV1.RowV1(
               "preview-row-" + source,

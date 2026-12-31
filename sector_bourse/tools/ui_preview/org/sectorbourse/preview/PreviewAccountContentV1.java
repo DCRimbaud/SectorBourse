@@ -202,7 +202,7 @@ final class PreviewAccountContentV1 {
               shares[index],
               PlayerFactionColorPresetV1.values()[
                   index % PlayerFactionColorPresetV1.values().length]
-                  .argb(),
+                  .displayArgb(),
               PreviewAccountContentV1::noOp));
     }
     AccountDashboardContentV1.PositionsV1 positionsContent =

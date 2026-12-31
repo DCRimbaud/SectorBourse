@@ -132,6 +132,29 @@ final class AccountDashboardUiSupportV1 {
   }
 
   /** 软底标签先铺表面再叠语义色，深色主题不会因白底混合出现刺眼浅块。 */
+  static int softChipSurface(UiTheme.Colors colors, UiSemanticToneV1 tone) {
+    UiSemanticToneV1 checked = Objects.requireNonNull(tone, "chip tone");
+    if (checked.isDirectional()) {
+      return colors.directionalSoftFill(checked);
+    }
+    int base =
+        TradingWorkstationPaletteV1.mixRgb(colors.surface(), colors.surfaceAlternate(), 0.10f);
+    return TradingWorkstationPaletteV1.mixRgb(base, checked.argb(colors), 0.14f);
+  }
+
+  static int toneText(UiTheme.Colors colors, UiSemanticToneV1 tone, int backgroundArgb) {
+    UiSemanticToneV1 checked = Objects.requireNonNull(tone, "text tone");
+    return checked.isDirectional()
+        ? colors.directionalText(checked, backgroundArgb)
+        : colors.readableText(checked.argb(colors), backgroundArgb);
+  }
+
+  /** 计算软底标签上的实际文字色，保证语义色在当前明暗表面上仍达到正文对比度。 */
+  static int softChipText(UiTheme.Colors colors, UiSemanticToneV1 tone) {
+    UiSemanticToneV1 checked = Objects.requireNonNull(tone, "chip tone");
+    return toneText(colors, checked, softChipSurface(colors, checked));
+  }
+
   static void paintSoftChip(
       UiRenderContext context, UiRect bounds, UiSemanticToneV1 tone, float radius) {
     if (bounds == null || !bounds.isPositive()) {
@@ -139,8 +162,9 @@ final class AccountDashboardUiSupportV1 {
     }
     UiTheme.Colors colors = context.theme().colors();
     UiSemanticToneV1 checked = Objects.requireNonNull(tone, "chip tone");
+    int fill = softChipSurface(colors, checked);
     if (checked.isDirectional()) {
-      UiRoundedGlassPaintV1.fill(context, bounds, colors.directionalSoftFill(checked), 1f, radius);
+      UiRoundedGlassPaintV1.fill(context, bounds, fill, 1f, radius);
     } else {
       UiRoundedGlassPaintV1.fill(context, bounds, colors.surface(), 0.90f, radius);
       UiRoundedGlassPaintV1.fill(context, bounds, checked.argb(colors), 0.14f, radius);

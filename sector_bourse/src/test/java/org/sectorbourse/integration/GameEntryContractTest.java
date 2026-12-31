@@ -773,7 +773,8 @@ class GameEntryContractTest {
     assertFalse(overlayPanel.contains("paintEdgeGlitches("));
     assertFalse(overlayPanel.contains("AsciiGlitchPatternV1"));
     assertFalse(dialog.contains("small_fonts8 atlas load"));
-    assertTrue(numericDialog.contains("TradingModalPaletteV1"));
+    assertFalse(numericDialog.contains("TradingModalPaletteV1"));
+    assertTrue(numericDialog.contains("UiTheme.defaults().colors()"));
     assertFalse(numericDialog.contains("drawAsciiBorder("));
     assertFalse(numericDialog.contains("AsciiGlitchPatternV1"));
     assertFalse(numericDialog.contains("SmallAsciiGlyphAtlasV1"));
@@ -1503,8 +1504,8 @@ class GameEntryContractTest {
     assertTrue(preview.contains("PreviewReadOnlyDataV1.draw("));
     assertTrue(preview.contains("new OrdersDashboardViewV1("));
     assertTrue(preview.contains("new OrdersInspectorViewV1("));
-    assertTrue(preview.contains("PreviewOrdersContentV1.dashboard("));
-    assertTrue(preview.contains("PreviewOrdersContentV1.inspector("));
+    assertTrue(preview.contains("OrdersFixtureContentV1.dashboard("));
+    assertTrue(preview.contains("OrdersFixtureContentV1.inspector("));
     assertFalse(preview.contains("PreviewReadOnlyDataV1.ordersContent("));
     assertTrue(preview.contains("PreviewReadOnlyDataV1.drawAccountDashboard("));
     assertTrue(preview.contains("PreviewReadOnlyDataV1.drawAccountCalendar("));
@@ -1801,7 +1802,9 @@ class GameEntryContractTest {
     assertTrue(previewCompanyRail.contains("\"状态\""));
     assertTrue(previewCompanyRail.contains("搜索公司、行业或势力"));
     String previewOrders =
-        read("tools/ui_preview/org/sectorbourse/preview/PreviewOrdersContentV1.java");
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "OrdersFixtureContentV1.java");
     assertTrue(previewOrders.contains("\"搜索公司 / 类型\""));
     assertTrue(previewOrders.contains("\"活动\""));
     assertTrue(previewOrders.contains("\"历史\""));
@@ -2367,9 +2370,10 @@ class GameEntryContractTest {
     assertTrue(button.contains("UiRoundedGlassPaintV1.fill"));
     assertTrue(button.contains("colors.surfaceAlternate()"));
     assertTrue(button.contains("if (selected) {"));
-    assertTrue(button.contains("int fill = selectedFillColor(theme);"));
-    assertTrue(button.contains("fill = mixRgb(fill, 0xffffffff, 0.10f);"));
-    assertTrue(button.contains("color = theme.colors().inkFor(selectedFillColor(theme));"));
+    assertTrue(button.contains("int fill = selectedSurfaceFill(theme);"));
+    assertTrue(button.contains("mixRgb(fill, 0xffffffff, 0.10f)"));
+    assertTrue(button.contains("color = theme.colors().inkFor(textSurface);"));
+    assertTrue(button.contains("color = theme.colors().readableText(color, textSurface);"));
     assertTrue(
         button.contains(
             "boolean accentText = textArgb == colors.focus() || textArgb == colors.info();"));
@@ -2379,7 +2383,9 @@ class GameEntryContractTest {
     assertTrue(tabs.contains("selectedFillColor(theme),"));
     assertTrue(tabs.contains("0.96f"));
     assertTrue(tabs.contains("return colors.primaryAction();"));
-    assertTrue(tabs.contains("theme.colors().inkFor(selectedFill)"));
+    assertTrue(
+        tabs.contains(
+            "theme.colors().readableText(theme.colors().inkFor(selectedFill), selectedFill)"));
     assertTrue(tabs.contains("unselectedTextArgb"));
     assertFalse(tabs.contains("paintGlassSheen"));
     assertTrue(preview.contains("buttonRoundedShape("));
@@ -2735,8 +2741,10 @@ class GameEntryContractTest {
     assertTrue(method.contains("OPTION_SELECT_ORDER_PREFIX"));
     assertFalse(method.contains("> SELECT"));
     String previewOrders =
-        read("tools/ui_preview/org/sectorbourse/preview/PreviewOrdersContentV1.java");
-    assertTrue(preview.contains("PreviewOrdersContentV1.dashboard("));
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "OrdersFixtureContentV1.java");
+    assertTrue(preview.contains("OrdersFixtureContentV1.dashboard("));
     assertTrue(previewOrders.contains("new OrdersDashboardContentV1.OrderCardV1("));
     assertTrue(previewOrders.contains("preview-order-"));
     assertFalse(preview.contains("PreviewReadOnlyDataV1.ordersContent("));

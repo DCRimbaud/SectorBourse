@@ -203,6 +203,42 @@ abstract class TradingTerminalWorkstationStateV1
     return new Color(argb, true);
   }
 
+  /**
+   * 旧式 TextPanel 回退界面的实际深色底板。
+   *
+   * <p>该宿主文本面板不受 retained 黑白主题重绘控制，因此不能假设当前主题背景就是它的真实底色； 计算对比度时固定使用这个宿主表面，再把主题语义 token 校正到其上。
+   */
+  private static final int LEGACY_TEXT_PANEL_RGB = 0xff11151b;
+
+  static Color legacyTextColor(int preferredArgb) {
+    return color(
+        UiTheme.defaults().colors().ensureContrast(preferredArgb, LEGACY_TEXT_PANEL_RGB, 4.5d));
+  }
+
+  static Color legacyTextColor() {
+    return legacyTextColor(UiTheme.defaults().colors().text());
+  }
+
+  static Color legacyMutedTextColor() {
+    return legacyTextColor(UiTheme.defaults().colors().mutedText());
+  }
+
+  static Color legacyInfoTextColor() {
+    return legacyTextColor(UiTheme.defaults().colors().info());
+  }
+
+  static Color legacyWarningTextColor() {
+    return legacyTextColor(UiTheme.defaults().colors().warning());
+  }
+
+  static Color legacyPositiveTextColor() {
+    return legacyTextColor(UiTheme.defaults().colors().positive());
+  }
+
+  static Color legacyNegativeTextColor() {
+    return legacyTextColor(UiTheme.defaults().colors().negative());
+  }
+
   static final long WORKSTATION_REFRESH_INTERVAL_NANOS = 250_000_000L;
 
   static final long POINTER_RELEASE_GRACE_NANOS = 500_000_000L;
@@ -712,7 +748,7 @@ abstract class TradingTerminalWorkstationStateV1
         ChartFrameGeometryV1 geometry,
         int directionUpRgb,
         int directionDownRgb) {
-      int neutralRgb = Color.LIGHT_GRAY.getRGB();
+      int neutralRgb = WORKSTATION_MUTED.getRGB();
       int gridRgb = WORKSTATION_GRID.getRGB();
       int accentRgb = WORKSTATION_ACCENT.getRGB();
       long minimum = priceRange.minimum();
@@ -2228,7 +2264,7 @@ abstract class TradingTerminalWorkstationStateV1
 
   Color directionColor(long delta) {
     if (delta == 0L) {
-      return Color.LIGHT_GRAY;
+      return WORKSTATION_MUTED;
     }
     return delta > 0L ? session().directionUp : session().directionDown;
   }

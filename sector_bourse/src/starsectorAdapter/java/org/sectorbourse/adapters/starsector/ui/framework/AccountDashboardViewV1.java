@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 账户主工作区的生产 retained 仪表盘。 */
 public final class AccountDashboardViewV1 extends UiContainer implements RetainedPageViewV1 {
@@ -405,7 +406,7 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
           chip.y(),
           chip.width() - 8f,
           chip.height(),
-          risk.statusTone().argb(colors),
+          AccountDashboardUiSupportV1.softChipText(colors, risk.statusTone()),
           1f);
       float marginX = leftCard.x() + 90f;
       float marginWidth = Math.max(1f, leftCard.right() - marginX - 12f);
@@ -475,7 +476,8 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
           rightCard.y() + 40f,
           valueWidth,
           24f,
-          risk.bufferTone().argb(colors),
+          AccountDashboardUiSupportV1.toneText(
+              colors, risk.bufferTone(), AccountDashboardUiSupportV1.panelSurface(colors)),
           1f);
     }
   }
@@ -730,6 +732,13 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
           AccountDashboardUiSupportV1.hairline(
               context, bounds().x() + 2f, rowY, bounds().right() - 2f, false);
         }
+        int rowSurface =
+            rowIndex == selectedIndex
+                ? TradingWorkstationPaletteV1.mixRgb(colors.surface(), colors.focus(), 0.04f)
+                : rowIndex == hoveredIndex
+                    ? TradingWorkstationPaletteV1.mixRgb(
+                        AccountDashboardUiSupportV1.panelSurface(colors), colors.surface(), 0.56f)
+                    : AccountDashboardUiSupportV1.panelSurface(colors);
         float cursor = bounds().x();
         for (int column = 0; column < 8; column++) {
           float columnWidth = bounds().width() * PositionsPanelView.FRACTIONS[column];
@@ -743,7 +752,7 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
                 chip.y(),
                 Math.max(1f, chip.width() - 6f),
                 chip.height(),
-                row.directionTone().argb(colors),
+                AccountDashboardUiSupportV1.softChipText(colors, row.directionTone()),
                 1f);
           } else if (column == 7) {
             cells[rowIndex][column].draw(
@@ -761,8 +770,13 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
           } else {
             int color =
                 column == 0
-                    ? (row.companyColorArgb() != 0 ? row.companyColorArgb() : colors.text())
-                    : column == 6 ? row.pnlTone().argb(colors) : colors.text();
+                    ? colors.ensureContrast(
+                        row.companyColorArgb() != 0 ? row.companyColorArgb() : colors.text(),
+                        rowSurface,
+                        7.0d)
+                    : column == 6
+                        ? AccountDashboardUiSupportV1.toneText(colors, row.pnlTone(), rowSurface)
+                        : colors.readableText(colors.text(), rowSurface);
             cells[rowIndex][column].draw(
                 context,
                 cursor,

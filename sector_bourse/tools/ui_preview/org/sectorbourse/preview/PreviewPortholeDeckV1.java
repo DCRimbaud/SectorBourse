@@ -18,9 +18,9 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.RoundRectangle2D;
-import java.util.Arrays;
 import java.util.Random;
 import org.sectorbourse.adapters.starsector.ui.framework.PortholeDeckContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.PortholeDeckFixtureContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.PortholeDeckViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiNode;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
@@ -40,7 +40,8 @@ final class PreviewPortholeDeckV1 {
       Graphics2D graphics, TradingWorkstationLayoutV1.Bounds bounds, long animationTimeNanos) {
     int width = Math.max(1, Math.round(bounds.width()));
     int height = Math.max(1, Math.round(bounds.height()));
-    PortholeDeckContentV1 content = previewContent();
+    PortholeDeckContentV1 content =
+        PortholeDeckFixtureContentV1.create(PreviewCopyV1::t, ignored -> {});
     PortholeDeckViewV1 view = new PortholeDeckViewV1(width, height, content);
     UiRoot root = new UiRoot(view);
     for (UiNode target : view.focusTargets()) {
@@ -60,72 +61,6 @@ final class PreviewPortholeDeckV1 {
     } finally {
       clipped.dispose();
     }
-  }
-
-  private static PortholeDeckContentV1 previewContent() {
-    PortholeVisualSettingsV1 settings = PortholeVisualSettingsV1.defaults();
-    String selected = PreviewCopyV1.t("选中");
-    String preset = PreviewCopyV1.t("预设");
-    return new PortholeDeckContentV1(
-        settings,
-        PreviewCopyV1.t("观景控制"),
-        PreviewCopyV1.t("舷窗模式"),
-        Arrays.asList(
-            new PortholeDeckContentV1.SliderV1(
-                "glass-reflection",
-                PreviewCopyV1.t("玻璃反光"),
-                settings.glassReflectionPercent(),
-                (value, committed) -> {}),
-            new PortholeDeckContentV1.SliderV1(
-                "flow-speed",
-                PreviewCopyV1.t("流光速度"),
-                settings.flowSpeedPercent(),
-                (value, committed) -> {})),
-        Arrays.asList(
-            new PortholeDeckContentV1.ToggleV1(
-                "dynamic-light", PreviewCopyV1.t("动态光影"), settings.dynamicLight(), () -> {}),
-            new PortholeDeckContentV1.ToggleV1(
-                "frame-highlight", PreviewCopyV1.t("窗框高光"), settings.frameHighlight(), () -> {})),
-        PreviewCopyV1.t("环境"),
-        Arrays.asList(
-            new PortholeDeckContentV1.InfoRowV1(PreviewCopyV1.t("星系"), PreviewCopyV1.t("玛雅苏拉")),
-            new PortholeDeckContentV1.InfoRowV1(PreviewCopyV1.t("停泊点"), PreviewCopyV1.t("深锚站")),
-            new PortholeDeckContentV1.InfoRowV1(
-                PreviewCopyV1.t("市场状态"), PreviewCopyV1.t("本地市场正常交易")),
-            new PortholeDeckContentV1.InfoRowV1(PreviewCopyV1.t("环境光"), PreviewCopyV1.t("冷白"))),
-        PreviewCopyV1.t("玻璃色调"),
-        Arrays.asList(
-            new PortholeDeckContentV1.TintV1(
-                "cool_white",
-                PreviewCopyV1.t("冷白"),
-                selected,
-                preset,
-                PortholeVisualSettingsV1.GlassTintV1.COOL_WHITE.rgb(),
-                true,
-                () -> {}),
-            new PortholeDeckContentV1.TintV1(
-                "warm_gold",
-                PreviewCopyV1.t("暖金"),
-                selected,
-                preset,
-                PortholeVisualSettingsV1.GlassTintV1.WARM_GOLD.rgb(),
-                false,
-                () -> {}),
-            new PortholeDeckContentV1.TintV1(
-                "indigo",
-                PreviewCopyV1.t("靛蓝"),
-                selected,
-                preset,
-                PortholeVisualSettingsV1.GlassTintV1.INDIGO.rgb(),
-                false,
-                () -> {})),
-        Arrays.asList(
-            new PortholeDeckContentV1.StatusItemV1(
-                PreviewCopyV1.t("当前星系"), PreviewCopyV1.t("玛雅苏拉")),
-            new PortholeDeckContentV1.StatusItemV1(PreviewCopyV1.t("本地市场"), PreviewCopyV1.t("深锚站")),
-            new PortholeDeckContentV1.StatusItemV1(PreviewCopyV1.t("游戏时间"), "206-03-26 12:21")),
-        PreviewCopyV1.t("返回交易终端"),
-        () -> {});
   }
 
   private static void paintSpaceAndGlass(

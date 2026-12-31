@@ -30,6 +30,7 @@ import org.sectorbourse.ui.PriceChartRenderSeriesV1;
 import org.sectorbourse.ui.PriceChartTechnicalIndicatorsV1;
 import org.sectorbourse.ui.PriceChartVerticalBudgetV1;
 import org.sectorbourse.ui.PriceChartViewportV1;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 运行时和 Java2D 预览共同消费的 retained K 线画布。 */
 public final class PriceChartCanvasV1 extends UiNode {
@@ -1804,7 +1805,9 @@ public final class PriceChartCanvasV1 extends UiNode {
           header.instrumentText,
           header.instrumentRect,
           UI_FONT,
-          header.instrumentColor != 0 ? header.instrumentColor : colors.text(),
+          colors.readableText(
+              header.instrumentColor != 0 ? header.instrumentColor : colors.text(),
+              colors.surface()),
           1f,
           UiTextAlignment.LEFT);
     }
@@ -1821,6 +1824,8 @@ public final class PriceChartCanvasV1 extends UiNode {
       UiRect cell = cellLayout.cell;
       context.fillRounded(cell, 5f, colors.surfaceAlternate(), 0.74f);
       context.strokeRounded(cell, 5f, colors.border(), 1f, 0.22f);
+      int cellSurface =
+          TradingWorkstationPaletteV1.mixRgb(colors.surface(), colors.surfaceAlternate(), 0.74f);
       context.pushClip(cell);
       try {
         if (cellLayout.compact) {
@@ -1828,7 +1833,7 @@ public final class PriceChartCanvasV1 extends UiNode {
               cellLayout.fittedValue,
               cellLayout.valueRect,
               UI_FONT,
-              cellLayout.valueColor,
+              colors.readableText(cellLayout.valueColor, cellSurface),
               1f,
               UiTextAlignment.CENTER);
           continue;
@@ -1837,14 +1842,14 @@ public final class PriceChartCanvasV1 extends UiNode {
             cellLayout.fittedLabel,
             cellLayout.labelRect,
             BODY_FONT,
-            palette.muted(),
+            colors.readableText(palette.muted(), cellSurface),
             0.90f,
             UiTextAlignment.LEFT);
         context.drawText(
             cellLayout.fittedValue,
             cellLayout.valueRect,
             UI_FONT,
-            cellLayout.valueColor,
+            colors.readableText(cellLayout.valueColor, cellSurface),
             1f,
             UiTextAlignment.RIGHT);
       } finally {
@@ -1867,12 +1872,14 @@ public final class PriceChartCanvasV1 extends UiNode {
   }
 
   private static void paintTextParts(UiRenderContext context, TextPartsLayoutV1 layout) {
+    UiTheme.Colors colors = context.theme().colors();
     for (int index = 0; index < layout.parts.size(); index++) {
       TextPartLayoutV1 part = layout.parts.get(index);
-      context.drawText(part.text, part.bounds, part.fontKey, part.color, 1f, UiTextAlignment.LEFT);
+      int color = colors.readableText(part.color, colors.surface());
+      context.drawText(part.text, part.bounds, part.fontKey, color, 1f, UiTextAlignment.LEFT);
       if (part.emphasized) {
         context.drawText(
-            part.text, part.emphasizedBounds, part.fontKey, part.color, 1f, UiTextAlignment.LEFT);
+            part.text, part.emphasizedBounds, part.fontKey, color, 1f, UiTextAlignment.LEFT);
       }
     }
   }
@@ -1951,12 +1958,18 @@ public final class PriceChartCanvasV1 extends UiNode {
       context.fillRounded(label.rect, 8f, colors.surface(), 0.94f);
       context.strokeRounded(label.rect, 8f, label.argb, 1f, 0.72f);
       context.drawText(
-          label.text, label.textRect, BODY_FONT, label.argb, 1f, UiTextAlignment.RIGHT);
+          label.text,
+          label.textRect,
+          BODY_FONT,
+          colors.readableText(label.argb, colors.surface()),
+          1f,
+          UiTextAlignment.RIGHT);
     }
   }
 
   private void paintTradeMarkers(UiRenderContext context, StaticPaintLayoutV1 staticLayout) {
-    int background = context.theme().colors().background();
+    UiTheme.Colors themeColors = context.theme().colors();
+    int background = themeColors.background();
     for (int index = 0; index < staticLayout.markerLayouts.size(); index++) {
       MarkerLayout layout = staticLayout.markerLayouts.get(index);
       TradeMarkerV1 marker = layout.marker;
@@ -1965,7 +1978,12 @@ public final class PriceChartCanvasV1 extends UiNode {
       context.fillRounded(layout.anchorInner, 1.6f, marker.argb, 0.98f);
       context.fillRounded(layout.capsule, layout.capsule.height() * 0.5f, marker.argb, 0.94f);
       context.drawText(
-          layout.fittedCode, layout.textRect, UI_FONT, 0xffffffff, 1f, UiTextAlignment.CENTER);
+          layout.fittedCode,
+          layout.textRect,
+          UI_FONT,
+          themeColors.inkFor(marker.argb),
+          1f,
+          UiTextAlignment.CENTER);
     }
   }
 
@@ -2053,6 +2071,7 @@ public final class PriceChartCanvasV1 extends UiNode {
       PriceChartContentV1.PaletteV1 palette,
       StaticPaintLayoutV1 staticLayout,
       HoverPaintLayoutV1 hoverLayout) {
+    UiTheme.Colors colors = context.theme().colors();
     for (int index = 0; index < hoverLayout.tickPlacements.size(); index++) {
       TickPlacementV1 placement = hoverLayout.tickPlacements.get(index);
       context.drawText(
@@ -2090,7 +2109,7 @@ public final class PriceChartCanvasV1 extends UiNode {
           staticLayout.latestPriceText,
           staticLayout.latestPriceTextRect,
           BODY_FONT,
-          0xffffffff,
+          colors.inkFor(current.latestColor),
           1f,
           UiTextAlignment.RIGHT);
     }
@@ -2100,7 +2119,6 @@ public final class PriceChartCanvasV1 extends UiNode {
         drawTagConnector(
             context, hoverLayout.previousCloseTag, staticLayout.previousCloseY, palette.muted());
       }
-      UiTheme.Colors colors = context.theme().colors();
       context.fillRounded(hoverLayout.previousCloseTag, 4f, colors.surface(), 0.96f);
       context.strokeRounded(hoverLayout.previousCloseTag, 4f, palette.muted(), 1f, 0.72f);
       context.drawText(
@@ -2127,7 +2145,7 @@ public final class PriceChartCanvasV1 extends UiNode {
           hoverLayout.cursorPriceText,
           hoverLayout.cursorPriceTextRect,
           BODY_FONT,
-          0xffffffff,
+          colors.inkFor(palette.text()),
           1f,
           UiTextAlignment.RIGHT);
     }
@@ -2211,18 +2229,23 @@ public final class PriceChartCanvasV1 extends UiNode {
             tag.summary != null
                 && hoverLayout.hoveredTradeFillId != null
                 && hoverLayout.hoveredTradeFillId.equals(tag.summary.closeFillId());
-        int fillColor = active ? 0xffffe7b0 : 0xfffff4d8;
+        UiTheme.Colors colors = context.theme().colors();
+        int fillColor =
+            TradingWorkstationPaletteV1.mixRgb(
+                colors.warm(), colors.surface(), active ? 0.78f : 0.88f);
         context.fillRounded(rect, 4f, fillColor, 0.98f);
         context.strokeRounded(rect, 4f, palette.warm(), active ? 1.3f : 1f, active ? 0.96f : 0.72f);
         context.fillRounded(tag.accentRect, 1f, palette.warm(), 0.90f);
         int textColor;
         if (tag.summary == null) {
-          textColor = palette.muted();
+          textColor = colors.readableText(palette.muted(), fillColor);
         } else {
           textColor =
-              tag.realizedPnl > 0L
-                  ? palette.up()
-                  : tag.realizedPnl < 0L ? palette.down() : palette.text();
+              colors.readableText(
+                  tag.realizedPnl > 0L
+                      ? palette.up()
+                      : tag.realizedPnl < 0L ? palette.down() : palette.text(),
+                  fillColor);
         }
         context.drawText(
             tag.fittedText, tag.textRect, UI_FONT, textColor, 1f, UiTextAlignment.LEFT);
@@ -2547,6 +2570,7 @@ public final class PriceChartCanvasV1 extends UiNode {
       StaticPaintLayoutV1 staticLayout,
       FramePaintLayoutV1 frameLayout,
       HoverPaintLayoutV1 hoverLayout) {
+    UiTheme.Colors colors = context.theme().colors();
     if (!staticLayout.latestDateTag.isPositive()) {
       return;
     }
@@ -2575,7 +2599,7 @@ public final class PriceChartCanvasV1 extends UiNode {
         staticLayout.latestDateText,
         staticLayout.latestDateTextRect,
         BODY_FONT,
-        0xffffffff,
+        colors.inkFor(palette.text()),
         1f,
         UiTextAlignment.CENTER);
     if (hoverLayout.cursorDateTag.isPositive()) {
@@ -2584,7 +2608,7 @@ public final class PriceChartCanvasV1 extends UiNode {
           frameLayout.cursorDateText,
           hoverLayout.cursorDateTextRect,
           BODY_FONT,
-          0xffffffff,
+          colors.inkFor(palette.text()),
           1f,
           UiTextAlignment.CENTER);
     }

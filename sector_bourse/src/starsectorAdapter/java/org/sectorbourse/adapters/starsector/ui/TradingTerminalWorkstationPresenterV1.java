@@ -2851,17 +2851,13 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     if (color == null) {
       return ContextHeaderContentV1.ToneV1.TEXT;
     }
-    if (Color.GREEN.equals(color)
-        || session().directionUp.equals(color)
-        || session().directionBuy.equals(color)) {
+    if (session().directionUp.equals(color) || session().directionBuy.equals(color)) {
       return ContextHeaderContentV1.ToneV1.POSITIVE;
     }
-    if (Color.RED.equals(color)
-        || session().directionDown.equals(color)
-        || session().directionSell.equals(color)) {
+    if (session().directionDown.equals(color) || session().directionSell.equals(color)) {
       return ContextHeaderContentV1.ToneV1.NEGATIVE;
     }
-    if (Color.ORANGE.equals(color) || WORKSTATION_WARM.equals(color)) {
+    if (legacyWarningTextColor().equals(color) || WORKSTATION_WARM.equals(color)) {
       return ContextHeaderContentV1.ToneV1.WARNING;
     }
     if (WORKSTATION_INFO.equals(color)) {
@@ -2870,7 +2866,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     if (WORKSTATION_ACCENT.equals(color)) {
       return ContextHeaderContentV1.ToneV1.ACCENT;
     }
-    if (Color.LIGHT_GRAY.equals(color) || WORKSTATION_MUTED.equals(color)) {
+    if (legacyMutedTextColor().equals(color) || WORKSTATION_MUTED.equals(color)) {
       return ContextHeaderContentV1.ToneV1.MUTED;
     }
     return ContextHeaderContentV1.ToneV1.TEXT;

@@ -473,6 +473,10 @@ class PreviewRuntimeParityContractTest {
     String previewHeader = read(PREVIEW + "PreviewContextHeaderV1.java");
     String previewMain = read(PREVIEW + "TradingWorkstationPreview.java");
     String previewDeck = read(PREVIEW + "PreviewPortholeDeckV1.java");
+    String portholeFixtureContent =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "PortholeDeckFixtureContentV1.java");
     String zh = read(ZH);
     String en = read(EN);
 
@@ -508,6 +512,10 @@ class PreviewRuntimeParityContractTest {
         "new PortholeDeckViewV1(",
         "view.focusTargets()",
         "view.portholeBounds()",
+        "PortholeDeckFixtureContentV1.create(");
+    assertContainsAll(
+        "shared porthole fixture content keeps production controls",
+        portholeFixtureContent,
         "PortholeDeckContentV1.SliderV1",
         "PortholeDeckContentV1.ToggleV1",
         "PortholeDeckContentV1.TintV1");

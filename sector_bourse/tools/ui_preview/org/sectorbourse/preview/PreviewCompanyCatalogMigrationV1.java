@@ -203,9 +203,9 @@ final class PreviewCompanyCatalogMigrationV1 {
             TradingFormContentV1.TextRoleV1.BODY,
             TradingFormContentV1.ToneV1.TEXT,
             targetText,
-            new UiTextHighlightV1(corvin, PlayerFactionColorPresetV1.PURPLE.argb()),
-            new UiTextHighlightV1(aurelian, PlayerFactionColorPresetV1.CYAN.argb()),
-            new UiTextHighlightV1(halden, PlayerFactionColorPresetV1.BLUE.argb())));
+            new UiTextHighlightV1(corvin, PlayerFactionColorPresetV1.PURPLE.displayArgb()),
+            new UiTextHighlightV1(aurelian, PlayerFactionColorPresetV1.CYAN.displayArgb()),
+            new UiTextHighlightV1(halden, PlayerFactionColorPresetV1.BLUE.displayArgb())));
   }
 
   private static TradingFormContentV1.CellV1 button(

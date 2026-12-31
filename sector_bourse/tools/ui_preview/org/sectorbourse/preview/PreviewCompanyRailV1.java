@@ -188,7 +188,7 @@ final class PreviewCompanyRailV1 {
               sourceName.equals(selectedName),
               PlayerFactionColorPresetV1.values()[
                   index % PlayerFactionColorPresetV1.values().length]
-                  .argb(),
+                  .displayArgb(),
               PreviewCompanyRailV1::noOp));
     }
     RailScrollV1 scroll =

@@ -99,7 +99,7 @@ final class PreviewMarketScreenerV1 {
             ReadOnlyDataContentV1.TextRoleV1.BODY,
             ReadOnlyDataContentV1.ToneV1.FOCUS,
             "晶格材料集团",
-            PlayerFactionColorPresetV1.PURPLE.argb()));
+            PlayerFactionColorPresetV1.PURPLE.displayArgb()));
     String protagonistName = PreviewCopyV1.t("晶格材料集团");
     String protagonistDetail = PreviewCopyV1.t("晶格材料集团 - 采矿 - 有机物、矿石");
     // 右侧检查器与运行时共用“指标条 → 报价表 → 公司与持仓表 → 操作”结构；
@@ -110,7 +110,7 @@ final class PreviewMarketScreenerV1 {
             ReadOnlyDataContentV1.ToneV1.MUTED,
             protagonistDetail,
             protagonistName,
-            PlayerFactionColorPresetV1.PURPLE.argb()));
+            PlayerFactionColorPresetV1.PURPLE.displayArgb()));
     blocks.add(
         ReadOnlyDataContentV1.metrics(
             PreviewCopyV1.t("行情快照"),
@@ -276,7 +276,7 @@ final class PreviewMarketScreenerV1 {
         String leaderDisplay = PreviewCopyV1.t(leaderShort);
         int leaderColor =
             PlayerFactionColorPresetV1.values()[index % PlayerFactionColorPresetV1.values().length]
-                .argb();
+                .displayArgb();
         tiles.add(
             new MarketScreenerContentV1.HeatmapTileV1(
                 "preview-sector-" + index,
@@ -347,7 +347,7 @@ final class PreviewMarketScreenerV1 {
               companyName,
               PlayerFactionColorPresetV1.values()[
                   source % PlayerFactionColorPresetV1.values().length]
-                  .argb()));
+                  .displayArgb()));
     }
     return rows;
   }

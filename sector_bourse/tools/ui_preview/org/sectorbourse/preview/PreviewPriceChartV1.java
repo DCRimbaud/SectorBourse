@@ -423,7 +423,7 @@ final class PreviewPriceChartV1 {
 
     @Override
     public int instrumentNameColorArgb() {
-      return PlayerFactionColorPresetV1.PURPLE.argb();
+      return PlayerFactionColorPresetV1.PURPLE.displayArgb();
     }
 
     @Override

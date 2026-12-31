@@ -2,8 +2,8 @@
  * 职责：把观察层捕获的 FactionAPI ARGB 与玩家预设解析为可绘制的公司名文本色。
  * 边界：只看当前势力身份和本次显示设置；不维护势力颜色映射，不修改存档或业务状态。
  * 失败语义：未知势力、空值或全透明色回退到主题正文色；半透明色保留 RGB 并归一为不透明，
- * 避免文本颜色随 alpha 消失。过浅颜色在浅色工作台表面上统一校正亮度和饱和度，
- * 保留原始色相并确保正文对比度可读。
+ * 避免文本颜色随 alpha 消失。显示色按当前主题的全部主要面板统一计算亮度与饱和度，
+ * 浅色模式压暗、深色模式提亮，保留原始色相并确保公司名具有足够对比度。
  */
 package org.sectorbourse.ui;
 
@@ -12,9 +12,12 @@ import java.util.Objects;
 
 /** 公司名文本色的纯函数解析器。 */
 public final class CompanyNameColorV1 {
-  private static final int LIGHT_SURFACE_RGB = 0x00dbe6ff;
-  // 正常字号在纯白/浅色面板上采用更稳妥的 6:1 对比度，避免阈值边缘仍显得发灰发浅。
-  private static final double MINIMUM_CONTRAST_RATIO = 6.0d;
+  private static final int PURE_WHITE = 0xffffffff;
+  private static final int[] LIGHT_PALETTE_SURFACES = {
+    PURE_WHITE, 0xffeef4f9, 0xfff5f9fd, 0xffedf4fa, 0xffdbe6ff
+  };
+  // 公司名比普通说明文字更强调识别度，按 WCAG AAA 的 7:1 在全部当前主题表面上计算。
+  private static final double MINIMUM_CONTRAST_RATIO = 7.0d;
   private static final float NEAR_GRAY_SATURATION = 0.05f;
   private static final float MINIMUM_COLOR_SATURATION = 0.45f;
 
@@ -40,7 +43,7 @@ public final class CompanyNameColorV1 {
       PlayerFactionColorPresetV1 playerPreset,
       int fallbackTextArgb) {
     Objects.requireNonNull(playerPreset, "playerPreset");
-    int fallback = opaque(fallbackTextArgb);
+    int fallback = correctForCurrentPalette(opaque(fallbackTextArgb));
     if (factionId == null) {
       return fallback;
     }
@@ -49,7 +52,7 @@ public final class CompanyNameColorV1 {
       return fallback;
     }
     if (PLAYER_FACTION_ID.equals(checked)) {
-      return correctForLightSurface(opaque(playerPreset.argb()));
+      return correctForCurrentPalette(opaque(playerPreset.argb()));
     }
     Integer runtime = runtimeColorsById == null ? null : runtimeColorsById.get(checked);
     return normalizeRuntimeColor(runtime, fallback);
@@ -57,7 +60,7 @@ public final class CompanyNameColorV1 {
 
   /** 归一运行时颜色；全透明或缺失回退，其余强制不透明并校正浅色背景可读性。 */
   public static int normalizeRuntimeColor(Integer runtimeArgb, int fallbackTextArgb) {
-    int fallback = opaque(fallbackTextArgb);
+    int fallback = correctForCurrentPalette(opaque(fallbackTextArgb));
     if (runtimeArgb == null) {
       return fallback;
     }
@@ -66,15 +69,38 @@ public final class CompanyNameColorV1 {
     if (alpha == 0) {
       return fallback;
     }
-    return correctForLightSurface(opaque(raw));
+    return correctForCurrentPalette(opaque(raw));
   }
 
   /**
-   * 将不透明颜色校正到浅色工作台表面的可读色域。
+   * 将不透明颜色校正到当前深浅主题所有主要面板的可读色域。
    *
-   * <p>保留色相；有色颜色提高最低饱和度，接近白色的颜色压暗到对比度阈值。已经满足条件的 深色保持不变，避免无意义地改变原有势力语义色。
+   * <p>保留原色相；浅色面板向黑色方向压暗，深色面板向白色方向提亮，直到在背景、顶栏、导航、 主面板、交替行和图表表面都达到 7:1。该方法不缓存模式，主题切换后调用会立即得到新结果。
    */
+  public static int correctForCurrentPalette(int opaqueArgb) {
+    return correctForBackgrounds(opaqueArgb, activePaletteSurfaces());
+  }
+
+  /** 兼容需要显式验证纯白面板的调用方；显示路径统一走 {@link #correctForCurrentPalette(int)}。 */
   public static int correctForLightSurface(int opaqueArgb) {
+    return correctForBackgrounds(opaqueArgb, LIGHT_PALETTE_SURFACES);
+  }
+
+  static int[] activePaletteSurfaces() {
+    return new int[] {
+      TradingWorkstationPaletteV1.BACKGROUND,
+      TradingWorkstationPaletteV1.HEADER,
+      TradingWorkstationPaletteV1.NAV,
+      TradingWorkstationPaletteV1.PANEL,
+      TradingWorkstationPaletteV1.PANEL_ALTERNATE,
+      TradingWorkstationPaletteV1.CHART
+    };
+  }
+
+  static int correctForBackgrounds(int opaqueArgb, int... backgrounds) {
+    if (backgrounds == null || backgrounds.length == 0) {
+      throw new IllegalArgumentException("at least one text background is required");
+    }
     int rgb = opaqueArgb & 0x00ffffff;
     float[] hsb = rgbToHsb(rgb);
     float hue = hsb[0];
@@ -82,20 +108,24 @@ public final class CompanyNameColorV1 {
         hsb[1] > NEAR_GRAY_SATURATION ? Math.max(hsb[1], MINIMUM_COLOR_SATURATION) : hsb[1];
     float brightness = hsb[2];
     int candidate = hsbRgb(hue, saturation, brightness);
-    if (meetsContrast(candidate)) {
-      return candidate;
-    }
-    float low = 0f;
-    float high = brightness;
-    for (int iteration = 0; iteration < 18; iteration++) {
-      float middle = (low + high) * 0.5f;
-      if (meetsContrast(hsbRgb(hue, saturation, middle))) {
-        low = middle;
-      } else {
-        high = middle;
+    int result = candidate;
+    for (int pass = 0; pass < 5; pass++) {
+      boolean changed = false;
+      for (int background : backgrounds) {
+        int adjusted =
+            TradingWorkstationPaletteV1.ensureContrast(
+                result, background, MINIMUM_CONTRAST_RATIO + 0.03d);
+        changed |= adjusted != result;
+        result = adjusted;
+      }
+      if (!changed) {
+        break;
       }
     }
-    return hsbRgb(hue, saturation, low);
+    if (!meetsContrast(result, backgrounds)) {
+      throw new IllegalStateException("company-name contrast correction did not converge");
+    }
+    return result;
   }
 
   private static int hsbRgb(float hue, float saturation, float brightness) {
@@ -180,12 +210,18 @@ public final class CompanyNameColorV1 {
     return Math.max(0, Math.min(255, value));
   }
 
-  private static boolean meetsContrast(int foregroundArgb) {
+  private static boolean meetsContrast(int foregroundArgb, int[] backgrounds) {
     double foreground = relativeLuminance(foregroundArgb);
-    double background = relativeLuminance(LIGHT_SURFACE_RGB);
-    double lighter = Math.max(foreground, background);
-    double darker = Math.min(foreground, background);
-    return (lighter + 0.05d) / (darker + 0.05d) >= MINIMUM_CONTRAST_RATIO;
+    for (int backgroundArgb : backgrounds) {
+      double background = relativeLuminance(backgroundArgb);
+      double lighter = Math.max(foreground, background);
+      double darker = Math.min(foreground, background);
+      // HSB 浮点结果最终会量化到 8 位通道，保留极小余量，避免 6.999 在舍入后跌破 7:1。
+      if ((lighter + 0.05d) / (darker + 0.05d) < MINIMUM_CONTRAST_RATIO + 0.03d) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private static double relativeLuminance(int opaqueArgb) {

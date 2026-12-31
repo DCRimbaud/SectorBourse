@@ -289,7 +289,7 @@ final class AccountActivityPanelViewV1 extends UiContainer {
                 chip.y(),
                 Math.max(1f, chip.width() - 8f),
                 chip.height(),
-                row.typeTone().argb(colors),
+                AccountDashboardUiSupportV1.softChipText(colors, row.typeTone()),
                 1f);
           } else {
             int color =
@@ -439,7 +439,7 @@ final class AccountActivityPanelViewV1 extends UiContainer {
                 chip.y(),
                 Math.max(1f, chip.width() - 6f),
                 chip.height(),
-                row.sideTone().argb(colors),
+                AccountDashboardUiSupportV1.softChipText(colors, row.sideTone()),
                 1f);
           } else {
             int color = column == 5 ? row.realizedTone().argb(colors) : colors.text();
@@ -563,7 +563,7 @@ final class AccountActivityPanelViewV1 extends UiContainer {
                 chip.y(),
                 Math.max(1f, chip.width() - 6f),
                 chip.height(),
-                tone,
+                AccountDashboardUiSupportV1.softChipText(colors, row.levelTone()),
                 1f);
         descriptions
             .get(index)

@@ -42,6 +42,10 @@ class UiThemeExtensionContractTest {
       Pattern.compile("\\b(?:public\\s+|protected\\s+)?int\\s+argb\\s*\\(\\s*\\)");
   private static final Pattern HARDCODED_PALETTE_DIRECTION =
       Pattern.compile("TradingWorkstationPaletteV1\\s*\\.\\s*(?:POSITIVE|NEGATIVE)\\b");
+  private static final Pattern LEGACY_AWT_TEXT_COLOR =
+      Pattern.compile("\\bColor\\.(?:RED|GREEN|CYAN|ORANGE|YELLOW|LIGHT_GRAY|GRAY)\\b");
+  private static final Pattern LITERAL_WHITE_DRAW_TEXT =
+      Pattern.compile("drawText\\s*\\([^;]{0,500}0xffffffff", Pattern.DOTALL);
 
   @Test
   void everyDomainToneDelegatesToTheSingleThemeResolver() throws IOException {
@@ -96,6 +100,28 @@ class UiThemeExtensionContractTest {
     assertTrue(
         failures.isEmpty(),
         "runtime UI must resolve direction colors through UiTheme: " + failures);
+  }
+
+  @Test
+  void runtimeTextColorsNeverUseLegacyAwtConstantsOrLiteralWhite() throws IOException {
+    List<String> failures = new ArrayList<String>();
+    try (Stream<Path> paths = Files.walk(RUNTIME_UI_ROOT)) {
+      List<Path> sources = new ArrayList<Path>();
+      paths
+          .filter(path -> Files.isRegularFile(path) && path.toString().endsWith(".java"))
+          .sorted()
+          .forEach(sources::add);
+      for (Path sourcePath : sources) {
+        String source = read(sourcePath);
+        if (LEGACY_AWT_TEXT_COLOR.matcher(source).find()) {
+          failures.add(RUNTIME_UI_ROOT.relativize(sourcePath) + " uses a fixed AWT text color");
+        }
+        if (LITERAL_WHITE_DRAW_TEXT.matcher(source).find()) {
+          failures.add(RUNTIME_UI_ROOT.relativize(sourcePath) + " draws literal white text");
+        }
+      }
+    }
+    assertTrue(failures.isEmpty(), "text colors must be computed from surfaces: " + failures);
   }
 
   private static List<Path> productionRuntimeSources() throws IOException {

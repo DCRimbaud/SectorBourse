@@ -188,7 +188,7 @@ public final class AccountCalendarInspectorViewV1 extends UiNode implements Reta
         chip.y(),
         chip.width() - 6f,
         chip.height(),
-        content.selectedDay().statusTone().argb(colors),
+        AccountDashboardUiSupportV1.softChipText(colors, content.selectedDay().statusTone()),
         1f);
     dateLine.draw(context, x, selectedRect.y() + 45f, width, 19f, colors.mutedText(), 1f);
     headline.draw(

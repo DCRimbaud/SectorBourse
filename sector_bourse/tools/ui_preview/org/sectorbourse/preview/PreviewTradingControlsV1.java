@@ -521,7 +521,7 @@ final class PreviewTradingControlsV1 {
                 3f,
                 130,
                 UiTextAlignment.LEFT,
-                PlayerFactionColorPresetV1.PURPLE.argb()),
+                PlayerFactionColorPresetV1.PURPLE.displayArgb()),
             TradingFormContentV1.textCell(
                 TradingFormContentV1.TextRoleV1.VALUE,
                 TradingFormContentV1.ToneV1.ACCENT,

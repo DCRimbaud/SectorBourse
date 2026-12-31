@@ -352,7 +352,7 @@ public final class OrdersInspectorViewV1 extends UiContainer implements Retained
         statusChip.y() + 4f,
         statusChip.width() - 8f,
         statusChip.height() - 8f,
-        details.statusTone().argb(colors),
+        AccountDashboardUiSupportV1.softChipText(colors, details.statusTone().semanticTone()),
         1f);
     float companyWidth = Math.max(1f, companyName.measuredWidth() + 1f);
     companyName.draw(
@@ -361,7 +361,7 @@ public final class OrdersInspectorViewV1 extends UiContainer implements Retained
         detailsRect.y() + 38f,
         companyWidth,
         25f,
-        details.companyColorArgb(),
+        colors.ensureContrast(details.companyColorArgb(), colors.surface(), 7.0d),
         1f);
     float chipX = Math.min(detailsRect.right() - 104f, detailsRect.x() + 14f + companyWidth + 8f);
     UiRect sideChip = UiRect.of(chipX, detailsRect.y() + 39f, 44f, 22f);
@@ -459,7 +459,7 @@ public final class OrdersInspectorViewV1 extends UiContainer implements Retained
         badge.y() + 4f,
         badge.width() - 8f,
         badge.height() - 8f,
-        colors.focus(),
+        AccountDashboardUiSupportV1.softChipText(colors, UiSemanticToneV1.ACCENT),
         1f);
     // 价格路径绘制区采用独立浅凹底和双向细网格，让折线与限价虚线有明确图面，
     // 同时不增加任何业务标注，避免把装饰误读成新的价格数据。
@@ -552,7 +552,8 @@ public final class OrdersInspectorViewV1 extends UiContainer implements Retained
               row.y() + 2f,
               row.width() * 0.42f,
               17f,
-              item.valueTone().argb(colors),
+              AccountDashboardUiSupportV1.toneText(
+                  colors, item.valueTone().semanticTone(), colors.surface()),
               1f);
       if (index + 1 < constraintRows.size()) {
         AccountDashboardUiSupportV1.hairline(
@@ -587,7 +588,10 @@ public final class OrdersInspectorViewV1 extends UiContainer implements Retained
               row.y() + 6f,
               60f,
               17f,
-              slice.statusTone().argb(colors),
+              AccountDashboardUiSupportV1.toneText(
+                  colors,
+                  slice.statusTone().semanticTone(),
+                  AccountDashboardUiSupportV1.panelSurface(colors)),
               1f);
     }
   }

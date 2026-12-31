@@ -215,7 +215,11 @@ public final class Tabs extends UiNode {
       }
       int x = content.x();
       int selectedFill = selectedFillColor(theme);
-      int selectedTextColor = theme.colors().inkFor(selectedFill);
+      int selectedTextColor =
+          theme.colors().readableText(theme.colors().inkFor(selectedFill), selectedFill);
+      int unselectedColor = theme.colors().readableText(unselectedTextArgb, theme.colors().rail());
+      int hoveredColor =
+          theme.colors().readableText(theme.colors().text(), theme.colors().surface());
       for (int index = 0; index < labels.size(); index++) {
         int width = index + 1 == labels.size() ? content.right() - x : tabWidth;
         UiRect tabBounds = UiRect.of(x, content.y(), Math.max(0, width), content.height());
@@ -234,7 +238,7 @@ public final class Tabs extends UiNode {
           int textColor =
               index == selectedIndex
                   ? selectedTextColor
-                  : index == hoveredIndex ? theme.colors().text() : unselectedTextArgb;
+                  : index == hoveredIndex ? hoveredColor : unselectedColor;
           for (String line : layout.lines()) {
             context.drawText(
                 line,

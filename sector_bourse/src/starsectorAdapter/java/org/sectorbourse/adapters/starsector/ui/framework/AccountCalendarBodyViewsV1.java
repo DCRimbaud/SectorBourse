@@ -9,10 +9,18 @@ package org.sectorbourse.adapters.starsector.ui.framework;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 月历和年历正文节点；两者只在生产 retained 页面中构造一次。 */
 final class AccountCalendarBodyViewsV1 {
   private AccountCalendarBodyViewsV1() {}
+
+  private static int readableTone(
+      UiTheme.Colors colors, UiSemanticToneV1 tone, int backgroundArgb) {
+    return tone.isDirectional()
+        ? colors.directionalText(tone, backgroundArgb)
+        : colors.readableText(tone.argb(colors), backgroundArgb);
+  }
 
   private static void paintCell(
       UiRenderContext context,
@@ -42,7 +50,18 @@ final class AccountCalendarBodyViewsV1 {
         cell.selected() ? 0.96f : 0.28f,
         cell.selected() ? 2f : 1f,
         compact ? 5f : 11f);
-    int dayColor = cell.observed() ? cell.tone().argb(colors) : colors.mutedText();
+    int dayColor;
+    int valueColor;
+    if (!cell.observed()) {
+      dayColor = colors.readableText(colors.mutedText(), fill);
+      valueColor = dayColor;
+    } else if (directional) {
+      dayColor = colors.directionalText(cell.tone(), fill);
+      valueColor = dayColor;
+    } else {
+      dayColor = colors.readableText(cell.tone().argb(colors), fill);
+      valueColor = dayColor;
+    }
     if (compact) {
       day.draw(
           context,
@@ -59,7 +78,7 @@ final class AccountCalendarBodyViewsV1 {
             rect.y() + rect.height() * 0.43f,
             Math.max(1f, rect.width() - 4f),
             Math.max(10f, rect.height() * 0.52f),
-            cell.tone().argb(colors),
+            valueColor,
             cell.enabled() ? 1f : 0.64f);
       }
     } else {
@@ -78,7 +97,7 @@ final class AccountCalendarBodyViewsV1 {
             rect.bottom() - 25f,
             Math.max(1f, rect.width() - 12f),
             21f,
-            cell.tone().argb(colors),
+            valueColor,
             cell.enabled() ? 1f : 0.64f);
       }
     }
@@ -302,7 +321,7 @@ final class AccountCalendarBodyViewsV1 {
           cumulativeRect.y() + 5f,
           Math.min(150f, Math.max(80f, cumulativeRect.width() * 0.32f)),
           27f,
-          content.cumulative().headlineTone().argb(colors),
+          readableTone(colors, content.cumulative().headlineTone(), colors.surface()),
           1f);
       for (int grid = 0; grid <= 3; grid++) {
         float gridY = cumulativePlot.y() + cumulativePlot.height() * grid / 3f;
@@ -391,7 +410,7 @@ final class AccountCalendarBodyViewsV1 {
                 barRect.y() - 18f,
                 Math.max(1f, slot * 1.3f),
                 16f,
-                bar.tone().argb(colors),
+                readableTone(colors, bar.tone(), AccountDashboardUiSupportV1.panelSurface(colors)),
                 1f);
         if ((index & 1) == 0 || index + 1 == content.distribution().bars().size()) {
           distributionLabels
@@ -447,7 +466,13 @@ final class AccountCalendarBodyViewsV1 {
             tile.bottom() - 23f,
             Math.max(1f, tile.width() - 20f),
             20f,
-            block.tone().argb(colors),
+            readableTone(
+                colors,
+                block.tone(),
+                TradingWorkstationPaletteV1.mixRgb(
+                    AccountDashboardUiSupportV1.panelSurface(colors),
+                    colors.surfaceAlternate(),
+                    0.72f)),
             1f);
       }
     }
@@ -633,7 +658,10 @@ final class AccountCalendarBodyViewsV1 {
             card.y() + 22f,
             Math.max(1f, card.width() - 24f),
             28f,
-            content.metrics().get(index).tone().argb(colors),
+            readableTone(
+                colors,
+                content.metrics().get(index).tone(),
+                AccountDashboardUiSupportV1.panelSurface(colors)),
             1f);
       }
       for (int month = 0; month < 12; month++) {
@@ -662,7 +690,7 @@ final class AccountCalendarBodyViewsV1 {
           rect.y() + 5f,
           Math.max(1f, rect.width() * 0.44f),
           25f,
-          item.totalTone().argb(colors),
+          readableTone(colors, item.totalTone(), AccountDashboardUiSupportV1.panelSurface(colors)),
           1f);
       for (int header = 0; header < 6; header++) {
         compactHeaders[header].draw(

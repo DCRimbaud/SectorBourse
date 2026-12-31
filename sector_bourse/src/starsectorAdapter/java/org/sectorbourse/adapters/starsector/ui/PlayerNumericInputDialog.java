@@ -23,8 +23,9 @@ import java.util.List;
 import java.util.Objects;
 import org.apache.log4j.Logger;
 import org.lwjgl.opengl.GL11;
+import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.ui.TextInputStateV1;
-import org.sectorbourse.ui.TradingModalPaletteV1;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /**
  * 仅含一或两个聚焦文本框的小型战役主线程数值输入对话框。
@@ -53,14 +54,6 @@ public final class PlayerNumericInputDialog
 
   private static final float PADDING = 12f;
   private static final float LABEL_PADDING = 6f;
-  private static final Color DIALOG_SURFACE = new Color(TradingModalPaletteV1.SURFACE, true);
-  private static final Color DIALOG_SURFACE_ALT =
-      new Color(TradingModalPaletteV1.SURFACE_ALTERNATE, true);
-  private static final Color DIALOG_FIELD = new Color(TradingModalPaletteV1.FIELD, true);
-  private static final Color DIALOG_BORDER = new Color(TradingModalPaletteV1.BORDER, true);
-  private static final Color DIALOG_ACCENT = new Color(TradingModalPaletteV1.ACCENT, true);
-  private static final Color DIALOG_TEXT = new Color(TradingModalPaletteV1.TEXT, true);
-  private static final Color DIALOG_MUTED = new Color(TradingModalPaletteV1.MUTED_TEXT, true);
 
   private final float width;
   private final float height;
@@ -267,6 +260,9 @@ public final class PlayerNumericInputDialog
   }
 
   private void drawPanelSurface(float alphaMult) {
+    UiTheme.Colors colors = UiTheme.defaults().colors();
+    Color surface = withAlpha(new Color(colors.surface(), true), 0.86f);
+    Color surfaceAlt = withAlpha(new Color(colors.surfaceAlternate(), true), 0.90f);
     float widthValue = position.getWidth();
     float heightValue = position.getHeight();
     float left = position.getX();
@@ -281,26 +277,34 @@ public final class PlayerNumericInputDialog
       GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
       GL11.glShadeModel(GL11.GL_SMOOTH);
       GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-      setPanelVertex((left + right) * 0.5f, (top + bottom) * 0.5f, top, bottom, alphaMult);
-      setPanelVertex(left + cut, top, top, bottom, alphaMult);
-      setPanelVertex(right - cut, top, top, bottom, alphaMult);
-      setPanelVertex(right, top - cut, top, bottom, alphaMult);
-      setPanelVertex(right, bottom + cut, top, bottom, alphaMult);
-      setPanelVertex(right - cut, bottom, top, bottom, alphaMult);
-      setPanelVertex(left + cut, bottom, top, bottom, alphaMult);
-      setPanelVertex(left, bottom + cut, top, bottom, alphaMult);
-      setPanelVertex(left, top - cut, top, bottom, alphaMult);
-      setPanelVertex(left + cut, top, top, bottom, alphaMult);
+      setPanelVertex(
+          (left + right) * 0.5f,
+          (top + bottom) * 0.5f,
+          top,
+          bottom,
+          alphaMult,
+          surface,
+          surfaceAlt);
+      setPanelVertex(left + cut, top, top, bottom, alphaMult, surface, surfaceAlt);
+      setPanelVertex(right - cut, top, top, bottom, alphaMult, surface, surfaceAlt);
+      setPanelVertex(right, top - cut, top, bottom, alphaMult, surface, surfaceAlt);
+      setPanelVertex(right, bottom + cut, top, bottom, alphaMult, surface, surfaceAlt);
+      setPanelVertex(right - cut, bottom, top, bottom, alphaMult, surface, surfaceAlt);
+      setPanelVertex(left + cut, bottom, top, bottom, alphaMult, surface, surfaceAlt);
+      setPanelVertex(left, bottom + cut, top, bottom, alphaMult, surface, surfaceAlt);
+      setPanelVertex(left, top - cut, top, bottom, alphaMult, surface, surfaceAlt);
+      setPanelVertex(left + cut, top, top, bottom, alphaMult, surface, surfaceAlt);
       GL11.glEnd();
     } finally {
       GL11.glPopAttrib();
     }
   }
 
-  private static void setPanelVertex(float x, float y, float top, float bottom, float alphaMult) {
+  private static void setPanelVertex(
+      float x, float y, float top, float bottom, float alphaMult, Color surface, Color surfaceAlt) {
     float ratio = Math.max(0f, Math.min(1f, (top - y) / Math.max(1f, top - bottom)));
-    float alpha = alphaMult * (DIALOG_SURFACE_ALT.getAlpha() / 255f) * (0.94f - ratio * 0.12f);
-    Color color = ratio < 0.5f ? DIALOG_SURFACE_ALT : DIALOG_SURFACE;
+    float alpha = alphaMult * (surfaceAlt.getAlpha() / 255f) * (0.94f - ratio * 0.12f);
+    Color color = ratio < 0.5f ? surfaceAlt : surface;
     GL11.glColor4f(
         color.getRed() / 255f,
         color.getGreen() / 255f,
@@ -310,6 +314,9 @@ public final class PlayerNumericInputDialog
   }
 
   private void drawPanelFrame(float alphaMult) {
+    UiTheme.Colors colors = UiTheme.defaults().colors();
+    Color border = withAlpha(new Color(colors.border(), true), 0.88f);
+    Color accent = withAlpha(new Color(colors.focus(), true), 0.78f);
     float widthValue = position.getWidth();
     float heightValue = position.getHeight();
     float left = position.getX();
@@ -324,7 +331,7 @@ public final class PlayerNumericInputDialog
       GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
       GL11.glLineWidth(1f);
       GL11.glBegin(GL11.GL_LINES);
-      setLineColor(DIALOG_BORDER, alphaMult * 0.88f);
+      setLineColor(border, alphaMult);
       GL11.glVertex2f(left + cut, top);
       GL11.glVertex2f(right - cut, top);
       GL11.glVertex2f(right, top - cut);
@@ -333,7 +340,7 @@ public final class PlayerNumericInputDialog
       GL11.glVertex2f(left + cut, bottom);
       GL11.glVertex2f(left, bottom + cut);
       GL11.glVertex2f(left, top - cut);
-      setLineColor(DIALOG_ACCENT, alphaMult * 0.72f);
+      setLineColor(accent, alphaMult);
       GL11.glVertex2f(left + 7f + cut, top - 5f);
       GL11.glVertex2f(right - 7f - cut, top - 5f);
       GL11.glVertex2f(right - 5f, top - 7f - cut);
@@ -345,7 +352,7 @@ public final class PlayerNumericInputDialog
       for (int node = 0; node < 4; node++) {
         float y = bottom + 22f + node * Math.max(24f, (heightValue - 44f) / 3f);
         float radius = node == 1 ? 3.8f : 2.8f;
-        setLineColor(node % 2 == 0 ? DIALOG_ACCENT : DIALOG_BORDER, alphaMult * 0.76f);
+        setLineColor(node % 2 == 0 ? accent : border, alphaMult * 0.86f);
         GL11.glVertex2f(left + 7f, y + radius);
         GL11.glVertex2f(left + 7f + radius, y);
         GL11.glVertex2f(left + 7f + radius, y);
@@ -457,17 +464,36 @@ public final class PlayerNumericInputDialog
     content.setOpacity(1f);
     root.addComponent(content).inTL(0f, 0f);
 
+    // 弹窗不再持有固定深色色板：每次构建/失败重建都从当前活动主题取表面，再对每个
+    // 实际文字表面计算对比度。浅色模式得到白底深字，深色模式得到炭黑底浅字，错误色
+    // 和按钮文字也不会沿用在另一主题下失效的硬编码颜色。
+    UiTheme.Colors themeColors = UiTheme.defaults().colors();
+    int dialogSurfaceRgb = themeColors.surface();
+    int fieldRgb =
+        TradingWorkstationPaletteV1.mixRgb(themeColors.surface(), themeColors.rail(), 0.35f);
+    int dialogTextRgb = themeColors.readableText(themeColors.text(), dialogSurfaceRgb);
+    int dialogMutedRgb = themeColors.readableText(themeColors.mutedText(), dialogSurfaceRgb);
+    int fieldTextRgb = themeColors.readableText(themeColors.text(), fieldRgb);
+    int fieldMutedRgb = themeColors.readableText(themeColors.mutedText(), fieldRgb);
+    int errorRgb = themeColors.readableText(themeColors.critical(), dialogSurfaceRgb);
+    int confirmTextRgb = themeColors.readableText(themeColors.focus(), fieldRgb);
+    int cancelTextRgb = themeColors.readableText(themeColors.text(), fieldRgb);
+    Color dialogText = new Color(dialogTextRgb, true);
+    Color dialogMuted = new Color(dialogMutedRgb, true);
+    Color field = withAlpha(new Color(fieldRgb, true), 0.95f);
+    Color border = new Color(themeColors.border(), true);
+    Color accent = new Color(themeColors.focus(), true);
     TooltipMakerAPI ui =
         content.createUIElement(width - PADDING * 2f, height - PADDING * 2f, false);
     ui.setBgAlpha(0f);
     ui.setForceProcessInput(true);
     ui.setActionListenerDelegate((data, source) -> buttonPressed(data));
     ui.setParaFontDefault();
-    ui.setParaFontColor(DIALOG_TEXT);
-    ui.addTitle(title, DIALOG_TEXT);
-    ui.addPara(prompt, DIALOG_MUTED, LABEL_PADDING);
+    ui.setParaFontColor(dialogText);
+    ui.addTitle(title, dialogText);
+    ui.addPara(prompt, dialogMuted, LABEL_PADDING);
     if (error != null) {
-      ui.addPara(error, Color.RED, LABEL_PADDING);
+      ui.addPara(error, new Color(errorRgb, true), LABEL_PADDING);
     }
 
     inputState = new TextInputStateV1(currentValue, 24, TextInputStateV1.ModeV1.TEXT);
@@ -477,11 +503,17 @@ public final class PlayerNumericInputDialog
             PADDING + ui.getHeightSoFar() + 2f,
             inputState,
             () -> currentValue = inputState.text(),
-            this::confirm);
+            this::confirm,
+            new Color(fieldTextRgb, true),
+            new Color(fieldMutedRgb, true),
+            field,
+            border,
+            accent,
+            withAlpha(accent, 0.42f));
     ui.addSpacer(36f);
 
     if (secondPrompt != null) {
-      ui.addPara(secondPrompt, DIALOG_MUTED, LABEL_PADDING);
+      ui.addPara(secondPrompt, dialogMuted, LABEL_PADDING);
       secondInputState = new TextInputStateV1(currentSecondValue, 24, TextInputStateV1.ModeV1.TEXT);
       secondInputPlugin =
           createTextField(
@@ -489,7 +521,13 @@ public final class PlayerNumericInputDialog
               PADDING + ui.getHeightSoFar() + 2f,
               secondInputState,
               () -> currentSecondValue = secondInputState.text(),
-              this::confirm);
+              this::confirm,
+              new Color(fieldTextRgb, true),
+              new Color(fieldMutedRgb, true),
+              field,
+              border,
+              accent,
+              withAlpha(accent, 0.42f));
       secondInputPlugin.blur();
       ui.addSpacer(36f);
     }
@@ -500,8 +538,8 @@ public final class PlayerNumericInputDialog
         ui.addButton(
             confirmText,
             "confirm",
-            DIALOG_ACCENT,
-            DIALOG_FIELD,
+            new Color(confirmTextRgb, true),
+            field,
             Alignment.MID,
             CutStyle.NONE,
             buttonWidth,
@@ -511,8 +549,8 @@ public final class PlayerNumericInputDialog
         ui.addButton(
             cancelText,
             "cancel",
-            DIALOG_MUTED,
-            DIALOG_FIELD,
+            new Color(cancelTextRgb, true),
+            field,
             Alignment.MID,
             CutStyle.NONE,
             buttonWidth,
@@ -529,17 +567,23 @@ public final class PlayerNumericInputDialog
       float y,
       TextInputStateV1 state,
       Runnable changed,
-      Runnable submitted) {
+      Runnable submitted,
+      Color textColor,
+      Color mutedColor,
+      Color fieldColor,
+      Color borderColor,
+      Color accentColor,
+      Color prefixColor) {
     TextInputFieldPluginV1 plugin =
         new TextInputFieldPluginV1(
             state,
             () -> "",
-            DIALOG_TEXT,
-            DIALOG_MUTED,
-            DIALOG_FIELD,
-            DIALOG_BORDER,
-            DIALOG_ACCENT,
-            withAlpha(DIALOG_ACCENT, 0.42f),
+            textColor,
+            mutedColor,
+            fieldColor,
+            borderColor,
+            accentColor,
+            prefixColor,
             changed,
             submitted,
             this::cancel);
@@ -549,8 +593,8 @@ public final class PlayerNumericInputDialog
     TooltipMakerAPI measure = field.createUIElement(Math.max(40f, fieldWidth - 16f), 22f, false);
     measure.setBgAlpha(0f);
     measure.setParaFontDefault();
-    measure.setParaFontColor(DIALOG_TEXT);
-    LabelAPI label = measure.addPara(state.text(), DIALOG_TEXT, 0f);
+    measure.setParaFontColor(textColor);
+    LabelAPI label = measure.addPara(state.text(), textColor, 0f);
     label.autoSizeToWidth(Math.max(1f, fieldWidth - 16f));
     field.addUIElement(measure).inTL(8f, 4f);
     plugin.bind(measure, label);

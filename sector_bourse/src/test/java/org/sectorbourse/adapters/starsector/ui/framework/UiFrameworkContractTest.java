@@ -233,7 +233,24 @@ class UiFrameworkContractTest {
       int chroma = Math.max(red, Math.max(green, blue)) - Math.min(red, Math.min(green, blue));
       assertTrue(chroma >= 120, "heatmap fill must be vivid rather than pastel");
       assertNotEquals(heatmap, calendar);
-      assertTrue(contrast(calendar, 0xff000000) >= 4.5d);
+      assertTrue(contrast(calendar, colors.directionalText(tone, calendar)) >= 4.5d);
+    }
+  }
+
+  @Test
+  void darkThemeDirectionalSoftFillStaysDarkAndTextContrastIsComputed() {
+    try {
+      UiTheme.activateThemeMode(org.sectorbourse.ui.TerminalThemeModeV1.DARK);
+      UiTheme.Colors colors = UiTheme.defaults().colors();
+      for (UiSemanticToneV1 tone :
+          new UiSemanticToneV1[] {UiSemanticToneV1.POSITIVE, UiSemanticToneV1.NEGATIVE}) {
+        int calendar = colors.directionalSoftFill(tone);
+        int text = colors.directionalText(tone, calendar);
+        assertTrue(luminance(calendar) < 0.45d, "dark theme soft fill must not mix toward white");
+        assertTrue(contrast(calendar, text) >= 4.5d);
+      }
+    } finally {
+      UiTheme.resetActiveDirectionConvention();
     }
   }
 

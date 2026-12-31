@@ -52,6 +52,16 @@ public enum PlayerFactionColorPresetV1 {
     return argb;
   }
 
+  /**
+   * 返回当前主题面板上可直接绘制的高对比度文本色。
+   *
+   * <p>预设常量只定义色相种子；真正绘制前必须由 {@link CompanyNameColorV1} 按当前深浅面板计算
+   * 可读亮度，避免白底浅色看不清、黑底又被错误压暗。离线预览和测试夹具只能调用本方法，不能把 原始 {@link #argb()} 直接当作显示色。
+   */
+  public int displayArgb() {
+    return CompanyNameColorV1.correctForCurrentPalette(argb);
+  }
+
   /** 返回 LunaLib 英文显示标签。 */
   public String englishLabel() {
     return englishLabel;

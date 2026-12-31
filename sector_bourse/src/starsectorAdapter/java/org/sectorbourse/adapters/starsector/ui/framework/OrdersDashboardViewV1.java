@@ -316,7 +316,7 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
                 initial.viewTabs().get(index).label(),
                 UiTextStyle.singleLine("default12", 16).alignment(UiTextAlignment.CENTER),
                 colors.mutedText(),
-                0xffffffff,
+                colors.inkFor(colors.primaryAction()),
                 ignored -> {
                   OrdersDashboardContentV1.ActionV1 action = currentTab(slot);
                   if (action == null || !action.enabled()) {
@@ -888,6 +888,8 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
       // 买卖方向只铺极淡倾向色，并由左侧短轨承担强识别；选中/悬停时稍微抬高存在感，不改变层级尺寸。
       UiRoundedGlassPaintV1.fill(
           context, rect, sideTone, card.selected() ? 0.058f : hovered ? 0.050f : 0.028f, 10f);
+      int cardSurface =
+          paletteMix(fill, sideTone, card.selected() ? 0.058f : hovered ? 0.050f : 0.028f);
       UiRoundedGlassPaintV1.outline(
           context,
           rect,
@@ -908,14 +910,14 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
           card.sideLabel(),
           UiRect.of(sideChip.x() + 4f, sideChip.y() + 4f, sideChip.width() - 8f, 14f),
           "default10bold",
-          card.sideTone().argb(colors),
+          AccountDashboardUiSupportV1.softChipText(colors, card.sideTone().semanticTone()),
           1f,
           UiTextAlignment.CENTER);
       context.drawText(
           card.companyName(),
           UiRect.of(rect.x() + 64f, rect.y() + 11f, Math.max(80f, rect.width() * 0.46f), 22f),
           "default13bold",
-          card.companyColorArgb(),
+          colors.ensureContrast(card.companyColorArgb(), cardSurface, 7.0d),
           1f,
           UiTextAlignment.LEFT);
       UiRect typeChip = UiRect.of(rect.x() + 12f, rect.y() + 42f, 54f, 22f);
@@ -924,7 +926,7 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
           card.typeLabel(),
           UiRect.of(typeChip.x() + 4f, typeChip.y() + 4f, typeChip.width() - 8f, 14f),
           "default10",
-          colors.mutedText(),
+          colors.readableText(colors.mutedText(), cardSurface),
           1f,
           UiTextAlignment.CENTER);
       float progressX = rect.x() + 76f;
@@ -933,7 +935,7 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
           card.progressText(),
           UiRect.of(progressX, rect.y() + 44f, progressW, 17f),
           "default10",
-          colors.mutedText(),
+          colors.readableText(colors.mutedText(), cardSurface),
           1f,
           UiTextAlignment.LEFT);
       UiRect progressTrack = UiRect.of(progressX, rect.y() + 68f, progressW, 9f);
@@ -969,7 +971,7 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
           card.priceText(),
           UiRect.of(rect.right() - 110f, rect.y() + 44f, 96f, 19f),
           "default12bold",
-          colors.text(),
+          colors.readableText(colors.text(), cardSurface),
           1f,
           UiTextAlignment.RIGHT);
       UiRect statusChip = UiRect.of(rect.right() - 86f, rect.y() + 12f, 74f, 22f);
@@ -979,14 +981,14 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
           card.statusLabel(),
           UiRect.of(statusChip.x() + 4f, statusChip.y() + 4f, statusChip.width() - 8f, 14f),
           "default10",
-          card.statusTone().argb(colors),
+          AccountDashboardUiSupportV1.softChipText(colors, card.statusTone().semanticTone()),
           1f,
           UiTextAlignment.CENTER);
       context.drawText(
           card.footerLeft(),
           UiRect.of(rect.x() + 12f, rect.bottom() - 25f, rect.width() * 0.46f, 17f),
           "default10",
-          colors.mutedText(),
+          colors.readableText(colors.mutedText(), cardSurface),
           1f,
           UiTextAlignment.LEFT);
       context.drawText(
@@ -997,7 +999,7 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
               rect.width() * 0.46f - 12f,
               17f),
           "default10",
-          colors.mutedText(),
+          colors.readableText(colors.mutedText(), cardSurface),
           1f,
           UiTextAlignment.RIGHT);
       AccountDashboardUiSupportV1.hairline(

@@ -554,7 +554,7 @@ final class PreviewReadOnlyDataV1 {
             PreviewCopyV1.t(
                 "成交结算  206-01-10  市场点 9  可用现金 +3.65K cr  已实现盈亏 +36.0000 cr  科尔文材料集团 x40"),
             PreviewCopyV1.t("科尔文材料集团"),
-            PlayerFactionColorPresetV1.PURPLE.argb()));
+            PlayerFactionColorPresetV1.PURPLE.displayArgb()));
     blocks.add(
         text(
             ReadOnlyDataContentV1.TextRoleV1.CAPTION,
@@ -602,7 +602,7 @@ final class PreviewReadOnlyDataV1 {
               PreviewCopyV1.t(row[1]),
               PlayerFactionColorPresetV1.values()[
                   index % PlayerFactionColorPresetV1.values().length]
-                  .argb()));
+                  .displayArgb()));
     }
     return table("", columns, rows, "preview-fill-1", (selected, index) -> noOp());
   }
@@ -799,7 +799,7 @@ final class PreviewReadOnlyDataV1 {
             ReadOnlyDataContentV1.TextRoleV1.BODY,
             ReadOnlyDataContentV1.ToneV1.TEXT,
             PreviewCopyV1.t(PreviewCatalogSampleV1.DEFAULT_COMPANY),
-            PlayerFactionColorPresetV1.PURPLE.argb()));
+            PlayerFactionColorPresetV1.PURPLE.displayArgb()));
     blocks.add(
         text(
             ReadOnlyDataContentV1.TextRoleV1.CAPTION,
@@ -889,7 +889,7 @@ final class PreviewReadOnlyDataV1 {
               PreviewCopyV1.t(positions[index][0]),
               PlayerFactionColorPresetV1.values()[
                   index % PlayerFactionColorPresetV1.values().length]
-                  .argb()));
+                  .displayArgb()));
     }
     return rows;
   }

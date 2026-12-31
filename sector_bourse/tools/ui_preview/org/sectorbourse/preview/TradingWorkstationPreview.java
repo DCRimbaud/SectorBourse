@@ -31,6 +31,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ContextHeaderContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.OrdersDashboardViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.OrdersFixtureContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.OrdersInspectorViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.SectorBreadthTableViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingNavigationViewV1;
@@ -108,19 +109,23 @@ public final class TradingWorkstationPreview {
     }
   }
 
-  private static final Color HEADER = new Color(TradingWorkstationPaletteV1.HEADER, true);
-  private static final Color NAV = new Color(TradingWorkstationPaletteV1.NAV, true);
-  private static final Color PANEL = new Color(TradingWorkstationPaletteV1.PANEL, true);
-  private static final Color PANEL_ALT =
-      new Color(TradingWorkstationPaletteV1.PANEL_ALTERNATE, true);
-  private static final Color CHART = new Color(TradingWorkstationPaletteV1.CHART, true);
-  private static final Color EDGE = new Color(TradingWorkstationPaletteV1.EDGE, true);
-  private static final Color GRID = new Color(TradingWorkstationPaletteV1.GRID, true);
-  private static final Color TEXT = new Color(TradingWorkstationPaletteV1.TEXT, true);
-  private static final Color MUTED = new Color(TradingWorkstationPaletteV1.MUTED_TEXT, true);
-  private static final Color ACCENT = new Color(TradingWorkstationPaletteV1.ACCENT, true);
-  private static final Color INFO = new Color(TradingWorkstationPaletteV1.INFO, true);
-  private static final Color WARM = new Color(TradingWorkstationPaletteV1.CHART_WARM, true);
+  private static Color HEADER;
+  private static Color NAV;
+  private static Color PANEL;
+  private static Color PANEL_ALT;
+  private static Color CHART;
+  private static Color EDGE;
+  private static Color GRID;
+  private static Color TEXT;
+  private static Color MUTED;
+  private static Color ACCENT;
+  private static Color INFO;
+  private static Color WARM;
+
+  static {
+    refreshPreviewThemeColors();
+  }
+
   private static final int MASTER_SUPERSAMPLE = 2;
   private static final boolean REDESIGN_PREVIEW = Boolean.getBoolean("sxb.preview.redesign");
   private static final CompanyResearchSectionV1 COMPANY_RESEARCH_SECTION =
@@ -1835,7 +1840,7 @@ public final class TradingWorkstationPreview {
             t("2026 年第一季度"),
             t("盈利"),
             CompanyResearchContentV1.ToneV1.POSITIVE,
-            PlayerFactionColorPresetV1.PURPLE.argb()));
+            PlayerFactionColorPresetV1.PURPLE.displayArgb()));
     cards.add(
         previewNewsCard(
             "risk-1",
@@ -1848,7 +1853,7 @@ public final class TradingWorkstationPreview {
             t("阿克斯尼亚"),
             t("偏空 -0.0108%"),
             CompanyResearchContentV1.ToneV1.NEGATIVE,
-            PlayerFactionColorPresetV1.AMBER.argb()));
+            PlayerFactionColorPresetV1.AMBER.displayArgb()));
     cards.add(
         previewNewsCard(
             "corp-1",
@@ -1861,7 +1866,7 @@ public final class TradingWorkstationPreview {
             t("公司"),
             t("中性"),
             CompanyResearchContentV1.ToneV1.INFO,
-            PlayerFactionColorPresetV1.BLUE.argb()));
+            PlayerFactionColorPresetV1.BLUE.displayArgb()));
     if (full) {
       cards.add(
           previewNewsCard(
@@ -1875,7 +1880,7 @@ public final class TradingWorkstationPreview {
               t("阿克斯尼亚"),
               t("偏多 +0.0160%"),
               CompanyResearchContentV1.ToneV1.POSITIVE,
-              PlayerFactionColorPresetV1.CYAN.argb()));
+              PlayerFactionColorPresetV1.CYAN.displayArgb()));
       cards.add(
           previewNewsCard(
               "risk-2",
@@ -1888,7 +1893,7 @@ public final class TradingWorkstationPreview {
               t("风蚀中枢"),
               t("偏空 -0.0252%"),
               CompanyResearchContentV1.ToneV1.NEGATIVE,
-              PlayerFactionColorPresetV1.AMBER.argb()));
+              PlayerFactionColorPresetV1.AMBER.displayArgb()));
       cards.add(
           previewNewsCard(
               "ops-2",
@@ -1901,7 +1906,7 @@ public final class TradingWorkstationPreview {
               t("深锚站"),
               t("偏多 +0.0122%"),
               CompanyResearchContentV1.ToneV1.POSITIVE,
-              PlayerFactionColorPresetV1.CYAN.argb()));
+              PlayerFactionColorPresetV1.CYAN.displayArgb()));
       cards.add(
           previewNewsCard(
               "corp-2",
@@ -1914,7 +1919,7 @@ public final class TradingWorkstationPreview {
               t("公司"),
               t("中性"),
               CompanyResearchContentV1.ToneV1.INFO,
-              PlayerFactionColorPresetV1.BLUE.argb()));
+              PlayerFactionColorPresetV1.BLUE.displayArgb()));
       cards.add(
           previewNewsCard(
               "risk-3",
@@ -1927,7 +1932,7 @@ public final class TradingWorkstationPreview {
               t("阿克斯尼亚"),
               t("偏空 -0.0084%"),
               CompanyResearchContentV1.ToneV1.NEGATIVE,
-              PlayerFactionColorPresetV1.AMBER.argb()));
+              PlayerFactionColorPresetV1.AMBER.displayArgb()));
     }
     return cards;
   }
@@ -2014,7 +2019,7 @@ public final class TradingWorkstationPreview {
     int viewWidth = Math.max(1, Math.round(width));
     int viewHeight = Math.max(1, Math.round(area.height()));
     OrdersDashboardViewV1 view =
-        new OrdersDashboardViewV1(viewWidth, viewHeight, PreviewOrdersContentV1.dashboard(history));
+        new OrdersDashboardViewV1(viewWidth, viewHeight, OrdersFixtureContentV1.dashboard(history));
     if (!history) {
       view.setPreviewHoveredCardId("preview-order-0");
     }
@@ -2043,7 +2048,7 @@ public final class TradingWorkstationPreview {
     int viewWidth = Math.max(1, Math.round(ticket.width()));
     int viewHeight = Math.max(1, Math.round(ticket.height()));
     OrdersInspectorViewV1 view =
-        new OrdersInspectorViewV1(viewWidth, viewHeight, PreviewOrdersContentV1.inspector(history));
+        new OrdersInspectorViewV1(viewWidth, viewHeight, OrdersFixtureContentV1.inspector(history));
     UiRoot root = new UiRoot(view);
     for (UiNode target : view.focusTargets()) {
       root.registerFocusTarget(target);
@@ -2498,6 +2503,24 @@ public final class TradingWorkstationPreview {
         PreviewPriceDirectionColorConventionV1.fromSetting(
             System.getProperty("sxb.preview.directionColorConvention", "auto")),
         System.getProperty("sxb.preview.locale", "zh-CN"));
+    refreshPreviewThemeColors();
+  }
+
+  /** 主题必须先激活再刷新这些 Color 快照，防止类加载时的默认白色板覆盖深色预览。 */
+  private static void refreshPreviewThemeColors() {
+    UiTheme.Colors colors = UiTheme.defaults().colors();
+    HEADER = new Color(TradingWorkstationPaletteV1.HEADER, true);
+    NAV = new Color(TradingWorkstationPaletteV1.NAV, true);
+    PANEL = new Color(colors.surface(), true);
+    PANEL_ALT = new Color(colors.surfaceAlternate(), true);
+    CHART = new Color(TradingWorkstationPaletteV1.CHART, true);
+    EDGE = new Color(colors.border(), true);
+    GRID = new Color(TradingWorkstationPaletteV1.GRID, true);
+    TEXT = new Color(colors.text(), true);
+    MUTED = new Color(colors.mutedText(), true);
+    ACCENT = new Color(colors.focus(), true);
+    INFO = new Color(colors.info(), true);
+    WARM = new Color(colors.warm(), true);
   }
 
   private static Color directionUpColor() {

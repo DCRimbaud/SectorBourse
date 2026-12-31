@@ -1,28 +1,28 @@
 /*
- * 职责：为订单主工作区与右侧检查器构造与 v0.10.0 对齐的确定性样本内容。
- * 边界：只提供预览样本，不读取游戏、运行时或正式存档；所有控件动作在预览中保持只读空操作。
+ * 职责：为订单主工作区和检查器提供唯一一份确定性夹具 Content。
+ * 数据流：生产 retained 证据场景与离线预览直接消费同一内容模型，预览后端只在绘制期翻译展示文本。
+ * 边界：只提供固定展示样本，不读取游戏、运行时或正式存档；夹具动作保持无副作用。
  */
-package org.sectorbourse.preview;
+package org.sectorbourse.adapters.starsector.ui.framework;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import org.sectorbourse.adapters.starsector.ui.framework.OrdersDashboardContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.OrdersDashboardContentV1.ActionV1;
 import org.sectorbourse.adapters.starsector.ui.framework.OrdersDashboardContentV1.ToneV1;
-import org.sectorbourse.adapters.starsector.ui.framework.OrdersInspectorContentV1;
+import org.sectorbourse.ui.CompanyNameColorV1;
 
 /** 订单页生产 retained 视图的预览内容样本。 */
-final class PreviewOrdersContentV1 {
-  private static final int ACCENT = 0xff125d86;
-  private static final int PURPLE = 0xff6d32c5;
-  private static final int TEAL = 0xff0f617e;
-  private static final int ORANGE = 0xff9a3412;
-  private static final int BROWN = 0xff7c4d03;
+public final class OrdersFixtureContentV1 {
+  private static final int ACCENT_SEED = 0xff45a1d2;
+  private static final int PURPLE_SEED = 0xff9c6bd6;
+  private static final int TEAL_SEED = 0xff42a6b4;
+  private static final int ORANGE_SEED = 0xffc07a32;
+  private static final int BROWN_SEED = 0xffa16a38;
 
-  private PreviewOrdersContentV1() {}
+  private OrdersFixtureContentV1() {}
 
-  static OrdersDashboardContentV1 dashboard(boolean history) {
+  public static OrdersDashboardContentV1 dashboard(boolean history) {
     List<OrdersDashboardContentV1.MetricV1> metrics =
         history
             ? Arrays.asList(
@@ -103,14 +103,15 @@ final class PreviewOrdersContentV1 {
         history ? "没有符合当前筛选的历史委托。" : "没有符合当前筛选的活动委托。");
   }
 
-  static OrdersInspectorContentV1 inspector(boolean history) {
+  public static OrdersInspectorContentV1 inspector(boolean history) {
+    int accent = previewNameColor(ACCENT_SEED);
     OrdersInspectorContentV1.DetailsV1 details =
         new OrdersInspectorContentV1.DetailsV1(
             "委托详情",
             history ? "已成交" : "活动中",
             history ? ToneV1.SUCCESS : ToneV1.ACCENT,
             "天工集团",
-            ACCENT,
+            accent,
             "买入",
             ToneV1.POSITIVE,
             "限价",
@@ -215,7 +216,16 @@ final class PreviewOrdersContentV1 {
   }
 
   private static List<OrdersDashboardContentV1.OrderCardV1> cards(String[][] rows) {
-    int[] colors = {ACCENT, PURPLE, TEAL, ORANGE, BROWN, TEAL, ACCENT, TEAL};
+    int[] colors = {
+      previewNameColor(ACCENT_SEED),
+      previewNameColor(PURPLE_SEED),
+      previewNameColor(TEAL_SEED),
+      previewNameColor(ORANGE_SEED),
+      previewNameColor(BROWN_SEED),
+      previewNameColor(TEAL_SEED),
+      previewNameColor(ACCENT_SEED),
+      previewNameColor(TEAL_SEED)
+    };
     List<OrdersDashboardContentV1.OrderCardV1> cards =
         new ArrayList<OrdersDashboardContentV1.OrderCardV1>(rows.length);
     for (int index = 0; index < rows.length; index++) {
@@ -265,6 +275,10 @@ final class PreviewOrdersContentV1 {
       return ToneV1.WARNING;
     }
     return ToneV1.ACCENT;
+  }
+
+  private static int previewNameColor(int seedArgb) {
+    return CompanyNameColorV1.normalizeRuntimeColor(seedArgb, UiTheme.defaults().colors().text());
   }
 
   private static float parseFilled(String progress) {

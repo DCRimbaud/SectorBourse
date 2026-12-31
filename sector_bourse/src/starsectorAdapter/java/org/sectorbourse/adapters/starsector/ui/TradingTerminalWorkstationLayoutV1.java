@@ -78,6 +78,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.UiNode;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
+import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.adapters.starsector.ui.framework.WatchlistToggleViewV1;
 import org.sectorbourse.adapters.starsector.ui.render.StarsectorBitmapFontV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
@@ -507,12 +508,12 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       text.addPara(session().localization.text(TerminalLocalization.KEY_TITLE, "Sector Bourse"));
       text.addPara(
           session().localization.text(TerminalLocalization.KEY_BANNER, "Live trading terminal."),
-          Color.LIGHT_GRAY);
+          legacyMutedTextColor());
       text.addPara(
           session().label("sxb.ui.workspace.current", "Workspace")
               + ": "
               + session().workspaceLabel(session().navigation.current()),
-          Color.CYAN);
+          legacyInfoTextColor());
       renderPersistenceStatus(text);
     }
     CommittedSnapshotV1 previousRuntime = session().runtimeSnapshot.orElse(null);
@@ -530,7 +531,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
                 .text(
                     TerminalLocalization.KEY_UNAVAILABLE,
                     "The game economy could not be read. No data was changed."),
-            Color.ORANGE);
+            legacyWarningTextColor());
       } else {
         renderSnapshot(text, session().snapshot.get());
       }
@@ -3467,6 +3468,14 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       Color textColor,
       Color backgroundColor,
       boolean enabled) {
+    boolean accentAction = textColor.equals(WORKSTATION_ACCENT);
+    // 宿主 Tooltip 按钮只接受固定 Color，因此在创建按钮前按当前主题的表面与文本
+    // 叠加关系重新计算可读文字色；这能覆盖黑白主题切换和语义色按钮，不把文字写死。
+    int safeTextArgb =
+        UiTheme.defaults()
+            .colors()
+            .ensureContrast(textColor.getRGB(), backgroundColor.getRGB(), 4.5d);
+    Color safeTextColor = new Color(safeTextArgb, true);
     WorkstationRegion region = activeWorkstationRegion;
     if (region == null) {
       throw new IllegalStateException("workstation button requires an active region");
@@ -3482,7 +3491,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
         holder.addButton(
             sourceText,
             actionId,
-            textColor,
+            safeTextColor,
             backgroundColor,
             Alignment.LMID,
             CutStyle.NONE,
@@ -3497,7 +3506,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
         width,
         height,
         enabled,
-        textColor.equals(WORKSTATION_ACCENT)
+        accentAction
             || textColor.equals(session().directionBuy)
             || textColor.equals(session().directionSell));
     PositionAPI position =
@@ -3619,7 +3628,14 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
         text,
         actionId,
         textColor,
-        textColor.equals(WORKSTATION_ACCENT) ? new Color(39, 34, 25) : WORKSTATION_PANEL_ALT,
+        textColor.equals(WORKSTATION_ACCENT)
+            ? new Color(
+                UiTheme.defaults()
+                    .colors()
+                    .ensureContrast(
+                        UiTheme.defaults().colors().background(), textColor.getRGB(), 4.5d),
+                true)
+            : WORKSTATION_PANEL_ALT,
         enabled);
     return left - 3f;
   }
@@ -3909,7 +3925,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
                   "Catalog candidate only. No listed instrument, market, equity or news evidence "
                       + "exists in the current save.",
                   "仅为目录候选；当前存档没有对应的上市标的、市场、股本或资讯证据。"),
-          Color.LIGHT_GRAY);
+          legacyMutedTextColor());
       return;
     }
     Optional<FillStagedCommitMarketStateV1> market = session().selectedMarket(runtimeState);
@@ -3918,7 +3934,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       String companyName = session().instrumentDisplayName(instrumentId);
       String subjectText =
           session().label("sxb.ui.company.subject", "Research subject") + ": " + companyName;
-      LabelAPI subject = text.addPara(subjectText, Color.CYAN);
+      LabelAPI subject = text.addPara(subjectText, legacyInfoTextColor());
       applyCompanyNameHighlight(
           subject,
           subject.getText(),
@@ -3933,7 +3949,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
               .label(
                   "sxb.ui.company.economy_unavailable",
                   "Campaign company evidence is unavailable."),
-          Color.ORANGE);
+          legacyWarningTextColor());
       return;
     }
     GameEconomySnapshot economy = session().snapshot.get();
@@ -3974,7 +3990,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
               .label(
                   "sxb.ui.company.position_unavailable",
                   "Committed position quantity is unavailable."),
-          Color.ORANGE);
+          legacyWarningTextColor());
       return;
     }
     boolean companyPresent = session().companyForInstrumentPresentation(instrumentId) != null;
@@ -4001,31 +4017,32 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
               .label(
                   "sxb.ui.company.settlement_blocked_orders",
                   "Cash settlement is blocked by active orders."),
-          Color.ORANGE);
+          legacyWarningTextColor());
     } else if (lifecycle.cashSettlementReady()) {
       text.addPara(
           session()
               .label(
                   "sxb.ui.company.settlement_ready",
                   "Position is ready for the cash-termination workflow."),
-          Color.YELLOW);
+          legacyWarningTextColor());
     } else if (lifecycle.noResidualPosition()) {
       text.addPara(
           session()
               .label(
                   "sxb.ui.company.settlement_no_position",
                   "No player position remains for termination settlement."),
-          Color.LIGHT_GRAY);
+          legacyMutedTextColor());
     } else if (lifecycle.settled()) {
       text.addPara(
           session()
               .label("sxb.ui.company.settlement_settled", "Instrument settlement is complete."),
-          Color.GREEN);
+          legacyPositiveTextColor());
     }
   }
 
   void renderMarketDirectory(TextPanelAPI text, CommittedSnapshotV1 runtimeState) {
-    text.addPara(session().label("sxb.ui.runtime.markets", "Available markets"), Color.CYAN);
+    text.addPara(
+        session().label("sxb.ui.runtime.markets", "Available markets"), legacyInfoTextColor());
     for (String instrumentId : new ArrayList<String>(runtimeState.markets().keySet())) {
       FillStagedCommitMarketStateV1 market = runtimeState.markets().get(instrumentId);
       String marker = instrumentId.equals(session().selectedInstrumentId) ? "> " : "  ";
@@ -4061,7 +4078,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     String sign = delta > 0L ? "+" : "";
     text.addPara(
         session().label("sxb.ui.runtime.change", "Change") + ": " + sign + session().money(delta),
-        directionColor(delta));
+        legacyTextColor(directionColor(delta).getRGB()));
   }
 
   void renderRisk(TextPanelAPI text, CommittedSnapshotV1 snapshot) {
@@ -4072,7 +4089,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
           session().label("sxb.ui.runtime.risk", "Risk")
               + ": "
               + session().label("sxb.ui.risk.unavailable", "Risk projection unavailable"),
-          Color.ORANGE);
+          legacyWarningTextColor());
       return;
     }
     RiskAccountProjectionReadViewV1 projection = projectionOptional.get();
@@ -4081,7 +4098,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
           session().label("sxb.ui.runtime.risk", "Risk")
               + ": "
               + session().riskUnavailableReasonText(projection.unavailableReason()),
-          Color.ORANGE);
+          legacyWarningTextColor());
     } else {
       StockRiskSnapshotV1 risk = projection.riskSnapshot().get();
       text.addPara(
@@ -4113,24 +4130,24 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
               + session().label("sxb.ui.risk.maintenance_margin", "Maintenance margin")
               + ": "
               + session().money(risk.maintenanceMargin().minorUnits()),
-          Color.LIGHT_GRAY);
+          legacyMutedTextColor());
     }
     if (projection.borrowDataUnavailable()) {
       text.addPara(
           session().label("sxb.ui.risk.borrow_unavailable", "Borrow data could not be read."),
-          Color.ORANGE);
+          legacyWarningTextColor());
     } else if (session().selectedInstrumentId == null) {
       text.addPara(
           session()
               .label(
                   "sxb.ui.risk.select_instrument",
                   "Select an instrument to inspect its borrow market."),
-          Color.LIGHT_GRAY);
+          legacyMutedTextColor());
     } else if (projection.borrowPools().isEmpty()) {
       text.addPara(
           session()
               .label("sxb.ui.risk.borrow_empty", "No borrow pool for the selected instrument."),
-          Color.LIGHT_GRAY);
+          legacyMutedTextColor());
     } else {
       text.addPara(
           session().label("sxb.ui.risk.borrow", "Borrow")
@@ -4142,18 +4159,20 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
               + session().label("sxb.ui.risk.buy_in", "Buy-in")
               + " "
               + projection.buyInRequiredContractCount(),
-          projection.buyInRequiredContractCount() > 0L ? Color.ORANGE : Color.LIGHT_GRAY);
+          projection.buyInRequiredContractCount() > 0L
+              ? legacyWarningTextColor()
+              : legacyMutedTextColor());
       text.addPara(
           session().label("sxb.ui.risk.contracts", "Visible contracts")
               + ": "
               + projection.borrowContracts().size(),
-          Color.LIGHT_GRAY);
+          legacyMutedTextColor());
     }
     text.addPara(
         session().label("sxb.ui.risk.active_orders", "Active risk orders")
             + ": "
             + projection.activeRiskOrderCount(),
-        Color.LIGHT_GRAY);
+        legacyMutedTextColor());
   }
 
   void renderActiveOrders(
@@ -4162,7 +4181,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       return;
     }
     SessionPresenterProjectionV1 presenter = session().sessionPresenterProjection(snapshot);
-    text.addPara(session().label("sxb.ui.orders.section", "Working orders"), Color.CYAN);
+    text.addPara(session().label("sxb.ui.orders.section", "Working orders"), legacyInfoTextColor());
     List<OrderReadViewV1> shown =
         TradingTerminalSessionController.limited(
             activeOrders, session().displaySettings.visibleOrderLimit());
@@ -4213,7 +4232,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     if (activeOrders.size() > shown.size()) {
       text.addPara(
           session().label("sxb.ui.risk.more", "More") + " +" + (activeOrders.size() - shown.size()),
-          Color.GRAY);
+          legacyMutedTextColor());
     }
   }
 
@@ -4221,7 +4240,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     if (fills.isEmpty()) {
       return;
     }
-    text.addPara(session().label("sxb.ui.orders.fills", "Recent fills"), Color.CYAN);
+    text.addPara(session().label("sxb.ui.orders.fills", "Recent fills"), legacyInfoTextColor());
     for (CashTradingAccountReadViewV1.FillV1 fill : fills) {
       String companyName = session().instrumentDisplayName(fill.instrumentId());
       String line =
@@ -4259,7 +4278,9 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     if (session().feedback == null || session().feedback.isEmpty()) {
       return;
     }
-    text.addPara(session().feedback, session().feedbackError ? Color.ORANGE : Color.GREEN);
+    text.addPara(
+        session().feedback,
+        session().feedbackError ? legacyWarningTextColor() : legacyPositiveTextColor());
   }
 
   void renderPersistenceStatus(TextPanelAPI text) {
@@ -4277,7 +4298,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
         .append(session().persistenceSaveEventText(status.saveEvent()));
     boolean warning =
         !status.writePipelineEnabled() || status.saveEvent() == PersistenceSaveEventV1.SAVE_FAILED;
-    text.addPara(line.toString(), warning ? Color.ORANGE : Color.LIGHT_GRAY);
+    text.addPara(line.toString(), warning ? legacyWarningTextColor() : legacyMutedTextColor());
   }
 
   void renderSnapshot(TextPanelAPI text, GameEconomySnapshot value) {

@@ -11,10 +11,12 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.ui.TerminalThemeModeV1;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 class CompanyNameColorRenderingTest {
-  private static final int NAME_COLOR = 0xff55aaff;
-  private static final int SECOND_NAME_COLOR = 0xffffc266;
+  private static final int NAME_COLOR = 0xff1f4e79;
+  private static final int SECOND_NAME_COLOR = 0xff6b3a00;
 
   @Test
   void marketRailColorsOnlyCompanyNameAndKeepsSelectedFocusAndChangeTone() {
@@ -248,6 +250,73 @@ class CompanyNameColorRenderingTest {
     assertDrawColor(context.texts(), "乙集团", SECOND_NAME_COLOR);
     assertFalse(draw(context.texts(), "公司研究 · ").contains(hex(NAME_COLOR)));
     assertFalse(draw(context.texts(), "领涨 ").contains(hex(NAME_COLOR)));
+  }
+
+  @Test
+  void paleRuntimeCompanyColorIsComputedToSevenToOneOnPanelSurface() {
+    int rawPale = 0xff8fc7ff;
+    MarketRailContentV1 content =
+        MarketRailContentV1.builder()
+            .title("自选行情")
+            .columns("公司", "最新", "周涨跌")
+            .rows(
+                Collections.singletonList(
+                    new MarketRailContentV1.RowV1(
+                        "row-pale",
+                        "浅色公司",
+                        "118.00",
+                        "测试 · TST",
+                        "+1.00%",
+                        MarketRailContentV1.ToneV1.POSITIVE,
+                        "股票",
+                        MarketRailContentV1.ToneV1.ACCENT,
+                        false,
+                        false,
+                        rawPale,
+                        CompanyNameColorRenderingTest::noOp,
+                        CompanyNameColorRenderingTest::noOp)))
+            .build();
+    UiTheme.Colors colors = UiTheme.defaults().colors();
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        paint(new MarketRailViewV1(280, 260, content), 280, 260);
+
+    int expected = colors.ensureContrast(rawPale, colors.surface(), 7.0d);
+    assertTrue(TradingWorkstationPaletteV1.contrastRatio(expected, colors.surface()) >= 7.0d);
+    assertDrawColor(context.texts(), "浅色公司", expected);
+  }
+
+  @Test
+  void buttonTextColorIsComputedFromActualLightDarkAndSelectedSurface() {
+    for (TerminalThemeModeV1 mode :
+        new TerminalThemeModeV1[] {TerminalThemeModeV1.LIGHT, TerminalThemeModeV1.DARK}) {
+      try {
+        UiTheme.activateThemeMode(mode);
+        UiTheme.Colors colors = UiTheme.defaults().colors();
+        int rawPale = 0xff8fc7ff;
+        Button button =
+            new Button(
+                UiStyle.of().width(120).height(30),
+                "公司名称",
+                UiTextStyle.singleLine("default13bold", 18),
+                rawPale,
+                ignored -> {
+                  noOp();
+                  return true;
+                });
+        UiFrameworkTestSupport.RecordingRenderContext normal = paint(button, 120, 30);
+        int tintedSurface = TradingWorkstationPaletteV1.mixRgb(colors.surface(), rawPale, 0.12f);
+        assertDrawColor(normal.texts(), "公司名称", colors.readableText(rawPale, tintedSurface));
+
+        button.setSelected(true);
+        UiFrameworkTestSupport.RecordingRenderContext selected = paint(button, 120, 30);
+        assertDrawColor(
+            selected.texts(),
+            "公司名称",
+            colors.readableText(colors.inkFor(colors.primaryAction()), colors.primaryAction()));
+      } finally {
+        UiTheme.resetActiveDirectionConvention();
+      }
+    }
   }
 
   @Test

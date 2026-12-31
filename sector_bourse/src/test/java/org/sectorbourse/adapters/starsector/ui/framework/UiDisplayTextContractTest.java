@@ -60,7 +60,11 @@ class UiDisplayTextContractTest {
 
     assertEquals(2, context.texts().size(), context.texts().toString());
     assertTrue(context.texts().get(0).startsWith("Corvin Materials:"), context.texts().get(0));
-    assertTrue(context.texts().get(0).contains(":ffaabbcc:"), context.texts().get(0));
+    int expectedHighlight =
+        UiTheme.defaults().colors().readableText(0xffaabbcc, UiTheme.defaults().colors().surface());
+    assertTrue(
+        context.texts().get(0).contains(":" + Integer.toHexString(expectedHighlight) + ":"),
+        context.texts().get(0));
     assertTrue(context.texts().get(1).startsWith(" receivable:"), context.texts().get(1));
     assertTrue(context.texts().get(1).contains(":ff010203:"), context.texts().get(1));
   }

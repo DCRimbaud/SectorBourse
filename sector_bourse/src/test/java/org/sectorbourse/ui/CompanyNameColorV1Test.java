@@ -25,7 +25,7 @@ class CompanyNameColorV1Test {
         CompanyNameColorV1.resolve("hegemony", colors, PlayerFactionColorPresetV1.PURPLE, FALLBACK);
     assertNotEquals(0xff45a1d2, resolved);
     assertEquals(0xff, resolved >>> 24);
-    assertTrue(contrastOnLightSurface(resolved) >= 6.0d);
+    assertReadableInActivePalette(resolved);
     assertTrue(((resolved >>> 16) & 0xff) < ((resolved >>> 8) & 0xff));
     assertTrue((resolved & 0xff) > ((resolved >>> 16) & 0xff));
   }
@@ -37,9 +37,9 @@ class CompanyNameColorV1Test {
     int resolved =
         CompanyNameColorV1.resolve("player", colors, PlayerFactionColorPresetV1.GREEN, FALLBACK);
     assertEquals(
-        CompanyNameColorV1.correctForLightSurface(PlayerFactionColorPresetV1.GREEN.argb()),
+        CompanyNameColorV1.correctForCurrentPalette(PlayerFactionColorPresetV1.GREEN.argb()),
         resolved);
-    assertTrue(contrastOnLightSurface(resolved) >= 6.0d);
+    assertReadableInActivePalette(resolved);
   }
 
   @Test
@@ -69,17 +69,42 @@ class CompanyNameColorV1Test {
     int[] paleColors = {0xffc8ffd2, 0xffffd28a, 0xff8fc7ff, 0xffe4d6ff, 0xffc7cbd1, 0xffffc266};
     for (int color : paleColors) {
       int corrected = CompanyNameColorV1.correctForLightSurface(color);
-      assertTrue(contrastOnLightSurface(corrected) >= 6.0d);
-      assertTrue(((corrected >>> 16) & 0xff) < 220);
-      assertTrue(((corrected >>> 8) & 0xff) < 220);
-      assertTrue((corrected & 0xff) < 220);
+      assertReadableInActivePalette(corrected);
+      assertTrue(
+          luminance(corrected) <= 0.10d,
+          "light-surface company names must stay much darker than white");
+      assertTrue(TradingWorkstationPaletteV1.contrastRatio(corrected, 0xffffffff) >= 7.0d);
     }
   }
 
-  private static double contrastOnLightSurface(int argb) {
-    double foreground = luminance(argb);
-    double background = luminance(0xffdbe6ff);
-    return (Math.max(foreground, background) + 0.05d) / (Math.min(foreground, background) + 0.05d);
+  @Test
+  void darkPaletteLiftsDarkFactionColorsInsteadOfReusingLightModeCompression() {
+    try {
+      TradingWorkstationPaletteV1.activateMode(TerminalThemeModeV1.DARK);
+      int resolved =
+          CompanyNameColorV1.resolve(
+              "hegemony",
+              Collections.singletonMap("hegemony", 0xff1a2a44),
+              PlayerFactionColorPresetV1.PURPLE,
+              TradingWorkstationPaletteV1.TEXT);
+      assertReadableInActivePalette(resolved);
+      assertTrue(
+          TradingWorkstationPaletteV1.relativeLuminance(resolved) > 0.35d,
+          "dark surfaces must receive a brightened company color");
+      for (PlayerFactionColorPresetV1 preset : PlayerFactionColorPresetV1.values()) {
+        assertReadableInActivePalette(preset.displayArgb());
+      }
+    } finally {
+      TradingWorkstationPaletteV1.activateMode(TerminalThemeModeV1.LIGHT);
+    }
+  }
+
+  private static void assertReadableInActivePalette(int argb) {
+    for (int surface : CompanyNameColorV1.activePaletteSurfaces()) {
+      assertTrue(
+          TradingWorkstationPaletteV1.contrastRatio(argb, surface) >= 7.0d,
+          "company name must reach 7:1 on every active surface");
+    }
   }
 
   private static double luminance(int argb) {

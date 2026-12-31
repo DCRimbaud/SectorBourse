@@ -718,17 +718,20 @@ final class PreviewRedesignPrimitivesV1 {
     float height = line3 == null ? 98f : 122f;
     Graphics2D g = (Graphics2D) graphics.create();
     try {
-      g.setColor(new Color(0xff1f2630));
+      UiTheme.Colors colors = UiTheme.defaults().colors();
+      g.setColor(new Color(colors.surfaceAlternate(), true));
       g.fill(new RoundRectangle2D.Float(x, y, width, height, 12f, 12f));
       g.setStroke(new BasicStroke(1f));
-      g.setColor(new Color(0xff495568));
+      g.setColor(new Color(colors.border(), true));
       g.draw(new RoundRectangle2D.Float(x + 0.5f, y + 0.5f, width - 1f, height - 1f, 12f, 12f));
-      text(g, title, x + 12f, y + 22f, width - 24f, font(12, false), new Color(0xffcbd5e1));
-      text(g, value, x + 12f, y + 47f, width - 24f, font(20, true), Color.WHITE);
-      text(g, line1, x + 12f, y + 69f, width - 24f, font(12, false), new Color(0xffe2e8f0));
-      text(g, line2, x + 12f, y + 88f, width - 24f, font(12, false), new Color(0xffcbd5e1));
+      int muted = colors.readableText(colors.mutedText(), colors.surfaceAlternate());
+      int text = colors.readableText(colors.text(), colors.surfaceAlternate());
+      text(g, title, x + 12f, y + 22f, width - 24f, font(12, false), new Color(muted, true));
+      text(g, value, x + 12f, y + 47f, width - 24f, font(20, true), new Color(text, true));
+      text(g, line1, x + 12f, y + 69f, width - 24f, font(12, false), new Color(text, true));
+      text(g, line2, x + 12f, y + 88f, width - 24f, font(12, false), new Color(muted, true));
       if (line3 != null) {
-        text(g, line3, x + 12f, y + 107f, width - 24f, font(12, false), new Color(0xffcbd5e1));
+        text(g, line3, x + 12f, y + 107f, width - 24f, font(12, false), new Color(muted, true));
       }
     } finally {
       g.dispose();

@@ -240,7 +240,9 @@ public final class TradingWorkstationProductionSceneV1 {
         "orders",
         shell.chart(),
         new OrdersDashboardViewV1(
-            sizeWidth(shell.chart()), sizeHeight(shell.chart()), ordersDashboardContent(actions)));
+            sizeWidth(shell.chart()),
+            sizeHeight(shell.chart()),
+            OrdersFixtureContentV1.dashboard(false)));
     addSurface(
         surfaces,
         "orders.side",
@@ -249,7 +251,7 @@ public final class TradingWorkstationProductionSceneV1 {
         new OrdersInspectorViewV1(
             sizeWidth(shell.ticket()),
             sizeHeight(shell.ticket()),
-            ordersInspectorContent(actions)));
+            OrdersFixtureContentV1.inspector(false)));
     addSurface(
         surfaces,
         "account.page",
@@ -561,7 +563,7 @@ public final class TradingWorkstationProductionSceneV1 {
       String instrumentId = "instrument-" + index;
       int nameColor =
           PlayerFactionColorPresetV1.values()[index % PlayerFactionColorPresetV1.values().length]
-              .argb();
+              .displayArgb();
       rows.add(
           new MarketRailContentV1.RowV1(
               instrumentId,
@@ -633,7 +635,7 @@ public final class TradingWorkstationProductionSceneV1 {
                 "上市",
                 CompanyRailContentV1.ToneV1.SUCCESS,
                 true,
-                PlayerFactionColorPresetV1.PURPLE.argb(),
+                PlayerFactionColorPresetV1.PURPLE.displayArgb(),
                 () -> actions.press("sxb.select-market:instrument:0")),
             new CompanyRailContentV1.RowV1(
                 "catalog:1",
@@ -641,7 +643,7 @@ public final class TradingWorkstationProductionSceneV1 {
                 "已暂停",
                 CompanyRailContentV1.ToneV1.WARNING,
                 false,
-                PlayerFactionColorPresetV1.CYAN.argb(),
+                PlayerFactionColorPresetV1.CYAN.displayArgb(),
                 () -> actions.press("sxb.select-company-catalog:catalog:1")));
     return buildCompanyRail(
         "公司",
@@ -676,7 +678,7 @@ public final class TradingWorkstationProductionSceneV1 {
     return ContextHeaderContentV1.builder()
         .leading("科尔文材料集团 · 材料", ContextHeaderContentV1.ToneV1.ACCENT)
         .leadingHighlights(
-            new UiTextHighlightV1("科尔文材料集团", PlayerFactionColorPresetV1.PURPLE.argb()))
+            new UiTextHighlightV1("科尔文材料集团", PlayerFactionColorPresetV1.PURPLE.displayArgb()))
         .trailing("1367.70", "+24.10 +1.80%", ContextHeaderContentV1.ToneV1.POSITIVE)
         .detail(
             "买价 1367.10  卖价 1368.30  价差 1.20  现金 824.20K cr", ContextHeaderContentV1.ToneV1.MUTED)
@@ -696,7 +698,7 @@ public final class TradingWorkstationProductionSceneV1 {
     return ContextHeaderContentV1.builder()
         .leading("公司研究 · 科尔文材料集团", ContextHeaderContentV1.ToneV1.ACCENT)
         .leadingHighlights(
-            new UiTextHighlightV1("科尔文材料集团", PlayerFactionColorPresetV1.PURPLE.argb()))
+            new UiTextHighlightV1("科尔文材料集团", PlayerFactionColorPresetV1.PURPLE.displayArgb()))
         .trailing("目录已绑定", "可复核迁移", ContextHeaderContentV1.ToneV1.INFO)
         .detail("所属势力 英仙座  行业 材料  上市状态 正常  覆盖市场 6", ContextHeaderContentV1.ToneV1.MUTED)
         .action(
@@ -750,7 +752,7 @@ public final class TradingWorkstationProductionSceneV1 {
                 MarketScreenerContentV1.ToneV1.POSITIVE,
                 0,
                 "科尔文材料集团",
-                PlayerFactionColorPresetV1.PURPLE.argb()),
+                PlayerFactionColorPresetV1.PURPLE.displayArgb()),
             new MarketScreenerContentV1.RowV1(
                 "sector:mining",
                 Arrays.asList("采矿", "采矿", "+0.70%", "18 家"),
@@ -767,7 +769,7 @@ public final class TradingWorkstationProductionSceneV1 {
                 0.62f,
                 true,
                 "晶格材料集团",
-                PlayerFactionColorPresetV1.CYAN.argb()),
+                PlayerFactionColorPresetV1.CYAN.displayArgb()),
             new MarketScreenerContentV1.HeatmapTileV1(
                 "sector:consumer",
                 "消费品",
@@ -778,7 +780,7 @@ public final class TradingWorkstationProductionSceneV1 {
                 0.44f,
                 false,
                 "天工集团",
-                PlayerFactionColorPresetV1.BLUE.argb()));
+                PlayerFactionColorPresetV1.BLUE.displayArgb()));
     return MarketScreenerContentV1.builder("列表", "热力图")
         .selectedView(
             heatmap ? MarketScreenerContentV1.ViewV1.HEATMAP : MarketScreenerContentV1.ViewV1.LIST,
@@ -887,7 +889,7 @@ public final class TradingWorkstationProductionSceneV1 {
 
           @Override
           public int instrumentNameColorArgb() {
-            return PlayerFactionColorPresetV1.PURPLE.argb();
+            return PlayerFactionColorPresetV1.PURPLE.displayArgb();
           }
 
           @Override
@@ -1374,255 +1376,6 @@ public final class TradingWorkstationProductionSceneV1 {
     return new TradingFormContentV1(blocks);
   }
 
-  /** 生产场景订单主页样本；所有动作 ID 与 Presenter 路由一致，供数据链与视口证据复用。 */
-  private static OrdersDashboardContentV1 ordersDashboardContent(ActionPortV1 actions) {
-    List<OrdersDashboardContentV1.ActionV1> tabs =
-        Arrays.asList(
-            ordersDashboardAction(
-                "orders-tab-active",
-                "活动",
-                true,
-                true,
-                OrdersDashboardContentV1.ToneV1.MUTED,
-                "sxb.orders.history.toggle",
-                actions),
-            ordersDashboardAction(
-                "orders-tab-history",
-                "历史",
-                true,
-                false,
-                OrdersDashboardContentV1.ToneV1.MUTED,
-                "sxb.orders.history.toggle",
-                actions));
-    List<OrdersDashboardContentV1.ActionV1> filters =
-        Arrays.asList(
-            ordersDashboardAction(
-                "orders-filter-all",
-                "全部 7",
-                true,
-                true,
-                OrdersDashboardContentV1.ToneV1.ACCENT,
-                "sxb.orders.filter.all",
-                actions),
-            ordersDashboardAction(
-                "orders-filter-cancellable",
-                "可撤 5",
-                true,
-                false,
-                OrdersDashboardContentV1.ToneV1.MUTED,
-                "sxb.orders.filter.cancellable",
-                actions),
-            ordersDashboardAction(
-                "orders-filter-batched",
-                "分批 4",
-                true,
-                false,
-                OrdersDashboardContentV1.ToneV1.MUTED,
-                "sxb.orders.filter.batched",
-                actions));
-    OrdersDashboardContentV1.SearchV1 search =
-        new OrdersDashboardContentV1.SearchV1(
-            "orders-search",
-            "",
-            "搜索公司 / 类型",
-            true,
-            false,
-            new OrdersDashboardContentV1.SearchListenerV1() {
-              @Override
-              public void changed(String value) {
-                actions.press("sxb.orders.search.apply");
-              }
-
-              @Override
-              public void submitted(String value) {
-                actions.press("sxb.orders.search.apply");
-              }
-
-              @Override
-              public void cancelled() {
-                actions.press("sxb.orders.search.apply");
-              }
-            });
-    List<OrdersDashboardContentV1.OrderCardV1> cards =
-        Arrays.asList(
-            new OrdersDashboardContentV1.OrderCardV1(
-                "order-1",
-                "买入",
-                OrdersDashboardContentV1.ToneV1.POSITIVE,
-                "天工集团",
-                org.sectorbourse.ui.TradingWorkstationPaletteV1.ACCENT,
-                "限价",
-                "40 / 100",
-                "91.20",
-                "活动中",
-                OrdersDashboardContentV1.ToneV1.ACCENT,
-                0.4f,
-                OrdersDashboardContentV1.ToneV1.POSITIVE,
-                "分批",
-                "冻结 3.65K",
-                true,
-                new OrdersDashboardContentV1.TooltipV1(
-                    "天工集团 · 限价买入", "40 / 100 股", "价格 91.20 · GTC", "冻结 3.65K", "剩余 60 股"),
-                () -> actions.press("sxb.order.select:order-1")),
-            new OrdersDashboardContentV1.OrderCardV1(
-                "order-2",
-                "卖出",
-                OrdersDashboardContentV1.ToneV1.NEGATIVE,
-                "哈尔登民生集团",
-                PlayerFactionColorPresetV1.PURPLE.argb(),
-                "止损",
-                "25 / 25",
-                "74.80",
-                "待触发",
-                OrdersDashboardContentV1.ToneV1.WARNING,
-                1f,
-                OrdersDashboardContentV1.ToneV1.NEGATIVE,
-                "基础止损",
-                "预计 1.87K",
-                false,
-                new OrdersDashboardContentV1.TooltipV1(
-                    "哈尔登民生集团 · 止损卖出", "25 / 25 股", "触发 74.80", "预计 1.87K", "剩余 0 股"),
-                () -> actions.press("sxb.order.select:order-2")));
-    OrdersDashboardContentV1.ExecutionV1 execution =
-        new OrdersDashboardContentV1.ExecutionV1(
-            "分批执行",
-            "天工集团 · 剩余 60 / 100 股",
-            "今日上限 20 股",
-            Arrays.asList(
-                new OrdersDashboardContentV1.TimelinePointV1(
-                    "03-24", "已成交 20", OrdersDashboardContentV1.ToneV1.SUCCESS),
-                new OrdersDashboardContentV1.TimelinePointV1(
-                    "03-25", "已成交 20", OrdersDashboardContentV1.ToneV1.SUCCESS),
-                new OrdersDashboardContentV1.TimelinePointV1(
-                    "03-26", "今日 20", OrdersDashboardContentV1.ToneV1.ACCENT),
-                new OrdersDashboardContentV1.TimelinePointV1(
-                    "03-27", "待执行 20", OrdersDashboardContentV1.ToneV1.WARNING)),
-            0.4f,
-            "已执行 40%");
-    return new OrdersDashboardContentV1(
-        false,
-        Arrays.asList(
-            new OrdersDashboardContentV1.MetricV1(
-                "活动委托", "7 笔", "可撤 5 笔", OrdersDashboardContentV1.ToneV1.TEXT),
-            new OrdersDashboardContentV1.MetricV1(
-                "冻结资金", "12.45K cr", "订单预占", OrdersDashboardContentV1.ToneV1.TEXT),
-            new OrdersDashboardContentV1.MetricV1(
-                "今日成交", "4 笔", "成交额 8.64K", OrdersDashboardContentV1.ToneV1.TEXT),
-            new OrdersDashboardContentV1.MetricV1(
-                "需要关注", "1 笔", "价格触发", OrdersDashboardContentV1.ToneV1.WARNING)),
-        tabs,
-        filters,
-        search,
-        ordersDashboardAction(
-            "orders-sort-recent",
-            "最近",
-            true,
-            false,
-            OrdersDashboardContentV1.ToneV1.MUTED,
-            "sxb.orders.sort.recent",
-            actions),
-        "活动委托",
-        "2",
-        "悬停查看详情",
-        cards,
-        execution,
-        "没有符合当前筛选的活动委托。");
-  }
-
-  private static OrdersInspectorContentV1 ordersInspectorContent(ActionPortV1 actions) {
-    OrdersInspectorContentV1.DetailsV1 details =
-        new OrdersInspectorContentV1.DetailsV1(
-            "委托详情",
-            "活动中",
-            OrdersDashboardContentV1.ToneV1.ACCENT,
-            "天工集团",
-            org.sectorbourse.ui.TradingWorkstationPaletteV1.ACCENT,
-            "买入",
-            OrdersDashboardContentV1.ToneV1.POSITIVE,
-            "限价",
-            "40 / 100 已成交",
-            "60 剩余",
-            0.4f,
-            Arrays.asList(
-                new OrdersInspectorContentV1.KeyValueV1(
-                    "委托价", "91.20", OrdersDashboardContentV1.ToneV1.TEXT),
-                new OrdersInspectorContentV1.KeyValueV1(
-                    "有效期", "GTC", OrdersDashboardContentV1.ToneV1.TEXT),
-                new OrdersInspectorContentV1.KeyValueV1(
-                    "冻结", "3.65K cr", OrdersDashboardContentV1.ToneV1.TEXT),
-                new OrdersInspectorContentV1.KeyValueV1(
-                    "预计费用", "1.82 cr", OrdersDashboardContentV1.ToneV1.TEXT),
-                new OrdersInspectorContentV1.KeyValueV1(
-                    "委托数量", "100 股", OrdersDashboardContentV1.ToneV1.TEXT),
-                new OrdersInspectorContentV1.KeyValueV1(
-                    "剩余数量", "60 股", OrdersDashboardContentV1.ToneV1.TEXT)));
-    OrdersInspectorContentV1.PricePathV1 path =
-        new OrdersInspectorContentV1.PricePathV1(
-            "价格路径",
-            "限价 91.20",
-            Arrays.asList(84.8f, 86.1f, 87.2f, 88.4f, 89.6f),
-            91.2f,
-            true,
-            "现价",
-            "89.60",
-            "距委托价 -1.60");
-    OrdersInspectorContentV1.ConstraintsV1 constraints =
-        new OrdersInspectorContentV1.ConstraintsV1(
-            "执行约束",
-            Arrays.asList(
-                new OrdersInspectorContentV1.KeyValueV1(
-                    "可用保证金", "124.00K cr", OrdersDashboardContentV1.ToneV1.TEXT),
-                new OrdersInspectorContentV1.KeyValueV1(
-                    "今日剩余额度", "20 股", OrdersDashboardContentV1.ToneV1.TEXT),
-                new OrdersInspectorContentV1.KeyValueV1(
-                    "风险检查", "通过", OrdersDashboardContentV1.ToneV1.SUCCESS),
-                new OrdersInspectorContentV1.KeyValueV1(
-                    "冻结资金", "3.65K cr", OrdersDashboardContentV1.ToneV1.TEXT),
-                new OrdersInspectorContentV1.KeyValueV1(
-                    "预计费用", "1.82 cr", OrdersDashboardContentV1.ToneV1.TEXT)),
-            3);
-    OrdersInspectorContentV1.SlicesV1 slices =
-        new OrdersInspectorContentV1.SlicesV1(
-            "切片记录",
-            Arrays.asList(
-                new OrdersInspectorContentV1.SliceRowV1(
-                    "03-25", "20 股", "91.18", "已成交", OrdersDashboardContentV1.ToneV1.SUCCESS),
-                new OrdersInspectorContentV1.SliceRowV1(
-                    "03-24", "20 股", "91.20", "已成交", OrdersDashboardContentV1.ToneV1.SUCCESS)));
-    OrdersInspectorContentV1.ActionsV1 actionList =
-        new OrdersInspectorContentV1.ActionsV1(
-            ordersDashboardAction(
-                "cancel-selected-order",
-                "撤单",
-                true,
-                false,
-                OrdersDashboardContentV1.ToneV1.NEGATIVE,
-                "sxb.cancel:order-1",
-                actions),
-            ordersDashboardAction(
-                "view-selected-order-company",
-                "查看公司",
-                true,
-                false,
-                OrdersDashboardContentV1.ToneV1.ACCENT,
-                "sxb.orders.view_company:order-1",
-                actions));
-    return new OrdersInspectorContentV1(
-        false, details, path, constraints, slices, actionList, "选择一笔活动委托查看详情。");
-  }
-
-  private static OrdersDashboardContentV1.ActionV1 ordersDashboardAction(
-      String id,
-      String label,
-      boolean enabled,
-      boolean selected,
-      OrdersDashboardContentV1.ToneV1 tone,
-      String actionId,
-      ActionPortV1 actions) {
-    return new OrdersDashboardContentV1.ActionV1(
-        id, label, enabled, selected, tone, () -> actions.press(actionId));
-  }
-
   private static ReadOnlyDataContentV1 marketInspectorContent(ActionPortV1 actions) {
     List<ReadOnlyDataContentV1.ActionV1> list =
         Arrays.asList(
@@ -1645,7 +1398,7 @@ public final class TradingWorkstationProductionSceneV1 {
             ReadOnlyDataContentV1.ToneV1.FOCUS,
             "科尔文材料集团 1367.70 +1.80%",
             "科尔文材料集团",
-            PlayerFactionColorPresetV1.PURPLE.argb()));
+            PlayerFactionColorPresetV1.PURPLE.displayArgb()));
     blocks.add(ReadOnlyDataContentV1.actionList("", list));
     return new ReadOnlyDataContentV1(
         Collections.<String>emptyList(),
@@ -1682,7 +1435,7 @@ public final class TradingWorkstationProductionSceneV1 {
             ReadOnlyDataContentV1.ToneV1.INFO,
             "账本流水 206-03-14 成交 +3.65K cr 科尔文材料集团 x40",
             "科尔文材料集团",
-            PlayerFactionColorPresetV1.PURPLE.argb()));
+            PlayerFactionColorPresetV1.PURPLE.displayArgb()));
     blocks.add(
         ReadOnlyDataContentV1.text(
             ReadOnlyDataContentV1.TextRoleV1.CAPTION,
@@ -1766,74 +1519,7 @@ public final class TradingWorkstationProductionSceneV1 {
 
   /** 构造生产观景台控制面板样板，让全部设置控件与透明大开口进入自动 inventory。 */
   private static PortholeDeckContentV1 portholeDeckContent(ActionPortV1 actions) {
-    org.sectorbourse.ui.PortholeVisualSettingsV1 settings =
-        org.sectorbourse.ui.PortholeVisualSettingsV1.defaults();
-    List<PortholeDeckContentV1.TintV1> tints =
-        Arrays.asList(
-            new PortholeDeckContentV1.TintV1(
-                "cool_white",
-                "冷白",
-                "选中",
-                "预设",
-                org.sectorbourse.ui.PortholeVisualSettingsV1.GlassTintV1.COOL_WHITE.rgb(),
-                true,
-                () -> actions.press("sxb.porthole.glass_tint:cool_white")),
-            new PortholeDeckContentV1.TintV1(
-                "warm_gold",
-                "暖金",
-                "选中",
-                "预设",
-                org.sectorbourse.ui.PortholeVisualSettingsV1.GlassTintV1.WARM_GOLD.rgb(),
-                false,
-                () -> actions.press("sxb.porthole.glass_tint:warm_gold")),
-            new PortholeDeckContentV1.TintV1(
-                "indigo",
-                "靛蓝",
-                "选中",
-                "预设",
-                org.sectorbourse.ui.PortholeVisualSettingsV1.GlassTintV1.INDIGO.rgb(),
-                false,
-                () -> actions.press("sxb.porthole.glass_tint:indigo")));
-    return new PortholeDeckContentV1(
-        settings,
-        "观景控制",
-        "舷窗模式",
-        Arrays.asList(
-            new PortholeDeckContentV1.SliderV1(
-                "glass-reflection",
-                "玻璃反光",
-                settings.glassReflectionPercent(),
-                (value, committed) -> actions.press("sxb.porthole.glass_reflection")),
-            new PortholeDeckContentV1.SliderV1(
-                "flow-speed",
-                "流光速度",
-                settings.flowSpeedPercent(),
-                (value, committed) -> actions.press("sxb.porthole.flow_speed"))),
-        Arrays.asList(
-            new PortholeDeckContentV1.ToggleV1(
-                "dynamic-light",
-                "动态光影",
-                settings.dynamicLight(),
-                () -> actions.press("sxb.porthole.dynamic_light")),
-            new PortholeDeckContentV1.ToggleV1(
-                "frame-highlight",
-                "窗框高光",
-                settings.frameHighlight(),
-                () -> actions.press("sxb.porthole.frame_highlight"))),
-        "环境",
-        Arrays.asList(
-            new PortholeDeckContentV1.InfoRowV1("星系", "玛雅苏拉"),
-            new PortholeDeckContentV1.InfoRowV1("停泊点", "深锚站"),
-            new PortholeDeckContentV1.InfoRowV1("市场状态", "本地市场正常交易"),
-            new PortholeDeckContentV1.InfoRowV1("环境光", "冷白")),
-        "玻璃色调",
-        tints,
-        Arrays.asList(
-            new PortholeDeckContentV1.StatusItemV1("当前星系", "玛雅苏拉"),
-            new PortholeDeckContentV1.StatusItemV1("本地市场", "深锚站"),
-            new PortholeDeckContentV1.StatusItemV1("游戏时间", "206-03-26 12:21")),
-        "返回交易终端",
-        () -> actions.press("sxb.workspace:instrument"));
+    return PortholeDeckFixtureContentV1.create(text -> text, actions::press);
   }
 
   private static TradingFormContentV1 accountTicketContent(ActionPortV1 actions) {
@@ -1900,7 +1586,7 @@ public final class TradingWorkstationProductionSceneV1 {
                 CompanyResearchContentV1.ToneV1.POSITIVE,
                 Arrays.asList(
                     new CompanyResearchContentV1.NewsHighlightV1(
-                        "科尔文材料集团", PlayerFactionColorPresetV1.PURPLE.argb()),
+                        "科尔文材料集团", PlayerFactionColorPresetV1.PURPLE.displayArgb()),
                     new CompanyResearchContentV1.NewsHighlightV1(
                         "盈利", CompanyResearchContentV1.ToneV1.POSITIVE)),
                 IGNORE_CALLBACK),

@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 import org.sectorbourse.ui.WeightedTableLayoutV1;
 
 /** 可被 ScrollView 包裹的共享文本表格。 */
@@ -291,6 +292,7 @@ public final class Table extends UiNode {
       y = content.y() + headerHeight;
       int x = content.x();
       int rowY = y;
+      int headerColor = theme.colors().readableText(headerTextArgb, theme.colors().rail());
       for (int columnIndex = 0; columnIndex < columns.size(); columnIndex++) {
         int width = columnWidths[columnIndex];
         paintCell(
@@ -299,7 +301,7 @@ public final class Table extends UiNode {
             UiRect.of(
                 x + cellPadding, content.y(), Math.max(1, width - cellPadding * 2), headerHeight),
             columns.get(columnIndex).alignment,
-            headerTextArgb,
+            headerColor,
             "",
             0);
         for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
@@ -313,22 +315,41 @@ public final class Table extends UiNode {
           if (context.intersectsClip(cellBounds)) {
             Row row = rows.get(rowIndex);
             boolean selectedRow = rowIndex == selectedIndex;
-            int color =
+            int rowSurface =
                 selectedRow
-                    ? theme.colors().inkFor(theme.colors().primaryAction())
+                    ? theme.colors().primaryAction()
+                    : rowIndex == hoveredIndex
+                        ? theme.colors().surface()
+                        : (rowIndex & 1) != 0
+                            ? TradingWorkstationPaletteV1.mixRgb(
+                                theme.colors().surface(), theme.colors().surfaceAlternate(), 0.62f)
+                            : theme.colors().surface();
+            int preferredColor =
+                selectedRow
+                    ? theme
+                        .colors()
+                        .readableText(
+                            theme.colors().inkFor(theme.colors().primaryAction()),
+                            theme.colors().primaryAction())
                     : row.colorArgb == Integer.MIN_VALUE
                         ? rowTextArgb
                         : semanticColumn(columnIndex) ? row.colorArgb : rowTextArgb;
+            int color =
+                selectedRow
+                    ? preferredColor
+                    : theme.colors().readableText(preferredColor, rowSurface);
             String highlightText = "";
             int highlightColor = 0;
             if (!selectedRow
                 && columnIndex == row.highlightColumnIndex
                 && row.highlightColorArgb != 0) {
+              int readableHighlight =
+                  theme.colors().ensureContrast(row.highlightColorArgb, rowSurface, 7.0d);
               if (row.highlightText.isEmpty()) {
-                color = row.highlightColorArgb;
+                color = readableHighlight;
               } else {
                 highlightText = row.highlightText;
-                highlightColor = row.highlightColorArgb;
+                highlightColor = readableHighlight;
               }
             }
             paintCell(

@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 运行时和 Java2D 预览共同消费的左侧自选/股票轨道。 */
 public final class MarketRailViewV1 extends UiContainer {
@@ -829,6 +830,15 @@ public final class MarketRailViewV1 extends UiContainer {
       } else if ((index & 1) == 1) {
         context.fillRounded(rowRect, 5f, colors.surfaceAlternate(), 0.28f);
       }
+      int rowSurface =
+          row.selected()
+              ? TradingWorkstationPaletteV1.mixRgb(colors.surface(), colors.focus(), 0.10f)
+              : hovered
+                  ? colors.rail()
+                  : (index & 1) == 1
+                      ? TradingWorkstationPaletteV1.mixRgb(
+                          colors.surface(), colors.surfaceAlternate(), 0.28f)
+                      : colors.surface();
       if (!row.selected()) {
         // 行分隔线承担表格扫描节奏，避免靠大圆角底板分隔每个条目。
         context.fill(
@@ -836,13 +846,14 @@ public final class MarketRailViewV1 extends UiContainer {
             colors.border(),
             0.16f);
       }
-      int tone = row.tone().argb();
+      int tone = colors.readableText(row.tone().argb(), rowSurface);
       UiRect nameRect = nameBounds.get(row.id());
       if (nameRect != null) {
-        int nameColor =
+        int preferredName =
             row.nameColorArgb() != 0
                 ? row.nameColorArgb()
                 : row.selected() ? colors.focus() : colors.text();
+        int nameColor = colors.ensureContrast(preferredName, rowSurface, 7.0d);
         drawText(context, row.name(), nameRect, NAME_FONT, nameColor, UiTextAlignment.LEFT);
       }
       UiRect priceRect = priceBounds.get(row.id());
@@ -852,12 +863,14 @@ public final class MarketRailViewV1 extends UiContainer {
             row.priceText(),
             priceRect,
             VALUE_FONT,
-            row.selected() ? colors.focus() : colors.text(),
+            colors.readableText(row.selected() ? colors.focus() : colors.text(), rowSurface),
             UiTextAlignment.RIGHT);
       }
       UiRect tagRect = assetTagBounds.get(row.id());
       if (tagRect != null && !row.assetTag().isEmpty()) {
-        int tagTone = row.assetTone().argb();
+        int rawTagTone = row.assetTone().argb();
+        int tagSurface = TradingWorkstationPaletteV1.mixRgb(colors.surface(), rawTagTone, 0.12f);
+        int tagTone = colors.readableText(rawTagTone, tagSurface);
         context.fillRounded(tagRect, 3f, tagTone, 0.12f);
         context.strokeRounded(tagRect, 3f, tagTone, 1f, 0.36f);
         context.pushClip(tagRect);
@@ -875,7 +888,12 @@ public final class MarketRailViewV1 extends UiContainer {
           shown = row.metaText();
         }
         drawText(
-            context, shown, metaRect, layoutMetaFont, colors.mutedText(), UiTextAlignment.LEFT);
+            context,
+            shown,
+            metaRect,
+            layoutMetaFont,
+            colors.readableText(colors.mutedText(), rowSurface),
+            UiTextAlignment.LEFT);
       }
       UiRect changeRect = changeBounds.get(row.id());
       if (changeRect != null && !row.changeText().isEmpty()) {

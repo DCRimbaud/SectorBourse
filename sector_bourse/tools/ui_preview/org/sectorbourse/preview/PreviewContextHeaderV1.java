@@ -72,7 +72,8 @@ final class PreviewContextHeaderV1 {
             t(PreviewCatalogSampleV1.DEFAULT_BUSINESS_TITLE), ContextHeaderContentV1.ToneV1.ACCENT)
         .leadingHighlights(
             new UiTextHighlightV1(
-                PreviewCatalogSampleV1.DEFAULT_COMPANY, PlayerFactionColorPresetV1.PURPLE.argb()))
+                PreviewCatalogSampleV1.DEFAULT_COMPANY,
+                PlayerFactionColorPresetV1.PURPLE.displayArgb()))
         .trailing(
             PreviewCatalogSampleV1.DEFAULT_PRICE,
             PreviewCatalogSampleV1.DEFAULT_DAY_DELTA
@@ -104,8 +105,8 @@ final class PreviewContextHeaderV1 {
         .detail(t("观察周期 周涨跌   板块表现  消费品 -2.10%   防务 +1.40%"), ContextHeaderContentV1.ToneV1.MUTED)
         .detailRight(t("领涨 晶格材料集团 +4.80%   领跌 天工集团 -2.10%"), ContextHeaderContentV1.ToneV1.INFO)
         .detailRightHighlights(
-            new UiTextHighlightV1("晶格材料集团", PlayerFactionColorPresetV1.PURPLE.argb()),
-            new UiTextHighlightV1("天工集团", PlayerFactionColorPresetV1.BLUE.argb()))
+            new UiTextHighlightV1("晶格材料集团", PlayerFactionColorPresetV1.PURPLE.displayArgb()),
+            new UiTextHighlightV1("天工集团", PlayerFactionColorPresetV1.BLUE.displayArgb()))
         .build();
   }
 
@@ -168,7 +169,7 @@ final class PreviewContextHeaderV1 {
                     candidate
                         ? PreviewCatalogSampleV1.CANDIDATE_COMPANY
                         : PreviewCatalogSampleV1.DEFAULT_COMPANY,
-                    PlayerFactionColorPresetV1.PURPLE.argb()));
+                    PlayerFactionColorPresetV1.PURPLE.displayArgb()));
     if (candidate) {
       return builder
           .trailing(

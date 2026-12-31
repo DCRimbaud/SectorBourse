@@ -17,7 +17,6 @@ import com.fs.starfarer.api.input.InputEventAPI;
 import com.fs.starfarer.api.ui.CustomPanelAPI;
 import com.fs.starfarer.api.ui.LabelAPI;
 import com.fs.starfarer.api.ui.PositionAPI;
-import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -1530,7 +1529,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
                     unavailable
                         ? "The trading service is temporarily unavailable."
                         : "The trading service status is temporarily unreadable."),
-            Color.ORANGE);
+            legacyWarningTextColor());
       }
       // 返回空值会主动禁用预览、提交和撤单选项；回退到旧快照会让玩家基于运行时已无法证明有效的状态交易。
       return Optional.empty();
@@ -1548,7 +1547,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
               + session().label("sxb.ui.status.data", "DATA")
               + " "
               + session().workstationDataStateText(),
-          Color.CYAN);
+          legacyInfoTextColor());
       if (session().showsAccountSummary()) {
         text.addPara(
             session().label("sxb.ui.runtime.account", "Account")

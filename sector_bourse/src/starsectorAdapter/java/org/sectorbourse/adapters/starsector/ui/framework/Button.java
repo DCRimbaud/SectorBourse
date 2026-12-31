@@ -233,15 +233,16 @@ public final class Button extends UiNode {
     try {
       float y = bounds().y() + Math.max(0f, (bounds().height() - textLayout.height()) * 0.5f);
       int color;
+      int textSurface = textSurfaceFill(theme);
       if (calendarCell) {
-        color = calendarTextColor(theme);
+        color = calendarTextColor(theme, textSurface);
       } else if (!enabled) {
         color = theme.colors().mutedText();
       } else if (selected) {
         // 自绘底板的按钮没有 solid 选中chrome，必须使用调用方传入的选中文字色；
         // 有实心底板时统一根据实际填充自动选择黑字或白字，不能写死为白色。
         if (drawChrome) {
-          color = theme.colors().inkFor(selectedFillColor(theme));
+          color = theme.colors().inkFor(textSurface);
         } else {
           color = selectedTextArgb;
         }
@@ -253,6 +254,7 @@ public final class Button extends UiNode {
       } else {
         color = textArgb;
       }
+      color = theme.colors().readableText(color, textSurface);
       for (String line : textLayout.lines()) {
         context.drawText(
             line,
@@ -358,12 +360,7 @@ public final class Button extends UiNode {
         return;
       }
       // 强选中态：实心蓝（或语义色）圆角块 + 白字，无描边、无高光叠层。
-      int fill = selectedFillColor(theme);
-      if (pressed) {
-        fill = mixRgb(fill, 0xff000000, 0.16f);
-      } else if (hovered) {
-        fill = mixRgb(fill, 0xffffffff, 0.10f);
-      }
+      int fill = selectedSurfaceFill(theme);
       UiRoundedGlassPaintV1.fill(context, surface, fill, 0.97f, radius);
       UiRoundedGlassPaintV1.outline(
           context, surface, mixRgb(fill, 0xff000000, 0.18f), 0.64f, 1f, radius);
@@ -428,26 +425,14 @@ public final class Button extends UiNode {
     int fill;
     int border;
     float borderAlpha;
+    fill = spacecraftSurfaceFill(theme);
     if (!enabled) {
-      fill = colors.surfaceAlternate();
       border = colors.border();
       borderAlpha = 0.34f;
     } else if (selected) {
-      fill = colors.primaryAction();
-      if (pressed) {
-        fill = mixRgb(fill, 0xff000000, 0.14f);
-      } else if (hovered) {
-        fill = mixRgb(fill, 0xffffffff, 0.10f);
-      }
       border = mixRgb(fill, 0xff000000, 0.20f);
       borderAlpha = 0.72f;
     } else {
-      fill = colors.surface();
-      if (pressed) {
-        fill = mixRgb(fill, colors.focus(), 0.10f);
-      } else if (hovered) {
-        fill = mixRgb(fill, colors.focus(), 0.05f);
-      }
       border = hovered ? colors.focus() : colors.border();
       borderAlpha = hovered ? 0.72f : 0.44f;
     }
@@ -471,6 +456,65 @@ public final class Button extends UiNode {
             bounds().y() + 1f,
             Math.max(1f, bounds().width() - 2f),
             Math.max(1f, bounds().height() - 2f));
+    int fill = calendarSurfaceFill(theme);
+    UiRoundedGlassPaintV1.fill(context, surface, fill, 0.98f, radius);
+    if (selected) {
+      UiRoundedGlassPaintV1.outline(context, surface, colors.focus(), 0.96f, 2f, radius);
+    } else if (hovered) {
+      UiRoundedGlassPaintV1.outline(context, surface, colors.focus(), 0.62f, 1f, radius);
+    } else {
+      UiRoundedGlassPaintV1.outline(context, surface, colors.border(), 0.20f, 1f, radius);
+    }
+  }
+
+  private int calendarTextColor(UiTheme theme, int fill) {
+    UiTheme.Colors colors = theme.colors();
+    if (!enabled) {
+      return colors.readableText(colors.mutedText(), fill);
+    }
+    if (textArgb == colors.positive()) {
+      return colors.directionalText(UiSemanticToneV1.POSITIVE, fill);
+    }
+    if (textArgb == colors.negative()) {
+      return colors.directionalText(UiSemanticToneV1.NEGATIVE, fill);
+    }
+    if (textArgb == colors.mutedText()
+        || textArgb == colors.border()
+        || textArgb == colors.rail()) {
+      return colors.readableText(colors.mutedText(), fill);
+    }
+    return colors.readableText(colors.text(), fill);
+  }
+
+  private int selectedSurfaceFill(UiTheme theme) {
+    int fill = selectedFillColor(theme);
+    if (pressed) {
+      return mixRgb(fill, 0xff000000, 0.16f);
+    }
+    return hovered ? mixRgb(fill, 0xffffffff, 0.10f) : fill;
+  }
+
+  private int spacecraftSurfaceFill(UiTheme theme) {
+    UiTheme.Colors colors = theme.colors();
+    if (!enabled) {
+      return colors.surfaceAlternate();
+    }
+    if (selected) {
+      int fill = colors.primaryAction();
+      if (pressed) {
+        return mixRgb(fill, 0xff000000, 0.14f);
+      }
+      return hovered ? mixRgb(fill, 0xffffffff, 0.10f) : fill;
+    }
+    int fill = colors.surface();
+    if (pressed) {
+      return mixRgb(fill, colors.focus(), 0.10f);
+    }
+    return hovered ? mixRgb(fill, colors.focus(), 0.05f) : fill;
+  }
+
+  private int calendarSurfaceFill(UiTheme theme) {
+    UiTheme.Colors colors = theme.colors();
     boolean positive = textArgb == colors.positive();
     boolean negative = textArgb == colors.negative();
     int fill;
@@ -488,37 +532,48 @@ public final class Button extends UiNode {
       fill = colors.surfaceAlternate();
     }
     if (pressed) {
-      fill = mixRgb(fill, 0xff000000, 0.07f);
-    } else if (hovered) {
-      fill = mixRgb(fill, 0xffffffff, 0.18f);
+      return mixRgb(fill, 0xff000000, 0.07f);
     }
-    UiRoundedGlassPaintV1.fill(context, surface, fill, 0.98f, radius);
-    if (selected) {
-      UiRoundedGlassPaintV1.outline(context, surface, colors.focus(), 0.96f, 2f, radius);
-    } else if (hovered) {
-      UiRoundedGlassPaintV1.outline(context, surface, colors.focus(), 0.62f, 1f, radius);
-    } else {
-      UiRoundedGlassPaintV1.outline(context, surface, colors.border(), 0.20f, 1f, radius);
-    }
+    return hovered ? mixRgb(fill, 0xffffffff, 0.18f) : fill;
   }
 
-  private int calendarTextColor(UiTheme theme) {
+  /** 返回当前按钮文字实际叠放的表面色；所有文字最终都要在这上面复算对比度。 */
+  private int textSurfaceFill(UiTheme theme) {
     UiTheme.Colors colors = theme.colors();
+    if (!drawChrome) {
+      // 少数分段页签由父节点绘制蓝色选中胶囊；其文字色显式等于主操作填充的 ink 时，
+      // 必须按同一蓝色表面复算，不能误把父面板白色/深色表面当成真实底色。
+      if (selected && selectedTextArgb == colors.inkFor(colors.primaryAction())) {
+        return colors.primaryAction();
+      }
+      return colors.surface();
+    }
+    if (calendarCell) {
+      return calendarSurfaceFill(theme);
+    }
+    if (contour == ContourV1.SPACECRAFT) {
+      return spacecraftSurfaceFill(theme);
+    }
     if (!enabled) {
-      return colors.mutedText();
+      return mixRgb(colors.surface(), colors.rail(), 0.28f);
     }
-    if (textArgb == colors.positive()) {
-      return colors.positive();
+    if (selected) {
+      return selectedSurfaceFill(theme);
     }
-    if (textArgb == colors.negative()) {
-      return colors.negative();
+    if (pressed) {
+      return mixRgb(colors.surface(), colors.focus(), 0.12f);
+    }
+    if (textArgb == colors.focus() || textArgb == colors.info()) {
+      return mixRgb(colors.surface(), textArgb, hovered ? 0.14f : 0.085f);
     }
     if (textArgb == colors.mutedText()
         || textArgb == colors.border()
-        || textArgb == colors.rail()) {
-      return colors.mutedText();
+        || textArgb == colors.rail()
+        || textArgb == colors.text()
+        || textArgb == colors.background()) {
+      return colors.surface();
     }
-    return colors.text();
+    return mixRgb(colors.surface(), textArgb, hovered ? 0.20f : 0.12f);
   }
 
   private int selectedFillColor(UiTheme theme) {

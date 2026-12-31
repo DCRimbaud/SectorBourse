@@ -28,6 +28,7 @@ final class UiHighlightedTextV1 {
     // 语言切换时整段文本和命中词都必须先取后端最终显示文本，再查找和着色。
     String source = context.displayText(text);
     String resolvedHighlight = highlightText == null ? "" : context.displayText(highlightText);
+    int surface = context.theme().colors().surface();
     if (highlightText == null
         || resolvedHighlight.isEmpty()
         || (highlightColorArgb >>> 24) == 0
@@ -44,7 +45,9 @@ final class UiHighlightedTextV1 {
         opacity,
         alignment,
         java.util.Collections.singletonList(
-            new UiTextHighlightV1(resolvedHighlight, highlightColorArgb)));
+            new UiTextHighlightV1(
+                resolvedHighlight,
+                context.theme().colors().readableText(highlightColorArgb, surface))));
   }
 
   static void draw(
@@ -61,6 +64,7 @@ final class UiHighlightedTextV1 {
       return;
     }
     String source = context.displayText(text);
+    int surface = context.theme().colors().surface();
     List<UiTextHighlightV1> resolved = resolveHighlights(context, highlights);
     if (resolved.isEmpty()) {
       context.drawText(source, bounds, font, baseColorArgb, opacity, alignment);
@@ -117,9 +121,8 @@ final class UiHighlightedTextV1 {
                 context, source, cursor, matchIndex, x, bounds, font, baseColorArgb, opacity);
       }
       int end = matchIndex + match.text().length();
-      x =
-          drawSegment(
-              context, source, matchIndex, end, x, bounds, font, match.colorArgb(), opacity);
+      int highlightColor = context.theme().colors().readableText(match.colorArgb(), surface);
+      x = drawSegment(context, source, matchIndex, end, x, bounds, font, highlightColor, opacity);
       cursor = end;
     }
   }

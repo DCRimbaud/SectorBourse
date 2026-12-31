@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Objects;
 import org.sectorbourse.ui.TextInputStateV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 import org.sectorbourse.ui.TradingWorkstationPortholeV1;
 
 /** 运行时公司页左栏与 Java2D 示意共同消费的 retained 轨道。 */
@@ -773,6 +774,15 @@ public final class CompanyRailViewV1 extends UiContainer {
             context, rowRect, colors.surfaceAlternate(), (index & 1) == 0 ? 0.66f : 0.48f, 7f);
         UiRoundedGlassPaintV1.outline(context, rowRect, colors.border(), 0.20f, 1f, 7f);
       }
+      int rowSurface =
+          row.selected()
+              ? TradingWorkstationPaletteV1.mixRgb(colors.surface(), colors.focus(), 0.055f)
+              : hovered
+                  ? colors.surface()
+                  : TradingWorkstationPaletteV1.mixRgb(
+                      colors.surface(),
+                      colors.surfaceAlternate(),
+                      (index & 1) == 0 ? 0.66f : 0.48f);
       int statusWidth =
           Math.min(
               74, Math.max(46, Math.round(context.textWidth(row.statusText(), BODY_FONT) + 14f)));
@@ -782,10 +792,11 @@ public final class CompanyRailViewV1 extends UiContainer {
       UiRoundedGlassPaintV1.outline(context, statusRect, row.statusTone().argb(), 0.28f, 1f, 9f);
       int nameLeft = Math.round(rowRect.x() + 9f);
       int nameWidth = Math.max(1, statusLeft - 7 - nameLeft);
-      int nameColor =
+      int preferredName =
           row.nameColorArgb() != 0
               ? row.nameColorArgb()
               : row.selected() ? colors.focus() : colors.text();
+      int nameColor = colors.ensureContrast(preferredName, rowSurface, 7.0d);
       boolean hasSubtitle = !row.subtitle().isEmpty();
       drawText(
           context,
@@ -800,15 +811,17 @@ public final class CompanyRailViewV1 extends UiContainer {
             row.subtitle(),
             UiRect.of(nameLeft, rowRect.y() + 21f, nameWidth, 14f),
             BODY_FONT,
-            colors.mutedText(),
+            colors.readableText(colors.mutedText(), rowSurface),
             UiTextAlignment.LEFT);
       }
+      int statusSurface =
+          TradingWorkstationPaletteV1.mixRgb(colors.surface(), row.statusTone().argb(), 0.13f);
       drawText(
           context,
           row.statusText(),
           statusRect,
           BODY_FONT,
-          row.statusTone().argb(),
+          colors.readableText(row.statusTone().argb(), statusSurface),
           UiTextAlignment.CENTER);
     }
   }

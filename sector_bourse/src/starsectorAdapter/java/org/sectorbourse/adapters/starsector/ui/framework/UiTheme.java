@@ -365,14 +365,31 @@ public final class UiTheme {
     }
 
     /**
-     * 返回日历等浅色信息块使用的低饱和方向软底。
+     * 返回日历等低饱和信息块使用的方向软底。
      *
-     * <p>软底由活动方向色与白色按固定比例混合，不参与热力图的高饱和档位；这样不会让同一方向上 的热力图方块和盈亏日历单元格呈现两套互相冲突的视觉语义。
+     * <p>软底由活动方向色向当前主题主表面混合，深色模式不会错误混成接近白色的色块；热力图仍 使用独立高饱和档位，两者共享方向 token 但不共享表面明度。
      */
     public int directionalSoftFill(UiSemanticToneV1 tone) {
       UiSemanticToneV1 directional = Objects.requireNonNull(tone, "tone").requireDirectional();
       int base = directional == UiSemanticToneV1.POSITIVE ? positive : negative;
-      return mixRgb(base, 0xffffffff, DIRECTION_SOFT_SURFACE_MIX);
+      return mixRgb(base, surface, DIRECTION_SOFT_SURFACE_MIX);
+    }
+
+    /** 在指定背景上为任意首选文字色计算最低 4.5:1 的可读色。 */
+    public int readableText(int preferredArgb, int backgroundArgb) {
+      return ensureContrast(preferredArgb, backgroundArgb, MINIMUM_READABLE_CONTRAST);
+    }
+
+    /**
+     * 保留当前方向语义，在指定背景上计算可读的涨跌文字色。
+     *
+     * <p>与 {@link #directionalInk(int)} 不同，本方法不把文字退化成黑白，而是继续使用活动主题的 positive/negative 色相；LunaLib
+     * 交换涨跌配色后，同一语义文本会自动换到另一侧 token。
+     */
+    public int directionalText(UiSemanticToneV1 tone, int backgroundArgb) {
+      UiSemanticToneV1 directional = Objects.requireNonNull(tone, "tone").requireDirectional();
+      int preferred = directional == UiSemanticToneV1.POSITIVE ? positive : negative;
+      return readableText(preferred, backgroundArgb);
     }
 
     /**
