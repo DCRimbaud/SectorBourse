@@ -188,12 +188,17 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
           largeCut,
           smallCut,
           largeCut);
-      drawScratchPolygonFill(WORKSTATION_SHELL_CHASSIS, strength * 0.88f);
+      drawScratchPolygonFill(
+          WORKSTATION_SHELL_CHASSIS,
+          strength * TradingWorkstationChromeV1.HEADER_ARMOR_SHADOW_ALPHA);
 
       buildArmorPolygon(
           armorPolygonScratch, x, y, width, height, largeCut, smallCut, largeCut, smallCut);
       drawScratchPolygonFill(WORKSTATION_ARMOR_RIM, strength);
-      drawScratchPolygonOutline(WORKSTATION_SHELL_EDGE, strength * 0.96f, 1.2f);
+      drawScratchPolygonOutline(
+          WORKSTATION_SHELL_EDGE,
+          strength * TradingWorkstationChromeV1.HEADER_ARMOR_OUTER_EDGE_ALPHA,
+          1.2f);
 
       float inset = 2.4f;
       buildArmorPolygon(
@@ -207,7 +212,8 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
           Math.max(1f, largeCut - 1f),
           Math.max(0.8f, smallCut - 0.6f));
       drawScratchPolygonFill(fill, strength);
-      drawScratchPolygonOutline(WORKSTATION_EDGE, strength * 0.62f, 1f);
+      drawScratchPolygonOutline(
+          WORKSTATION_EDGE, strength * TradingWorkstationChromeV1.HEADER_ARMOR_FACE_EDGE_ALPHA, 1f);
 
       int bevelSegments =
           TradingWorkstationChromeV1.writeArmorBevel(
@@ -1374,7 +1380,12 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
           Math.max(0f, small - highlightInset * 2f),
           Math.max(0f, large - highlightInset * 2f),
           Math.max(0f, small - highlightInset * 2f));
-      drawScratchPolygonFill(lipColor, strength * (dark ? 0.78f : 0.90f));
+      drawScratchPolygonFill(
+          lipColor,
+          strength
+              * (dark
+                  ? TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_ALPHA_DARK
+                  : TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_ALPHA_LIGHT));
       float channelInset =
           TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND
               + TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND;
@@ -1388,7 +1399,8 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
           Math.max(0f, small - channelInset * 2f),
           Math.max(0f, large - channelInset * 2f),
           Math.max(0f, small - channelInset * 2f));
-      drawScratchPolygonFill(WORKSTATION_ARMOR_SHADE, strength * 0.98f);
+      drawScratchPolygonFill(
+          WORKSTATION_ARMOR_SHADE, strength * TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_ALPHA);
       buildArmorPolygon(
           armorPolygonScratch,
           x + TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND,

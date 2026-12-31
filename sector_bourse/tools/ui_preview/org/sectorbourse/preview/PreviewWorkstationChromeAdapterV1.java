@@ -39,11 +39,6 @@ final class PreviewWorkstationChromeAdapterV1 {
   private static final Color ARMOR_HIGHLIGHT =
       new Color(TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT, true);
   private static final Color ARMOR_SHADE = new Color(TradingWorkstationPaletteV1.ARMOR_SHADE, true);
-  private static final Color LINE_SOFT =
-      new Color(
-          TradingWorkstationPaletteV1.mixRgb(
-              TradingWorkstationPaletteV1.EDGE, TradingWorkstationPaletteV1.PANEL, 0.26f),
-          true);
   private static final Color ACCENT = new Color(TradingWorkstationPaletteV1.ACCENT, true);
   private static final Color INFO = new Color(TradingWorkstationPaletteV1.INFO, true);
   private static final Color WARM = new Color(TradingWorkstationPaletteV1.WARNING, true);
@@ -113,7 +108,12 @@ final class PreviewWorkstationChromeAdapterV1 {
       g.setColor(ACCENT);
       g.fill(armorShape(x, y, width, height, large, small, large, small));
       float inset = TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND;
-      g.setColor(withAlpha(lipColor, dark ? 0.78f : 0.90f));
+      g.setColor(
+          withAlpha(
+              lipColor,
+              dark
+                  ? TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_ALPHA_DARK
+                  : TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_ALPHA_LIGHT));
       g.fill(
           armorShape(
               x + inset,
@@ -127,7 +127,7 @@ final class PreviewWorkstationChromeAdapterV1 {
       inset =
           TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND
               + TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND;
-      g.setColor(ARMOR_SHADE);
+      g.setColor(withAlpha(ARMOR_SHADE, TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_ALPHA));
       g.fill(
           armorShape(
               x + inset,
@@ -157,7 +157,7 @@ final class PreviewWorkstationChromeAdapterV1 {
 
   /** 命令栏复合装甲：阴影、外框、内嵌面与迎光边均复用生产切角和色阶。 */
   static void armorPanel(
-      Graphics2D graphics, float x, float y, float width, float height, Color fill, Color border) {
+      Graphics2D graphics, float x, float y, float width, float height, Color fill) {
     if (width <= 0f || height <= 0f) {
       return;
     }
@@ -176,13 +176,13 @@ final class PreviewWorkstationChromeAdapterV1 {
               TradingWorkstationChromeV1.HEADER_ARMOR_SMALL_CUT);
       Path2D.Float shadow =
           armorShape(x + 1.2f, y + 2.4f, width, height, smallCut, largeCut, smallCut, largeCut);
-      g.setColor(CHASSIS_DARK);
+      g.setColor(withAlpha(CHASSIS_DARK, TradingWorkstationChromeV1.HEADER_ARMOR_SHADOW_ALPHA));
       g.fill(shadow);
       Path2D.Float chassis =
           armorShape(x, y, width, height, largeCut, smallCut, largeCut, smallCut);
       g.setColor(ARMOR_RIM);
       g.fill(chassis);
-      g.setColor(CHASSIS_EDGE);
+      g.setColor(withAlpha(CHASSIS_EDGE, TradingWorkstationChromeV1.HEADER_ARMOR_OUTER_EDGE_ALPHA));
       g.setStroke(new BasicStroke(1.2f));
       g.draw(chassis);
       float inset = 2.4f;
@@ -198,7 +198,7 @@ final class PreviewWorkstationChromeAdapterV1 {
               Math.max(0.8f, smallCut - 0.6f));
       g.setColor(fill);
       g.fill(face);
-      g.setColor(border == null ? LINE_SOFT : mix(border, ACCENT, 0.20f));
+      g.setColor(withAlpha(LINE, TradingWorkstationChromeV1.HEADER_ARMOR_FACE_EDGE_ALPHA));
       g.setStroke(new BasicStroke(1f));
       g.draw(face);
       drawArmorBevel(g, x, y, width, height, largeCut, smallCut);
@@ -317,16 +317,6 @@ final class PreviewWorkstationChromeAdapterV1 {
         color.getGreen(),
         color.getBlue(),
         Math.max(0, Math.min(255, Math.round(alpha * 255f))));
-  }
-
-  private static Color mix(Color first, Color second, float ratio) {
-    float clamped = Math.max(0f, Math.min(1f, ratio));
-    float inverse = 1f - clamped;
-    return new Color(
-        Math.round(first.getRed() * inverse + second.getRed() * clamped),
-        Math.round(first.getGreen() * inverse + second.getGreen() * clamped),
-        Math.round(first.getBlue() * inverse + second.getBlue() * clamped),
-        first.getAlpha());
   }
 
   private static float clamp(float value, float minimum, float maximum) {

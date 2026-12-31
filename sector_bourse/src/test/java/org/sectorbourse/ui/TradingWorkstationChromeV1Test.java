@@ -112,10 +112,19 @@ class TradingWorkstationChromeV1Test {
 
     assertTrue(runtime.contains("TradingWorkstationChromeV1.writeArmorPolygon("));
     assertTrue(runtime.contains("TradingWorkstationChromeV1.writeArmorBevel("));
+    assertTrue(runtime.contains("TradingWorkstationChromeV1.HEADER_ARMOR_SHADOW_ALPHA"));
+    assertTrue(runtime.contains("TradingWorkstationChromeV1.HEADER_ARMOR_OUTER_EDGE_ALPHA"));
+    assertTrue(runtime.contains("TradingWorkstationChromeV1.HEADER_ARMOR_FACE_EDGE_ALPHA"));
+    assertTrue(runtime.contains("TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_ALPHA"));
     assertTrue(preview.contains("TradingWorkstationChromeV1.writeArmorPolygon("));
     assertTrue(preview.contains("TradingWorkstationChromeV1.writeArmorBevel("));
+    assertTrue(preview.contains("TradingWorkstationChromeV1.HEADER_ARMOR_SHADOW_ALPHA"));
+    assertTrue(preview.contains("TradingWorkstationChromeV1.HEADER_ARMOR_OUTER_EDGE_ALPHA"));
+    assertTrue(preview.contains("TradingWorkstationChromeV1.HEADER_ARMOR_FACE_EDGE_ALPHA"));
+    assertTrue(preview.contains("TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_ALPHA"));
     assertFalse(preview.contains("spacecraftPanelShape("));
     assertFalse(preview.contains("drawLightLine("));
+    assertFalse(preview.contains("mix(border, ACCENT"));
   }
 
   @Test

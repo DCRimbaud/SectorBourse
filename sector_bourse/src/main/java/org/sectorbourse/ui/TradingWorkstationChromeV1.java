@@ -63,6 +63,15 @@ public final class TradingWorkstationChromeV1 {
   public static final float PANEL_ARMOR_CHANNEL_BAND = 2.2f;
   public static final float PANEL_ARMOR_TOTAL_BAND =
       PANEL_ARMOR_OUTER_BAND + PANEL_ARMOR_HIGHLIGHT_BAND + PANEL_ARMOR_CHANNEL_BAND;
+  public static final float PANEL_ARMOR_HIGHLIGHT_ALPHA_DARK = 0.78f;
+  public static final float PANEL_ARMOR_HIGHLIGHT_ALPHA_LIGHT = 0.90f;
+  public static final float PANEL_ARMOR_CHANNEL_ALPHA = 0.98f;
+
+  /** 命令栏阴影、外周收边与内面描边的相对强度，Java2D 与 OpenGL 必须读取同一组值。 */
+  public static final float HEADER_ARMOR_SHADOW_ALPHA = 0.88f;
+
+  public static final float HEADER_ARMOR_OUTER_EDGE_ALPHA = 0.96f;
+  public static final float HEADER_ARMOR_FACE_EDGE_ALPHA = 0.62f;
 
   /** 外壳与命令栏的非对称八边形切角尺寸（逻辑像素）。 */
   public static final float SHELL_LARGE_CUT = 13f;

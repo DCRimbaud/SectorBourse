@@ -440,8 +440,7 @@ public final class TradingWorkstationPreview {
         header.y() + 1f,
         Math.max(1f, header.width() - 2f),
         Math.max(1f, header.height() - 2f),
-        PreviewWorkstationChromeAdapterV1.CARD_ALT,
-        PreviewWorkstationChromeAdapterV1.LINE);
+        PreviewWorkstationChromeAdapterV1.CARD_ALT);
     if (layout.marketWatch().width() > 0f) {
       drawChromePanel(graphics, layout.marketWatch(), PreviewWorkstationChromeAdapterV1.CARD);
     }
