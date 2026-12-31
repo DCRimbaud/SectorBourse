@@ -44,6 +44,8 @@ public final class UiProductionDataChainV1 {
       immutableTypes(
           AccountPositionRowsViewV1.class,
           AccountActivityPanelViewV1.class,
+          AccountCalendarBodyViewsV1.MonthBody.class,
+          AccountCalendarBodyViewsV1.YearBody.class,
           AccountCalendarInspectorViewV1.class,
           AccountCalendarViewV1.class,
           AccountInspectorViewV1.class,
@@ -62,6 +64,7 @@ public final class UiProductionDataChainV1 {
           MarketScreenerViewV1.class,
           MetricStripViewV1.class,
           NumericInputModalV1.class,
+          OrdersDashboardViewV1.CardsBody.class,
           OrdersDashboardViewV1.class,
           OrdersInspectorViewV1.class,
           PortholeDeckViewV1.class,
@@ -96,10 +99,13 @@ public final class UiProductionDataChainV1 {
       immutableTypes(
           AccountPositionRowsViewV1.class,
           Button.class,
+          AccountCalendarBodyViewsV1.MonthBody.class,
+          AccountCalendarBodyViewsV1.YearBody.class,
           CompanyFilterPopoverV1.class,
           CompanyRailViewV1.class,
           GlyphButton.class,
           MarketRailViewV1.class,
+          OrdersDashboardViewV1.CardsBody.class,
           PriceChartCanvasV1.class,
           ScrollView.class,
           SectorHeatmapV1.class,
@@ -1772,6 +1778,13 @@ public final class UiProductionDataChainV1 {
         "orders.selected");
     addControl(
         result,
+        "@orders-card-select",
+        "orders",
+        "orders.selected",
+        "sxb.order.select.*",
+        "orders.selected");
+    addControl(
+        result,
         "orders-tab-0",
         "orders",
         "orders.history",
@@ -1864,6 +1877,20 @@ public final class UiProductionDataChainV1 {
     addControl(
         result,
         "@account-calendar-day",
+        "account",
+        "account.calendar",
+        "sxb.account.calendar.day:*",
+        "account.calendar");
+    addControl(
+        result,
+        "@account-calendar-month-grid",
+        "account",
+        "account.calendar",
+        "sxb.account.calendar.day:*",
+        "account.calendar");
+    addControl(
+        result,
+        "@account-calendar-year-grid",
         "account",
         "account.calendar",
         "sxb.account.calendar.day:*",

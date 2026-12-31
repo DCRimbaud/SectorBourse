@@ -28,7 +28,9 @@ public final class UiDataChainBindingV1 {
         throw new IllegalArgumentException(
             "unsupported production UI handler method: " + this.methodName);
       }
-      canonicalName = this.owner.getSimpleName() + "." + this.methodName;
+      // 嵌套交互节点用 Outer$Inner 作为可加载的二进制类名；只写 Inner 会让离线健康检查
+      // 在顶层包中找不到真实处理器，也无法区分同名嵌套类。
+      canonicalName = ownerReference(this.owner) + "." + this.methodName;
     }
 
     /** 绑定节点实际绘制入口；真实方法声明由离线生产清单门禁核对。 */
@@ -55,6 +57,13 @@ public final class UiDataChainBindingV1 {
 
     public boolean matches(Class<?> actualOwner, String actualMethod) {
       return owner == actualOwner && methodName.equals(actualMethod);
+    }
+
+    private static String ownerReference(Class<?> type) {
+      Class<?> enclosing = type.getEnclosingClass();
+      return enclosing == null
+          ? type.getSimpleName()
+          : ownerReference(enclosing) + "$" + type.getSimpleName();
     }
   }
 

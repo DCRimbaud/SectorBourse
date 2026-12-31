@@ -572,6 +572,7 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
       body = new CardsBody();
       // 构造阶段也必须灌入首批卡片；updateContent 只在后续搜索/筛选热更新时调用。
       body.setCards(initial.cards());
+      UiProductionDataChainV1.bindControl(body, "@orders-card-select");
       scrollView = new ScrollView(UiStyle.of().fillWidth(true).fillHeight(true), body);
       addChild(scrollView);
       prepareTexts(initial);
@@ -757,7 +758,7 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
   }
 
   /** 双列委托卡的滚动内容节点；按可见区域绘制并把悬停/选择映射回稳定订单 ID。 */
-  private static final class CardsBody extends UiNode {
+  static final class CardsBody extends UiNode {
     private List<OrdersDashboardContentV1.OrderCardV1> cards = Collections.emptyList();
     private float rowHeight = 86f;
     private String hoveredCardId = "";

@@ -94,6 +94,11 @@ public final class AccountCalendarViewV1 extends UiContainer implements Retained
     } else {
       throw new IllegalArgumentException("unsupported account calendar content");
     }
+    UiProductionDataChainV1.bindControl(
+        body,
+        content instanceof AccountCalendarContentV1.MonthV1
+            ? "@account-calendar-month-grid"
+            : "@account-calendar-year-grid");
     addChild(body);
     addChild(scopeTabs);
     addChild(closeButton);

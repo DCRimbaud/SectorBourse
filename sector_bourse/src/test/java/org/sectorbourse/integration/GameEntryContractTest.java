@@ -1823,6 +1823,14 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
                 + "AccountDashboardViewV1.java");
+    String accountCalendarView =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "AccountCalendarViewV1.java");
+    String ordersDashboardView =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "OrdersDashboardViewV1.java");
     String positionPresenter =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
@@ -1890,6 +1898,9 @@ class GameEntryContractTest {
     assertTrue(accountFixture.contains("sxb.account.calendar.day:"));
     assertTrue(accountFixture.contains("sxb.wallet.amount.input"));
     assertTrue(accountView.contains("bindControl(rowsNode, \"@account-position-row\")"));
+    assertTrue(accountCalendarView.contains("\"@account-calendar-month-grid\""));
+    assertTrue(accountCalendarView.contains("\"@account-calendar-year-grid\""));
+    assertTrue(ordersDashboardView.contains("\"@orders-card-select\""));
     assertTrue(positionPresenter.contains("OPTION_ACCOUNT_POSITION_SELECT_PREFIX"));
     assertTrue(accountInput.contains("startsWith(OPTION_ACCOUNT_POSITION_SELECT_PREFIX)"));
     assertTrue(accountInput.contains("selectedAccountPositionRowId = instrumentId"));

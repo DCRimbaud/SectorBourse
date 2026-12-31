@@ -50,6 +50,24 @@ class OrdersRetainedViewsV1Test {
   }
 
   @Test
+  void orderCardBodyRoutesPointerSelectionThroughFixtureSink() {
+    List<String> emitted = new ArrayList<String>();
+    OrdersDashboardViewV1 view =
+        new OrdersDashboardViewV1(1512, 948, OrdersFixtureContentV1.dashboard(false, emitted::add));
+    UiRoot root = new UiRoot(view);
+    UiFrameworkTestSupport.RecordingRenderContext context = context();
+    root.layout(UiRect.viewport(1512f, 948f), context);
+    root.paint(context);
+    UiNode cards = nodeBySimpleName(view, "CardsBody");
+    assertTrue(cards != null && cards.bounds().isPositive());
+    float x = cards.bounds().x() + 12f;
+    float y = cards.bounds().y() + 12f;
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(x, y, 0)));
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(x, y, 0)));
+    assertEquals(Collections.singletonList("sxb.order.select.preview-order-0"), emitted);
+  }
+
+  @Test
   void inspectorKeepsBothActionsInsideViewportAndRegistersProductionContracts() {
     OrdersInspectorViewV1 inspector = new OrdersInspectorViewV1(400, 1016, inspectorContent());
     UiRoot root = new UiRoot(inspector);
@@ -120,6 +138,21 @@ class OrdersRetainedViewsV1Test {
 
   private static UiFrameworkTestSupport.RecordingRenderContext context() {
     return new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+  }
+
+  private static UiNode nodeBySimpleName(UiNode root, String simpleName) {
+    if (root.getClass().getSimpleName().equals(simpleName)) {
+      return root;
+    }
+    if (root instanceof UiContainer) {
+      for (UiNode child : ((UiContainer) root).children()) {
+        UiNode match = nodeBySimpleName(child, simpleName);
+        if (match != null) {
+          return match;
+        }
+      }
+    }
+    return null;
   }
 
   private static OrdersDashboardContentV1 dashboardContent(String countLabel, int cardCount) {

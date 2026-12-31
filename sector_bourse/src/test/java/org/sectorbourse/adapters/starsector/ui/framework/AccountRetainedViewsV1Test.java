@@ -101,6 +101,8 @@ class AccountRetainedViewsV1Test {
           AccountFixtureContentV1.dashboard(AccountActivityModeV1.LEDGER, ignored -> {}));
       new AccountInspectorViewV1(430, 900, inspectorContent(false));
       new AccountCalendarViewV1(1100, 760, calendarContent(() -> {}));
+      new AccountCalendarViewV1(
+          1100, 760, AccountFixtureContentV1.calendar(true, false, ignored -> {}));
     } finally {
       scope.close();
     }
@@ -112,6 +114,31 @@ class AccountRetainedViewsV1Test {
         collector.inventory().entries().stream()
             .anyMatch(entry -> "account.position.row".equals(entry.id)),
         "position row selection must be registered as a production control");
+    assertTrue(
+        collector.inventory().entries().stream()
+            .anyMatch(entry -> "account.calendar.month.grid".equals(entry.id)));
+    assertTrue(
+        collector.inventory().entries().stream()
+            .anyMatch(entry -> "account.calendar.year.grid".equals(entry.id)));
+  }
+
+  @Test
+  void fullCalendarMonthGridRoutesDayClickThroughFixtureSink() {
+    List<String> emitted = new ArrayList<String>();
+    AccountCalendarViewV1 view =
+        new AccountCalendarViewV1(
+            1100, 760, AccountFixtureContentV1.calendar(false, false, emitted::add));
+    UiRoot root = new UiRoot(view);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(1100, 760), context);
+    root.paint(context);
+    UiNode grid = nodeBySimpleName(view, "MonthBody");
+    assertTrue(grid != null && grid.bounds().isPositive());
+    assertTrue(
+        root.dispatchInput(
+            UiInputEventV1.pointerDown(grid.bounds().x() + 20f, grid.bounds().y() + 100f, 0)));
+    assertEquals(Collections.singletonList("sxb.account.calendar.day:74220"), emitted);
   }
 
   @Test

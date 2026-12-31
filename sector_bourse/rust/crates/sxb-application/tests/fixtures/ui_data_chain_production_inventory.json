@@ -125,6 +125,7 @@
     {"id": "orders-sort-recent", "surface": "orders", "kind": "INTERACTIVE_CONTROL"},
     {"id": "orders-search", "surface": "orders", "kind": "INTERACTIVE_CONTROL"},
     {"id": "orders.selected", "surface": "orders", "kind": "DYNAMIC_FIELD"},
+    {"id": "orders.card.select", "surface": "orders", "kind": "INTERACTIVE_CONTROL"},
     {"id": "orders.inspector", "surface": "orders", "kind": "DYNAMIC_FIELD"},
     {"id": "orders.slices", "surface": "orders", "kind": "DYNAMIC_FIELD"},
     {"id": "cancel-selected-order", "surface": "orders", "kind": "INTERACTIVE_CONTROL"},
@@ -152,6 +153,7 @@
     {"id": "account-calendar-close", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "account-calendar-previous", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "account-calendar-next", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "account.calendar.month.grid", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "porthole.frame.glow", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
     {"id": "porthole.toggle.crosshair", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
     {"id": "porthole.toggle.bearing.ticks", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
@@ -1550,6 +1552,17 @@
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
     },
     {
+      "id": "orders.card.select",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.account.orders", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.orders",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedOrderSnapshot", "strict": true},
+      "view_model": {"field": "orders.selected", "read_only": true, "consumers": ["OrdersDashboardViewV1$CardsBody.paint", "OrdersDashboardViewV1$CardsBody.handleInput"]},
+      "handlers": {"draw": "OrdersDashboardViewV1$CardsBody.paint", "hit": "OrdersDashboardViewV1$CardsBody.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.order.select.*", "postcondition": {"changed_view_model_fields": ["orders.selected"], "requires_committed_refresh": true}}
+    },
+    {
       "id": "orders.inspector",
       "kind": "DYNAMIC_FIELD",
       "sources": [{"name": "RustCommittedSnapshot.account.orders", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
@@ -1832,6 +1845,17 @@
       "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
       "action": {"action_id": "sxb.account.calendar.next", "postcondition": {"changed_view_model_fields": ["account.calendar"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "account.calendar.month.grid",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.account",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "account.calendar", "read_only": true, "consumers": ["AccountCalendarBodyViewsV1$MonthBody.paint", "AccountCalendarBodyViewsV1$MonthBody.handleInput"]},
+      "handlers": {"draw": "AccountCalendarBodyViewsV1$MonthBody.paint", "hit": "AccountCalendarBodyViewsV1$MonthBody.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.account.calendar.day:*", "postcondition": {"changed_view_model_fields": ["account.calendar"], "requires_committed_refresh": true}}
     },
     {
       "id": "porthole.frame.glow",
