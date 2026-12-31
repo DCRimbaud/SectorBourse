@@ -19,7 +19,7 @@
  *
  * 基本信息 / Basic Information:
  *   层次 / Layer: 构建与发布
- *   最近修改 / Last Modified: 2026-12-08 00:02:00 +08:00
+ *   最近修改 / Last Modified: 2026-12-31 15:15:00 +08:00
  */
 
 plugins {
@@ -803,6 +803,30 @@ tasks.register('packageModReleases') {
   group = 'distribution'
   description = 'Packages every auto-discovered localized mod release.'
   dependsOn localizedPackageTaskNames
+  doLast {
+    // 发布压缩包和校验和必须由同一任务链在一次执行中生成；否则重建 zip 后
+    // SHA256SUMS.txt 容易留在上一轮哈希，GitHub Release 会带上与资产不一致的校验文件。
+    def distributions = layout.buildDirectory.dir('distributions').get().asFile
+    def archives = metadataLocaleNames.collect { locale ->
+      new File(distributions, "${releaseJarName}-${project.version}-${locale}.zip")
+    }
+    def lines = archives.collect { archive ->
+      if (!archive.isFile()) {
+        throw new GradleException("Release archive is missing: ${archive.absolutePath}")
+      }
+      def digest = java.security.MessageDigest.getInstance('SHA-256')
+      archive.withInputStream { input ->
+        byte[] buffer = new byte[65536]
+        int read
+        while ((read = input.read(buffer)) != -1) {
+          digest.update(buffer, 0, read)
+        }
+      }
+      def hash = new BigInteger(1, digest.digest()).toString(16).padLeft(64, '0')
+      "${hash}  ${archive.name}"
+    }
+    new File(distributions, 'SHA256SUMS.txt').setText(lines.join('\n') + '\n', 'UTF-8')
+  }
 }
 
 tasks.named('test') {

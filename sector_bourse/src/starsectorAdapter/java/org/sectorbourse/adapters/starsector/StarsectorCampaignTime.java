@@ -57,7 +57,7 @@ public final class StarsectorCampaignTime {
    * <p>Starsector 战役历法每年 12 个月、每月 30 日；内部日索引从周期 0 第 1 月第 1 日起算。
    *
    * @param gameDay 非负绝对游戏日
-   * @return 稳定 {@code year-MM-dd} 文本
+   * @return 稳定 {@code cycle-MM-dd} 文本
    */
   public static String gameDate(long gameDay) {
     if (gameDay < 0L) {

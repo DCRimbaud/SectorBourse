@@ -1,5 +1,5 @@
 /*
- * 测试职责：验证交易终端跨日、跨季度和跨周期时不会丢失周期信息。
+ * 测试职责：验证交易终端跨日、跨月、跨季度和跨周期时不会丢失或错算日期信息。
  * 边界：只调用纯展示格式化函数，不启动游戏、不读取正式存档或提交交易。
  */
 package org.sectorbourse.adapters.starsector.ui;
@@ -56,5 +56,18 @@ final class TradingTerminalWorkstationPresenterCalendarTest {
     assertEquals("01-01", TradingTerminalWorkstationPresenterV1.accountShortGameDate(1000L * 360L));
     assertEquals(
         "01-30", TradingTerminalWorkstationPresenterV1.accountShortGameDate(207L * 360L + 29L));
+  }
+
+  @Test
+  void chartDateLabelsUseFixedThirtyDayMonthsAcrossYearBoundary() {
+    long cycle206 = 206L * 360L;
+    long cycle207 = 207L * 360L;
+
+    assertEquals("206-01-30", TradingTerminalSessionPresenterV1.campaignDateText(cycle206 + 29L));
+    assertEquals("206-02-01", TradingTerminalSessionPresenterV1.campaignDateText(cycle206 + 30L));
+    assertEquals("206-12-30", TradingTerminalSessionPresenterV1.campaignDateText(cycle206 + 359L));
+    assertEquals("207-01-01", TradingTerminalSessionPresenterV1.campaignDateText(cycle207));
+    assertEquals(
+        "1000-03-01", TradingTerminalSessionPresenterV1.campaignDateText(1000L * 360L + 60L));
   }
 }

@@ -2,7 +2,7 @@
  * 职责：把已提交快照、风险和公司投影转换为稳定的只读展示文本与图表/列表输入。
  * 边界：不执行命令、不触发持久化副作用；所有业务结果来自 Rust committed ViewModel。
  * 线程/生命周期：只由战役主线程上的 TradingTerminalSessionController 持有与释放。
- * 最近修改：2026-12-30。
+ * 最近修改：2026-12-31。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -11,7 +11,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Calendar;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -3072,21 +3071,15 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     return campaignDateText(tick.dayId());
   }
 
+  /**
+   * 把图表轴和跨日读数使用的绝对游戏日格式化为稳定的 {@code cycle-MM-dd}。
+   *
+   * <p>Starsector 战役历法每年固定 12 个游戏月、每月固定 30 日；不能借助宿主 {@code Calendar.add(DAY_OF_MONTH, ...)}
+   * 推算，否则跨月时会按现实月长进位，跨年时还会因 年长差异造成一天偏移。这里直接复用统一的 {@link StarsectorCampaignTime#gameDate(long)}
+   * 纯换算，既覆盖任意周期位数，也让图表轴、顶部日期、订单与新闻日期保持同一权威格式。 负数仅可能来自损坏或哨兵投影，按适配层既有规则夹到游戏历第 0 天，避免绘制层抛异常。
+   */
   static String campaignDateText(long dayId) {
-    if (Global.getSector() == null || Global.getSector().getClock() == null) {
-      return Long.toString(dayId);
-    }
-    Calendar calendar = (Calendar) Global.getSector().getClock().getCal().clone();
-    long currentDay = StarsectorCampaignTime.gameDay(Global.getSector().getClock());
-    long offset = dayId - currentDay;
-    int boundedOffset = (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, offset));
-    calendar.add(Calendar.DAY_OF_MONTH, boundedOffset);
-    return String.format(
-        Locale.ROOT,
-        "%d-%02d-%02d",
-        calendar.get(Calendar.YEAR),
-        calendar.get(Calendar.MONTH) + 1,
-        calendar.get(Calendar.DAY_OF_MONTH));
+    return StarsectorCampaignTime.gameDate(Math.max(0L, dayId));
   }
 
   /** 把运行时异常压成检查器可显示的稳定短码，不把完整消息带进绘制层。 */
