@@ -50,6 +50,7 @@ final class UiFrameworkTestSupport {
     private final List<String> sprites = new ArrayList<String>();
     private final List<String> ninePatches = new ArrayList<String>();
     private final List<String> texts = new ArrayList<String>();
+    private final List<UiRect> textBounds = new ArrayList<UiRect>();
     private int popCount;
 
     RecordingRenderContext(UiTheme theme) {
@@ -184,6 +185,7 @@ final class UiFrameworkTestSupport {
         int argb,
         float opacity,
         UiTextAlignment alignment) {
+      textBounds.add(bounds);
       texts.add(
           text
               + ":"
@@ -288,6 +290,10 @@ final class UiFrameworkTestSupport {
 
     List<String> texts() {
       return Collections.unmodifiableList(texts);
+    }
+
+    List<UiRect> textBounds() {
+      return Collections.unmodifiableList(textBounds);
     }
   }
 }

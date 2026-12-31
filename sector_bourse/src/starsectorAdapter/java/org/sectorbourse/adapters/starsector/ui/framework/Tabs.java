@@ -147,7 +147,8 @@ public final class Tabs extends UiNode {
                   + padding * 2);
     }
     int desiredWidth = UiBoxes.safeAdd(minimumTabWidth * labels.size(), padding * 2);
-    int desiredHeight = UiBoxes.safeAdd(textStyle.lineHeight(), padding * 2);
+    int desiredHeight =
+        UiBoxes.safeAdd(UiTextLayoutEngineV1.lineHeight(textStyle, context), padding * 2);
     MeasureResult resolved =
         UiSizing.resolve(style(), widthSpec, heightSpec, desiredWidth, desiredHeight);
     rebuildLayouts(Math.max(1, resolved.width() - padding * 2), context);
@@ -242,12 +243,12 @@ public final class Tabs extends UiNode {
           for (String line : layout.lines()) {
             context.drawText(
                 line,
-                UiRect.of(textBounds.x(), textY, textBounds.width(), textStyle.lineHeight()),
+                UiRect.of(textBounds.x(), textY, textBounds.width(), layout.lineHeight()),
                 textStyle.fontKey(),
                 textColor,
                 1f,
                 textStyle.alignment());
-            textY += textStyle.lineHeight() + textStyle.lineGapValue();
+            textY += layout.lineStep();
           }
         } finally {
           context.popClip();

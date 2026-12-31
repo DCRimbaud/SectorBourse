@@ -196,6 +196,9 @@ final class AccountCalendarBodyViewsV1 {
           outerHeight < 620f
               ? Math.max(260f, outerHeight - 126f)
               : Math.max(500f, Math.min(640f, outerHeight - 150f));
+      // 日历下方日结卡需要稳定的三行文字、进度条和底部金额空间；先为它保留 132px，
+      // 再把剩余高度分给月历网格，避免矮视口把卡片压到无法容纳真实字体行高。
+      leftHeight = Math.min(leftHeight, Math.max(220f, outerHeight - gap - 132f));
       leftHeight = Math.min(leftHeight, Math.max(220f, outerHeight - gap - 100f));
       leftCardRect = UiRect.of(assignedBounds.x(), assignedBounds.y(), leftWidth, leftHeight);
       gridRect =
@@ -391,6 +394,10 @@ final class AccountCalendarBodyViewsV1 {
         maximumCount = Math.max(maximumCount, bar.count());
       }
       float slot = distributionPlot.width() / content.distribution().bars().size();
+      int barCount = content.distribution().bars().size();
+      // 偶数槽位隔一个画一个标签；若末槽是奇数槽，则额外显示末槽并跳过紧邻的倒数第二槽，
+      // 否则两个 2×slot 宽标签会直接叠在一起。奇数条数据本身已由偶数槽覆盖末槽。
+      boolean labelOddLastSlot = barCount > 1 && (barCount - 1) % 2 != 0;
       for (int index = 0; index < content.distribution().bars().size(); index++) {
         AccountCalendarContentV1.DistributionBarV1 bar = content.distribution().bars().get(index);
         if (bar.count() <= 0) {
@@ -412,7 +419,10 @@ final class AccountCalendarBodyViewsV1 {
                 16f,
                 readableTone(colors, bar.tone(), AccountDashboardUiSupportV1.panelSurface(colors)),
                 1f);
-        if ((index & 1) == 0 || index + 1 == content.distribution().bars().size()) {
+        boolean showLabel =
+            (index & 1) == 0 && !(labelOddLastSlot && index == barCount - 2)
+                || (labelOddLastSlot && index == barCount - 1);
+        if (showLabel) {
           distributionLabels
               .get(index)
               .draw(
@@ -432,40 +442,47 @@ final class AccountCalendarBodyViewsV1 {
       float gap = 8f;
       float tileWidth = Math.max(40f, (dayBlockRect.width() - 32f - gap * 5f) / 6f);
       float tileY = dayBlockRect.y() + 36f;
-      float tileHeight = Math.max(52f, dayBlockRect.height() - 48f);
+      float tileHeight = Math.max(84f, dayBlockRect.height() - 48f);
       for (int index = 0; index < 6; index++) {
         float tileX = dayBlockRect.x() + 16f + index * (tileWidth + gap);
         UiRect tile = UiRect.of(tileX, tileY, tileWidth, tileHeight);
         UiRoundedGlassPaintV1.fill(context, tile, colors.surfaceAlternate(), 0.72f, 8f);
         AccountCalendarContentV1.DayBlockV1 block = content.dayBlocks().get(index);
         DayBlockTexts text = blockTexts[index];
+        int labelHeight = Math.max(1, text.label.lineHeight());
+        int detailHeight = Math.max(1, text.detail.lineHeight());
+        int valueHeight = Math.max(1, text.value.lineHeight());
+        float labelY = tile.y() + 5f;
+        float progressY = labelY + labelHeight + 3f;
+        float valueY = tile.bottom() - 4f - valueHeight;
+        float detailY = valueY - 2f - detailHeight;
         text.label.draw(
             context,
             tile.x() + 10f,
-            tile.y() + 7f,
+            labelY,
             Math.max(1f, tile.width() - 20f),
-            18f,
+            labelHeight,
             colors.mutedText(),
             1f);
         AccountDashboardUiSupportV1.paintProgressTrack(
             context,
-            UiRect.of(tile.x() + 10f, tile.y() + 28f, Math.max(1f, tile.width() - 20f), 9f),
+            UiRect.of(tile.x() + 10f, progressY, Math.max(1f, tile.width() - 20f), 9f),
             block.fraction(),
             block.tone().argb(colors));
         text.detail.draw(
             context,
             tile.x() + 10f,
-            tile.bottom() - 39f,
+            detailY,
             Math.max(1f, tile.width() - 20f),
-            17f,
+            detailHeight,
             colors.mutedText(),
             1f);
         text.value.draw(
             context,
             tile.x() + 10f,
-            tile.bottom() - 23f,
+            valueY,
             Math.max(1f, tile.width() - 20f),
-            20f,
+            valueHeight,
             readableTone(
                 colors,
                 block.tone(),

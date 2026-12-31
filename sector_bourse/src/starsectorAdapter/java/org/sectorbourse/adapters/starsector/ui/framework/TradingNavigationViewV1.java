@@ -532,7 +532,8 @@ public final class TradingNavigationViewV1 extends UiContainer {
       UiLayoutPass.layoutChild(statusText, UiRect.EMPTY, context);
     } else if (statusWidth >= MINIMUM_STATUS_WIDTH) {
       int statusWidthPx = Math.max(1, Math.round(statusWidth));
-      int lineHeight = Math.max(1, statusText.textStyle().lineHeight());
+      int lineHeight =
+          Math.max(1, UiTextLayoutEngineV1.lineHeight(statusText.textStyle(), context));
       int fittingLines =
           Math.max(
               1,

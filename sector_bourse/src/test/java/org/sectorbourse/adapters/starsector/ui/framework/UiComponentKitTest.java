@@ -47,6 +47,56 @@ class UiComponentKitTest {
   }
 
   @Test
+  void textLayoutReservesRealVisualLineHeightAndCentersInsideStretchedBounds() {
+    Text text =
+        new Text(
+            UiStyle.of().fillWidth(true).fillHeight(true),
+            "铁矿石",
+            UiTextStyle.singleLine("default20bold", 12).alignment(UiTextAlignment.CENTER),
+            0xffffffff,
+            1f);
+    UiRoot root = new UiRoot(text);
+    UiFrameworkTestSupport.RecordingRenderContext context = context();
+
+    root.layout(UiRect.viewport(200f, 60f), context);
+    root.paint(context);
+
+    assertEquals(24, text.textLayout().lineHeight());
+    assertEquals(24f, text.textLayout().height());
+    assertEquals(1, context.textBounds().size());
+    UiRect drawn = context.textBounds().get(0);
+    assertEquals(24f, drawn.height());
+    assertEquals(18f, drawn.y(), 0.01f);
+  }
+
+  @Test
+  void textLayoutUsesEffectiveLineHeightForEveryWrappedLineAndGap() {
+    Text text =
+        new Text(
+            UiStyle.of().fillWidth(true),
+            "星区交易所",
+            UiTextStyle.singleLine("default20bold", 12).wrap(true, 3).ellipsize(false).lineGap(3),
+            0xffffffff,
+            1f);
+    UiRoot root = new UiRoot(text);
+
+    root.layout(
+        UiRect.viewport(20f, 200f),
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults()));
+
+    assertEquals(3, text.textLayout().lines().size());
+    assertEquals(24, text.textLayout().lineHeight());
+    assertEquals(78f, text.textLayout().height());
+  }
+
+  @Test
+  void logicalFontVisualLineHeightMatchesBmFontScaleRoundedUp() {
+    assertEquals(18, UiLogicalFontV1.visualLineHeight("default"));
+    assertEquals(14, UiLogicalFontV1.visualLineHeight("default11"));
+    assertEquals(24, UiLogicalFontV1.visualLineHeight("default20bold"));
+  }
+
+  @Test
   void buttonActivatesOnlyFromPressAndReleaseInside() {
     AtomicInteger activations = new AtomicInteger();
     Button button =
@@ -175,7 +225,7 @@ class UiComponentKitTest {
     }
     assertTrue(fullHeightClip);
     assertTrue(
-        context.texts().get(0).contains("UiRect(6.0,5.0,76.0,14.0)"), context.texts().get(0));
+        context.texts().get(0).contains("UiRect(6.0,3.0,76.0,18.0)"), context.texts().get(0));
   }
 
   @Test
@@ -1599,7 +1649,7 @@ class UiComponentKitTest {
     root.paint(context);
 
     assertTrue(
-        context.texts().get(1).startsWith("ALPHA:UiRect(6.0,40.0,108.0,14.0):test:"),
+        context.texts().get(1).startsWith("ALPHA:UiRect(6.0,39.5,108.0,15.0):test:"),
         context.texts().get(1));
   }
 

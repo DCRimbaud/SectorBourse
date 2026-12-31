@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import org.sectorbourse.ui.AccountActivityModeV1;
 import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.PriceChartIndicatorV1;
 import org.sectorbourse.ui.PriceChartProjectedSeriesV1;
@@ -257,17 +258,28 @@ public final class TradingWorkstationProductionSceneV1 {
         "account.page",
         "account",
         shell.chart(),
-        new ReadOnlyDataViewV1(
-            sizeWidth(shell.chart()), sizeHeight(shell.chart()), accountPageContent(actions)));
+        new AccountDashboardViewV1(
+            sizeWidth(shell.chart()),
+            sizeHeight(shell.chart()),
+            AccountFixtureContentV1.dashboard(AccountActivityModeV1.LEDGER)));
     addSurface(
         surfaces,
         "account.calendar.page",
         "account",
         shell.chart(),
-        new ReadOnlyDataViewV1(
+        new AccountCalendarViewV1(
             sizeWidth(shell.chart()),
             sizeHeight(shell.chart()),
-            accountCalendarPageContent(actions)));
+            AccountFixtureContentV1.calendar(false, false)));
+    addSurface(
+        surfaces,
+        "account.calendar.inspector",
+        "account",
+        shell.ticket(),
+        new AccountCalendarInspectorViewV1(
+            sizeWidth(shell.ticket()),
+            sizeHeight(shell.ticket()),
+            AccountFixtureContentV1.calendarInspector(false, false)));
     addSurface(
         surfaces,
         "porthole.page",
@@ -280,12 +292,10 @@ public final class TradingWorkstationProductionSceneV1 {
         "account.ticket",
         "account",
         shell.ticket(),
-        new TradingPanelViewV1(
+        new AccountInspectorViewV1(
             sizeWidth(shell.ticket()),
             sizeHeight(shell.ticket()),
-            accountTicketContent(actions),
-            10,
-            6));
+            AccountFixtureContentV1.walletInspector()));
     addSurface(
         surfaces,
         "company.rail",
@@ -1409,164 +1419,9 @@ public final class TradingWorkstationProductionSceneV1 {
         null);
   }
 
-  private static ReadOnlyDataContentV1 accountPageContent(ActionPortV1 actions) {
-    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.SECTION, ReadOnlyDataContentV1.ToneV1.MUTED, "持仓"));
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            ReadOnlyDataContentV1.ToneV1.POSITIVE,
-            "浮动盈亏 +15.75K cr (+3.93%)"));
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.SECTION,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            "风险与保证金"));
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            ReadOnlyDataContentV1.ToneV1.SUCCESS,
-            "健康 保证金比例 184.2% 保证金权益 1.24M cr 可用保证金 612.40K cr"));
-    blocks.add(
-        ReadOnlyDataContentV1.highlightedText(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.INFO,
-            "账本流水 206-03-14 成交 +3.65K cr 科尔文材料集团 x40",
-            "科尔文材料集团",
-            PlayerFactionColorPresetV1.PURPLE.displayArgb()));
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            "风险事件 当前风险 健康 市场恢复 订单活动"));
-    return new ReadOnlyDataContentV1(
-        Arrays.asList("账本流水", "成交", "风险事件"),
-        0,
-        index -> actions.press("sxb.account.activity:" + index),
-        Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(),
-        blocks,
-        new ReadOnlyDataContentV1.PagerV1(
-            "页 1/2",
-            "<",
-            ">",
-            false,
-            true,
-            () -> actions.press("sxb.account.activity.page.previous"),
-            () -> actions.press("sxb.account.activity.page.next")));
-  }
-
-  /**
-   * 构造生产月历页的完整 retained 样板，确保日期格与其动作契约进入自动 inventory。
-   *
-   * <p>月历不是只在运行时临时出现的分支：清单门禁必须构造并布局同一套日期按钮，否则漏绑定或未来 新增控件语法会绕过静态检查，直到玩家切换页签才暴露。
-   */
-  private static ReadOnlyDataContentV1 accountCalendarPageContent(ActionPortV1 actions) {
-    List<ReadOnlyDataContentV1.ActionV1> toolbar =
-        Arrays.asList(
-            readOnlyAction(
-                "account-calendar-previous",
-                "<",
-                true,
-                false,
-                "sxb.account.calendar.previous",
-                actions),
-            readOnlyAction(
-                "account-calendar-next", ">", true, false, "sxb.account.calendar.next", actions));
-    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.SECTION,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            "206 年 3 月"));
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.INFO,
-            "206-03-14  已实现 +2.4K  股息 +0  费用 -120  净额 +2.28K  事件 3"));
-    List<ReadOnlyDataContentV1.CalendarDayV1> days =
-        new ArrayList<ReadOnlyDataContentV1.CalendarDayV1>(30);
-    long gameDayBase = 206L * 360L + 2L * 30L;
-    for (int day = 1; day <= 30; day++) {
-      ReadOnlyDataContentV1.ToneV1 tone =
-          day % 5 == 0
-              ? ReadOnlyDataContentV1.ToneV1.NEGATIVE
-              : day % 3 == 0
-                  ? ReadOnlyDataContentV1.ToneV1.TEXT
-                  : ReadOnlyDataContentV1.ToneV1.POSITIVE;
-      String amount = day % 5 == 0 ? "-820" : day % 3 == 0 ? "0" : "+1.2K";
-      long gameDay = gameDayBase + day - 1L;
-      days.add(
-          new ReadOnlyDataContentV1.CalendarDayV1(
-              day,
-              String.format(java.util.Locale.ROOT, "%02d\n%s", day, amount),
-              tone,
-              day <= 14,
-              day == 14,
-              () -> actions.press("sxb.account.calendar.day:" + gameDay)));
-    }
-    blocks.add(ReadOnlyDataContentV1.calendar("", days));
-    String[] activityIds = {"ledger", "calendar", "fills", "risk"};
-    return new ReadOnlyDataContentV1(
-        Arrays.asList("账本流水", "日历", "成交", "风险事件"),
-        1,
-        index -> actions.press("sxb.account.activity:" + activityIds[index]),
-        toolbar,
-        blocks,
-        null);
-  }
-
   /** 构造生产观景台控制面板样板，让全部设置控件与透明大开口进入自动 inventory。 */
   private static PortholeDeckContentV1 portholeDeckContent(ActionPortV1 actions) {
     return PortholeDeckFixtureContentV1.create(text -> text, actions::press);
-  }
-
-  private static TradingFormContentV1 accountTicketContent(ActionPortV1 actions) {
-    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
-    blocks.add(formText("账户 · 现金 824.20K cr"));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            4,
-            TradingFormContentV1.textFieldCell(
-                new TradingFormContentV1.TextInputSpecV1(
-                    "wallet-deposit-input",
-                    "1000",
-                    "0",
-                    TextInputStateV1.ModeV1.POSITIVE_INTEGER,
-                    true,
-                    inputListener("sxb.wallet.deposit.input", actions),
-                    null),
-                2.2f,
-                72),
-            formAction("wallet-deposit-submit", "存入", true, "sxb.wallet.deposit.inline", actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            4,
-            TradingFormContentV1.textFieldCell(
-                new TradingFormContentV1.TextInputSpecV1(
-                    "wallet-withdraw-input",
-                    "1000",
-                    "0",
-                    TextInputStateV1.ModeV1.POSITIVE_INTEGER,
-                    true,
-                    inputListener("sxb.wallet.withdraw.input", actions),
-                    null),
-                2.2f,
-                72),
-            formAction(
-                "wallet-withdraw-submit", "取出", true, "sxb.wallet.withdraw.inline", actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            4,
-            formAction(
-                "wallet-deposit-preset", "存入 1,000", true, "sxb.wallet.deposit.1000", actions),
-            formAction(
-                "wallet-withdraw-preset", "取出 1,000", true, "sxb.wallet.withdraw.1000", actions)));
-    return new TradingFormContentV1(blocks);
   }
 
   private static CompanyResearchContentV1 companyResearchContent() {

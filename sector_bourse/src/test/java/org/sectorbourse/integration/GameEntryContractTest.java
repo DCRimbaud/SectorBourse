@@ -3105,9 +3105,13 @@ class GameEntryContractTest {
     String previewTicket =
         methodBody(preview, "private static TradingTicketViewV1.Content ticketContent(");
     String previewAccount =
-        read("tools/ui_preview/org/sectorbourse/preview/PreviewAccountContentV1.java");
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "AccountFixtureContentV1.java");
     String previewWallet =
-        read("tools/ui_preview/org/sectorbourse/preview/PreviewAccountContentV1.java");
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "AccountFixtureContentV1.java");
     String previewExit =
         methodBody(preview, "private static TradingFormContentV1 exitPlanExampleContent(");
 
@@ -3135,9 +3139,9 @@ class GameEntryContractTest {
     assertTrue(previewTicket.contains("\"preview-ticket-qty-input\""));
     assertFalse(previewTicket.contains("\"preview-ticket-edit-qty\""));
     assertFalse(previewTicket.contains("\"编辑数量\""));
-    assertTrue(preview.contains("PreviewAccountContentV1.walletInspector()"));
-    assertTrue(previewAccount.contains("\"preview-wallet-amount\""));
-    assertTrue(previewAccount.contains("\"preview-wallet-deposit\""));
+    assertTrue(preview.contains("AccountFixtureContentV1.walletInspector()"));
+    assertTrue(previewAccount.contains("\"wallet-amount-input\""));
+    assertTrue(previewAccount.contains("\"wallet-deposit-submit\""));
     assertFalse(previewWallet.contains("\"preview-wallet-custom-deposit\""));
     assertFalse(previewWallet.contains("\"preview-wallet-custom-withdraw\""));
     assertTrue(previewExit.contains("\"preview-exit-percent-input\""));
@@ -4139,15 +4143,17 @@ class GameEntryContractTest {
     String controls =
         read("tools/ui_preview/org/sectorbourse/preview/" + "PreviewTradingControlsV1.java");
     String previewAccount =
-        read("tools/ui_preview/org/sectorbourse/preview/" + "PreviewAccountContentV1.java");
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "AccountFixtureContentV1.java");
 
     assertTrue(terminal.contains("OPTION_CUSTOM_DEPOSIT"));
     assertTrue(terminal.contains("OPTION_CUSTOM_WITHDRAW"));
     assertTrue(preview.contains("PreviewTradingControlsV1.drawWalletTicket("));
     assertTrue(controls.contains("new AccountInspectorViewV1("));
-    assertTrue(controls.contains("PreviewAccountContentV1.walletInspector()"));
-    assertTrue(previewAccount.contains("\"preview-wallet-amount\""));
-    assertTrue(previewAccount.contains("\"preview-wallet-deposit\""));
+    assertTrue(controls.contains("AccountFixtureContentV1.walletInspector()"));
+    assertTrue(previewAccount.contains("\"wallet-amount-input\""));
+    assertTrue(previewAccount.contains("\"wallet-deposit-submit\""));
   }
 
   @Test
@@ -4814,7 +4820,7 @@ class GameEntryContractTest {
     assertTrue(tone.contains("ReadOnlyDataContentV1.ToneV1.POSITIVE"));
     assertTrue(tone.contains("ReadOnlyDataContentV1.ToneV1.NEGATIVE"));
     assertTrue(tone.contains("ReadOnlyDataContentV1.ToneV1.MUTED"));
-    assertTrue(preview.contains("PreviewAccountContentV1.dashboard("));
+    assertTrue(preview.contains("AccountFixtureContentV1.dashboard("));
   }
 
   @Test

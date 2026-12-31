@@ -23,7 +23,11 @@ public final class PriceChartViewV1 extends UiContainer {
   private static final int TOOLBAR_PLATE_PADDING_X = 6;
   private static final int TOOLBAR_PLATE_PADDING_TOP = 6;
   private static final int TOOLBAR_PLATE_PADDING_BOTTOM = 6;
-  private static final int TOOLBAR_CAPTION_HEIGHT = 14;
+  private static final String TOOLBAR_CAPTION_FONT = "default";
+  // 图例行高跟随共享字体的真实视觉行高；手写的 14px 会小于默认中文字体 18px 字形带，
+  // 从而在裁剪后的标题条里削掉文字上下边缘。
+  private static final int TOOLBAR_CAPTION_HEIGHT =
+      UiLogicalFontV1.visualLineHeight(TOOLBAR_CAPTION_FONT);
   private static final int TOOLBAR_CAPTION_GAP = 4;
   private static final int TOOLBAR_BUTTON_HEIGHT = 24;
   private static final int TOOLBAR_PLATE_HEIGHT =
@@ -415,13 +419,13 @@ public final class PriceChartViewV1 extends UiContainer {
     if (text == null || text.isEmpty() || !bounds.isPositive()) {
       return;
     }
-    String fitted = UiSingleLineTextFitV1.fit(context, text, "default", bounds.width());
+    String fitted = UiSingleLineTextFitV1.fit(context, text, TOOLBAR_CAPTION_FONT, bounds.width());
     if (fitted.isEmpty()) {
       return;
     }
     context.pushClip(bounds);
     try {
-      context.drawText(fitted, bounds, "default", argb, 1f, UiTextAlignment.LEFT);
+      context.drawText(fitted, bounds, TOOLBAR_CAPTION_FONT, argb, 1f, UiTextAlignment.LEFT);
     } finally {
       context.popClip();
     }

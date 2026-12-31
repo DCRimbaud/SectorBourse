@@ -1,6 +1,8 @@
 param(
     [ValidateSet('all', 'zh-CN', 'en-US')]
     [string]$Locale = 'all',
+    [ValidateSet('all', 'light', 'dark')]
+    [string]$Theme = 'all',
     [string[]]$JobName = @(),
     [switch]$SkipCompile
 )
@@ -56,6 +58,7 @@ if ($jobs.Count -eq 0) {
 }
 
 $locales = if ($Locale -eq 'all') { @('zh-CN', 'en-US') } else { @($Locale) }
+$themes = if ($Theme -eq 'all') { @('light', 'dark') } else { @($Theme) }
 $selectedJobs =
     if ($JobName.Count -gt 0) {
         $jobs | Where-Object { $JobName -contains $_.name }
@@ -67,82 +70,87 @@ if ($selectedJobs.Count -eq 0) {
 }
 $allDiagnostics = [System.Collections.Generic.List[string]]::new()
 
-foreach ($locale in $locales) {
-    $localeDirName = if ($locale -eq 'zh-CN') { 'zh-Hans' } else { 'en-US' }
-    $localeDir = Join-Path $OutDir $localeDirName
-    New-Item -ItemType Directory -Force -Path $localeDir | Out-Null
-    $localeLog = [System.Collections.Generic.List[string]]::new()
-    foreach ($job in $selectedJobs) {
-        $output = Join-Path $localeDir ("{0}.png" -f $job.name)
-        $arguments = @(
-            '-Dsxb.preview.redesign=true',
-            '-Dsxb.preview.animationTimeNanos=2100000000',
-            "-Dsxb.preview.locale=$locale",
-            '-Dfile.encoding=UTF-8',
-            '-Dstdout.encoding=UTF-8',
-            '-Dstderr.encoding=UTF-8'
-        )
-        foreach ($property in $job.props) {
-            $arguments += "-D$property"
-        }
-
-        # 使用参数集合启动 JVM，避免路径或预览属性中的空格被拼接破坏，并同时收集截断证据。
-        $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
-        $startInfo.FileName = 'java'
-        $startInfo.UseShellExecute = $false
-        $startInfo.RedirectStandardOutput = $true
-        $startInfo.RedirectStandardError = $true
-        $startInfo.StandardOutputEncoding = [System.Text.UTF8Encoding]::new($false)
-        $startInfo.StandardErrorEncoding = [System.Text.UTF8Encoding]::new($false)
-        foreach ($argument in $arguments) {
-            [void]$startInfo.ArgumentList.Add($argument)
-        }
-        [void]$startInfo.ArgumentList.Add('-cp')
-        [void]$startInfo.ArgumentList.Add($classpath)
-        [void]$startInfo.ArgumentList.Add('org.sectorbourse.preview.TradingWorkstationPreview')
-        [void]$startInfo.ArgumentList.Add('1920')
-        [void]$startInfo.ArgumentList.Add('1080')
-        [void]$startInfo.ArgumentList.Add($output)
-        [void]$startInfo.ArgumentList.Add($job.workspace)
-        if ($job.ContainsKey('extra')) {
-            foreach ($extraArgument in $job.extra) {
-                [void]$startInfo.ArgumentList.Add($extraArgument)
+foreach ($theme in $themes) {
+    foreach ($locale in $locales) {
+        $localeDirName = if ($locale -eq 'zh-CN') { 'zh-Hans' } else { 'en-US' }
+        $themeDir = Join-Path $OutDir $theme
+        $localeDir = Join-Path $themeDir $localeDirName
+        New-Item -ItemType Directory -Force -Path $localeDir | Out-Null
+        $localeLog = [System.Collections.Generic.List[string]]::new()
+        $logStem = "$theme-$locale"
+        foreach ($job in $selectedJobs) {
+            $output = Join-Path $localeDir ("{0}.png" -f $job.name)
+            $arguments = @(
+                '-Dsxb.preview.redesign=true',
+                '-Dsxb.preview.animationTimeNanos=2100000000',
+                "-Dsxb.preview.locale=$locale",
+                "-Dsxb.preview.themeMode=$theme",
+                '-Dfile.encoding=UTF-8',
+                '-Dstdout.encoding=UTF-8',
+                '-Dstderr.encoding=UTF-8'
+            )
+            foreach ($property in $job.props) {
+                $arguments += "-D$property"
             }
-        }
 
-        $process = [System.Diagnostics.Process]::Start($startInfo)
-        $stdoutTask = $process.StandardOutput.ReadToEndAsync()
-        $stderrTask = $process.StandardError.ReadToEndAsync()
-        $process.WaitForExit()
-        $stdout = $stdoutTask.GetAwaiter().GetResult()
-        $stderr = $stderrTask.GetAwaiter().GetResult()
-        $combined = ($stdout + "`n" + $stderr).Trim()
-        if ($process.ExitCode -ne 0) {
+            # 使用参数集合启动 JVM，避免路径或预览属性中的空格被拼接破坏，并同时收集截断证据。
+            $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+            $startInfo.FileName = 'java'
+            $startInfo.UseShellExecute = $false
+            $startInfo.RedirectStandardOutput = $true
+            $startInfo.RedirectStandardError = $true
+            $startInfo.StandardOutputEncoding = [System.Text.UTF8Encoding]::new($false)
+            $startInfo.StandardErrorEncoding = [System.Text.UTF8Encoding]::new($false)
+            foreach ($argument in $arguments) {
+                [void]$startInfo.ArgumentList.Add($argument)
+            }
+            [void]$startInfo.ArgumentList.Add('-cp')
+            [void]$startInfo.ArgumentList.Add($classpath)
+            [void]$startInfo.ArgumentList.Add('org.sectorbourse.preview.TradingWorkstationPreview')
+            [void]$startInfo.ArgumentList.Add('1920')
+            [void]$startInfo.ArgumentList.Add('1080')
+            [void]$startInfo.ArgumentList.Add($output)
+            [void]$startInfo.ArgumentList.Add($job.workspace)
+            if ($job.ContainsKey('extra')) {
+                foreach ($extraArgument in $job.extra) {
+                    [void]$startInfo.ArgumentList.Add($extraArgument)
+                }
+            }
+
+            $process = [System.Diagnostics.Process]::Start($startInfo)
+            $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+            $stderrTask = $process.StandardError.ReadToEndAsync()
+            $process.WaitForExit()
+            $stdout = $stdoutTask.GetAwaiter().GetResult()
+            $stderr = $stderrTask.GetAwaiter().GetResult()
+            $combined = ($stdout + "`n" + $stderr).Trim()
+            if ($process.ExitCode -ne 0) {
+                if (-not [string]::IsNullOrWhiteSpace($combined)) {
+                    [void]$localeLog.Add($combined)
+                }
+                $localeLog | Set-Content -Path (Join-Path $OutDir ("render-{0}.log" -f $logStem)) -Encoding utf8
+                throw "Redesign preview rendering failed: $output"
+            }
             if (-not [string]::IsNullOrWhiteSpace($combined)) {
-                [void]$localeLog.Add($combined)
-            }
-            $localeLog | Set-Content -Path (Join-Path $OutDir ("render-{0}.log" -f $locale)) -Encoding utf8
-            throw "Redesign preview rendering failed: $output"
-        }
-        if (-not [string]::IsNullOrWhiteSpace($combined)) {
-            [void]$localeLog.Add("[$($job.name)]")
-            foreach ($line in ($combined -split "`r?`n")) {
-                if ([string]::IsNullOrWhiteSpace($line)) {
-                    continue
-                }
-                [void]$localeLog.Add($line)
-                if ($line -match '^(MISSING_PREVIEW_COPY|TRUNCATED_PREVIEW_TEXT)=') {
-                    [void]$allDiagnostics.Add("$locale/$($job.name): $line")
+                [void]$localeLog.Add("[$($job.name)]")
+                foreach ($line in ($combined -split "`r?`n")) {
+                    if ([string]::IsNullOrWhiteSpace($line)) {
+                        continue
+                    }
+                    [void]$localeLog.Add($line)
+                    if ($line -match '^(MISSING_PREVIEW_COPY|TRUNCATED_PREVIEW_TEXT)=') {
+                        [void]$allDiagnostics.Add("$theme/$locale/$($job.name): $line")
+                    }
                 }
             }
         }
-    }
-    $localeLogPath = Join-Path $OutDir ("render-{0}.log" -f $locale)
-    if ($localeLog.Count -eq 0) {
-        Set-Content -Path $localeLogPath -Value 'DIAGNOSTIC_COUNT=0' -Encoding utf8
-    } else {
-        $localeLog.Add("DIAGNOSTIC_COUNT=$(@($allDiagnostics | Where-Object { $_ -like "$locale/*" }).Count)")
-        $localeLog | Set-Content -Path $localeLogPath -Encoding utf8
+        $localeLogPath = Join-Path $OutDir ("render-{0}.log" -f $logStem)
+        if ($localeLog.Count -eq 0) {
+            Set-Content -Path $localeLogPath -Value 'DIAGNOSTIC_COUNT=0' -Encoding utf8
+        } else {
+            $localeLog.Add("DIAGNOSTIC_COUNT=$(@($allDiagnostics | Where-Object { $_ -like "$theme/$locale/*" }).Count)")
+            $localeLog | Set-Content -Path $localeLogPath -Encoding utf8
+        }
     }
 }
 
@@ -159,4 +167,4 @@ $selectedNames = ($selectedJobs | ForEach-Object { $_.name }) -join ','
 if ($LASTEXITCODE -ne 0) {
     throw 'Preview artifact verification failed.'
 }
-Write-Host "Rendered $($locales.Count * $selectedJobs.Count) redesign previews with 0 diagnostics."
+Write-Host "Rendered $($themes.Count * $locales.Count * $selectedJobs.Count) redesign previews with 0 diagnostics."

@@ -12,6 +12,10 @@ public final class UiLogicalFontV1 {
   /** Java logical font 族；各平台由 JDK 负责 CJK 回退。 */
   public static final String FAMILY = "Dialog";
 
+  // 游戏默认 BMFont 的名义行盒为 17px，而中文字形最高到 18px；共享逻辑行高必须按 18/15
+  // 随字号等比放大并向上取整，才能让实机位图字体和预览字体使用同一套垂直布局预算。
+  private static final float VISUAL_LINE_HEIGHT_PER_PIXEL = 18f / 15f;
+
   private UiLogicalFontV1() {}
 
   /** 解析 fontKey，例如 {@code default}、{@code insignia15LTaa} 或含 bold 的键。 */
@@ -19,6 +23,17 @@ public final class UiLogicalFontV1 {
     String normalized = fontKey == null ? "" : fontKey.trim().toLowerCase(Locale.ROOT);
     int size = defaultSize(normalized);
     return new SpecV1(size, normalized.contains("bold"));
+  }
+
+  /**
+   * 返回指定字体键所需的最小逻辑视觉行高。
+   *
+   * <p>该值用于跨实机 BMFont 与 Java2D 预览统一布局预算：只包住真实字形带，不包含平台字体 的额外行距。调用方若要更大的行间距，应通过 {@link
+   * UiTextStyle#lineGap(int)} 或更高的 {@link UiTextStyle#lineHeight()} 表达，不能依赖后端各自补足。
+   */
+  public static int visualLineHeight(String fontKey) {
+    SpecV1 spec = resolve(fontKey);
+    return Math.max(1, (int) Math.ceil(spec.pixelSize() * VISUAL_LINE_HEIGHT_PER_PIXEL));
   }
 
   private static int defaultSize(String normalized) {

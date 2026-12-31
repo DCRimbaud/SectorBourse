@@ -282,10 +282,13 @@ public final class AccountInspectorViewV1 extends UiContainer implements Retaine
     UiLayoutPass.layoutChild(calendarGrid, calendarGridRect, context);
     int eventsY = Math.round(calendarGridRect.bottom()) + 8;
     int noticeCount = noticeViews.size();
+    int noticeTitleX = cx + 54 + 12;
+    int noticeDetailX = cx + cw - 108;
+    int noticeTitleWidth = Math.max(1, noticeDetailX - 8 - noticeTitleX);
     for (int index = 0; index < noticeCount; index++) {
       NoticeView notice = noticeViews.get(index);
       notice.date.layout(54, context);
-      notice.title.layout(Math.max(1, cw - 180), context);
+      notice.title.layout(noticeTitleWidth, context);
       notice.detail.layout(108, context);
     }
     int openY = Math.round(calendarRect.bottom()) - 42;
@@ -387,6 +390,9 @@ public final class AccountInspectorViewV1 extends UiContainer implements Retaine
         1f);
     int eventsY = Math.round(calendarGridRect.bottom()) + 8;
     int visibleNotices = calendarShowNotices ? noticeViews.size() : 0;
+    float noticeTitleX = calendarRect.x() + 16f + 54f + 12f;
+    float noticeDetailX = calendarRect.right() - 16f - 108f;
+    float noticeTitleWidth = Math.max(1f, noticeDetailX - 8f - noticeTitleX);
     for (int index = 0; index < visibleNotices; index++) {
       NoticeView notice = noticeViews.get(index);
       float rowY = eventsY + index * 38f;
@@ -400,16 +406,8 @@ public final class AccountInspectorViewV1 extends UiContainer implements Retaine
           dateChip.height(),
           notice.tone.argb(colors),
           1f);
-      notice.title.draw(
-          context,
-          dateChip.right() + 12f,
-          rowY,
-          Math.max(1f, calendarRect.width() - 192f),
-          25f,
-          colors.text(),
-          1f);
-      notice.detail.draw(
-          context, calendarRect.right() - 16f - 108f, rowY, 108f, 25f, colors.mutedText(), 1f);
+      notice.title.draw(context, noticeTitleX, rowY, noticeTitleWidth, 25f, colors.text(), 1f);
+      notice.detail.draw(context, noticeDetailX, rowY, 108f, 25f, colors.mutedText(), 1f);
     }
   }
 

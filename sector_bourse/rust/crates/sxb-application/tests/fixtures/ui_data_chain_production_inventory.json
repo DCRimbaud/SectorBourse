@@ -137,19 +137,21 @@
     {"id": "account.fills", "surface": "account", "kind": "DYNAMIC_FIELD"},
     {"id": "account.calendar", "surface": "account", "kind": "DYNAMIC_FIELD"},
     {"id": "account.activity.rows", "surface": "account", "kind": "DYNAMIC_FIELD"},
+    {"id": "account.activity.mode", "surface": "account", "kind": "DYNAMIC_FIELD"},
     {"id": "account.activity.total_count", "surface": "account", "kind": "DYNAMIC_FIELD"},
     {"id": "account.activity.visible_count", "surface": "account", "kind": "DYNAMIC_FIELD"},
-    {"id": "account.activity.mode", "surface": "account", "kind": "DYNAMIC_FIELD"},
     {"id": "risk.summary", "surface": "risk", "kind": "DYNAMIC_FIELD"},
     {"id": "risk.timeline", "surface": "risk", "kind": "DYNAMIC_FIELD"},
     {"id": "risk.timeline.total_count", "surface": "risk", "kind": "DYNAMIC_FIELD"},
     {"id": "risk.timeline.visible_count", "surface": "risk", "kind": "DYNAMIC_FIELD"},
+    {"id": "account.positions.filter", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "account.positions.all", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "account.activity.tab", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "account.activity.previous", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "account.activity.next", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "account.activity.period", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "account.calendar.scope", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "account.calendar.metric", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "account-calendar-previous", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "account-calendar-next", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "account.calendar.day", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "porthole.glass.reflection", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
     {"id": "porthole.flow.speed", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
     {"id": "porthole.toggle.dynamic.light", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
@@ -157,12 +159,15 @@
     {"id": "porthole.tint", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
     {"id": "porthole.return", "surface": "shell", "kind": "INTERACTIVE_CONTROL"},
     {"id": "account.wallet", "surface": "account", "kind": "DYNAMIC_FIELD"},
-    {"id": "wallet-deposit-input", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "wallet-amount-input", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "account-wallet-preset-1k", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "account-wallet-preset-10k", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "account-wallet-preset-all", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "wallet-deposit-submit", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "wallet-withdraw-input", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "wallet-withdraw-submit", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "wallet-deposit-preset", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "wallet-withdraw-preset", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "account.calendar.day", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "open-trading-calendar", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "account-repay-debt", "surface": "account", "kind": "INTERACTIVE_CONTROL"},
     {"id": "company.rail.rows", "surface": "company", "kind": "DYNAMIC_FIELD"},
     {"id": "company.rail.total_count", "surface": "company", "kind": "DYNAMIC_FIELD"},
     {"id": "company.rail.visible_count", "surface": "company", "kind": "DYNAMIC_FIELD"},
@@ -1620,8 +1625,8 @@
       "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.account",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "account.summary", "read_only": true, "consumers": ["ReadOnlyDataViewV1.paint"]},
-      "handlers": {"draw": "ReadOnlyDataViewV1.paint"},
+      "view_model": {"field": "account.summary", "read_only": true, "consumers": ["UiContainer.paint", "AccountCalendarInspectorViewV1.paint", "AccountInspectorViewV1.paint"]},
+      "handlers": {"draw": "UiContainer.paint"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
     },
     {
@@ -1630,8 +1635,8 @@
       "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.account",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "account.positions", "read_only": true, "consumers": ["ReadOnlyDataViewV1.paint"]},
-      "handlers": {"draw": "ReadOnlyDataViewV1.paint"},
+      "view_model": {"field": "account.positions", "read_only": true, "consumers": ["UiContainer.paint"]},
+      "handlers": {"draw": "UiContainer.paint"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
     },
     {
@@ -1640,8 +1645,8 @@
       "sources": [{"name": "RustCommittedSnapshot.account.ledger", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.account",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "account.ledger", "read_only": true, "consumers": ["ReadOnlyDataViewV1.paint"]},
-      "handlers": {"draw": "ReadOnlyDataViewV1.paint"},
+      "view_model": {"field": "account.ledger", "read_only": true, "consumers": ["UiContainer.paint", "AccountCalendarInspectorViewV1.paint"]},
+      "handlers": {"draw": "UiContainer.paint"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
     },
     {
@@ -1650,8 +1655,8 @@
       "sources": [{"name": "RustCommittedSnapshot.account.fills", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.account",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "account.fills", "read_only": true, "consumers": ["ReadOnlyDataViewV1.paint"]},
-      "handlers": {"draw": "ReadOnlyDataViewV1.paint"},
+      "view_model": {"field": "account.fills", "read_only": true, "consumers": ["UiContainer.paint"]},
+      "handlers": {"draw": "UiContainer.paint"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
     },
     {
@@ -1660,8 +1665,8 @@
       "sources": [{"name": "RustCommittedSnapshot.account.dailyHistory", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.account",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "account.calendar", "read_only": true, "consumers": ["ReadOnlyDataViewV1.paint"]},
-      "handlers": {"draw": "ReadOnlyDataViewV1.paint"},
+      "view_model": {"field": "account.calendar", "read_only": true, "consumers": ["UiContainer.paint", "AccountCalendarViewV1.paint", "AccountCalendarInspectorViewV1.paint", "AccountInspectorViewV1.paint"]},
+      "handlers": {"draw": "UiContainer.paint"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
     },
     {
@@ -1670,10 +1675,20 @@
       "sources": [{"name": "RustCommittedSnapshot.account.activity", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.account",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "account.activity.rows", "read_only": true, "consumers": ["ReadOnlyDataViewV1.paint"]},
-      "handlers": {"draw": "ReadOnlyDataViewV1.paint"},
+      "view_model": {"field": "account.activity.rows", "read_only": true, "consumers": ["UiContainer.paint"]},
+      "handlers": {"draw": "UiContainer.paint"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
       "viewport": {"capacity": 32, "overflow_policy": "PAGE", "total_count_field": "account.activity.total_count", "visible_count_field": "account.activity.visible_count"}
+    },
+    {
+      "id": "account.activity.mode",
+      "kind": "DYNAMIC_FIELD",
+      "sources": [{"name": "RustCommittedSnapshot.account.activity", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.account",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "account.activity.mode", "read_only": true, "consumers": ["UiContainer.paint"]},
+      "handlers": {"draw": "UiContainer.paint"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
     },
     {
       "id": "account.activity.total_count",
@@ -1681,8 +1696,8 @@
       "sources": [{"name": "RustCommittedSnapshot.account.activity", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.account",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "account.activity.total_count", "read_only": true, "consumers": ["ReadOnlyDataViewV1.paint"]},
-      "handlers": {"draw": "ReadOnlyDataViewV1.paint"},
+      "view_model": {"field": "account.activity.total_count", "read_only": true, "consumers": ["UiContainer.paint"]},
+      "handlers": {"draw": "UiContainer.paint"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
     },
     {
@@ -1691,18 +1706,8 @@
       "sources": [{"name": "RustCommittedSnapshot.account.activity", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.account",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "account.activity.visible_count", "read_only": true, "consumers": ["ReadOnlyDataViewV1.paint"]},
-      "handlers": {"draw": "ReadOnlyDataViewV1.paint"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
-    },
-    {
-      "id": "account.activity.mode",
-      "kind": "DYNAMIC_FIELD",
-      "sources": [{"name": "RustCommittedSnapshot.account.activity", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.account",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "account.activity.mode", "read_only": true, "consumers": ["ReadOnlyDataViewV1.paint"]},
-      "handlers": {"draw": "ReadOnlyDataViewV1.paint"},
+      "view_model": {"field": "account.activity.visible_count", "read_only": true, "consumers": ["UiContainer.paint"]},
+      "handlers": {"draw": "UiContainer.paint"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
     },
     {
@@ -1711,8 +1716,8 @@
       "sources": [{"name": "RustCommittedSnapshot.risk", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.risk",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedRiskSnapshot", "strict": true},
-      "view_model": {"field": "risk.summary", "read_only": true, "consumers": ["ReadOnlyDataViewV1.paint"]},
-      "handlers": {"draw": "ReadOnlyDataViewV1.paint"},
+      "view_model": {"field": "risk.summary", "read_only": true, "consumers": ["UiContainer.paint", "AccountInspectorViewV1.paint"]},
+      "handlers": {"draw": "UiContainer.paint"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
     },
     {
@@ -1721,8 +1726,8 @@
       "sources": [{"name": "RustCommittedSnapshot.risk.timeline", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.risk",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedRiskSnapshot", "strict": true},
-      "view_model": {"field": "risk.timeline", "read_only": true, "consumers": ["ReadOnlyDataViewV1.paint"]},
-      "handlers": {"draw": "ReadOnlyDataViewV1.paint"},
+      "view_model": {"field": "risk.timeline", "read_only": true, "consumers": ["UiContainer.paint"]},
+      "handlers": {"draw": "UiContainer.paint"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
       "viewport": {"capacity": 20, "overflow_policy": "PAGE", "total_count_field": "risk.timeline.total_count", "visible_count_field": "risk.timeline.visible_count"}
     },
@@ -1732,8 +1737,8 @@
       "sources": [{"name": "RustCommittedSnapshot.risk.timeline", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.risk",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedRiskSnapshot", "strict": true},
-      "view_model": {"field": "risk.timeline.total_count", "read_only": true, "consumers": ["ReadOnlyDataViewV1.paint"]},
-      "handlers": {"draw": "ReadOnlyDataViewV1.paint"},
+      "view_model": {"field": "risk.timeline.total_count", "read_only": true, "consumers": ["UiContainer.paint"]},
+      "handlers": {"draw": "UiContainer.paint"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
     },
     {
@@ -1742,9 +1747,31 @@
       "sources": [{"name": "RustCommittedSnapshot.risk.timeline", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.risk",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedRiskSnapshot", "strict": true},
-      "view_model": {"field": "risk.timeline.visible_count", "read_only": true, "consumers": ["ReadOnlyDataViewV1.paint"]},
-      "handlers": {"draw": "ReadOnlyDataViewV1.paint"},
+      "view_model": {"field": "risk.timeline.visible_count", "read_only": true, "consumers": ["UiContainer.paint"]},
+      "handlers": {"draw": "UiContainer.paint"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
+    },
+    {
+      "id": "account.positions.filter",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.account",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "account.positions", "read_only": true, "consumers": ["Tabs.paint", "Tabs.handleInput"]},
+      "handlers": {"draw": "Tabs.paint", "hit": "Tabs.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.account.positions.filter:*", "postcondition": {"changed_view_model_fields": ["account.positions"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "account.positions.all",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.account",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "account.positions", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.account.positions.filter:all", "postcondition": {"changed_view_model_fields": ["account.positions"], "requires_committed_refresh": true}}
     },
     {
       "id": "account.activity.tab",
@@ -1758,7 +1785,7 @@
       "action": {"action_id": "sxb.account.activity:*", "postcondition": {"changed_view_model_fields": ["account.activity.mode", "account.calendar"], "requires_committed_refresh": true}}
     },
     {
-      "id": "account.activity.previous",
+      "id": "account.activity.period",
       "kind": "INTERACTIVE_CONTROL",
       "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.account",
@@ -1766,18 +1793,29 @@
       "view_model": {"field": "account.activity.visible_count", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
       "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.account.activity.page.previous", "postcondition": {"changed_view_model_fields": ["account.activity.visible_count"], "requires_committed_refresh": true}}
+      "action": {"action_id": "sxb.account.activity.period.toggle", "postcondition": {"changed_view_model_fields": ["account.activity.rows"], "requires_committed_refresh": true}}
     },
     {
-      "id": "account.activity.next",
+      "id": "account.calendar.scope",
       "kind": "INTERACTIVE_CONTROL",
       "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.account",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "account.activity.visible_count", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
-      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "view_model": {"field": "account.calendar", "read_only": true, "consumers": ["Tabs.paint", "Tabs.handleInput"]},
+      "handlers": {"draw": "Tabs.paint", "hit": "Tabs.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.account.activity.page.next", "postcondition": {"changed_view_model_fields": ["account.activity.visible_count"], "requires_committed_refresh": true}}
+      "action": {"action_id": "sxb.account.calendar.scope:*", "postcondition": {"changed_view_model_fields": ["account.calendar"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "account.calendar.metric",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.account",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "account.calendar", "read_only": true, "consumers": ["Tabs.paint", "Tabs.handleInput"]},
+      "handlers": {"draw": "Tabs.paint", "hit": "Tabs.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.account.calendar.metric:*", "postcondition": {"changed_view_model_fields": ["account.calendar"], "requires_committed_refresh": true}}
     },
     {
       "id": "account-calendar-previous",
@@ -1800,17 +1838,6 @@
       "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
       "action": {"action_id": "sxb.account.calendar.next", "postcondition": {"changed_view_model_fields": ["account.calendar"], "requires_committed_refresh": true}}
-    },
-    {
-      "id": "account.calendar.day",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.account",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "account.calendar", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
-      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.account.calendar.day:*", "postcondition": {"changed_view_model_fields": ["account.calendar"], "requires_committed_refresh": true}}
     },
     {
       "id": "porthole.glass.reflection",
@@ -1884,12 +1911,12 @@
       "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.account",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "account.wallet", "read_only": true, "consumers": ["TradingPanelViewV1.paint"]},
-      "handlers": {"draw": "TradingPanelViewV1.paint"},
+      "view_model": {"field": "account.wallet", "read_only": true, "consumers": ["AccountInspectorViewV1.paint"]},
+      "handlers": {"draw": "AccountInspectorViewV1.paint"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
     },
     {
-      "id": "wallet-deposit-input",
+      "id": "wallet-amount-input",
       "kind": "INTERACTIVE_CONTROL",
       "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.account",
@@ -1897,7 +1924,40 @@
       "view_model": {"field": "account.wallet", "read_only": true, "consumers": ["TradingTextFieldV1.paint", "TradingTextFieldV1.handleInput"]},
       "handlers": {"draw": "TradingTextFieldV1.paint", "hit": "TradingTextFieldV1.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.wallet.deposit.input", "postcondition": {"changed_view_model_fields": ["account.wallet"], "requires_committed_refresh": true}}
+      "action": {"action_id": "sxb.wallet.amount.input", "postcondition": {"changed_view_model_fields": ["account.wallet"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "account-wallet-preset-1k",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.account",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "account.wallet", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.account.wallet.preset:1k", "postcondition": {"changed_view_model_fields": ["account.wallet"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "account-wallet-preset-10k",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.account",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "account.wallet", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.account.wallet.preset:10k", "postcondition": {"changed_view_model_fields": ["account.wallet"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "account-wallet-preset-all",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.account",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "account.wallet", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.account.wallet.preset:all", "postcondition": {"changed_view_model_fields": ["account.wallet"], "requires_committed_refresh": true}}
     },
     {
       "id": "wallet-deposit-submit",
@@ -1911,17 +1971,6 @@
       "action": {"action_id": "sxb.wallet.deposit.inline", "postcondition": {"changed_view_model_fields": ["account.wallet"], "requires_committed_refresh": true}}
     },
     {
-      "id": "wallet-withdraw-input",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.account",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "account.wallet", "read_only": true, "consumers": ["TradingTextFieldV1.paint", "TradingTextFieldV1.handleInput"]},
-      "handlers": {"draw": "TradingTextFieldV1.paint", "hit": "TradingTextFieldV1.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.wallet.withdraw.input", "postcondition": {"changed_view_model_fields": ["account.wallet"], "requires_committed_refresh": true}}
-    },
-    {
       "id": "wallet-withdraw-submit",
       "kind": "INTERACTIVE_CONTROL",
       "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
@@ -1933,26 +1982,37 @@
       "action": {"action_id": "sxb.wallet.withdraw.inline", "postcondition": {"changed_view_model_fields": ["account.wallet"], "requires_committed_refresh": true}}
     },
     {
-      "id": "wallet-deposit-preset",
+      "id": "account.calendar.day",
       "kind": "INTERACTIVE_CONTROL",
       "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.account",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "account.wallet", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "view_model": {"field": "account.calendar", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
       "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.wallet.deposit.1000", "postcondition": {"changed_view_model_fields": ["account.wallet"], "requires_committed_refresh": true}}
+      "action": {"action_id": "sxb.account.calendar.day:*", "postcondition": {"changed_view_model_fields": ["account.calendar"], "requires_committed_refresh": true}}
     },
     {
-      "id": "wallet-withdraw-preset",
+      "id": "open-trading-calendar",
       "kind": "INTERACTIVE_CONTROL",
       "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
       "abi_field": "snapshot.account",
       "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "account.wallet", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "view_model": {"field": "account.calendar", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
       "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.wallet.withdraw.1000", "postcondition": {"changed_view_model_fields": ["account.wallet"], "requires_committed_refresh": true}}
+      "action": {"action_id": "sxb.account.calendar.open", "postcondition": {"changed_view_model_fields": ["account.calendar"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "account-repay-debt",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.account", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.account",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "risk.summary", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.account.repay.debt", "postcondition": {"changed_view_model_fields": ["risk.summary", "account.wallet"], "requires_committed_refresh": true}}
     },
     {
       "id": "company.rail.rows",

@@ -102,7 +102,9 @@ final class AccountActivityPanelViewV1 extends UiContainer {
     int height = Math.max(1, Math.round(assignedBounds.height()));
     int titleWidth = Math.min(112, Math.max(70, width / 8));
     title.layout(titleWidth, context);
-    int tabsX = x + Math.min(120, Math.max(86, titleWidth + 10));
+    // 标题从卡片左内边距 16px 开始，页签起点必须同时避开这 16px 与标题自身宽度，
+    // 否则两者会占用同一段绘制矩形，长标题下直接视觉重叠。
+    int tabsX = x + 16 + Math.max(0, titleWidth) + 10;
     int availableForTabs = Math.max(150, width - (tabsX - x) - 78);
     int tabsWidth = Math.min(330, availableForTabs);
     UiLayoutPass.layoutChild(tabs, UiRect.of(tabsX, y + 8, tabsWidth, TAB_HEIGHT), context);

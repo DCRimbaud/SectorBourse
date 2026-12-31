@@ -42,7 +42,7 @@
 6. 同步维护语言包资源；`UiStaticLocalizationKeyAuditTest` 会自动发现 `catalog.json` 中的全部语言和所有 `UiLocalizedTabV1` 枚举，并扫描全部生产 UI 源码中的静态本地化键，不需要再手工补测试清单。
 7. 只使用 `UiTheme` 语义令牌和当前主题的方向色 API；不要在 View、Content 或业务投影里硬编码红绿方向或新的 RGB 主题色。
 8. 保留 retained 节点并通过原地内容更新减少重建；新增昂贵路径时使用现有 `RuntimePerformanceTelemetryV1.recordUiStage(...)` 采样，而不是只在日志里打印耗时。
-9. 在 `tools/ui_preview/org/sectorbourse/preview/PreviewScenarioCatalogV1.java` 登记预览场景。该注册表同时驱动 PowerShell 中英文渲染和 Gradle 产物门禁；不要另改 `render-redesign-preview.ps1` 里的任务列表。
+9. 在 `tools/ui_preview/org/sectorbourse/preview/PreviewScenarioCatalogV1.java` 登记预览场景。该注册表同时驱动 PowerShell 的中英文 × 浅色/深色渲染和 Gradle 产物门禁；不要另改 `render-redesign-preview.ps1` 里的任务列表。
 
 ### 语义色调与方向表面
 
@@ -69,7 +69,7 @@
 - `UiThemeExtensionContractTest` 扫描整个运行时 UI 目录：除共享 `UiSemanticToneV1` / `UiThemedToneV1` 外，任何领域 Tone 枚举都必须接入统一主题解析，运行时代码不得绕过活动主题直接取涨跌色常量。
 - `UiStaticLocalizationKeyAuditTest` 自动发现 `catalog.json` 的全部语言和实现 `UiLocalizedTabV1` 的枚举，核对所有静态 `label` / `productLabel` / `text` 键在每种语言分片中存在，并要求页签英文回退不含中文。
 - `ProductionUiDataChainInventoryV1Test` 扫描全部运行时 UI 源码中的字面动作与 `UiRoot` 构造，要求字面控件动作已在 `UiProductionDataChainV1` 登记、每个生产 `UiRoot` 都安装数据链观察器，并核对每个 `WorkspaceId` 都有对应生产表面组。
-- `PreviewScenarioCatalogV1` 是预览场景唯一声明源：`--self-test` 自动检查所有玩家可见 `WorkspaceId`、预览工作区和本地化页签均有场景；`verifyUiPreviewArtifacts` 检查 `zh-Hans` / `en-US` 两套 PNG、图集 README 引用及 `DIAGNOSTIC_COUNT=0`。新增场景后必须重新渲染两套图，构建门禁不会允许缺图通过。
+- `PreviewScenarioCatalogV1` 是预览场景唯一声明源：`--self-test` 自动检查所有玩家可见 `WorkspaceId`、预览工作区和本地化页签均有场景；`verifyUiPreviewArtifacts` 检查 `light/zh-Hans`、`light/en-US`、`dark/zh-Hans`、`dark/en-US` 四套 PNG、图集 README 引用及 `DIAGNOSTIC_COUNT=0`。新增场景后必须重新渲染中英文浅深四套图，构建门禁不会允许缺图通过。
 
 ## 定向验证
 

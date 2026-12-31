@@ -508,14 +508,14 @@ public final class Table extends UiNode {
       UiHighlightedTextV1.draw(
           context,
           line,
-          UiRect.of(bounds.x(), y, bounds.width(), textStyle.lineHeight()),
+          UiRect.of(bounds.x(), y, bounds.width(), layout.lineHeight()),
           textStyle.fontKey(),
           color,
           1f,
           alignment,
           highlightText,
           highlightColor);
-      y += textStyle.lineHeight() + textStyle.lineGapValue();
+      y += layout.lineStep();
     }
   }
 

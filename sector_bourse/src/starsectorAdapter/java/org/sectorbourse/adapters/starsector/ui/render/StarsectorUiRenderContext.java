@@ -28,6 +28,7 @@ import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLo
 import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiBlendMode;
 import org.sectorbourse.adapters.starsector.ui.framework.UiInsets;
+import org.sectorbourse.adapters.starsector.ui.framework.UiLogicalFontV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRenderContext;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
@@ -99,6 +100,17 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   @Override
   public UiTheme theme() {
     return theme;
+  }
+
+  /**
+   * 返回当前字体在实机 BMFont 图集中的真实视觉行高。
+   *
+   * <p>布局阶段依靠该值给中文上下探出部分留出高度；字体资源不可用时退回共享逻辑字号预算， 让错误路径仍保持稳定布局，而不是把文字压进一个会裁剪的名义行槽。
+   */
+  @Override
+  public int lineHeight(String fontKey) {
+    StarsectorBitmapFontV1 font = StarsectorBitmapFontV1.load(fontKey);
+    return font == null ? UiLogicalFontV1.visualLineHeight(fontKey) : font.scaledLineHeight();
   }
 
   @Override

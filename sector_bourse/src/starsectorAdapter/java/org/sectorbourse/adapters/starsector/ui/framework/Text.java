@@ -160,18 +160,18 @@ public final class Text extends UiNode {
     }
     context.pushClip(UiRect.of(content.x(), content.y(), content.width(), content.height()));
     try {
-      int y = content.y();
+      float y = content.y() + Math.max(0f, (content.height() - textLayout.height()) * 0.5f);
       for (String line : textLayout.lines()) {
         UiHighlightedTextV1.draw(
             context,
             line,
-            UiRect.of(content.x(), y, content.width(), textStyle.lineHeight()),
+            UiRect.of(content.x(), y, content.width(), textLayout.lineHeight()),
             textStyle.fontKey(),
             colorArgb,
             opacity,
             textStyle.alignment(),
             highlights);
-        y += textStyle.lineHeight() + textStyle.lineGapValue();
+        y += textLayout.lineStep();
       }
     } finally {
       context.popClip();

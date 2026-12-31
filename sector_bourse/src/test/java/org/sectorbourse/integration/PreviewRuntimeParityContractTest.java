@@ -283,8 +283,11 @@ class PreviewRuntimeParityContractTest {
     assertTrue(walletRuntime.contains("OPTION_INLINE_DEPOSIT"), "runtime deposit action");
     assertTrue(walletRuntime.contains("OPTION_INLINE_WITHDRAW"), "runtime withdraw action");
     assertTrue(controls.contains("new AccountInspectorViewV1("), "preview shared inspector");
-    String previewAccount = read(PREVIEW + "PreviewAccountContentV1.java");
-    assertTrue(previewAccount.contains("\"preview-wallet-amount\""), "preview amount input");
+    String previewAccount =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "AccountFixtureContentV1.java");
+    assertTrue(previewAccount.contains("\"wallet-amount-input\""), "preview amount input");
     assertContainsAll(
         "compact English wallet labels",
         english,

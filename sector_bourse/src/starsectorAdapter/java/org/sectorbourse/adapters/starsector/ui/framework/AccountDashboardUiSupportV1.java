@@ -53,17 +53,21 @@ final class AccountDashboardUiSupportV1 {
       for (String line : layout.lines()) {
         context.drawText(
             line,
-            UiRect.of(x, cursorY, Math.max(1f, width), style.lineHeight()),
+            UiRect.of(x, cursorY, Math.max(1f, width), layout.lineHeight()),
             style.fontKey(),
             color,
             opacity,
             style.alignment());
-        cursorY += style.lineHeight() + style.lineGapValue();
+        cursorY += layout.lineStep();
       }
     }
 
     float measuredWidth() {
       return layout.width();
+    }
+
+    int lineHeight() {
+      return layout.lineHeight();
     }
   }
 

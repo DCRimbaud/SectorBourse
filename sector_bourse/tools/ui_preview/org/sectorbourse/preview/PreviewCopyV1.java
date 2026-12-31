@@ -57,6 +57,63 @@ final class PreviewCopyV1 {
     if (matcher.matches()) {
       return matcher.group(1) + " trades";
     }
+    matcher = Pattern.compile("^(\\d+) 月$").matcher(text);
+    if (matcher.matches()) {
+      String[] months = {
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+      };
+      int month = Integer.parseInt(matcher.group(1));
+      if (month >= 1 && month <= 12) {
+        return months[month - 1];
+      }
+    }
+    matcher = Pattern.compile("^(\\d+) 天$").matcher(text);
+    if (matcher.matches()) {
+      return matcher.group(1) + " days";
+    }
+    matcher = Pattern.compile("^(\\d+) 盈 / (\\d+) 亏$").matcher(text);
+    if (matcher.matches()) {
+      return matcher.group(1) + "↑ / " + matcher.group(2) + "↓";
+    }
+    matcher = Pattern.compile("^本月累计 (.+)$").matcher(text);
+    if (matcher.matches()) {
+      return "Month P&L " + matcher.group(1);
+    }
+    matcher = Pattern.compile("^年度累计 (.+)$").matcher(text);
+    if (matcher.matches()) {
+      return "Year P&L " + matcher.group(1);
+    }
+    matcher = Pattern.compile("^盈利 (\\d+) 天 / 亏损 (\\d+) 天 · 胜率 ([0-9.]+%)$").matcher(text);
+    if (matcher.matches()) {
+      return matcher.group(1)
+          + " up days / "
+          + matcher.group(2)
+          + " down · "
+          + matcher.group(3)
+          + " win";
+    }
+    matcher = Pattern.compile("^盈利月 (\\d+) / 亏损月 (\\d+) · 月度胜率 ([0-9.]+%)$").matcher(text);
+    if (matcher.matches()) {
+      return matcher.group(1)
+          + " up months / "
+          + matcher.group(2)
+          + " down · "
+          + matcher.group(3)
+          + " win";
+    }
+    matcher = Pattern.compile("^206 年 12 个月 · 已记录 (\\d+) 个交易日$").matcher(text);
+    if (matcher.matches()) {
+      return "206 · 12 months · " + matcher.group(1) + " recorded sessions";
+    }
+    matcher = Pattern.compile("^当日收益率 ([+-]?[0-9.]+%)$").matcher(text);
+    if (matcher.matches()) {
+      return "Daily return " + matcher.group(1);
+    }
+    matcher = Pattern.compile("^折合 ([+-]?[0-9.]+K cr)$").matcher(text);
+    if (matcher.matches()) {
+      return "Equals " + matcher.group(1);
+    }
     matcher = Pattern.compile("^页 (\\d+)/(\\d+)   (\\d+) 条事件(?:   (\\d+) 条未显示)?$").matcher(text);
     if (matcher.matches()) {
       String result =
@@ -392,7 +449,7 @@ final class PreviewCopyV1 {
     put(map, "浮动盈亏", "Unrealized P&L");
     put(map, "持仓市值", "Position Value");
     put(map, "今日盈亏", "Today's P&L");
-    put(map, "净资产", "Net assets");
+    put(map, "净资产", "NAV");
     put(map, "总负债", "Liabilities");
     put(map, "可用保证金", "Avail. margin");
     put(map, "可用现金", "Available Cash");
@@ -442,7 +499,7 @@ final class PreviewCopyV1 {
     put(map, "打开交易日历", "Open calendar");
     put(map, "收市结算", "Close Settlement");
     put(map, "融资利息", "Margin Interest");
-    put(map, "月度股息", "Monthly Dividend");
+    put(map, "月度股息", "Monthly div.");
     put(map, "借券费用", "Borrow Fee");
     put(map, "结算待办", "Settlement");
     put(map, "应付费用", "Payables");
@@ -451,7 +508,21 @@ final class PreviewCopyV1 {
     put(map, "融资借款", "Margin Loan");
     put(map, "融资利息计提", "Margin Interest Accrual");
     put(map, "借券费用计提", "Borrow Fee Accrual");
-    put(map, "月度股息入账", "Monthly Dividend Posted");
+    put(map, "月度股息入账", "Dividend posted");
+    put(map, "本月累计", "Month P&L");
+    put(map, "年度累计", "Year P&L");
+    put(map, "206 年", "Year 206");
+    put(map, "206 年 3 月", "Mar 206");
+    put(map, "可用 612.40K cr", "Avail 612.4K");
+    put(map, "可用 124.00K cr", "Avail 124K cr");
+    put(map, "净敞口 +349.40K cr", "Net exposure +349.40K cr");
+    put(
+        map,
+        "已实现盈亏 +11.93K · 分红 +2.40K · 费用 -0.62K",
+        "Realized P&L +11.93K · Dividends +2.40K · Fees -0.62K");
+    put(map, "206-03-26 · 第 26 个游戏日", "206-03-26 · Day 26");
+    put(map, "平仓 天工集团", "Close Tiangong");
+    put(map, "减仓 奥雷利安工业", "Trim Aurelian");
     put(map, "股息", "Dividend");
     put(map, "利息", "Interest");
     put(map, "借券", "Borrow");

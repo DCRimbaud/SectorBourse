@@ -34,9 +34,13 @@ public interface UiTextMeasureContext {
     return Objects.requireNonNull(text, "text");
   }
 
-  /** 返回单行文本的建议行高；默认值只用于无宿主字体的兼容路径。 */
+  /**
+   * 返回单行文本的真实视觉行高，供布局为上下字形留足空间。
+   *
+   * <p>默认实现使用共享逻辑字体的 BMFont 视觉行盒；正式渲染后端应覆盖为实际加载字体的 度量。布局器会取本值与 {@link UiTextStyle#lineHeight()}
+   * 的较大值，禁止调用方用较小的样式行高把字形裁掉。
+   */
   default int lineHeight(String fontKey) {
-    Objects.requireNonNull(fontKey, "fontKey");
-    return 16;
+    return UiLogicalFontV1.visualLineHeight(Objects.requireNonNull(fontKey, "fontKey"));
   }
 }

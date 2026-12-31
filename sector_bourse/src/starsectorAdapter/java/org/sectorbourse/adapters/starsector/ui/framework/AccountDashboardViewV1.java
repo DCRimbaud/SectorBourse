@@ -42,7 +42,16 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
     UiProductionDataChainV1.bindField(this, "account.calendar");
     UiProductionDataChainV1.bindField(this, "account.activity.rows");
     UiProductionDataChainV1.bindField(this, "account.activity.mode");
+    // 活动列表按页裁切，视口契约必须同时登记总行数与当前可见行数；否则清单门禁无法区分
+    // 合法分页和静默截断，后续新增页面也会继承这个缺口。
+    UiProductionDataChainV1.bindField(this, "account.activity.total_count");
+    UiProductionDataChainV1.bindField(this, "account.activity.visible_count");
     UiProductionDataChainV1.bindField(this, "risk.summary");
+    // 账户动态中的风险事件页签消费同一风险时间线；旧只读页绑定过该字段，迁移到专用仪表盘后
+    // 必须继续登记，否则清单只看到风险摘要而看不到时间线数据链。
+    UiProductionDataChainV1.bindField(this, "risk.timeline");
+    UiProductionDataChainV1.bindField(this, "risk.timeline.total_count");
+    UiProductionDataChainV1.bindField(this, "risk.timeline.visible_count");
 
     metricStrip = new MetricStripView(Math.max(1, width - PADDING * 2), checked.metrics());
     riskStrip = new RiskStripView(Math.max(1, width - PADDING * 2), checked.risk());
@@ -311,11 +320,11 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
     }
 
     private static AccountDashboardUiSupportV1.PreparedText textLeft(String value) {
-      return AccountDashboardUiSupportV1.left(value, "default", 13);
+      return AccountDashboardUiSupportV1.left(value, "default12", 13);
     }
 
     private static AccountDashboardUiSupportV1.PreparedText textRight(String value) {
-      return AccountDashboardUiSupportV1.right(value, "default", 13);
+      return AccountDashboardUiSupportV1.right(value, "default12", 13);
     }
 
     private static AccountDashboardUiSupportV1.PreparedText textCenter(String value) {
@@ -358,7 +367,10 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
       gaugeBar =
           UiRect.of(
               gaugeCard.x() + 14f, gaugeCard.y() + 15f, Math.max(1f, gaugeCard.width() - 28f), 12f);
-      statusLabel.layout(Math.max(1, Math.round(leftWidth - 28)), context);
+      // 左卡内部是“风险状态”和“保证金率”两列：状态列必须在第二列起点前结束，
+      // 不能拿整张左卡宽度排版，否则两列文本矩形会横向相交。
+      int statusColumnWidth = Math.max(1, Math.round(90f - 14f - 8f));
+      statusLabel.layout(statusColumnWidth, context);
       statusValue.layout(64, context);
       marginLabel.layout(Math.max(1, Math.round(leftWidth - 106)), context);
       marginValue.layout(Math.max(1, Math.round(leftWidth - 106)), context);
@@ -394,7 +406,7 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
           context,
           leftCard.x() + 14f,
           leftCard.y() + 8f,
-          Math.max(1f, leftCard.width() - 28f),
+          Math.max(1f, 90f - 14f - 8f),
           18f,
           colors.mutedText(),
           1f);
@@ -611,7 +623,7 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
           context,
           bounds().x() + 16f,
           bounds().y() + 8f,
-          Math.max(32f, bounds().width() / 5f),
+          Math.max(34f, title.measuredWidth()),
           26f,
           colors.text(),
           1f);
@@ -891,8 +903,8 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
       centerValue.layout(Math.round(centerWidth), context);
       centerLabel.layout(Math.round(centerWidth), context);
       for (int index = 0; index < labels.size(); index++) {
-        labels.get(index).layout(Math.max(24, Math.round(legendWidth - 88f)), context);
-        values.get(index).layout(82, context);
+        labels.get(index).layout(Math.max(1, Math.round(legendLabelWidth())), context);
+        values.get(index).layout(Math.max(1, Math.round(legendValueWidth())), context);
       }
     }
 
@@ -925,20 +937,25 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
         }
       }
       float centerWidth = Math.max(56f, radius * 1.35f);
+      int centerValueHeight = Math.max(1, centerValue.lineHeight());
+      int centerLabelHeight = Math.max(1, centerLabel.lineHeight());
+      int centerStackGap = 2;
+      float centerStackTop =
+          centerY - (centerValueHeight + centerLabelHeight + centerStackGap) * 0.5f;
       centerValue.draw(
           context,
           centerX - centerWidth * 0.5f,
-          centerY - 13f,
+          centerStackTop,
           centerWidth,
-          19f,
+          centerValueHeight,
           colors.text(),
           1f);
       centerLabel.draw(
           context,
           centerX - centerWidth * 0.5f,
-          centerY + 4f,
+          centerStackTop + centerValueHeight + centerStackGap,
           centerWidth,
-          16f,
+          centerLabelHeight,
           colors.mutedText(),
           1f);
       for (int index = 0; index < content.slices().size(); index++) {
@@ -952,14 +969,29 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
                 context,
                 legendX + 16f,
                 rowY - 9f,
-                Math.max(24f, legendWidth - 88f),
+                Math.max(1f, legendLabelWidth()),
                 24f,
                 colors.mutedText(),
                 1f);
         values
             .get(index)
-            .draw(context, legendX + legendWidth - 82f, rowY - 9f, 82f, 24f, colors.text(), 1f);
+            .draw(
+                context,
+                legendX + legendWidth - legendValueWidth(),
+                rowY - 9f,
+                legendValueWidth(),
+                24f,
+                colors.text(),
+                1f);
       }
+    }
+
+    private float legendValueWidth() {
+      return Math.min(82f, Math.max(48f, legendWidth * 0.36f));
+    }
+
+    private float legendLabelWidth() {
+      return Math.max(1f, legendWidth - 16f - legendValueWidth() - 6f);
     }
   }
 

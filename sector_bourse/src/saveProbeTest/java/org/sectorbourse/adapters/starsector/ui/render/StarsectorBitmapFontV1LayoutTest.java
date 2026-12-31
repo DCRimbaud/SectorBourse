@@ -32,6 +32,13 @@ class StarsectorBitmapFontV1LayoutTest {
   }
 
   @Test
+  void scaledLineHeightRoundsUpSoFractionalBitmapFontsNeverClip() throws Exception {
+    StarsectorBitmapFontV1 font = font(new HashMap<Integer, Object>(), 0.8f);
+
+    assertEquals(13, font.scaledLineHeight());
+  }
+
+  @Test
   void fntTopLeftGlyphRectMapsToInvertedSpriteTextureY() {
     assertEquals(386f / 1024f, StarsectorBitmapFontV1.textureYForGlyph(621, 17, 1024), 0.000001f);
     assertEquals(13f / 1024f, StarsectorBitmapFontV1.textureYForGlyph(1001, 10, 1024), 0.000001f);

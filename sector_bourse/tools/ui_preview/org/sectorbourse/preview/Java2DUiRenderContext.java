@@ -15,8 +15,11 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Shape;
+import java.awt.font.FontRenderContext;
+import java.awt.font.GlyphVector;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -44,6 +47,8 @@ final class Java2DUiRenderContext implements UiRenderContext {
   private final UiTheme theme;
   private final long animationTimeNanos;
   private final ArrayList<Shape> clips = new ArrayList<Shape>();
+  private final List<UiRect> logicalClipStack = new ArrayList<UiRect>();
+  private UiRect logicalClip;
   private final Deque<Float> opacities = new ArrayDeque<Float>();
   private final Map<String, Font> fonts = new HashMap<String, Font>();
   private final List<TextDrawV1> textDraws = new ArrayList<TextDrawV1>();
@@ -120,7 +125,9 @@ final class Java2DUiRenderContext implements UiRenderContext {
 
   @Override
   public int lineHeight(String fontKey) {
-    return graphics.getFontMetrics(font(fontKey)).getHeight();
+    // AWT 的 FontMetrics.getHeight 包含较大的平台行距，和实机 BMFont 的可见字形带不一致；
+    // 预览布局必须复用共享逻辑视觉行高，否则预览会比实机更松散或体积膨胀。
+    return UiLogicalFontV1.visualLineHeight(fontKey);
   }
 
   @Override
@@ -413,11 +420,13 @@ final class Java2DUiRenderContext implements UiRenderContext {
     PreviewCopyV1.reportEllipsis(source);
     Font font = font(fontKey);
     FontMetrics metrics = graphics.getFontMetrics(font);
+    FontRenderContext fontContext = graphics.getFontRenderContext();
+    GlyphVector glyphVector = font.createGlyphVector(fontContext, source);
+    Rectangle2D visualBounds = glyphVector.getVisualBounds();
     int width = metrics.stringWidth(source);
     if (width > bounds.width() + 0.5f) {
       PreviewCopyV1.reportTruncation(source, bounds.width(), width);
     }
-    textDraws.add(new TextDrawV1(source, bounds, fontKey, width, metrics.getHeight(), alignment));
     int x = Math.round(bounds.x());
     if (alignment == UiTextAlignment.CENTER) {
       x += Math.max(0, Math.round((bounds.width() - width) * 0.5f));
@@ -427,11 +436,30 @@ final class Java2DUiRenderContext implements UiRenderContext {
     int baseline =
         Math.round(bounds.y() + (bounds.height() - metrics.getHeight()) * 0.5f)
             + metrics.getAscent();
+    float visualTop = baseline + (float) visualBounds.getMinY();
+    float visualBottom = baseline + (float) visualBounds.getMaxY();
+    UiRect clip = logicalClip;
+    boolean hasClip = clip != null && clip.isPositive();
+    float clipTop = hasClip ? clip.y() : 0f;
+    float clipBottom = hasClip ? clip.bottom() : 0f;
+    textDraws.add(
+        new TextDrawV1(
+            source,
+            bounds,
+            fontKey,
+            width,
+            metrics.getHeight(),
+            alignment,
+            visualTop,
+            visualBottom,
+            hasClip,
+            clipTop,
+            clipBottom));
     Composite previous = graphics.getComposite();
     graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
     graphics.setFont(font);
     graphics.setColor(color(argb));
-    graphics.drawString(source, x, baseline);
+    graphics.drawGlyphVector(glyphVector, x, baseline);
     graphics.setComposite(previous);
   }
 
@@ -443,6 +471,11 @@ final class Java2DUiRenderContext implements UiRenderContext {
     final int measuredWidth;
     final int measuredHeight;
     final UiTextAlignment alignment;
+    final float visualTop;
+    final float visualBottom;
+    final boolean hasClip;
+    final float clipTop;
+    final float clipBottom;
 
     TextDrawV1(
         String text,
@@ -450,13 +483,23 @@ final class Java2DUiRenderContext implements UiRenderContext {
         String fontKey,
         int measuredWidth,
         int measuredHeight,
-        UiTextAlignment alignment) {
+        UiTextAlignment alignment,
+        float visualTop,
+        float visualBottom,
+        boolean hasClip,
+        float clipTop,
+        float clipBottom) {
       this.text = text;
       this.bounds = bounds;
       this.fontKey = fontKey;
       this.measuredWidth = measuredWidth;
       this.measuredHeight = measuredHeight;
       this.alignment = alignment;
+      this.visualTop = visualTop;
+      this.visualBottom = visualBottom;
+      this.hasClip = hasClip;
+      this.clipTop = clipTop;
+      this.clipBottom = clipBottom;
     }
   }
 
@@ -517,10 +560,13 @@ final class Java2DUiRenderContext implements UiRenderContext {
   @Override
   public void pushClip(UiRect clip) {
     clips.add(graphics.getClip());
+    logicalClipStack.add(logicalClip);
     if (clip == null || !clip.isPositive()) {
+      logicalClip = UiRect.EMPTY;
       graphics.setClip(0, 0, 0, 0);
       return;
     }
+    logicalClip = logicalClip == null ? clip : logicalClip.intersection(clip);
     graphics.clipRect(
         Math.round(clip.x()),
         Math.round(clip.y()),
@@ -532,6 +578,9 @@ final class Java2DUiRenderContext implements UiRenderContext {
   public void popClip() {
     if (!clips.isEmpty()) {
       graphics.setClip(clips.remove(clips.size() - 1));
+    }
+    if (!logicalClipStack.isEmpty()) {
+      logicalClip = logicalClipStack.remove(logicalClipStack.size() - 1);
     }
   }
 

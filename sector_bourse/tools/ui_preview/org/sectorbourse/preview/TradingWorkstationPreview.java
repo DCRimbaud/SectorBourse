@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import javax.imageio.ImageIO;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountFixtureContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.Button;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyNewsDetailOverlayV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchContentV1;
@@ -593,7 +594,7 @@ public final class TradingWorkstationPreview {
     } else {
       ContextHeaderContentV1 secondaryHeader =
           workspace == Workspace.ACCOUNT && previewAccountCalendarActive()
-              ? PreviewAccountContentV1.calendarHeader(
+              ? AccountFixtureContentV1.calendarHeader(
                   previewAccountCalendarYear(), previewAccountCalendarPercent())
               : PreviewContextHeaderV1.contentFor(workspace.name(), orderHistory);
       PreviewContextHeaderV1.draw(graphics, layout.quote(), secondaryHeader, frameTimeNanos);

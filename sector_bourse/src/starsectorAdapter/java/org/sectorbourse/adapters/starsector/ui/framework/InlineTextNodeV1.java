@@ -47,7 +47,7 @@ final class InlineTextNodeV1 extends UiNode {
       width += spanWidth(measured, span.text());
     }
     int desiredWidth = Math.max(1, (int) Math.ceil(width));
-    int desiredHeight = Math.max(1, textStyle.lineHeight());
+    int desiredHeight = Math.max(1, UiTextLayoutEngineV1.lineHeight(textStyle, measured));
     return UiSizing.resolve(style(), widthSpec, heightSpec, desiredWidth, desiredHeight);
   }
 
@@ -67,7 +67,8 @@ final class InlineTextNodeV1 extends UiNode {
             : alignment == UiTextAlignment.CENTER
                 ? bounds().x() + (bounds().width() - total) * 0.5f
                 : bounds().x();
-    float y = bounds().y() + Math.max(0f, (bounds().height() - textStyle.lineHeight()) * 0.5f);
+    int lineHeight = UiTextLayoutEngineV1.lineHeight(textStyle, context);
+    float y = bounds().y() + Math.max(0f, (bounds().height() - lineHeight) * 0.5f);
     context.pushClip(bounds());
     try {
       for (TradingFormContentV1.SpanV1 span : spans) {
@@ -75,7 +76,7 @@ final class InlineTextNodeV1 extends UiNode {
         if (width > 0f) {
           context.drawText(
               span.text(),
-              UiRect.of(x, y, Math.max(1f, width + 1f), textStyle.lineHeight()),
+              UiRect.of(x, y, Math.max(1f, width + 1f), lineHeight),
               textStyle.fontKey(),
               span.tone().argb(),
               1f,

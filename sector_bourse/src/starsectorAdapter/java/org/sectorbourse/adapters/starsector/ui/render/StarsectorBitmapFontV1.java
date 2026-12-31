@@ -206,6 +206,16 @@ public final class StarsectorBitmapFontV1 {
     return width;
   }
 
+  /**
+   * 返回包含 CJK 字形上下探出量在内的缩放后安全行高。
+   *
+   * <p>FNT 的 common lineHeight 与最大字形底边可能不同；构造阶段已经取二者最大值。这里再 乘以逻辑字号缩放并向上取整，使布局分配的高度一定不小于 OpenGL
+   * 实际提交的字形带。
+   */
+  int scaledLineHeight() {
+    return Math.max(1, (int) Math.ceil(fontLineHeight * renderScale));
+  }
+
   /** 在逻辑矩形内绘制单行文本，并由真实字形宽度解析水平对齐。 */
   public void drawLine(
       StarsectorUiRenderContext context,

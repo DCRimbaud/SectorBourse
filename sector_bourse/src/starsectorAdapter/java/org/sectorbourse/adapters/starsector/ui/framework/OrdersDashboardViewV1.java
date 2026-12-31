@@ -879,17 +879,16 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
         OrdersDashboardContentV1.OrderCardV1 card,
         UiTheme.Colors colors) {
       boolean hovered = card.orderId().equals(hoveredCardId);
-      int sideTone = card.sideTone().argb(colors);
-      int fill =
-          card.selected()
-              ? colors.surface()
-              : paletteMix(colors.surfaceAlternate(), colors.surface(), 0.48f);
+      int fill = colors.surface();
       UiRoundedGlassPaintV1.fill(context, rect, fill, 0.98f, 10f);
-      // 买卖方向只铺极淡倾向色，并由左侧短轨承担强识别；选中/悬停时稍微抬高存在感，不改变层级尺寸。
-      UiRoundedGlassPaintV1.fill(
-          context, rect, sideTone, card.selected() ? 0.058f : hovered ? 0.050f : 0.028f, 10f);
-      int cardSurface =
-          paletteMix(fill, sideTone, card.selected() ? 0.058f : hovered ? 0.050f : 0.028f);
+      // 卡片大表面始终使用中性层；买卖方向只由侧边标签和进度条等数据部件表达。
+      // 把 positive/negative 混进整张卡会在大面积上生成浑浊的棕红/墨绿底色，违反语义色不得溢色的约束。
+      float interactionFill = card.selected() ? 0.032f : hovered ? 0.045f : 0f;
+      int cardSurface = fill;
+      if (interactionFill > 0f) {
+        UiRoundedGlassPaintV1.fill(context, rect, colors.focus(), interactionFill, 10f);
+        cardSurface = paletteMix(fill, colors.focus(), interactionFill);
+      }
       UiRoundedGlassPaintV1.outline(
           context,
           rect,
@@ -897,12 +896,6 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
           card.selected() ? 0.72f : hovered ? 0.48f : 0.36f,
           card.selected() ? 1.4f : 1f,
           10f);
-      UiRoundedGlassPaintV1.fill(
-          context,
-          UiRect.of(rect.x() + 1.5f, rect.y() + 10f, 3f, Math.max(8f, rect.height() - 20f)),
-          sideTone,
-          card.selected() ? 0.88f : 0.70f,
-          1.5f);
       UiRect sideChip = UiRect.of(rect.x() + 12f, rect.y() + 12f, 40f, 22f);
       AccountDashboardUiSupportV1.paintSoftChip(
           context, sideChip, card.sideTone().semanticTone(), 8f);

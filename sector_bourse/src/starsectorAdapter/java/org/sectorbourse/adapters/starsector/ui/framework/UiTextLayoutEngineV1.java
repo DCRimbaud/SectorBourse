@@ -25,6 +25,7 @@ public final class UiTextLayoutEngineV1 {
     Objects.requireNonNull(style, "style");
     UiTextMeasureContext measuredContext =
         context == null ? UiTextMeasureContext.FALLBACK : context;
+    int resolvedLineHeight = lineHeight(style, measuredContext);
     String displayText = measuredContext.displayText(text);
     int widthLimit = Math.max(1, availableWidth);
     List<String> lines = new ArrayList<String>();
@@ -72,9 +73,25 @@ public final class UiTextLayoutEngineV1 {
     for (String line : lines) {
       widest = Math.max(widest, width(measuredContext, line, style.fontKey()));
     }
-    int height =
-        lines.size() * style.lineHeight() + Math.max(0, lines.size() - 1) * style.lineGapValue();
-    return UiTextLayoutV1.of(lines, widest, height, truncated);
+    return UiTextLayoutV1.of(lines, widest, resolvedLineHeight, style.lineGapValue(), truncated);
+  }
+
+  /**
+   * 解析样式与当前字体共同决定的最小安全行高。
+   *
+   * <p>样式行高只表达设计上的最小槽位，宿主中文字形可能更高；两者取最大值可保证测量、 裁剪和实际绘制使用同一高度。字体度量异常时仍保留样式声明值，避免坏后端把整页布局压成 0。
+   */
+  public static int lineHeight(UiTextStyle style, UiTextMeasureContext context) {
+    UiTextStyle checkedStyle = Objects.requireNonNull(style, "style");
+    UiTextMeasureContext measuredContext =
+        context == null ? UiTextMeasureContext.FALLBACK : context;
+    int measured = 0;
+    try {
+      measured = measuredContext.lineHeight(checkedStyle.fontKey());
+    } catch (RuntimeException ignored) {
+      measured = 0;
+    }
+    return Math.max(checkedStyle.lineHeight(), Math.max(0, measured));
   }
 
   /** 返回指定文本在宽度内是否会超过样式行数。 */

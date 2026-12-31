@@ -12,6 +12,7 @@ import java.awt.Graphics2D;
 import java.util.ArrayList;
 import java.util.List;
 import org.sectorbourse.adapters.starsector.ui.framework.AccountCalendarInspectorViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountFixtureContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.AccountInspectorContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.AccountInspectorViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.NumericInputModalV1;
@@ -88,7 +89,7 @@ final class PreviewTradingControlsV1 {
     if (fullCalendar) {
       AccountCalendarInspectorViewV1 view =
           new AccountCalendarInspectorViewV1(
-              width, height, PreviewAccountContentV1.calendarInspector(year, percent));
+              width, height, AccountFixtureContentV1.calendarInspector(year, percent));
       drawRetainedView(
           graphics,
           ticket.x(),
@@ -885,7 +886,7 @@ final class PreviewTradingControlsV1 {
 
   /** 账户侧栏使用与生产相同的三卡片检查器，不另画一套资金/日历界面。 */
   private static AccountInspectorContentV1 walletInspectorContent() {
-    return PreviewAccountContentV1.walletInspector();
+    return AccountFixtureContentV1.walletInspector();
   }
 
   private static TradingFormContentV1.ActionV1 action(

@@ -33,26 +33,28 @@ final class PreviewCampaignBackdropV1 {
     Graphics2D g = (Graphics2D) graphics.create();
     try {
       g.clip(window);
+      // 离线环境只使用同一条冷蓝/青蓝色系的两端渐变；多色相橙紫混光会把透明舷窗背后
+      // 染成浑浊棕紫色，也会让深色主题的语义数据色失去注意力。
       g.setPaint(
           new LinearGradientPaint(
               new Point2D.Float(0f, 0f),
               new Point2D.Float(width, height),
-              new float[] {0f, 0.48f, 1f},
-              new Color[] {new Color(0xff07111d), new Color(0xff10283a), new Color(0xff1d2030)}));
+              new float[] {0f, 1f},
+              new Color[] {new Color(0xff06111d), new Color(0xff123247)}));
       g.fillRect(0, 0, Math.round(width), Math.round(height));
       g.setPaint(
           new RadialGradientPaint(
               new Point2D.Float(width * 0.18f, height * 0.24f),
               Math.max(width, height) * 0.56f,
               new float[] {0f, 0.45f, 1f},
-              new Color[] {new Color(0x5540a7b6), new Color(0x2a245d6f), new Color(0x0010283a)}));
+              new Color[] {new Color(0x553a9bb8), new Color(0x2a1c526c), new Color(0x00123247)}));
       g.fillRect(0, 0, Math.round(width), Math.round(height));
       g.setPaint(
           new RadialGradientPaint(
               new Point2D.Float(width * 0.77f, height * 0.62f),
               Math.max(width, height) * 0.44f,
               new float[] {0f, 0.5f, 1f},
-              new Color[] {new Color(0x55aa603a), new Color(0x2a403654), new Color(0x001d2030)}));
+              new Color[] {new Color(0x44266f8d), new Color(0x1f17465e), new Color(0x00123247)}));
       g.fillRect(0, 0, Math.round(width), Math.round(height));
       drawStars(g, width, height, animationTimeNanos);
       drawPlanet(g, width * 0.91f, height * 0.85f, Math.min(width, height) * 0.21f);

@@ -398,7 +398,7 @@ tasks.register('previewScenarioCatalogSelfTest', JavaExec) {
 
 tasks.register('verifyUiPreviewArtifacts', JavaExec) {
   group = 'verification'
-  description = 'Verifies both locale preview sets, gallery links, and zero-diagnostic evidence.'
+  description = 'Verifies light/dark and locale preview sets, gallery links, and zero-diagnostic evidence.'
   dependsOn tasks.named('compileUiPreviewJava')
   inputs.dir layout.projectDirectory.dir('docs/assets/previews/v0.10.1-preview')
   classpath = files(

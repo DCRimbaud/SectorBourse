@@ -159,13 +159,37 @@ public final class TradingWorkstationViewportEvidenceV1 {
                   + " width, bounds="
                   + draw.bounds);
         }
+        if (draw.hasClip
+            && (draw.visualTop < draw.clipTop - 0.75f
+                || draw.visualBottom > draw.clipBottom + 0.75f)) {
+          failures.add(
+              "drawn text clipped vertically: \""
+                  + draw.text
+                  + "\" visual=["
+                  + draw.visualTop
+                  + ","
+                  + draw.visualBottom
+                  + "] clip=["
+                  + draw.clipTop
+                  + ","
+                  + draw.clipBottom
+                  + "]");
+        }
         for (DrawnTextEvidence previous : drawnTexts) {
           if (previous == evidence) {
             continue;
           }
           UiRect overlap = draw.bounds.intersection(previous.bounds);
           if (overlap.width() > 0.5f && overlap.height() > 0.5f) {
-            failures.add("drawn text overlap: \"" + draw.text + "\" / \"" + previous.text + "\"");
+            failures.add(
+                "drawn text overlap: \""
+                    + draw.text
+                    + "\" "
+                    + draw.bounds
+                    + " / \""
+                    + previous.text
+                    + "\" "
+                    + previous.bounds);
           }
         }
       }

@@ -258,12 +258,12 @@ public final class Button extends UiNode {
       for (String line : textLayout.lines()) {
         context.drawText(
             line,
-            UiRect.of(content.x(), y, content.width(), textStyle.lineHeight()),
+            UiRect.of(content.x(), y, content.width(), textLayout.lineHeight()),
             textStyle.fontKey(),
             color,
             enabled ? 1f : 0.72f,
             UiTextAlignment.CENTER);
-        y += textStyle.lineHeight() + textStyle.lineGapValue();
+        y += textLayout.lineStep();
       }
     } finally {
       context.popClip();

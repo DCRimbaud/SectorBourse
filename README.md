@@ -27,27 +27,32 @@ Sector Bourse 读取原版与已启用 Mod 的市场、行业和商品数据，�
 
 > [!NOTE]
 > 以下为 `0.10.1` 修复版的离线渲染预览，直接复用生产 retained 组件，用于核对布局与视觉；不是游戏内实机截图。
-> 完整 50 张预览（简体中文、英文各 25 张）见[预览图集](sector_bourse/docs/assets/previews/v0.10.1-preview/README.md)。
+> 完整 124 张预览（31 个场景 × 简体中文/英文 × 浅色/深色主题）见[预览图集](sector_bourse/docs/assets/previews/v0.10.1-preview/README.md)。
 
 <p align="center">
-  <img src="sector_bourse/docs/assets/previews/v0.10.1-preview/zh-Hans/account-ledger.png" width="100%" alt="0.10.1 账户总览预览">
+  <img src="sector_bourse/docs/assets/previews/v0.10.1-preview/light/zh-Hans/account-ledger.png" width="100%" alt="0.10.1 浅色账户总览预览">
 </p>
-<p align="center"><sub>账户总览 · 0.10.1 离线预览</sub></p>
+<p align="center"><sub>账户总览 · 浅色主题 · 0.10.1 离线预览</sub></p>
 
 <p align="center">
-  <img src="sector_bourse/docs/assets/previews/v0.10.1-preview/zh-Hans/account-calendar-month.png" width="100%" alt="0.10.1 交易日历预览">
+  <img src="sector_bourse/docs/assets/previews/v0.10.1-preview/light/zh-Hans/account-calendar-month-amount.png" width="100%" alt="0.10.1 交易日历预览">
 </p>
-<p align="center"><sub>交易日历 · 月度净额 · 0.10.1 离线预览</sub></p>
+<p align="center"><sub>交易日历 · 月度净额 · 浅色主题 · 0.10.1 离线预览</sub></p>
 
 <p align="center">
-  <img src="sector_bourse/docs/assets/previews/v0.10.1-preview/zh-Hans/company-overview.png" width="100%" alt="0.10.1 公司概览预览">
+  <img src="sector_bourse/docs/assets/previews/v0.10.1-preview/light/zh-Hans/company-overview.png" width="100%" alt="0.10.1 公司概览预览">
 </p>
-<p align="center"><sub>公司概览 · 0.10.1 离线预览</sub></p>
+<p align="center"><sub>公司概览 · 浅色主题 · 0.10.1 离线预览</sub></p>
 
 <p align="center">
-  <img src="sector_bourse/docs/assets/previews/v0.10.1-preview/en-US/account-fills.png" width="100%" alt="0.10.1 English account fills preview">
+  <img src="sector_bourse/docs/assets/previews/v0.10.1-preview/light/en-US/account-fills.png" width="100%" alt="0.10.1 English account fills preview">
 </p>
-<p align="center"><sub>English account fills · 0.10.1 offline preview</sub></p>
+<p align="center"><sub>English account fills · light theme · 0.10.1 offline preview</sub></p>
+
+<p align="center">
+  <img src="sector_bourse/docs/assets/previews/v0.10.1-preview/dark/zh-Hans/trading.png" width="100%" alt="0.10.1 深色交易终端预览">
+</p>
+<p align="center"><sub>交易终端 · 深色主题 · 0.10.1 离线预览</sub></p>
 
 ## 0.9.51 实机界面
 

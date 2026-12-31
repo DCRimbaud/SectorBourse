@@ -55,5 +55,5 @@
 - `compileStarsectorAdapterJava -PstarsectorApiJar=...`：通过。
 - `uiFrameworkTest`：通过；`uiViewportEvidence` 在 1366×768、1920×1080、2560×1440 输出 `structure=PASS text=PASS hit=PASS`。
 - `GameEntryContractTest`、`PreviewRuntimeParityContractTest`、`UiPlayerCopyContractTest`、`PortholeVisualSettingsV1Test`、`TradingWorkstationPortholeV1Test`：通过。
-- `tools/render-redesign-preview.ps1 -Locale all`：31 个场景 × 2 语言，共 62 张，`PREVIEW_ARTIFACTS=PASS` 且诊断数 0。
+- `tools/render-redesign-preview.ps1 -Locale all -Theme all`：31 个场景 × 2 语言 × 浅色/深色，共 124 张，`PREVIEW_ARTIFACTS=PASS scenarios=31 locales=2 themes=2` 且诊断数 0。
 - 深色主题：全部 31 个场景渲染退出码 0，无预览诊断；主要页面深色对比度证据 `passed=true`。

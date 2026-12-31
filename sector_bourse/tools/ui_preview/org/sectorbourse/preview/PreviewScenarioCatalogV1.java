@@ -2,7 +2,7 @@
  * 职责：集中声明 0.10.1 离线 UI 预览场景，并为渲染脚本和构建门禁提供同一份清单。
  * 边界：只描述预览名称、工作区、属性与额外参数，不构造业务状态，也不替代生产 retained 场景。
  * 不变量：名称唯一且可作为稳定文件名；玩家可见工作区、账户活动模式和公司研究页签都必须有场景。
- * 失败语义：清单自检或产物核验不通过时直接返回非零退出码，禁止缺失语言图或带诊断的图通过门禁。
+ * 失败语义：清单自检或产物核验不通过时直接返回非零退出码，禁止缺失主题/语言图或带诊断的图通过门禁。
  */
 package org.sectorbourse.preview;
 
@@ -31,6 +31,8 @@ public final class PreviewScenarioCatalogV1 {
       Pattern.compile("^sxb\\.preview\\.[a-zA-Z0-9]+=[A-Za-z0-9._-]+$");
   private static final List<String> LOCALES =
       Collections.unmodifiableList(Arrays.asList("zh-Hans", "en-US"));
+  private static final List<String> THEMES =
+      Collections.unmodifiableList(Arrays.asList("light", "dark"));
   private static final List<ScenarioV1> SCENARIOS = scenarios();
 
   private PreviewScenarioCatalogV1() {}
@@ -55,7 +57,12 @@ public final class PreviewScenarioCatalogV1 {
       Set<String> selected = selectedJobs(args);
       verifyArtifacts(Paths.get(args[1]).toAbsolutePath().normalize(), selected);
       System.out.println(
-          "PREVIEW_ARTIFACTS=PASS scenarios=" + selected.size() + " locales=" + LOCALES.size());
+          "PREVIEW_ARTIFACTS=PASS scenarios="
+              + selected.size()
+              + " locales="
+              + LOCALES.size()
+              + " themes="
+              + THEMES.size());
       return;
     }
     throw new IllegalArgumentException("unknown preview catalog command: " + command);
@@ -360,12 +367,15 @@ public final class PreviewScenarioCatalogV1 {
       if (!selected.contains(scenario.name)) {
         continue;
       }
-      for (String locale : LOCALES) {
-        Path image = root.resolve(locale).resolve(scenario.name + ".png");
-        verifyPng(image, failures);
-        String link = "](" + locale + "/" + scenario.name + ".png)";
-        if (!readme.contains(link)) {
-          failures.add("README.md does not reference " + locale + "/" + scenario.name + ".png");
+      for (String theme : THEMES) {
+        for (String locale : LOCALES) {
+          String relative = theme + "/" + locale;
+          Path image = root.resolve(theme).resolve(locale).resolve(scenario.name + ".png");
+          verifyPng(image, failures);
+          String link = "](" + relative + "/" + scenario.name + ".png)";
+          if (!readme.contains(link)) {
+            failures.add("README.md does not reference " + relative + "/" + scenario.name + ".png");
+          }
         }
       }
     }
@@ -416,27 +426,30 @@ public final class PreviewScenarioCatalogV1 {
     if (selected.size() != SCENARIOS.size()) {
       return;
     }
-    for (String locale : LOCALES) {
-      Path directory = root.resolve(locale);
-      if (!Files.isDirectory(directory)) {
-        failures.add("missing preview locale directory: " + locale);
-        continue;
-      }
-      Set<String> expected = new HashSet<String>();
-      for (ScenarioV1 scenario : SCENARIOS) {
-        expected.add(scenario.name + ".png");
-      }
-      try (Stream<Path> files = Files.list(directory)) {
-        files
-            .filter(path -> path.toString().endsWith(".png"))
-            .sorted()
-            .forEach(
-                path -> {
-                  String name = path.getFileName().toString();
-                  if (!expected.contains(name)) {
-                    failures.add("unlisted preview image: " + locale + "/" + name);
-                  }
-                });
+    for (String theme : THEMES) {
+      for (String locale : LOCALES) {
+        String relative = theme + "/" + locale;
+        Path directory = root.resolve(theme).resolve(locale);
+        if (!Files.isDirectory(directory)) {
+          failures.add("missing preview theme/locale directory: " + relative);
+          continue;
+        }
+        Set<String> expected = new HashSet<String>();
+        for (ScenarioV1 scenario : SCENARIOS) {
+          expected.add(scenario.name + ".png");
+        }
+        try (Stream<Path> files = Files.list(directory)) {
+          files
+              .filter(path -> path.toString().endsWith(".png"))
+              .sorted()
+              .forEach(
+                  path -> {
+                    String name = path.getFileName().toString();
+                    if (!expected.contains(name)) {
+                      failures.add("unlisted preview image: " + relative + "/" + name);
+                    }
+                  });
+        }
       }
     }
   }

@@ -23,6 +23,7 @@ import java.util.Locale;
 import org.sectorbourse.adapters.starsector.ui.framework.AccountCalendarInspectorViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.AccountCalendarViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.AccountDashboardViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountFixtureContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.Table;
@@ -314,7 +315,7 @@ final class PreviewReadOnlyDataV1 {
     int viewWidth = Math.max(1, Math.round(width));
     int viewHeight = Math.max(1, Math.round(height));
     AccountDashboardViewV1 view =
-        new AccountDashboardViewV1(viewWidth, viewHeight, PreviewAccountContentV1.dashboard(mode));
+        new AccountDashboardViewV1(viewWidth, viewHeight, AccountFixtureContentV1.dashboard(mode));
     UiRoot root = new UiRoot(view);
     for (org.sectorbourse.adapters.starsector.ui.framework.UiNode target : view.focusTargets()) {
       root.registerFocusTarget(target);
@@ -346,7 +347,7 @@ final class PreviewReadOnlyDataV1 {
     int viewHeight = Math.max(1, Math.round(height));
     AccountCalendarViewV1 view =
         new AccountCalendarViewV1(
-            viewWidth, viewHeight, PreviewAccountContentV1.calendar(year, percent));
+            viewWidth, viewHeight, AccountFixtureContentV1.calendar(year, percent));
     drawRetainedView(
         graphics, x, y, viewWidth, viewHeight, view, view.focusTargets(), animationTimeNanos);
   }
@@ -365,7 +366,7 @@ final class PreviewReadOnlyDataV1 {
     int viewHeight = Math.max(1, Math.round(height));
     AccountCalendarInspectorViewV1 view =
         new AccountCalendarInspectorViewV1(
-            viewWidth, viewHeight, PreviewAccountContentV1.calendarInspector(year, percent));
+            viewWidth, viewHeight, AccountFixtureContentV1.calendarInspector(year, percent));
     drawRetainedView(
         graphics, x, y, viewWidth, viewHeight, view, view.focusTargets(), animationTimeNanos);
   }

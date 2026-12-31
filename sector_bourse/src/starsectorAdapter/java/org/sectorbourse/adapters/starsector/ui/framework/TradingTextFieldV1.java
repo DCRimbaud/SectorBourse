@@ -279,12 +279,17 @@ public final class TradingTextFieldV1 extends UiNode {
         state.focused() ? 1.2f : 1f,
         !enabled ? 0.42f : state.focused() ? 0.96f : 0.86f,
         radius);
+    // 输入框的垂直裁剪框必须容纳当前字体真实字形带，再在剩余高度里居中；
+    // 固定上下各 5px 会把 24px 搜索框压成 14px，默认 18px 中文字形必然被削顶削底。
+    int inputLineHeight = UiTextLayoutEngineV1.lineHeight(textStyle, context);
+    float contentHeight = Math.min(bounds().height(), Math.max(1f, inputLineHeight));
+    float verticalPadding = Math.max(0f, (bounds().height() - contentHeight) * 0.5f);
     UiRect content =
         UiRect.of(
             bounds().x() + HORIZONTAL_PADDING,
-            bounds().y() + 5f,
+            bounds().y() + verticalPadding,
             Math.max(1f, bounds().width() - HORIZONTAL_PADDING * 2f - trailingPadding),
-            Math.max(1f, bounds().height() - 10f));
+            contentHeight);
     updateVisibleWindow(context, content.width());
     context.pushClip(content);
     try {
