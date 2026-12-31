@@ -6,6 +6,7 @@
 package org.sectorbourse.ui;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -56,7 +57,44 @@ class TradingWorkstationChromeV1Test {
   }
 
   @Test
-  void runtimeAndPreviewBothUseTheSharedArmorPolygonWriter() throws Exception {
+  void sharedArmorBevelWritesSevenOrderedSegments() {
+    float[] output = new float[TradingWorkstationChromeV1.ARMOR_BEVEL_FLOAT_COUNT];
+
+    int count = TradingWorkstationChromeV1.writeArmorBevel(output, 10f, 20f, 100f, 40f, 8f, 2f);
+
+    assertEquals(7, count);
+    assertArrayEquals(
+        new float[] {19.1f, 21.1f, 106.9f, 21.1f, 0.13f, 4.5f, 0f},
+        slice(output, 0, TradingWorkstationChromeV1.ARMOR_BEVEL_STRIDE),
+        0.0001f);
+    int last = 6 * TradingWorkstationChromeV1.ARMOR_BEVEL_STRIDE;
+    assertArrayEquals(
+        new float[] {15.2f, 56.8f, 98.8f, 56.8f, 0.86f, 1.0f, 4f},
+        slice(output, last, TradingWorkstationChromeV1.ARMOR_BEVEL_STRIDE),
+        0.0001f);
+    for (int segment = 0; segment < count; segment++) {
+      int layerOffset =
+          segment * TradingWorkstationChromeV1.ARMOR_BEVEL_STRIDE
+              + TradingWorkstationChromeV1.ARMOR_BEVEL_LAYER;
+      int layer = Math.round(output[layerOffset]);
+      assertTrue(
+          layer >= 0 && layer < TradingWorkstationChromeV1.ArmorBevelLayerV1.values().length);
+    }
+    assertEquals(
+        0,
+        TradingWorkstationChromeV1.writeArmorBevel(
+            new float[TradingWorkstationChromeV1.ARMOR_BEVEL_FLOAT_COUNT - 1],
+            10f,
+            20f,
+            100f,
+            40f,
+            8f,
+            2f));
+    assertEquals(0, TradingWorkstationChromeV1.writeArmorBevel(output, 10f, 20f, 0f, 40f, 8f, 2f));
+  }
+
+  @Test
+  void runtimeAndPreviewShareArmorGeometryWriters() throws Exception {
     String runtime =
         new String(
             Files.readAllBytes(
@@ -73,8 +111,11 @@ class TradingWorkstationChromeV1Test {
             StandardCharsets.UTF_8);
 
     assertTrue(runtime.contains("TradingWorkstationChromeV1.writeArmorPolygon("));
+    assertTrue(runtime.contains("TradingWorkstationChromeV1.writeArmorBevel("));
     assertTrue(preview.contains("TradingWorkstationChromeV1.writeArmorPolygon("));
+    assertTrue(preview.contains("TradingWorkstationChromeV1.writeArmorBevel("));
     assertFalse(preview.contains("spacecraftPanelShape("));
+    assertFalse(preview.contains("drawLightLine("));
   }
 
   @Test
@@ -166,5 +207,11 @@ class TradingWorkstationChromeV1Test {
     assertFalse(source.contains("asciiMicroNodes"));
     assertFalse(source.contains("decorativeSegments"));
     assertFalse(source.contains("AsciiGlitchPatternV1"));
+  }
+
+  private static float[] slice(float[] source, int offset, int length) {
+    float[] result = new float[length];
+    System.arraycopy(source, offset, result, 0, length);
+    return result;
   }
 }

@@ -32,6 +32,10 @@ final class PreviewWorkstationChromeAdapterV1 {
   private static final Color ARMOR_RIM = new Color(TradingWorkstationPaletteV1.ARMOR_RIM, true);
   private static final Color ARMOR_INNER_LINE =
       new Color(TradingWorkstationPaletteV1.ARMOR_LIGHT, true);
+  private static final Color ARMOR_HALO_OUTER =
+      new Color(TradingWorkstationPaletteV1.ARMOR_LIGHT_HALO_OUTER, true);
+  private static final Color ARMOR_HALO_INNER =
+      new Color(TradingWorkstationPaletteV1.ARMOR_LIGHT_HALO_INNER, true);
   private static final Color ARMOR_HIGHLIGHT =
       new Color(TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT, true);
   private static final Color ARMOR_SHADE = new Color(TradingWorkstationPaletteV1.ARMOR_SHADE, true);
@@ -47,6 +51,8 @@ final class PreviewWorkstationChromeAdapterV1 {
   private static final ThreadLocal<float[]> ARMOR_VERTICES =
       ThreadLocal.withInitial(
           () -> new float[TradingWorkstationChromeV1.ARMOR_POLYGON_FLOAT_COUNT]);
+  private static final ThreadLocal<float[]> ARMOR_BEVEL_SEGMENTS =
+      ThreadLocal.withInitial(() -> new float[TradingWorkstationChromeV1.ARMOR_BEVEL_FLOAT_COUNT]);
 
   private PreviewWorkstationChromeAdapterV1() {}
 
@@ -229,45 +235,42 @@ final class PreviewWorkstationChromeAdapterV1 {
       float height,
       float largeCut,
       float smallCut) {
-    float outerInset = 1.1f;
-    float innerInset = 3.2f;
-    drawLightLine(
-        graphics,
-        x + largeCut + outerInset,
-        y + outerInset,
-        x + width - smallCut - outerInset,
-        y + outerInset);
-    drawLightLine(
-        graphics,
-        x + outerInset,
-        y + largeCut + outerInset,
-        x + outerInset,
-        y + height - smallCut - outerInset);
-    graphics.setColor(ARMOR_HIGHLIGHT);
-    graphics.drawLine(
-        Math.round(x + largeCut + innerInset),
-        Math.round(y + innerInset),
-        Math.round(x + width - smallCut - innerInset),
-        Math.round(y + innerInset));
-    graphics.setColor(ARMOR_SHADE);
-    graphics.drawLine(
-        Math.round(x + smallCut + innerInset),
-        Math.round(y + height - innerInset),
-        Math.round(x + width - largeCut - innerInset),
-        Math.round(y + height - innerInset));
+    float[] segments = ARMOR_BEVEL_SEGMENTS.get();
+    int count =
+        TradingWorkstationChromeV1.writeArmorBevel(
+            segments, x, y, width, height, largeCut, smallCut);
+    for (int segment = 0; segment < count; segment++) {
+      int offset = segment * TradingWorkstationChromeV1.ARMOR_BEVEL_STRIDE;
+      int layer = Math.round(segments[offset + TradingWorkstationChromeV1.ARMOR_BEVEL_LAYER]);
+      graphics.setColor(
+          withAlpha(
+              armorBevelColor(layer),
+              segments[offset + TradingWorkstationChromeV1.ARMOR_BEVEL_ALPHA]));
+      graphics.setStroke(
+          new BasicStroke(segments[offset + TradingWorkstationChromeV1.ARMOR_BEVEL_WIDTH]));
+      graphics.drawLine(
+          Math.round(segments[offset + TradingWorkstationChromeV1.ARMOR_BEVEL_X1]),
+          Math.round(segments[offset + TradingWorkstationChromeV1.ARMOR_BEVEL_Y1]),
+          Math.round(segments[offset + TradingWorkstationChromeV1.ARMOR_BEVEL_X2]),
+          Math.round(segments[offset + TradingWorkstationChromeV1.ARMOR_BEVEL_Y2]));
+    }
   }
 
-  private static void drawLightLine(Graphics2D graphics, float x1, float y1, float x2, float y2) {
-    Color[] colors = {
-      new Color(TradingWorkstationPaletteV1.ARMOR_LIGHT_HALO_OUTER, true),
-      new Color(TradingWorkstationPaletteV1.ARMOR_LIGHT_HALO_INNER, true),
-      ARMOR_INNER_LINE
-    };
-    float[] widths = {4.5f, 2.2f, 1.1f};
-    for (int index = 0; index < colors.length; index++) {
-      graphics.setColor(colors[index]);
-      graphics.setStroke(new BasicStroke(widths[index]));
-      graphics.drawLine(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2));
+  /** 把共享倒角层序号映射到离线 AWT 颜色；与实机保持同一调色板 token。 */
+  private static Color armorBevelColor(int layer) {
+    switch (layer) {
+      case 0:
+        return ARMOR_HALO_OUTER;
+      case 1:
+        return ARMOR_HALO_INNER;
+      case 2:
+        return ARMOR_INNER_LINE;
+      case 3:
+        return ARMOR_HIGHLIGHT;
+      case 4:
+        return ARMOR_SHADE;
+      default:
+        return LINE;
     }
   }
 

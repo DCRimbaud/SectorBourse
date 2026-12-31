@@ -61,6 +61,8 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
   private final float[] portholeRingVertices =
       new float[TradingWorkstationPortholeV1.RING_VERTEX_FLOATS];
   private final float[] armorPolygonScratch = new float[16];
+  private final float[] armorBevelScratch =
+      new float[TradingWorkstationChromeV1.ARMOR_BEVEL_FLOAT_COUNT];
   // 最多四个主内容开口加右侧检查器与左栏开口，共六个；边界数组保留起止双端点。
   private static final int MAX_CHASSIS_HOLES = 6;
   private final float[] chassisBoundaries = new float[2 + MAX_CHASSIS_HOLES * 2];
@@ -207,66 +209,42 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
       drawScratchPolygonFill(fill, strength);
       drawScratchPolygonOutline(WORKSTATION_EDGE, strength * 0.62f, 1f);
 
-      float outerInset = 1.1f;
-      drawLocalLine(
-          x + largeCut + outerInset,
-          y + outerInset,
-          x + width - smallCut - outerInset,
-          y + outerInset,
-          WORKSTATION_ARMOR_HALO_OUTER,
-          strength * 0.13f,
-          4.5f);
-      drawLocalLine(
-          x + largeCut + outerInset,
-          y + outerInset,
-          x + width - smallCut - outerInset,
-          y + outerInset,
-          WORKSTATION_ARMOR_HALO_INNER,
-          strength * 0.40f,
-          2.2f);
-      drawLocalLine(
-          x + largeCut + outerInset,
-          y + outerInset,
-          x + width - smallCut - outerInset,
-          y + outerInset,
-          WORKSTATION_ARMOR_LIGHT,
-          strength * 0.92f,
-          1.1f);
-      drawLocalLine(
-          x + outerInset,
-          y + largeCut + outerInset,
-          x + outerInset,
-          y + height - smallCut - outerInset,
-          WORKSTATION_ARMOR_HALO_OUTER,
-          strength * 0.13f,
-          4.5f);
-      drawLocalLine(
-          x + outerInset,
-          y + largeCut + outerInset,
-          x + outerInset,
-          y + height - smallCut - outerInset,
-          WORKSTATION_ARMOR_LIGHT,
-          strength * 0.82f,
-          1.1f);
-      float innerInset = 3.2f;
-      drawLocalLine(
-          x + largeCut + innerInset,
-          y + innerInset,
-          x + width - smallCut - innerInset,
-          y + innerInset,
-          WORKSTATION_ARMOR_HIGHLIGHT,
-          strength * 0.95f,
-          1f);
-      drawLocalLine(
-          x + smallCut + innerInset,
-          y + height - innerInset,
-          x + width - largeCut - innerInset,
-          y + height - innerInset,
-          WORKSTATION_ARMOR_SHADE,
-          strength * 0.86f,
-          1f);
+      int bevelSegments =
+          TradingWorkstationChromeV1.writeArmorBevel(
+              armorBevelScratch, x, y, width, height, largeCut, smallCut);
+      for (int segment = 0; segment < bevelSegments; segment++) {
+        int offset = segment * TradingWorkstationChromeV1.ARMOR_BEVEL_STRIDE;
+        int layer =
+            Math.round(armorBevelScratch[offset + TradingWorkstationChromeV1.ARMOR_BEVEL_LAYER]);
+        drawLocalLine(
+            armorBevelScratch[offset + TradingWorkstationChromeV1.ARMOR_BEVEL_X1],
+            armorBevelScratch[offset + TradingWorkstationChromeV1.ARMOR_BEVEL_Y1],
+            armorBevelScratch[offset + TradingWorkstationChromeV1.ARMOR_BEVEL_X2],
+            armorBevelScratch[offset + TradingWorkstationChromeV1.ARMOR_BEVEL_Y2],
+            armorBevelColor(layer),
+            strength * armorBevelScratch[offset + TradingWorkstationChromeV1.ARMOR_BEVEL_ALPHA],
+            armorBevelScratch[offset + TradingWorkstationChromeV1.ARMOR_BEVEL_WIDTH]);
+      }
     } finally {
       GL11.glPopAttrib();
+    }
+  }
+
+  /** 把共享倒角层序号映射到实机缓存颜色；未知序号退化为普通边线色，避免运行时抛错中断整帧。 */
+  private static Color armorBevelColor(int layer) {
+    switch (layer) {
+      case 0:
+        return WORKSTATION_ARMOR_HALO_OUTER;
+      case 1:
+        return WORKSTATION_ARMOR_HALO_INNER;
+      case 2:
+        return WORKSTATION_ARMOR_LIGHT;
+      case 3:
+        return WORKSTATION_ARMOR_HIGHLIGHT;
+      case 4:
+        return WORKSTATION_ARMOR_SHADE;
+      default:
+        return WORKSTATION_EDGE;
     }
   }
 

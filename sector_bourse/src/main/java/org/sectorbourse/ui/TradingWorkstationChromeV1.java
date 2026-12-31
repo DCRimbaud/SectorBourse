@@ -15,6 +15,19 @@ public final class TradingWorkstationChromeV1 {
   /** 共享装甲轮廓固定为八个顶点，每个顶点保存 x、y 两个局部坐标。 */
   public static final int ARMOR_POLYGON_FLOAT_COUNT = 16;
 
+  /** 命令栏倒角每段按 x1、y1、x2、y2、alpha、宽度、层类型顺序写入缓冲。 */
+  public static final int ARMOR_BEVEL_STRIDE = 7;
+
+  public static final int ARMOR_BEVEL_MAX_SEGMENTS = 7;
+  public static final int ARMOR_BEVEL_FLOAT_COUNT = ARMOR_BEVEL_STRIDE * ARMOR_BEVEL_MAX_SEGMENTS;
+  public static final int ARMOR_BEVEL_X1 = 0;
+  public static final int ARMOR_BEVEL_Y1 = 1;
+  public static final int ARMOR_BEVEL_X2 = 2;
+  public static final int ARMOR_BEVEL_Y2 = 3;
+  public static final int ARMOR_BEVEL_ALPHA = 4;
+  public static final int ARMOR_BEVEL_WIDTH = 5;
+  public static final int ARMOR_BEVEL_LAYER = 6;
+
   /** 面板内侧装饰带；所有内部边线和节点只能落在该带内。 */
   public static final float PANEL_CHROME_BAND = 4f;
 
@@ -84,6 +97,15 @@ public final class TradingWorkstationChromeV1 {
     ACCENT,
     INFO,
     WARM
+  }
+
+  /** 命令栏倒角线段使用的固定语义层；实机与预览分别把层映射到同一调色板 token。 */
+  public enum ArmorBevelLayerV1 {
+    HALO_OUTER,
+    HALO_INNER,
+    LIGHT,
+    HIGHLIGHT,
+    SHADE
   }
 
   /** 一条只用于视觉层的本地坐标线段。 */
@@ -180,6 +202,111 @@ public final class TradingWorkstationChromeV1 {
     output[14] = x;
     output[15] = y + tl;
     return true;
+  }
+
+  /**
+   * 把命令栏装甲的迎光、反射和阴影线段写入调用方复用缓冲。
+   *
+   * <p>返回实际写入的线段数，每段按 {@link #ARMOR_BEVEL_STRIDE} 布局；坐标仍为 y 向下的局部空间， alpha 是相对整体强度的乘法系数，层枚举序号存入
+   * {@link #ARMOR_BEVEL_LAYER}。顶部外沿使用三层冷光， 左侧只保留外晕与亮线，内层上下各一条高光/阴影；这些比例由实机和预览共享，调用方只负责把层映射到现有颜色
+   * token 并提交绘制。尺寸非法、缓冲不足或线段退化时返回零或更少段，不输出反向坐标。
+   */
+  public static int writeArmorBevel(
+      float[] output, float x, float y, float width, float height, float largeCut, float smallCut) {
+    if (output == null
+        || output.length < ARMOR_BEVEL_FLOAT_COUNT
+        || !Float.isFinite(x)
+        || !Float.isFinite(y)
+        || !Float.isFinite(width)
+        || !Float.isFinite(height)
+        || width <= 0f
+        || height <= 0f) {
+      return 0;
+    }
+    float limit = Math.min(width, height) * 0.45f;
+    float large = clampCut(largeCut, limit);
+    float small = clampCut(smallCut, limit);
+    float outerInset = 1.1f;
+    float innerInset = 3.2f;
+    int count = 0;
+    count =
+        writeBevelSegment(
+            output,
+            count,
+            x + large + outerInset,
+            y + outerInset,
+            x + width - small - outerInset,
+            y + outerInset,
+            0.13f,
+            4.5f,
+            ArmorBevelLayerV1.HALO_OUTER);
+    count =
+        writeBevelSegment(
+            output,
+            count,
+            x + large + outerInset,
+            y + outerInset,
+            x + width - small - outerInset,
+            y + outerInset,
+            0.40f,
+            2.2f,
+            ArmorBevelLayerV1.HALO_INNER);
+    count =
+        writeBevelSegment(
+            output,
+            count,
+            x + large + outerInset,
+            y + outerInset,
+            x + width - small - outerInset,
+            y + outerInset,
+            0.92f,
+            1.1f,
+            ArmorBevelLayerV1.LIGHT);
+    count =
+        writeBevelSegment(
+            output,
+            count,
+            x + outerInset,
+            y + large + outerInset,
+            x + outerInset,
+            y + height - small - outerInset,
+            0.13f,
+            4.5f,
+            ArmorBevelLayerV1.HALO_OUTER);
+    count =
+        writeBevelSegment(
+            output,
+            count,
+            x + outerInset,
+            y + large + outerInset,
+            x + outerInset,
+            y + height - small - outerInset,
+            0.82f,
+            1.1f,
+            ArmorBevelLayerV1.LIGHT);
+    count =
+        writeBevelSegment(
+            output,
+            count,
+            x + large + innerInset,
+            y + innerInset,
+            x + width - small - innerInset,
+            y + innerInset,
+            0.95f,
+            1.0f,
+            ArmorBevelLayerV1.HIGHLIGHT);
+    count =
+        writeBevelSegment(
+            output,
+            count,
+            x + small + innerInset,
+            y + height - innerInset,
+            x + width - large - innerInset,
+            y + height - innerInset,
+            0.86f,
+            1.0f,
+            ArmorBevelLayerV1.SHADE);
+    return count;
   }
 
   /** 按面板短边夹紧主切角，避免小面板削角过度，也避免大面板只有 1px 圆角观感。 */
@@ -443,5 +570,38 @@ public final class TradingWorkstationChromeV1 {
       return 0f;
     }
     return Math.min(value, limit);
+  }
+
+  private static int writeBevelSegment(
+      float[] output,
+      int count,
+      float x1,
+      float y1,
+      float x2,
+      float y2,
+      float alpha,
+      float width,
+      ArmorBevelLayerV1 layer) {
+    if (count >= ARMOR_BEVEL_MAX_SEGMENTS) {
+      return count;
+    }
+    boolean horizontal = Math.abs(y2 - y1) < 0.01f && x2 - x1 > 0.01f;
+    boolean vertical = Math.abs(x2 - x1) < 0.01f && y2 - y1 > 0.01f;
+    if (!Float.isFinite(x1)
+        || !Float.isFinite(y1)
+        || !Float.isFinite(x2)
+        || !Float.isFinite(y2)
+        || (!horizontal && !vertical)) {
+      return count;
+    }
+    int offset = count * ARMOR_BEVEL_STRIDE;
+    output[offset + ARMOR_BEVEL_X1] = x1;
+    output[offset + ARMOR_BEVEL_Y1] = y1;
+    output[offset + ARMOR_BEVEL_X2] = x2;
+    output[offset + ARMOR_BEVEL_Y2] = y2;
+    output[offset + ARMOR_BEVEL_ALPHA] = alpha;
+    output[offset + ARMOR_BEVEL_WIDTH] = width;
+    output[offset + ARMOR_BEVEL_LAYER] = layer.ordinal();
+    return count + 1;
   }
 }

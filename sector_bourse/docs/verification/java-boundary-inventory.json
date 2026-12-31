@@ -17,7 +17,7 @@
     "productionFiles": 648,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 199775,
+    "totalLines": 199913,
     "categories": {
       "delete-legacy": 2,
       "host-required": 374,
@@ -3234,7 +3234,7 @@
       "path": "src/main/java/org/sectorbourse/ui/TradingWorkstationChromeV1.java",
       "package": "org.sectorbourse.ui",
       "className": "TradingWorkstationChromeV1",
-      "lineCount": 447,
+      "lineCount": 607,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Pure UI layout, palette, geometry, transient navigation/input state, command descriptor, or resource key may remain Java only when it does not compute business results."
@@ -6222,7 +6222,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalWorkstationPaintV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui",
       "className": "TradingTerminalWorkstationPaintV1",
-      "lineCount": 2637,
+      "lineCount": 2615,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Starsector UI launch, input, clipboard, focus, hit dispatch, localization lookup, or host runtime logging is UI-host infrastructure."
