@@ -1862,6 +1862,9 @@ class GameEntryContractTest {
     assertTrue(previewOrders.contains("\"活动\""));
     assertTrue(previewOrders.contains("\"历史\""));
     assertTrue(previewOrders.contains("new OrdersDashboardContentV1.OrderCardV1("));
+    assertFalse(previewOrders.contains("() -> {}"));
+    assertTrue(previewOrders.contains("actions.accept(\"sxb.orders.history.toggle\")"));
+    assertTrue(previewOrders.contains("actions.accept(\"sxb.orders.filter.\" + filterId)"));
     // 账户活动标签只保留在生产夹具；预览侧不得再写第二份账本/风险内容。
     assertTrue(accountFixture.contains("账本流水"));
     assertTrue(accountFixture.contains("风险事件"));

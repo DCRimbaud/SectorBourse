@@ -1160,7 +1160,10 @@ public final class TradingWorkstationPreview {
     int viewWidth = Math.max(1, Math.round(width));
     int viewHeight = Math.max(1, Math.round(area.height()));
     OrdersDashboardViewV1 view =
-        new OrdersDashboardViewV1(viewWidth, viewHeight, OrdersFixtureContentV1.dashboard(history));
+        new OrdersDashboardViewV1(
+            viewWidth,
+            viewHeight,
+            OrdersFixtureContentV1.dashboard(history, ignored -> previewNoOp()));
     if (!history) {
       view.setPreviewHoveredCardId("preview-order-0");
     }
@@ -1189,7 +1192,10 @@ public final class TradingWorkstationPreview {
     int viewWidth = Math.max(1, Math.round(ticket.width()));
     int viewHeight = Math.max(1, Math.round(ticket.height()));
     OrdersInspectorViewV1 view =
-        new OrdersInspectorViewV1(viewWidth, viewHeight, OrdersFixtureContentV1.inspector(history));
+        new OrdersInspectorViewV1(
+            viewWidth,
+            viewHeight,
+            OrdersFixtureContentV1.inspector(history, ignored -> previewNoOp()));
     UiRoot root = new UiRoot(view);
     for (UiNode target : view.focusTargets()) {
       root.registerFocusTarget(target);

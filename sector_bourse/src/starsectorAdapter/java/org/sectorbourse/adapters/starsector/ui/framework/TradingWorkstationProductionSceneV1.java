@@ -253,7 +253,7 @@ public final class TradingWorkstationProductionSceneV1 {
         new OrdersDashboardViewV1(
             sizeWidth(shell.chart()),
             sizeHeight(shell.chart()),
-            OrdersFixtureContentV1.dashboard(false)));
+            OrdersFixtureContentV1.dashboard(false, actions::press)));
     addSurface(
         surfaces,
         "orders.side",
@@ -262,7 +262,7 @@ public final class TradingWorkstationProductionSceneV1 {
         new OrdersInspectorViewV1(
             sizeWidth(shell.ticket()),
             sizeHeight(shell.ticket()),
-            OrdersFixtureContentV1.inspector(false)));
+            OrdersFixtureContentV1.inspector(false, actions::press)));
     addSurface(
         surfaces,
         "account.page",

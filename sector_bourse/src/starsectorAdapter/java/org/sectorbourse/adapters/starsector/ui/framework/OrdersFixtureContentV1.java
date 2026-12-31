@@ -1,13 +1,15 @@
 /*
  * 职责：为订单主工作区和检查器提供唯一一份确定性夹具 Content。
- * 数据流：生产 retained 证据场景与离线预览直接消费同一内容模型，预览后端只在绘制期翻译展示文本。
- * 边界：只提供固定展示样本，不读取游戏、运行时或正式存档；夹具动作保持无副作用。
+ * 数据流：生产 retained 证据场景与离线预览直接消费同一内容模型；所有按钮、搜索和委托卡动作只通过调用方动作出口路由。
+ * 边界：只提供固定展示样本，不读取游戏、运行时或正式存档；预览传入空出口，生产证据场景传入真实动作记录器。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
 import org.sectorbourse.adapters.starsector.ui.framework.OrdersDashboardContentV1.ActionV1;
 import org.sectorbourse.adapters.starsector.ui.framework.OrdersDashboardContentV1.ToneV1;
 import org.sectorbourse.ui.CompanyNameColorV1;
@@ -22,7 +24,8 @@ public final class OrdersFixtureContentV1 {
 
   private OrdersFixtureContentV1() {}
 
-  public static OrdersDashboardContentV1 dashboard(boolean history) {
+  public static OrdersDashboardContentV1 dashboard(boolean history, Consumer<String> actionSink) {
+    Consumer<String> actions = Objects.requireNonNull(actionSink, "actionSink");
     List<OrdersDashboardContentV1.MetricV1> metrics =
         history
             ? Arrays.asList(
@@ -38,20 +41,32 @@ public final class OrdersFixtureContentV1 {
 
     List<ActionV1> tabs =
         Arrays.asList(
-            action("orders-tab-active", "活动", true, !history, ToneV1.MUTED, () -> {}),
-            action("orders-tab-history", "历史", true, history, ToneV1.MUTED, () -> {}));
+            action(
+                "orders-tab-active",
+                "活动",
+                true,
+                !history,
+                ToneV1.MUTED,
+                () -> actions.accept("sxb.orders.history.toggle")),
+            action(
+                "orders-tab-history",
+                "历史",
+                true,
+                history,
+                ToneV1.MUTED,
+                () -> actions.accept("sxb.orders.history.toggle")));
     List<ActionV1> filters = new ArrayList<ActionV1>();
     if (history) {
-      filters.add(action("orders-filter-all", "全部 126", true, true, ToneV1.ACCENT, () -> {}));
-      filters.add(action("orders-filter-completed", "已成交 4", true, false, ToneV1.MUTED, () -> {}));
-      filters.add(action("orders-filter-cancelled", "已撤销 2", true, false, ToneV1.MUTED, () -> {}));
-      filters.add(action("orders-filter-expired", "已过期 1", true, false, ToneV1.MUTED, () -> {}));
+      filters.add(filter("all", "全部 126", true, ToneV1.ACCENT, actions));
+      filters.add(filter("completed", "已成交 4", false, ToneV1.MUTED, actions));
+      filters.add(filter("cancelled", "已撤销 2", false, ToneV1.MUTED, actions));
+      filters.add(filter("expired", "已过期 1", false, ToneV1.MUTED, actions));
     } else {
-      filters.add(action("orders-filter-all", "全部 7", true, true, ToneV1.ACCENT, () -> {}));
-      filters.add(action("orders-filter-cancellable", "可撤 5", true, false, ToneV1.MUTED, () -> {}));
-      filters.add(action("orders-filter-batched", "分批 4", true, false, ToneV1.MUTED, () -> {}));
-      filters.add(action("orders-filter-pending", "待触发 3", true, false, ToneV1.MUTED, () -> {}));
-      filters.add(action("orders-filter-attention", "异常 1", true, false, ToneV1.MUTED, () -> {}));
+      filters.add(filter("all", "全部 7", true, ToneV1.ACCENT, actions));
+      filters.add(filter("cancellable", "可撤 5", false, ToneV1.MUTED, actions));
+      filters.add(filter("batched", "分批 4", false, ToneV1.MUTED, actions));
+      filters.add(filter("pending_trigger", "待触发 3", false, ToneV1.MUTED, actions));
+      filters.add(filter("attention", "异常 1", false, ToneV1.MUTED, actions));
     }
 
     OrdersDashboardContentV1.SearchV1 search =
@@ -63,16 +78,30 @@ public final class OrdersFixtureContentV1 {
             false,
             new OrdersDashboardContentV1.SearchListenerV1() {
               @Override
-              public void changed(String value) {}
+              public void changed(String value) {
+                actions.accept("sxb.orders.search.apply");
+              }
 
               @Override
-              public void submitted(String value) {}
+              public void submitted(String value) {
+                actions.accept("sxb.orders.search.apply");
+              }
 
               @Override
-              public void cancelled() {}
+              public void cancelled() {
+                // 取消只结束输入焦点，不把半截查询提交成新筛选。
+              }
             });
-    ActionV1 recent = action("orders-sort-recent", "最近", true, false, ToneV1.MUTED, () -> {});
-    List<OrdersDashboardContentV1.OrderCardV1> cards = history ? historyCards() : activeCards();
+    ActionV1 recent =
+        action(
+            "orders-sort-recent",
+            "最近",
+            true,
+            false,
+            ToneV1.MUTED,
+            () -> actions.accept("sxb.orders.sort.recent"));
+    List<OrdersDashboardContentV1.OrderCardV1> cards =
+        history ? historyCards(actions) : activeCards(actions);
     OrdersDashboardContentV1.ExecutionV1 execution =
         history
             ? null
@@ -103,7 +132,8 @@ public final class OrdersFixtureContentV1 {
         history ? "没有符合当前筛选的历史委托。" : "没有符合当前筛选的活动委托。");
   }
 
-  public static OrdersInspectorContentV1 inspector(boolean history) {
+  public static OrdersInspectorContentV1 inspector(boolean history, Consumer<String> actionSink) {
+    Consumer<String> emit = Objects.requireNonNull(actionSink, "actionSink");
     int accent = previewNameColor(ACCENT_SEED);
     OrdersInspectorContentV1.DetailsV1 details =
         new OrdersInspectorContentV1.DetailsV1(
@@ -176,8 +206,14 @@ public final class OrdersFixtureContentV1 {
                 !history,
                 false,
                 history ? ToneV1.MUTED : ToneV1.NEGATIVE,
-                () -> {}),
-            action("view-selected-order-company", "查看公司", true, false, ToneV1.ACCENT, () -> {}));
+                () -> emit.accept("sxb.cancel:preview-order-0")),
+            action(
+                "view-selected-order-company",
+                "查看公司",
+                true,
+                false,
+                ToneV1.ACCENT,
+                () -> emit.accept("sxb.orders.view_company:CMG")));
     return new OrdersInspectorContentV1(
         history,
         details,
@@ -188,7 +224,7 @@ public final class OrdersFixtureContentV1 {
         history ? "选择一笔历史委托查看详情。" : "选择一笔活动委托查看详情。");
   }
 
-  private static List<OrdersDashboardContentV1.OrderCardV1> activeCards() {
+  private static List<OrdersDashboardContentV1.OrderCardV1> activeCards(Consumer<String> actions) {
     String[][] rows = {
       {"买入", "天工集团", "限价", "40 / 100", "91.20", "活动中", "分批 2/5", "冻结 3.65K · 费 1.82"},
       {"卖出", "哈尔登民生集团", "止损", "25 / 25", "74.80", "待触发", "基础止损", "预计 1.87K · 费 0.93"},
@@ -198,10 +234,10 @@ public final class OrdersFixtureContentV1 {
       {"卖出", "科尔文材料集团", "限价", "12 / 60", "94.00", "活动中", "分批 1/5", "成交 1.13K"},
       {"买入", "晶格材料集团", "限价", "20 / 60", "100.00", "活动中", "分批 2/3", "冻结 2.00K"}
     };
-    return cards(rows);
+    return cards(rows, actions);
   }
 
-  private static List<OrdersDashboardContentV1.OrderCardV1> historyCards() {
+  private static List<OrdersDashboardContentV1.OrderCardV1> historyCards(Consumer<String> actions) {
     String[][] rows = {
       {"买入", "天工集团", "限价", "40 / 40", "91.20", "已成交", "分批 5/5", "成交额 3.65K"},
       {"卖出", "哈尔登民生集团", "止损", "25 / 25", "74.80", "已撤销", "基础止损", "撤回 1.87K"},
@@ -212,10 +248,11 @@ public final class OrdersFixtureContentV1 {
       {"买入", "晶格材料集团", "限价", "20 / 60", "100.00", "已成交", "分批 2/3", "成交额 2.00K"},
       {"卖出", "圣化金属合作社", "止损", "15 / 15", "112.50", "已过期", "基础止损", "未成交 1.69K"}
     };
-    return cards(rows);
+    return cards(rows, actions);
   }
 
-  private static List<OrdersDashboardContentV1.OrderCardV1> cards(String[][] rows) {
+  private static List<OrdersDashboardContentV1.OrderCardV1> cards(
+      String[][] rows, Consumer<String> actions) {
     int[] colors = {
       previewNameColor(ACCENT_SEED),
       previewNameColor(PURPLE_SEED),
@@ -238,9 +275,10 @@ public final class OrdersFixtureContentV1 {
       OrdersDashboardContentV1.TooltipV1 tooltip =
           new OrdersDashboardContentV1.TooltipV1(
               title, row[3] + " 股", "价格 " + row[4] + " · GTC · 自动分批", row[7], "今日上限 20 股 · 剩余 3 批");
+      String orderId = "preview-order-" + index;
       cards.add(
           new OrdersDashboardContentV1.OrderCardV1(
-              "preview-order-" + index,
+              orderId,
               row[0],
               sideTone,
               row[1],
@@ -256,9 +294,20 @@ public final class OrdersFixtureContentV1 {
               row[7],
               index == 0,
               tooltip,
-              () -> {}));
+              () -> actions.accept("sxb.order.select." + orderId)));
     }
     return cards;
+  }
+
+  private static ActionV1 filter(
+      String filterId, String label, boolean selected, ToneV1 tone, Consumer<String> actions) {
+    return action(
+        "orders-filter-" + filterId,
+        label,
+        true,
+        selected,
+        tone,
+        () -> actions.accept("sxb.orders.filter." + filterId));
   }
 
   private static ToneV1 statusTone(String status) {

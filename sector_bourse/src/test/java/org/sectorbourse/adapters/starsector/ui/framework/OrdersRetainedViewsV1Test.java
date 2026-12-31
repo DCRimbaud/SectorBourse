@@ -76,6 +76,48 @@ class OrdersRetainedViewsV1Test {
         collector.inventory().validate().passed(), collector.inventory().validate().summary());
   }
 
+  @Test
+  void fixtureOrdersRouteEveryEnabledActionThroughTheSharedSink() {
+    List<String> actual = new ArrayList<String>();
+    OrdersDashboardContentV1 dashboard = OrdersFixtureContentV1.dashboard(false, actual::add);
+    List<String> expected = new ArrayList<String>();
+    for (OrdersDashboardContentV1.ActionV1 tab : dashboard.viewTabs()) {
+      if (tab.enabled()) {
+        tab.activation().run();
+        expected.add("sxb.orders.history.toggle");
+      }
+    }
+    for (OrdersDashboardContentV1.ActionV1 filter : dashboard.filters()) {
+      if (filter.enabled()) {
+        filter.activation().run();
+        expected.add("sxb.orders.filter." + filter.id().substring("orders-filter-".length()));
+      }
+    }
+    dashboard.recentAction().activation().run();
+    expected.add("sxb.orders.sort.recent");
+    dashboard.search().listener().changed("天工");
+    dashboard.search().listener().submitted("天工");
+    expected.add("sxb.orders.search.apply");
+    expected.add("sxb.orders.search.apply");
+    for (OrdersDashboardContentV1.OrderCardV1 card : dashboard.cards()) {
+      card.select();
+      expected.add("sxb.order.select." + card.orderId());
+    }
+
+    OrdersInspectorContentV1 inspector = OrdersFixtureContentV1.inspector(false, actual::add);
+    inspector.actions().primary().activation().run();
+    expected.add("sxb.cancel:preview-order-0");
+    inspector.actions().secondary().activation().run();
+    expected.add("sxb.orders.view_company:CMG");
+
+    assertEquals(expected, actual);
+    for (String action : actual) {
+      assertTrue(
+          UiProductionDataChainV1.handlesAction(action),
+          "fixture emitted an unregistered action: " + action);
+    }
+  }
+
   private static UiFrameworkTestSupport.RecordingRenderContext context() {
     return new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
   }
