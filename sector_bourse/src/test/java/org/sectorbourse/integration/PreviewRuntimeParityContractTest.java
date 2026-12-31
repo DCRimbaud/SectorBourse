@@ -100,7 +100,7 @@ class PreviewRuntimeParityContractTest {
     String readOnly = read(PREVIEW + "PreviewReadOnlyDataV1.java");
     String chart = read(FRAMEWORK + "PriceChartFixtureContentV1.java");
     String controls = read(PREVIEW + "PreviewTradingControlsV1.java");
-    String screener = read(PREVIEW + "PreviewMarketScreenerV1.java");
+    String screener = read(FRAMEWORK + "MarketScreenerFixtureContentV1.java");
     String workstation = read(PREVIEW + "TradingWorkstationPreview.java");
     String sample = read(PREVIEW + "PreviewCatalogSampleV1.java");
 
@@ -161,9 +161,9 @@ class PreviewRuntimeParityContractTest {
         "market screener",
         screener,
         "ReadOnlyDataContentV1.metrics(",
-        "PreviewCopyV1.t(\"行情快照\")",
-        "PreviewCopyV1.t(\"买卖报价\")",
-        "PreviewCopyV1.t(\"公司与持仓\")",
+        "\"行情快照\"",
+        "\"买卖报价\"",
+        "\"公司与持仓\"",
         "preview-market-position",
         "preview-market-status",
         "\"页 1/\" + pageCount",
@@ -216,7 +216,8 @@ class PreviewRuntimeParityContractTest {
     String controls = read(PREVIEW + "PreviewTradingControlsV1.java");
     String rail = read(PREVIEW + "PreviewMarketRailV1.java");
     String companyRail = read(PREVIEW + "PreviewCompanyRailV1.java");
-    String screener = read(PREVIEW + "PreviewMarketScreenerV1.java");
+    String screener = read(FRAMEWORK + "MarketScreenerFixtureContentV1.java");
+    String previewScreener = read(PREVIEW + "PreviewMarketScreenerV1.java");
     String sample = read(PREVIEW + "PreviewCatalogSampleV1.java");
 
     assertEquals("科尔文材料集团", stringConstant(sample, "DEFAULT_COMPANY"));
@@ -235,6 +236,8 @@ class PreviewRuntimeParityContractTest {
 
     assertTrue(screener.contains("preview-market-row-0"));
     assertTrue(screener.contains("晶格材料集团 - 采矿 - 有机物、矿石"));
+    assertFalse(previewScreener.contains("MarketScreenerContentV1.builder("));
+    assertTrue(previewScreener.contains("MarketScreenerFixtureContentV1.create("));
     assertFalse(controls.contains("有效杠杆 2.00x  ·  预计触发价"));
     assertTrue(controls.contains("保证金收益达到 +10%（有效杠杆 2.00x）时触发；预计触发价为 1436.09。"));
   }

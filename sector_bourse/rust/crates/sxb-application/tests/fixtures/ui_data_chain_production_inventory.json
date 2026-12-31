@@ -98,15 +98,14 @@
     {"id": "market-sort-cap", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market-group-faction", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market-period", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "market-clear-sector", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market.screener.row.select", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market.screener.previous", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market.screener.next", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market-heat-scope-industry", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market-heat-scope-company", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market-open-ranking", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "market-industry-filter", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market.screener.heat.select", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "market-industry-filter", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market.inspector", "surface": "market", "kind": "DYNAMIC_FIELD"},
     {"id": "market-enter-trade", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market-watchlist", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
@@ -1265,17 +1264,6 @@
       "action": {"action_id": "sxb.market.period.cycle", "postcondition": {"changed_view_model_fields": ["market.screener.rows"], "requires_committed_refresh": true}}
     },
     {
-      "id": "market-clear-sector",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.market", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.markets",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "market.screener.rows", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
-      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.market.screener.clear_sector", "postcondition": {"changed_view_model_fields": ["market.screener.rows"], "requires_committed_refresh": true}}
-    },
-    {
       "id": "market.screener.row.select",
       "kind": "INTERACTIVE_CONTROL",
       "sources": [{"name": "RustCommittedSnapshot.market", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
@@ -1342,17 +1330,6 @@
       "action": {"action_id": "sxb.market.ranking.open", "postcondition": {"changed_view_model_fields": ["market.screener.rows"], "requires_committed_refresh": true}}
     },
     {
-      "id": "market-industry-filter",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.market", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.markets",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
-      "view_model": {"field": "market.screener.rows", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
-      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.market.industry.filter", "postcondition": {"changed_view_model_fields": ["market.screener.rows"], "requires_committed_refresh": true}}
-    },
-    {
       "id": "market.screener.heat.select",
       "kind": "INTERACTIVE_CONTROL",
       "sources": [{"name": "RustCommittedSnapshot.market", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
@@ -1362,6 +1339,17 @@
       "handlers": {"draw": "SectorHeatmapV1.paint", "hit": "SectorHeatmapV1.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
       "action": {"action_id": "sxb.market.screener.sector:*|sxb.market.screener.select:*", "postcondition": {"changed_view_model_fields": ["market.screener.tiles"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "market-industry-filter",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.market", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.markets",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "market.screener.rows", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.market.industry.filter", "postcondition": {"changed_view_model_fields": ["market.screener.rows"], "requires_committed_refresh": true}}
     },
     {
       "id": "market.inspector",

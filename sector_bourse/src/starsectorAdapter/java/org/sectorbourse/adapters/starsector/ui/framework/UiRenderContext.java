@@ -241,6 +241,16 @@ public interface UiRenderContext extends UiTextMeasureContext {
   /** 压入逻辑裁剪矩形；实现必须保存并恢复之前的裁剪状态。 */
   void pushClip(UiRect clip);
 
+  /**
+   * 压入由滚动视口拥有的裁剪矩形。
+   *
+   * <p>滚动列表允许下一行在视口边界只露出一部分，这是可继续滚动的正常状态；证据后端可据此区分
+   * “滚动视口裁出未完全进入视野的行”与“节点自身边界过小导致文字削切”。默认实现与普通裁剪完全一致。
+   */
+  default void pushScrollClip(UiRect clip) {
+    pushClip(clip);
+  }
+
   /** 弹出最近压入的逻辑裁剪矩形。 */
   void popClip();
 

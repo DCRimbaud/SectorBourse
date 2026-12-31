@@ -215,7 +215,10 @@ public final class TradingWorkstationProductionSceneV1 {
         new MarketScreenerViewV1(
             sizeWidth(shell.chart()),
             sizeHeight(shell.chart()),
-            marketScreenerContent(actions, false)));
+            MarketScreenerFixtureContentV1.create(
+                MarketScreenerFixtureContentV1.ModeV1.LIST,
+                sizeHeight(shell.chart()),
+                actions::press)));
     addSurface(
         surfaces,
         "market.screener.heatmap",
@@ -224,7 +227,22 @@ public final class TradingWorkstationProductionSceneV1 {
         new MarketScreenerViewV1(
             sizeWidth(shell.chart()),
             sizeHeight(shell.chart()),
-            marketScreenerContent(actions, true)));
+            MarketScreenerFixtureContentV1.create(
+                MarketScreenerFixtureContentV1.ModeV1.SECTOR_HEATMAP,
+                sizeHeight(shell.chart()),
+                actions::press)));
+    addSurface(
+        surfaces,
+        "market.screener.company-heatmap",
+        "markets",
+        shell.chart(),
+        new MarketScreenerViewV1(
+            sizeWidth(shell.chart()),
+            sizeHeight(shell.chart()),
+            MarketScreenerFixtureContentV1.create(
+                MarketScreenerFixtureContentV1.ModeV1.COMPANY_HEATMAP,
+                sizeHeight(shell.chart()),
+                actions::press)));
     addSurface(
         surfaces,
         "market.inspector",
@@ -233,7 +251,7 @@ public final class TradingWorkstationProductionSceneV1 {
         new ReadOnlyDataViewV1(
             sizeWidth(shell.ticket()),
             sizeHeight(shell.ticket()),
-            marketInspectorContent(actions)));
+            MarketScreenerFixtureContentV1.inspectorContent(actions::press)));
     addSurface(
         surfaces,
         "orders.page",
@@ -427,6 +445,16 @@ public final class TradingWorkstationProductionSceneV1 {
                         "英仙座联盟",
                         false,
                         () -> actions.press("sxb.company.faction.select:persean"))))));
+    MarketScreenerContentV1 sectorRanking =
+        MarketScreenerFixtureContentV1.create(
+            MarketScreenerFixtureContentV1.ModeV1.SECTOR_HEATMAP,
+            Math.max(1, height),
+            actions::press);
+    MarketScreenerContentV1 companyRanking =
+        MarketScreenerFixtureContentV1.create(
+            MarketScreenerFixtureContentV1.ModeV1.COMPANY_HEATMAP,
+            Math.max(1, height),
+            actions::press);
     addSurface(
         surfaces,
         "overlay.market-ranking",
@@ -437,9 +465,23 @@ public final class TradingWorkstationProductionSceneV1 {
             height,
             new MarketRankingOverlayPanelV1(
                 MarketRankingOverlayPanelV1.widthFor(width),
-                MarketRankingOverlayPanelV1.heightFor(
-                    height, marketScreenerContent(actions, true).rows().size()),
-                marketScreenerContent(actions, true),
+                MarketRankingOverlayPanelV1.heightFor(height, sectorRanking.rows().size()),
+                sectorRanking,
+                "关闭",
+                () -> actions.press("sxb.market.ranking.close"),
+                () -> actions.press("sxb.market.ranking.close"))));
+    addSurface(
+        surfaces,
+        "overlay.market-ranking-companies",
+        "overlay",
+        UiRect.viewport(width, height),
+        overlayRoot(
+            width,
+            height,
+            new MarketRankingOverlayPanelV1(
+                MarketRankingOverlayPanelV1.widthFor(width),
+                MarketRankingOverlayPanelV1.heightFor(height, companyRanking.rows().size()),
+                companyRanking,
                 "关闭",
                 () -> actions.press("sxb.market.ranking.close"),
                 () -> actions.press("sxb.market.ranking.close"))));
@@ -719,127 +761,6 @@ public final class TradingWorkstationProductionSceneV1 {
                 ContextHeaderContentV1.ToneV1.WARNING,
                 () -> actions.press("sxb.company.migration.review")))
         .build();
-  }
-
-  private static MarketScreenerContentV1 marketScreenerContent(
-      ActionPortV1 actions, boolean heatmap) {
-    List<MarketScreenerContentV1.ActionV1> toolbar =
-        new ArrayList<MarketScreenerContentV1.ActionV1>();
-    if (heatmap) {
-      toolbar.add(screenerAction("market-heat-scope-industry", "行业", true, actions));
-      toolbar.add(screenerAction("market-heat-scope-company", "公司", false, actions));
-      toolbar.add(screenerAction("market-open-ranking", "板块排行", false, actions));
-      toolbar.add(screenerAction("market-industry-filter", "行业", false, actions));
-    }
-    toolbar.addAll(
-        Arrays.asList(
-            screenerAction("market-sort-change", "涨跌", true, actions),
-            screenerAction("market-sort-cap", "市值", false, actions),
-            screenerAction("market-group-faction", "势力", true, actions),
-            screenerAction("market-period", "周涨跌 >", false, actions),
-            screenerAction("market-clear-sector", "清除行业", false, actions)));
-    MarketScreenerContentV1.PagerV1 pager =
-        new MarketScreenerContentV1.PagerV1(
-            "页 1/4",
-            "<",
-            ">",
-            false,
-            true,
-            () -> actions.press("sxb.market.screener.page.previous"),
-            () -> actions.press("sxb.market.screener.page.next"));
-    List<MarketScreenerContentV1.ColumnV1> columns =
-        Arrays.asList(
-            new MarketScreenerContentV1.ColumnV1("公司", 0.35f, 120, UiTextAlignment.LEFT),
-            new MarketScreenerContentV1.ColumnV1("行业", 0.2f, 80, UiTextAlignment.LEFT),
-            new MarketScreenerContentV1.ColumnV1("涨跌", 0.2f, 80, UiTextAlignment.RIGHT),
-            new MarketScreenerContentV1.ColumnV1("状态", 0.25f, 90, UiTextAlignment.LEFT));
-    List<MarketScreenerContentV1.RowV1> rows =
-        Arrays.asList(
-            new MarketScreenerContentV1.RowV1(
-                "instrument:0",
-                Arrays.asList("科尔文材料集团", "材料", "+1.80%", "上市"),
-                MarketScreenerContentV1.ToneV1.POSITIVE,
-                0,
-                "科尔文材料集团",
-                PlayerFactionColorPresetV1.PURPLE.displayArgb()),
-            new MarketScreenerContentV1.RowV1(
-                "sector:mining",
-                Arrays.asList("采矿", "采矿", "+0.70%", "18 家"),
-                MarketScreenerContentV1.ToneV1.POSITIVE));
-    List<MarketScreenerContentV1.HeatmapTileV1> tiles =
-        Arrays.asList(
-            new MarketScreenerContentV1.HeatmapTileV1(
-                "sector:mining",
-                "采矿",
-                "+0.70%",
-                "上涨 18 下跌 9 平盘 2",
-                "领涨 晶格材料集团 +4.80%",
-                MarketScreenerContentV1.ToneV1.POSITIVE,
-                0.62f,
-                true,
-                "晶格材料集团",
-                PlayerFactionColorPresetV1.CYAN.displayArgb()),
-            new MarketScreenerContentV1.HeatmapTileV1(
-                "sector:consumer",
-                "消费品",
-                "-2.10%",
-                "上涨 3 下跌 3 平盘 0",
-                "领涨 天工集团 -2.10%",
-                MarketScreenerContentV1.ToneV1.NEGATIVE,
-                0.44f,
-                false,
-                "天工集团",
-                PlayerFactionColorPresetV1.BLUE.displayArgb()));
-    return MarketScreenerContentV1.builder("列表", "热力图")
-        .selectedView(
-            heatmap ? MarketScreenerContentV1.ViewV1.HEATMAP : MarketScreenerContentV1.ViewV1.LIST,
-            index -> actions.press("sxb.market.screener.view:" + index))
-        .toolbar(toolbar)
-        .summary("82 家上市公司  上涨 51  下跌 27  平盘 4", "观察周期 周涨跌  板块表现")
-        .breadth(51, 27, 4)
-        .list(
-            heatmap ? "板块排行" : "行情列表",
-            columns,
-            rows,
-            heatmap ? "sector:mining" : "instrument:0",
-            (row, index) ->
-                actions.press(
-                    (row.rowId().startsWith("sector:")
-                            ? "sxb.market.screener.sector:"
-                            : "sxb.market.screener.select:")
-                        + row.rowId()))
-        .heatmap(
-            "板块热度 · 周涨跌",
-            heatmap ? tiles : Collections.<MarketScreenerContentV1.HeatmapTileV1>emptyList(),
-            sectorId -> actions.press("sxb.market.screener.sector:" + sectorId))
-        .pager(pager)
-        .emptyMessage("当前筛选没有可比较公司。")
-        .footnote("")
-        .build();
-  }
-
-  private static MarketScreenerContentV1.ActionV1 screenerAction(
-      String id, String label, boolean selected, ActionPortV1 actions) {
-    String route =
-        "market-heat-scope-industry".equals(id)
-            ? "sxb.market.heatmap.industry"
-            : "market-heat-scope-company".equals(id)
-                ? "sxb.market.heatmap.company"
-                : "market-open-ranking".equals(id)
-                    ? "sxb.market.ranking.open"
-                    : "market-industry-filter".equals(id)
-                        ? "sxb.market.industry.filter"
-                        : "market-sort-change".equals(id)
-                            ? "sxb.market.sort.change"
-                            : "market-sort-cap".equals(id)
-                                ? "sxb.market.sort.market_cap"
-                                : "market-group-faction".equals(id)
-                                    ? "sxb.market.group.faction"
-                                    : "market-period".equals(id)
-                                        ? "sxb.market.period.cycle"
-                                        : "sxb.market.screener.clear_sector";
-    return new MarketScreenerContentV1.ActionV1(
-        id, label, true, selected, () -> actions.press(route));
   }
 
   private static TradingTicketViewV1.Content tradingTicketContent(ActionPortV1 actions) {
@@ -1240,39 +1161,6 @@ public final class TradingWorkstationProductionSceneV1 {
     return new TradingFormContentV1(blocks);
   }
 
-  private static ReadOnlyDataContentV1 marketInspectorContent(ActionPortV1 actions) {
-    List<ReadOnlyDataContentV1.ActionV1> list =
-        Arrays.asList(
-            readOnlyAction(
-                "market-enter-trade",
-                "进入交易",
-                true,
-                false,
-                "sxb.select-market:instrument-0",
-                actions),
-            readOnlyAction(
-                "market-watchlist", "加入自选", true, false, "sxb.watchlist.toggle", actions));
-    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.SECTION, ReadOnlyDataContentV1.ToneV1.MUTED, "市场信息"));
-    blocks.add(
-        ReadOnlyDataContentV1.highlightedText(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            ReadOnlyDataContentV1.ToneV1.FOCUS,
-            "科尔文材料集团 1367.70 +1.80%",
-            "科尔文材料集团",
-            PlayerFactionColorPresetV1.PURPLE.displayArgb()));
-    blocks.add(ReadOnlyDataContentV1.actionList("", list));
-    return new ReadOnlyDataContentV1(
-        Collections.<String>emptyList(),
-        0,
-        null,
-        Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(),
-        blocks,
-        null);
-  }
-
   /** 构造生产观景台控制面板样板，让全部设置控件与透明大开口进入自动 inventory。 */
   private static PortholeDeckContentV1 portholeDeckContent(ActionPortV1 actions) {
     return PortholeDeckFixtureContentV1.create(text -> text, actions::press);
@@ -1557,17 +1445,6 @@ public final class TradingWorkstationProductionSceneV1 {
   private static TradingFormContentV1.TextBlockV1 formText(String text) {
     return TradingFormContentV1.text(
         TradingFormContentV1.TextRoleV1.BODY, TradingFormContentV1.ToneV1.TEXT, text);
-  }
-
-  private static ReadOnlyDataContentV1.ActionV1 readOnlyAction(
-      String id,
-      String label,
-      boolean enabled,
-      boolean selected,
-      String route,
-      ActionPortV1 actions) {
-    return new ReadOnlyDataContentV1.ActionV1(
-        id, label, enabled, selected, () -> actions.press(route));
   }
 
   private static int sizeWidth(TradingWorkstationLayoutV1.Bounds bounds) {

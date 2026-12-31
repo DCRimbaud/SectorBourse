@@ -14,7 +14,7 @@
 | 顶部导航、资金栏、状态栏、行业涨跌条 | `TradingWorkstationHeaderViewV1`、`TradingTerminalWorkstationPresenterV1`、`TradingTerminalWorkstationLayoutV1` | `TradingWorkstationPreview.renderShell`、`PreviewContextHeaderV1` | 已接入 / 共用 | 交易总监与指数为显式禁用占位；舷窗是独立工作区入口 |
 | 交易页、行情左轨、价格图表 | `PriceChartViewV1`、`PriceChartCanvasV1`、`MarketRailViewV1`、`TradingWorkstationHeaderViewV1` | `trading`、`PreviewPriceChartV1`、`PriceChartFixtureContentV1`、`PreviewMarketRailV1` | 已接入 / 共用 | 图表周期、指标、覆盖层、回合泳道和按钮动作由生产证据场景与预览共享同一夹具；视口拖放和指针命中由 retained 视图持有 |
 | 交易票据、仓位卡、退出计划、数值输入 | `TradingTicketViewV1`、`TradingPanelViewV1`、`TradingPositionCardViewV1`、`NumericInputModalV1`、`TradingFormViewV1` | `trading`、`input`、`exit-plan`、`PreviewTradingControlsV1` | 已接入 / 共用 | 输入使用 `TradingTextFieldV1`；模态层由 `UiRoot` 统一路由 |
-| 行情列表、分组、行业/公司热力图、板块/公司排行浮层 | `MarketScreenerViewV1`、`SectorHeatmapV1`、`SectorBreadthTableViewV1`、`MarketRankingOverlayPanelV1` | `markets-list`、`markets-grouped`、`markets-heatmap`、`markets-heatmap-companies`、`markets-ranking-sectors`、`markets-ranking-companies` | 已接入 / 共用 | 排行按确认后的设计改为按钮浮层；热力图使用平方化矩形与月度权重取样 |
+| 行情列表、分组、行业/公司热力图、板块/公司排行浮层 | `MarketScreenerViewV1`、`SectorHeatmapV1`、`SectorBreadthTableViewV1`、`MarketRankingOverlayPanelV1` | `markets-list`、`markets-grouped`、`markets-heatmap`、`markets-heatmap-companies`、`markets-ranking-sectors`、`markets-ranking-companies`、`MarketScreenerFixtureContentV1` | 已接入 / 共用 | 列表、行业/公司热力图、两种排行浮层和市场检查器共享同一 Content；排行按确认后的设计改为按钮浮层；热力图使用平方化矩形与月度权重取样 |
 | 订单活动、订单历史、订单检查器 | `OrdersDashboardViewV1`、`OrdersInspectorViewV1`、`TradingFormViewV1` | `orders-active`、`orders-history`、`OrdersFixtureContentV1` | 已接入 / 共用 | 活动/历史共用同一卡片与详情检查器；生产证据场景与预览已收敛到同一夹具 Content |
 | 账户总览、成交、风险事件、交易流水 | `AccountDashboardViewV1`、`AccountActivityPanelViewV1`、`AccountInspectorViewV1` | `account-ledger`、`account-fills`、`account-risk-events`、`AccountFixtureContentV1` | 已接入 / 共用 | 指标条、仓位表、风险面板、活动滚动区、钱包、日历检查器由生产证据场景与预览共享同一夹具 |
 | 交易日历（月/年 × 金额/百分比） | `AccountCalendarViewV1`、`AccountCalendarInspectorViewV1` | `account-calendar-month-amount`、`account-calendar-month-percent`、`account-calendar-year-amount`、`account-calendar-year-percent` | 已接入 / 共用 | 每年 12 月、每月 30 日；未来与缺失日期禁用/占位 |
@@ -37,7 +37,7 @@
 ### 仅预览样例 / 待领域投影
 
 - **季度经营趋势柱状图**：0.10.2 已由 Rust 持久化季度财务历史投影提供最近四季事实，生产 `CompanyFinancialProjectionReadViewV1.quarterlyBars()` 已接入共享的 `CompanyOverviewViewV1` / `CompanyBreakdownViewV1`；预览不再使用伪造柱状图。跨年季度标签和季度边界已由回归测试覆盖。
-- **其余预览样本 Content**：行情筛选器和公司研究仍保留 `tools/ui_preview/Preview*` 夹具构造器；它们与生产 Presenter 共用 retained View、布局公式和主题 token，但尚未全部收敛到单一共享夹具。后续继续移除重复样本构造，不能用离线夹具冒充实机 Presenter 证据。
+- **其余预览样本 Content**：公司研究仍保留 `tools/ui_preview/Preview*` 夹具构造器；它与生产 Presenter 共用 retained View、布局公式和主题 token，但尚未收敛到单一共享夹具。后续继续移除重复样本构造，不能用离线夹具冒充实机 Presenter 证据。
 - **生产场景组装**：`TradingWorkstationProductionSceneV1` 仍独立组装 inventory/三视口证据用的 retained 场景；Content/View 类型与共享布局已复用，后续继续把完整 surface factory 收敛到生产布局与证据场景的共同入口。
 
 ### 明确允许的环境适配

@@ -219,7 +219,8 @@ public final class ScrollView extends UiContainer {
   @Override
   public void paint(UiRenderContext context) {
     Objects.requireNonNull(context, "context");
-    context.pushClip(contentViewport());
+    // 标记滚动视口：边界处可能只露出下一行的一部分，不能与此前“文字节点自身过小”的削字混淆。
+    context.pushScrollClip(contentViewport());
     try {
       child().paint(context);
     } finally {

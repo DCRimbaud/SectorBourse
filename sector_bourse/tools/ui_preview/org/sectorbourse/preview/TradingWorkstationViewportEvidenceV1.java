@@ -159,9 +159,15 @@ public final class TradingWorkstationViewportEvidenceV1 {
                   + " width, bounds="
                   + draw.bounds);
         }
+        boolean verticalRangeIntersectsClip =
+            draw.visualBottom > draw.clipTop + 0.75f && draw.visualTop < draw.clipBottom - 0.75f;
+        // 只有由普通组件拥有的裁剪边界才算削字；滚动视口拥有的上下边界允许半行滚入/滚出。
+        boolean clippedByNormalTop = !draw.clipTopIsScroll && draw.visualTop < draw.clipTop - 0.75f;
+        boolean clippedByNormalBottom =
+            !draw.clipBottomIsScroll && draw.visualBottom > draw.clipBottom + 0.75f;
         if (draw.hasClip
-            && (draw.visualTop < draw.clipTop - 0.75f
-                || draw.visualBottom > draw.clipBottom + 0.75f)) {
+            && verticalRangeIntersectsClip
+            && (clippedByNormalTop || clippedByNormalBottom)) {
           failures.add(
               "drawn text clipped vertically: \""
                   + draw.text

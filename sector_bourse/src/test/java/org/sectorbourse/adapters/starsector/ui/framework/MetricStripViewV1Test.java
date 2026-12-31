@@ -16,9 +16,9 @@ final class MetricStripViewV1Test {
   void wideMetricsStayOnOneRowAndNarrowMetricsWrap() {
     MetricStripViewV1 wide = view(900, metrics());
     wide.measure(MeasureSpec.exactly(900), MeasureSpec.unspecified());
-    // 68px 为新字号的真实内容高度：14px 标签 + 22px 粗体数值 + 14px 说明 + 两处 1px 行距
-    // 与上下各 8px 内边距，避免 15px 正文回退字体把 11/12px 标签裁掉。
-    assertEquals(68, wide.measure(MeasureSpec.exactly(900), MeasureSpec.unspecified()).height());
+    // 71px 由共享逻辑字体行盒推导：15px 标签 + 24px 粗体数值 + 14px 说明 + 两处 1px
+    // 行距与上下各 8px 内边距；旧 68px 固定值会把真实 24px 数值字带裁掉。
+    assertEquals(71, wide.measure(MeasureSpec.exactly(900), MeasureSpec.unspecified()).height());
     assertEquals(4, cards(wide).size());
 
     MetricStripViewV1 narrow = view(300, metrics());

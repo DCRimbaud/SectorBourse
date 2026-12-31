@@ -2620,6 +2620,10 @@ class GameEntryContractTest {
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
     String previewMarket =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewMarketScreenerV1.java");
+    String marketFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "MarketScreenerFixtureContentV1.java");
     String content =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
@@ -2672,16 +2676,18 @@ class GameEntryContractTest {
     assertTrue(preview.contains("PreviewMarketScreenerV1.drawMain("));
     assertTrue(preview.contains("PreviewMarketScreenerV1.inspectorContent()"));
     assertTrue(previewMarket.contains("new MarketScreenerViewV1("));
-    assertTrue(previewMarket.contains("\"market-enter-trade\""));
-    assertTrue(previewMarket.contains("\"market-open-ranking\""));
+    assertTrue(previewMarket.contains("MarketScreenerFixtureContentV1.create("));
+    assertFalse(previewMarket.contains("MarketScreenerContentV1.builder("));
+    assertTrue(marketFixture.contains("\"market-enter-trade\""));
+    assertTrue(marketFixture.contains("\"market-open-ranking\""));
     assertFalse(dialog.contains("renderWorkstationMarketSummary"));
     assertFalse(dialog.contains("addMarketMoverButton"));
     assertFalse(preview.contains("drawMarketsMain"));
-    assertFalse(previewMarket.contains("\"ACTIVE\""));
-    assertFalse(previewMarket.contains("\"PENDING\""));
-    assertFalse(previewMarket.contains("\"MKT\""));
-    assertFalse(previewMarket.contains("\"BUY\""));
-    assertFalse(previewMarket.contains("\"SELL\""));
+    assertFalse(marketFixture.contains("\"ACTIVE\""));
+    assertFalse(marketFixture.contains("\"PENDING\""));
+    assertFalse(marketFixture.contains("\"MKT\""));
+    assertFalse(marketFixture.contains("\"BUY\""));
+    assertFalse(marketFixture.contains("\"SELL\""));
   }
 
   @Test
@@ -3660,8 +3666,10 @@ class GameEntryContractTest {
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
                 + "PriceChartFixtureContentV1.java");
     String previewRail = read("tools/ui_preview/org/sectorbourse/preview/PreviewMarketRailV1.java");
-    String previewScreener =
-        read("tools/ui_preview/org/sectorbourse/preview/PreviewMarketScreenerV1.java");
+    String marketFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "MarketScreenerFixtureContentV1.java");
     String previewReadOnly =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewReadOnlyDataV1.java");
     String previewSide =
@@ -3732,8 +3740,8 @@ class GameEntryContractTest {
     assertTrue(
         previewRail.contains("action(\"preview-control-group\", \"势力\", true, grouped, false)"));
     assertFalse(previewRail.contains("\"[\" + GROUPED_FACTIONS"));
-    assertFalse(previewScreener.contains("boolean selected = index == 0"));
-    assertFalse(previewScreener.contains("\"preview-sector-row-0\""));
+    assertFalse(marketFixture.contains("boolean selected = index == 0"));
+    assertFalse(marketFixture.contains("\"preview-sector-row-0\""));
     assertTrue(previewReadOnly.contains("账本流水"));
     assertFalse(previewReadOnly.contains("游戏日 124   工业投产"));
     assertFalse(previewReadOnly.contains("警告 · 保证金"));

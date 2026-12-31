@@ -14,6 +14,23 @@ import java.util.Objects;
 
 /** 账户、观景台、公司概览和后续只读页面共用的紧凑指标卡条。 */
 public final class MetricStripViewV1 extends UiContainer {
+  private static final String LABEL_FONT = "default12";
+  private static final String VALUE_FONT = "default20bold";
+  private static final String CAPTION_FONT = "default11";
+  private static final float PADDING = 8f;
+  private static final float LINE_GAP = 1f;
+  private static final float LABEL_HEIGHT =
+      Math.max(14f, UiLogicalFontV1.visualLineHeight(LABEL_FONT));
+  private static final float VALUE_HEIGHT =
+      Math.max(22f, UiLogicalFontV1.visualLineHeight(VALUE_FONT));
+  private static final float CAPTION_HEIGHT =
+      Math.max(14f, UiLogicalFontV1.visualLineHeight(CAPTION_FONT));
+  // 指标卡高度必须容纳三行真实字形带和两处行距，不能继续写死 68px 后把标签/数值裁掉。
+  private static final int CARD_HEIGHT =
+      (int)
+          Math.ceil(
+              PADDING * 2f + LABEL_HEIGHT + LINE_GAP + VALUE_HEIGHT + LINE_GAP + CAPTION_HEIGHT);
+
   /** 单个指标卡的不可变展示值；走势为空时卡片保持纯文字布局。 */
   public static final class MetricV1 {
     private final String label;
@@ -95,7 +112,7 @@ public final class MetricStripViewV1 extends UiContainer {
     }
     List<GridTrack> rowTracks = new ArrayList<GridTrack>(rows);
     for (int index = 0; index < rows; index++) {
-      rowTracks.add(GridTrack.weight(1f).min(62));
+      rowTracks.add(GridTrack.weight(1f).min(CARD_HEIGHT));
     }
     grid =
         new Grid(
@@ -158,8 +175,7 @@ public final class MetricStripViewV1 extends UiContainer {
   private int desiredHeight() {
     int columns = columnCount(preferredWidth, cards.size());
     int rows = (cards.size() + columns - 1) / columns;
-    // 14px 标签 + 22px 大数值 + 14px 说明 + 两个 1px 行距 + 上下各 8px 内边距 = 68px。
-    return rows * 68 + Math.max(0, rows - 1) * 6;
+    return rows * CARD_HEIGHT + Math.max(0, rows - 1) * 6;
   }
 
   private static UiStyle styleFor(int preferredWidth, List<MetricV1> metrics) {
@@ -171,7 +187,7 @@ public final class MetricStripViewV1 extends UiContainer {
     }
     int columns = columnCount(preferredWidth, metrics.size());
     int rows = (metrics.size() + columns - 1) / columns;
-    return UiStyle.of().fillWidth(true).height(rows * 68 + Math.max(0, rows - 1) * 6);
+    return UiStyle.of().fillWidth(true).height(rows * CARD_HEIGHT + Math.max(0, rows - 1) * 6);
   }
 
   private static int columnCount(int preferredWidth, int metricCount) {
@@ -211,12 +227,6 @@ public final class MetricStripViewV1 extends UiContainer {
    * <p>折线使用固定数量的顺序线段绘制，所有点坐标在布局阶段确定，paint 热路径不分配集合。
    */
   private static final class MetricCard extends UiContainer {
-    private static final float PADDING = 8f;
-    private static final float LABEL_HEIGHT = 14f;
-    private static final float VALUE_HEIGHT = 22f;
-    private static final float CAPTION_HEIGHT = 14f;
-    private static final float LINE_GAP = 1f;
-
     private final Text label;
     private final Text value;
     private final Text caption;
@@ -234,14 +244,14 @@ public final class MetricStripViewV1 extends UiContainer {
               UiStyle.of(),
               metric.label(),
               // 字体键自身决定像素字号，第二个参数只决定行高。
-              UiTextStyle.singleLine("default12", 14).ellipsize(true),
+              UiTextStyle.singleLine(LABEL_FONT, (int) LABEL_HEIGHT).ellipsize(true),
               colors.mutedText(),
               1f);
       value =
           new Text(
               UiStyle.of(),
               metric.value(),
-              UiTextStyle.singleLine("default20bold", 22).ellipsize(true),
+              UiTextStyle.singleLine(VALUE_FONT, (int) VALUE_HEIGHT).ellipsize(true),
               toneArgb,
               1f);
       caption =
@@ -250,7 +260,7 @@ public final class MetricStripViewV1 extends UiContainer {
               : new Text(
                   UiStyle.of(),
                   metric.caption(),
-                  UiTextStyle.singleLine("default11", 14).ellipsize(true),
+                  UiTextStyle.singleLine(CAPTION_FONT, (int) CAPTION_HEIGHT).ellipsize(true),
                   colors.mutedText(),
                   1f);
       sparkline = metric.sparkline();
@@ -277,7 +287,7 @@ public final class MetricStripViewV1 extends UiContainer {
     @Override
     public MeasureResult measure(
         MeasureSpec widthSpec, MeasureSpec heightSpec, UiTextMeasureContext context) {
-      return UiSizing.resolve(style(), widthSpec, heightSpec, 160, 68);
+      return UiSizing.resolve(style(), widthSpec, heightSpec, 160, CARD_HEIGHT);
     }
 
     @Override

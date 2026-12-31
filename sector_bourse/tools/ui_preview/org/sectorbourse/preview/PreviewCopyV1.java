@@ -32,6 +32,43 @@ final class PreviewCopyV1 {
     return locale != null && locale.toLowerCase(Locale.ROOT).startsWith("en");
   }
 
+  /**
+   * 为热力图窄瓦片提供紧凑英文公司短名；非英文环境保持完整中文法定名。
+   *
+   * <p>完整名仍用于列表、排行与检查器；只有面积紧张的 tile 代表公司标签调用本出口，避免为了塞下 英文全称而把公司身份缩成无法识别的截断片段。
+   */
+  static String compactLeaderName(String value) {
+    if (!english() || value == null) {
+      return value == null ? "" : value;
+    }
+    switch (value) {
+      case "天工集团":
+        return "Tiangong";
+      case "德拉孔舰队系统":
+        return "Drakon";
+      case "晶格材料集团":
+        return "Lattice";
+      case "普拉克斯民生供应集团":
+        return "Praxis";
+      case "辛达安达拉达动力":
+        return "Andrada";
+      case "奥雷利安工业集团":
+        return "Aurelian";
+      case "科尔文材料集团":
+        return "Corvin";
+      case "三相基因集团":
+        return "TriArc";
+      case "远洋系统集团":
+        return "Pelagic";
+      case "速子矢量集团":
+        return "Tachyon";
+      case "哈尔登民生集团":
+        return "Halden";
+      default:
+        return t(value);
+    }
+  }
+
   static String t(String text) {
     if (text == null || !english()) {
       return text == null ? "" : text;
@@ -820,6 +857,7 @@ final class PreviewCopyV1 {
     put(map, "最新 / 周涨跌", "Last / 1W");
     put(map, "周涨跌 >", "1W >");
     put(map, "列表", "List");
+    put(map, "板块热度", "Heatmap");
     put(map, "热力图", "Heatmap");
     put(map, "板块热度 · 周涨跌", "Sector Heat · 1W");
     put(map, "行业热力图 · 周涨跌", "Sector Heat · 1W");

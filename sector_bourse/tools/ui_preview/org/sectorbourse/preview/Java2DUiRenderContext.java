@@ -48,7 +48,11 @@ final class Java2DUiRenderContext implements UiRenderContext {
   private final long animationTimeNanos;
   private final ArrayList<Shape> clips = new ArrayList<Shape>();
   private final List<UiRect> logicalClipStack = new ArrayList<UiRect>();
+  private final List<Boolean> clipTopScrollStack = new ArrayList<Boolean>();
+  private final List<Boolean> clipBottomScrollStack = new ArrayList<Boolean>();
   private UiRect logicalClip;
+  private boolean logicalClipTopIsScroll;
+  private boolean logicalClipBottomIsScroll;
   private final Deque<Float> opacities = new ArrayDeque<Float>();
   private final Map<String, Font> fonts = new HashMap<String, Font>();
   private final List<TextDrawV1> textDraws = new ArrayList<TextDrawV1>();
@@ -454,7 +458,9 @@ final class Java2DUiRenderContext implements UiRenderContext {
             visualBottom,
             hasClip,
             clipTop,
-            clipBottom));
+            clipBottom,
+            logicalClipTopIsScroll,
+            logicalClipBottomIsScroll));
     Composite previous = graphics.getComposite();
     graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
     graphics.setFont(font);
@@ -476,6 +482,8 @@ final class Java2DUiRenderContext implements UiRenderContext {
     final boolean hasClip;
     final float clipTop;
     final float clipBottom;
+    final boolean clipTopIsScroll;
+    final boolean clipBottomIsScroll;
 
     TextDrawV1(
         String text,
@@ -488,7 +496,9 @@ final class Java2DUiRenderContext implements UiRenderContext {
         float visualBottom,
         boolean hasClip,
         float clipTop,
-        float clipBottom) {
+        float clipBottom,
+        boolean clipTopIsScroll,
+        boolean clipBottomIsScroll) {
       this.text = text;
       this.bounds = bounds;
       this.fontKey = fontKey;
@@ -500,6 +510,8 @@ final class Java2DUiRenderContext implements UiRenderContext {
       this.hasClip = hasClip;
       this.clipTop = clipTop;
       this.clipBottom = clipBottom;
+      this.clipTopIsScroll = clipTopIsScroll;
+      this.clipBottomIsScroll = clipBottomIsScroll;
     }
   }
 
@@ -559,14 +571,51 @@ final class Java2DUiRenderContext implements UiRenderContext {
 
   @Override
   public void pushClip(UiRect clip) {
+    pushLogicalClip(clip, false);
+  }
+
+  @Override
+  public void pushScrollClip(UiRect clip) {
+    pushLogicalClip(clip, true);
+  }
+
+  private void pushLogicalClip(UiRect clip, boolean scrollOwner) {
     clips.add(graphics.getClip());
     logicalClipStack.add(logicalClip);
+    clipTopScrollStack.add(Boolean.valueOf(logicalClipTopIsScroll));
+    clipBottomScrollStack.add(Boolean.valueOf(logicalClipBottomIsScroll));
     if (clip == null || !clip.isPositive()) {
       logicalClip = UiRect.EMPTY;
+      logicalClipTopIsScroll = scrollOwner;
+      logicalClipBottomIsScroll = scrollOwner;
       graphics.setClip(0, 0, 0, 0);
       return;
     }
-    logicalClip = logicalClip == null ? clip : logicalClip.intersection(clip);
+    if (logicalClip == null) {
+      logicalClip = clip;
+      logicalClipTopIsScroll = scrollOwner;
+      logicalClipBottomIsScroll = scrollOwner;
+    } else {
+      float previousTop = logicalClip.y();
+      float previousBottom = logicalClip.bottom();
+      boolean previousTopIsScroll = logicalClipTopIsScroll;
+      boolean previousBottomIsScroll = logicalClipBottomIsScroll;
+      logicalClip = logicalClip.intersection(clip);
+      if (clip.y() > previousTop) {
+        logicalClipTopIsScroll = scrollOwner;
+      } else if (clip.y() < previousTop) {
+        logicalClipTopIsScroll = previousTopIsScroll;
+      } else {
+        logicalClipTopIsScroll = previousTopIsScroll || scrollOwner;
+      }
+      if (clip.bottom() < previousBottom) {
+        logicalClipBottomIsScroll = scrollOwner;
+      } else if (clip.bottom() > previousBottom) {
+        logicalClipBottomIsScroll = previousBottomIsScroll;
+      } else {
+        logicalClipBottomIsScroll = previousBottomIsScroll || scrollOwner;
+      }
+    }
     graphics.clipRect(
         Math.round(clip.x()),
         Math.round(clip.y()),
@@ -581,6 +630,14 @@ final class Java2DUiRenderContext implements UiRenderContext {
     }
     if (!logicalClipStack.isEmpty()) {
       logicalClip = logicalClipStack.remove(logicalClipStack.size() - 1);
+    }
+    if (!clipTopScrollStack.isEmpty()) {
+      logicalClipTopIsScroll =
+          clipTopScrollStack.remove(clipTopScrollStack.size() - 1).booleanValue();
+    }
+    if (!clipBottomScrollStack.isEmpty()) {
+      logicalClipBottomIsScroll =
+          clipBottomScrollStack.remove(clipBottomScrollStack.size() - 1).booleanValue();
     }
   }
 
