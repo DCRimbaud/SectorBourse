@@ -1781,6 +1781,10 @@ class GameEntryContractTest {
         read("tools/ui_preview/org/sectorbourse/preview/PreviewCompanyRailV1.java");
     String previewData =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewReadOnlyDataV1.java");
+    String diagnosticsFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "DiagnosticsFixtureContentV1.java");
     String accountFixture =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
@@ -1840,7 +1844,8 @@ class GameEntryContractTest {
     assertTrue(accountFixture.contains("风险事件"));
     assertTrue(preview.contains("总负债"));
     assertTrue(preview.contains("可用保证金"));
-    assertTrue(previewData.contains("数据 已提交"));
+    assertTrue(previewData.contains("DiagnosticsFixtureContentV1.page("));
+    assertTrue(diagnosticsFixture.contains("数据 已提交"));
     assertTrue(preview.contains("workspace == Workspace.ACCOUNT"));
     assertTrue(english.contains("\"sxb.ui.market.period.half_year\""));
     assertTrue(chinese.contains("\"sxb.ui.market.period.half_year\""));
@@ -3442,6 +3447,10 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
                 + "CompanyInspectorFixtureContentV1.java");
+    String diagnosticsFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "DiagnosticsFixtureContentV1.java");
     String companyRender = methodBody(dialog, "private void renderCompanySidePanel(");
     String companyInspector =
         methodBody(dialog, "private CompanyInspectorContentV1 companyInspectorContent(");
@@ -3481,8 +3490,10 @@ class GameEntryContractTest {
     assertTrue(previewPanels.contains("new TradingPanelViewV1("));
     assertTrue(previewPanels.contains("CompanyInspectorFixtureContentV1.create("));
     assertTrue(companyInspectorFixture.contains("new CompanyInspectorContentV1.QuoteV1("));
-    assertTrue(previewPanels.contains("diagnosticsContent("));
-    assertTrue(previewPanels.contains("TradingFormContentV1.ActionV1"));
+    assertTrue(previewPanels.contains("DiagnosticsFixtureContentV1.side("));
+    assertTrue(diagnosticsFixture.contains("sxb.diagnostic.export"));
+    assertTrue(diagnosticsFixture.contains("sxb.company.migration.review"));
+    assertTrue(diagnosticsFixture.contains("sxb.test:scenario-1"));
   }
 
   @Test
@@ -3499,6 +3510,10 @@ class GameEntryContractTest {
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
     String previewData =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewReadOnlyDataV1.java");
+    String diagnosticsFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "DiagnosticsFixtureContentV1.java");
     String build = methodBody(dialog, "private void buildSecondaryWorkspaceContent(");
     String content = methodBody(dialog, "private ReadOnlyDataContentV1 diagnosticsMainContent(");
     String timeline = methodBody(dialog, "private void appendDiagnosticsRiskTimelineBlocks(");
@@ -3534,10 +3549,11 @@ class GameEntryContractTest {
     assertFalse(attributionPanel.contains("void renderDiagnostics("));
     assertTrue(preview.contains("PreviewReadOnlyDataV1.diagnosticsContent()"));
     assertFalse(preview.contains("drawDiagnosticsMain("));
-    assertTrue(previewDiagnostics.contains("运行状态"));
-    assertTrue(previewDiagnostics.contains("风险与订单事件"));
-    assertTrue(previewDiagnostics.contains("NPC 归因诊断"));
-    assertTrue(previewDiagnostics.contains("ReadOnlyDataContentV1.ToneV1.NEGATIVE"));
+    assertTrue(previewDiagnostics.contains("DiagnosticsFixtureContentV1.page("));
+    assertTrue(diagnosticsFixture.contains("运行状态"));
+    assertTrue(diagnosticsFixture.contains("风险与订单事件"));
+    assertTrue(diagnosticsFixture.contains("NPC 归因诊断"));
+    assertTrue(diagnosticsFixture.contains("ReadOnlyDataContentV1.ToneV1.NEGATIVE"));
   }
 
   @Test
@@ -3760,6 +3776,10 @@ class GameEntryContractTest {
                 + "AccountFixtureContentV1.java");
     String previewSide =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewSecondarySidePanelsV1.java");
+    String diagnosticsFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "DiagnosticsFixtureContentV1.java");
     String previewControls =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewTradingControlsV1.java");
 
@@ -3834,7 +3854,7 @@ class GameEntryContractTest {
     assertTrue(accountFixture.contains("账本流水"));
     assertFalse(previewReadOnly.contains("游戏日 124   工业投产"));
     assertFalse(previewReadOnly.contains("警告 · 保证金"));
-    assertTrue(previewSide.contains("preview-company-migration-review"));
+    assertTrue(diagnosticsFixture.contains("sxb.company.migration.review"));
     assertTrue(previewSide.contains("Boolean.getBoolean(\"sxb.preview.testTools\")"));
     assertTrue(previewControls.contains("价差 1.20"));
     assertFalse(preview.contains("PreviewReadOnlyDataV1.secondaryTrayContent("));

@@ -8,15 +8,13 @@
 package org.sectorbourse.preview;
 
 import java.awt.Graphics2D;
-import java.util.ArrayList;
-import java.util.List;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyInspectorFixtureContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyInspectorViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.DiagnosticsFixtureContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingFormContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingPanelViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
-import org.sectorbourse.adapters.starsector.ui.framework.UiTextHighlightV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 
 /** Java2D 预览的公司行动与诊断右侧面板入口。 */
@@ -55,7 +53,12 @@ final class PreviewSecondarySidePanelsV1 {
 
   static void drawDiagnostics(
       Graphics2D graphics, TradingWorkstationLayoutV1.Bounds bounds, long animationTimeNanos) {
-    drawPanel(graphics, bounds, diagnosticsContent(), animationTimeNanos);
+    drawPanel(
+        graphics,
+        bounds,
+        DiagnosticsFixtureContentV1.side(
+            PreviewCopyV1::t, ignored -> {}, Boolean.getBoolean("sxb.preview.testTools")),
+        animationTimeNanos);
   }
 
   private static void drawPanel(
@@ -81,85 +84,5 @@ final class PreviewSecondarySidePanelsV1 {
     } finally {
       clipped.dispose();
     }
-  }
-
-  private static TradingFormContentV1 diagnosticsContent() {
-    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
-    blocks.add(
-        text(TradingFormContentV1.TextRoleV1.SECTION, TradingFormContentV1.ToneV1.MUTED, "诊断操作"));
-    blocks.add(
-        text(
-            TradingFormContentV1.TextRoleV1.BODY,
-            TradingFormContentV1.ToneV1.MUTED,
-            "状态详情集中在主区；这里提供迁移复核、导出和验收动作。"));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            4,
-            TradingFormContentV1.buttonCell(
-                action("preview-export-diagnostics", "导出诊断", TradingFormContentV1.ToneV1.INFO),
-                1f,
-                120)));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            4,
-            TradingFormContentV1.buttonCell(
-                action(
-                    "preview-company-migration-review", "公司身份迁移", TradingFormContentV1.ToneV1.INFO),
-                1f,
-                120)));
-    if (Boolean.getBoolean("sxb.preview.testTools")) {
-      blocks.add(
-          text(TradingFormContentV1.TextRoleV1.SECTION, TradingFormContentV1.ToneV1.MUTED, "验收操作"));
-      blocks.add(
-          TradingFormContentV1.row(
-              30,
-              4,
-              TradingFormContentV1.buttonCell(
-                  action("preview-run-acceptance", "运行完整验收", TradingFormContentV1.ToneV1.INFO),
-                  1f,
-                  120)));
-      blocks.add(
-          text(
-              TradingFormContentV1.TextRoleV1.CAPTION,
-              TradingFormContentV1.ToneV1.MUTED,
-              "不启动游戏、不修改存档。"));
-    }
-    return new TradingFormContentV1(blocks);
-  }
-
-  /**
-   * 预览内容必须在交给 retained 表单前完成本地化。
-   *
-   * <p>retained Text 会先按当前字体把正文切成多行片段，再请求渲染后端的翻译；若仍传入中文整句，
-   * 英文环境会逐片命中不到完整译文。这里提前生成最终显示文字，使测量、换行和截断都基于英文。
-   */
-  private static TradingFormContentV1.TextBlockV1 text(
-      TradingFormContentV1.TextRoleV1 role, TradingFormContentV1.ToneV1 tone, String value) {
-    return TradingFormContentV1.text(role, tone, PreviewCopyV1.t(value));
-  }
-
-  private static TradingFormContentV1.TextBlockV1 highlightedText(
-      TradingFormContentV1.TextRoleV1 role,
-      TradingFormContentV1.ToneV1 tone,
-      String value,
-      String highlight,
-      int colorArgb) {
-    return TradingFormContentV1.highlightedText(
-        role,
-        tone,
-        PreviewCopyV1.t(value),
-        new UiTextHighlightV1(PreviewCopyV1.t(highlight), colorArgb));
-  }
-
-  private static TradingFormContentV1.ActionV1 action(
-      String id, String label, TradingFormContentV1.ToneV1 tone) {
-    return new TradingFormContentV1.ActionV1(
-        id, PreviewCopyV1.t(label), true, false, tone, PreviewSecondarySidePanelsV1::noOp);
-  }
-
-  private static void noOp() {
-    return;
   }
 }

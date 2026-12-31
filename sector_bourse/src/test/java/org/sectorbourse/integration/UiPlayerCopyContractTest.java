@@ -227,13 +227,18 @@ class UiPlayerCopyContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
                 + "CompanyInspectorFixtureContentV1.java");
+    String diagnosticsFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "DiagnosticsFixtureContentV1.java");
 
     assertTrue(previewPanels.contains("CompanyInspectorFixtureContentV1.create("));
     assertTrue(companyInspectorFixture.contains("\"交易快照\""));
     assertTrue(companyInspectorFixture.contains("\"我的持仓\""));
     assertTrue(companyInspectorFixture.contains("\"公司状态\""));
-    assertTrue(previewPanels.contains("\"诊断操作\""));
-    assertTrue(previewPanels.contains("\"不启动游戏、不修改存档。\""));
+    assertTrue(previewPanels.contains("DiagnosticsFixtureContentV1.side("));
+    assertTrue(diagnosticsFixture.contains("\"诊断操作\""));
+    assertTrue(diagnosticsFixture.contains("\"不启动游戏、不修改存档。\""));
     assertNoTokens(
         previewPanels, "OPTION_", "\"GENERATION", "\"TICK", "SXB-", "\"ACTIVE\"", "\"PENDING\"");
   }

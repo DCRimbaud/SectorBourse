@@ -17,6 +17,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.AccountCalendarInspecto
 import org.sectorbourse.adapters.starsector.ui.framework.AccountCalendarViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.AccountDashboardViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.AccountFixtureContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.DiagnosticsFixtureContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.Table;
@@ -221,100 +222,7 @@ final class PreviewReadOnlyDataV1 {
   }
 
   static ReadOnlyDataContentV1 diagnosticsContent() {
-    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<>();
-    blocks.add(
-        text(ReadOnlyDataContentV1.TextRoleV1.SECTION, ReadOnlyDataContentV1.ToneV1.MUTED, "运行状态"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            ReadOnlyDataContentV1.ToneV1.INFO,
-            "会话编号 00000041   日 240  市场时点 0   数据 已提交"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            "最近读取失败 系统正常"));
-    blocks.add(
-        text(ReadOnlyDataContentV1.TextRoleV1.SECTION, ReadOnlyDataContentV1.ToneV1.MUTED, "持久化"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            ReadOnlyDataContentV1.ToneV1.SUCCESS,
-            "状态 ACTIVE  允许写入 可写  映射身份 映射稳定"));
-    blocks.add(
-        text(ReadOnlyDataContentV1.TextRoleV1.SECTION, ReadOnlyDataContentV1.ToneV1.MUTED, "市场健康"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            ReadOnlyDataContentV1.ToneV1.INFO,
-            "上市 51   停牌 27   退市 4   结算 0   其他 0"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.TEXT,
-            "持仓批次 4   活动委托 7"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.SECTION,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            "风险与订单事件"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            ReadOnlyDataContentV1.ToneV1.SUCCESS,
-            "当前风险 健康"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.WARNING,
-            "市场点 240   风险   警告   风险预警"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.INFO,
-            "市场点 240   订单   信息   活动中"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            "市场点 240   市场   信息   已暂停 · 暂停交易   深锚资源系统"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            "市场点 240   风险   信息   无风险敞口"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.SECTION,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            "NPC 归因诊断"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            ReadOnlyDataContentV1.ToneV1.INFO,
-            "上下文  日期 206-03-14  活动 3  已显示 3"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.INFO,
-            "模型时点  散户 +0.12%  机构 -0.04%  势力 +0.08%  来源 3  压力 0.02%"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.POSITIVE,
-            "驱动  市场恢复  深锚站 / 食品  206-03-13  来源压力 +0.02%  原值 +0.02%  权重 1x"));
-    blocks.add(
-        text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.NEGATIVE,
-            "驱动  市场压力  风蚀中枢 / 燃料  206-03-13  来源压力 -0.014%  原值 -0.014%  权重 1x"));
-    return new ReadOnlyDataContentV1(
-        Collections.<String>emptyList(),
-        0,
-        null,
-        Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(),
-        blocks,
-        null);
+    return DiagnosticsFixtureContentV1.page(PreviewCopyV1::t);
   }
 
   private static ReadOnlyDataContentV1 staleInspectorContent() {

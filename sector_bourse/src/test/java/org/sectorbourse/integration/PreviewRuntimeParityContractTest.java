@@ -99,6 +99,7 @@ class PreviewRuntimeParityContractTest {
     String context = read(FRAMEWORK + "ContextHeaderFixtureContentV1.java");
     String previewContext = read(PREVIEW + "PreviewContextHeaderV1.java");
     String readOnly = read(PREVIEW + "PreviewReadOnlyDataV1.java");
+    String diagnostics = read(FRAMEWORK + "DiagnosticsFixtureContentV1.java");
     String chart = read(FRAMEWORK + "PriceChartFixtureContentV1.java");
     String controls = read(PREVIEW + "PreviewTradingControlsV1.java");
     String screener = read(FRAMEWORK + "MarketScreenerFixtureContentV1.java");
@@ -121,16 +122,22 @@ class PreviewRuntimeParityContractTest {
     assertTrue(sample.contains("\"重工业\""));
 
     assertContainsAll(
-        "read-only tables and diagnostics",
+        "read-only tables",
         readOnly,
         "\"开仓价\"",
-        "上市 51   停牌 27   退市 4   结算 0   其他 0",
-        "市场点 240   风险   警告   风险预警",
-        "权重 1x",
         "new ReadOnlyDataViewV1(",
         "new AccountDashboardViewV1(",
         "AccountFixtureContentV1.dashboard(",
         "AccountFixtureContentV1.calendar(");
+    assertContainsAll(
+        "diagnostics fixture",
+        diagnostics,
+        "上市 51   停牌 27   退市 4   结算 0   其他 0",
+        "市场点 240   风险   警告   风险预警",
+        "权重 1x",
+        "sxb.diagnostic.export",
+        "sxb.test:scenario-1");
+    assertTrue(readOnly.contains("DiagnosticsFixtureContentV1.page(PreviewCopyV1::t)"));
     assertFalse(readOnly.contains("已结算 0"));
     assertFalse(readOnly.contains("风险 警告  保证金"));
     assertFalse(readOnly.contains("科尔文材料 40 股"));
@@ -270,6 +277,7 @@ class PreviewRuntimeParityContractTest {
     String previewSide = read(PREVIEW + "PreviewSecondarySidePanelsV1.java");
     String scene = read(FRAMEWORK + "TradingWorkstationProductionSceneV1.java");
     String companyInspectorFixture = read(FRAMEWORK + "CompanyInspectorFixtureContentV1.java");
+    String diagnosticsFixture = read(FRAMEWORK + "DiagnosticsFixtureContentV1.java");
     String presenter =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
@@ -313,8 +321,12 @@ class PreviewRuntimeParityContractTest {
     assertTrue(scene.contains("MarketRailFixtureContentV1.create("));
     assertTrue(scene.contains("ContextHeaderFixtureContentV1.trading("));
     assertTrue(scene.contains("CompanyInspectorFixtureContentV1.create("));
+    assertTrue(scene.contains("DiagnosticsFixtureContentV1.page("));
+    assertTrue(scene.contains("DiagnosticsFixtureContentV1.side("));
     assertTrue(previewSide.contains("CompanyInspectorFixtureContentV1.create("));
+    assertTrue(previewSide.contains("DiagnosticsFixtureContentV1.side("));
     assertFalse(previewSide.contains("new CompanyInspectorContentV1("));
+    assertFalse(previewSide.contains("private static TradingFormContentV1 diagnosticsContent("));
     assertContainsAll(
         "shared company inspector fixture",
         companyInspectorFixture,
@@ -323,6 +335,14 @@ class PreviewRuntimeParityContractTest {
         "CompanyInspectorContentV1.StatusV1",
         "sxb.workspace:instrument",
         "company.research.tab");
+    assertContainsAll(
+        "shared diagnostics fixture",
+        diagnosticsFixture,
+        "ReadOnlyDataContentV1.BlockV1",
+        "TradingFormContentV1.ActionV1",
+        "sxb.diagnostic.export",
+        "sxb.company.migration.review",
+        "sxb.test:scenario-1");
 
     // 账户侧栏已换成共享双按钮检查器：运行时与预览都使用同一个单金额输入与两个等宽动作。
     String walletRuntime =

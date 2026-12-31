@@ -1064,64 +1064,11 @@ public final class TradingWorkstationProductionSceneV1 {
   }
 
   private static ReadOnlyDataContentV1 diagnosticsPageContent() {
-    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.SECTION, ReadOnlyDataContentV1.ToneV1.MUTED, "运行状态"));
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            ReadOnlyDataContentV1.ToneV1.INFO,
-            "会话 00000041 日 240 市场点 0"));
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.SECTION,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            "持久化与市场健康"));
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.BODY,
-            ReadOnlyDataContentV1.ToneV1.SUCCESS,
-            "允许写入 可写 映射稳定 上市 51 停牌 27 退市 4"));
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.SECTION,
-            ReadOnlyDataContentV1.ToneV1.MUTED,
-            "风险与订单事件"));
-    blocks.add(
-        ReadOnlyDataContentV1.text(
-            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
-            ReadOnlyDataContentV1.ToneV1.WARNING,
-            "市场点 240 风险 警告 风险预警"));
-    return new ReadOnlyDataContentV1(
-        Collections.<String>emptyList(),
-        0,
-        null,
-        Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(),
-        blocks,
-        null);
+    return DiagnosticsFixtureContentV1.page(Function.identity());
   }
 
   private static TradingFormContentV1 diagnosticsSideContent(ActionPortV1 actions) {
-    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
-    blocks.add(formText("诊断操作"));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            4,
-            formAction("sxb.diagnostic.export", "导出诊断", true, "sxb.diagnostic.export", actions),
-            formAction(
-                "sxb.company.migration.review",
-                "迁移复核",
-                true,
-                "sxb.company.migration.review",
-                actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            4,
-            formAction("sxb.test:scenario-1", "铺量场景 1", true, "sxb.test:scenario-1", actions)));
-    return new TradingFormContentV1(blocks);
+    return DiagnosticsFixtureContentV1.side(Function.identity(), actions::press, true);
   }
 
   private static UiNode watchlistToggleView(
