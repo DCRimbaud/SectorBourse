@@ -29,6 +29,8 @@ import org.junit.jupiter.api.Test;
 /** 防止离线预览再次脱离游戏内真实数据口径。 */
 class PreviewRuntimeParityContractTest {
   private static final String PREVIEW = "tools/ui_preview/org/sectorbourse/preview/";
+  private static final String FRAMEWORK =
+      "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/";
   private static final String DIALOG =
       "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
           + "TradingTerminalDialogPlugin.java";
@@ -96,7 +98,7 @@ class PreviewRuntimeParityContractTest {
     String zh = read(ZH);
     String context = read(PREVIEW + "PreviewContextHeaderV1.java");
     String readOnly = read(PREVIEW + "PreviewReadOnlyDataV1.java");
-    String chart = read(PREVIEW + "PreviewPriceChartV1.java");
+    String chart = read(FRAMEWORK + "PriceChartFixtureContentV1.java");
     String controls = read(PREVIEW + "PreviewTradingControlsV1.java");
     String screener = read(PREVIEW + "PreviewMarketScreenerV1.java");
     String workstation = read(PREVIEW + "TradingWorkstationPreview.java");
@@ -134,7 +136,7 @@ class PreviewRuntimeParityContractTest {
         "\"开盘 \"",
         "\"最新 \"",
         "LocalDate.of(206, 3, 26)",
-        "PreviewCatalogSampleV1.DEFAULT_PRICE_RAW");
+        "DEFAULT_PRICE_RAW");
     assertFalse(chart.contains("\"VOL \""));
     assertFalse(chart.contains("\"HIST \""));
     assertFalse(chart.contains("206.%02d.%02d"));
@@ -210,7 +212,7 @@ class PreviewRuntimeParityContractTest {
   @Test
   void previewSamplesStayOnOneDocumentedDefaultState() throws IOException {
     String context = read(PREVIEW + "PreviewContextHeaderV1.java");
-    String chart = read(PREVIEW + "PreviewPriceChartV1.java");
+    String chart = read(FRAMEWORK + "PriceChartFixtureContentV1.java");
     String controls = read(PREVIEW + "PreviewTradingControlsV1.java");
     String rail = read(PREVIEW + "PreviewMarketRailV1.java");
     String companyRail = read(PREVIEW + "PreviewCompanyRailV1.java");
@@ -224,8 +226,8 @@ class PreviewRuntimeParityContractTest {
 
     assertTrue(context.contains("PreviewCatalogSampleV1.DEFAULT_BUSINESS_TITLE"));
     assertTrue(context.contains("PreviewCatalogSampleV1.DEFAULT_PRICE"));
-    assertTrue(chart.contains("PreviewCatalogSampleV1.DEFAULT_COMPANY"));
-    assertTrue(chart.contains("PreviewCatalogSampleV1.DEFAULT_PRICE_RAW"));
+    assertTrue(chart.contains("DEFAULT_COMPANY"));
+    assertTrue(chart.contains("DEFAULT_PRICE_RAW"));
     assertTrue(controls.contains("PreviewCatalogSampleV1.DEFAULT_COMPANY"));
     assertTrue(rail.contains("PreviewCatalogSampleV1.DEFAULT_COMPANY"));
     assertTrue(companyRail.contains("PreviewCatalogSampleV1.DEFAULT_COMPANY"));

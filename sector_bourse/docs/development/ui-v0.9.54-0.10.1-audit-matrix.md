@@ -12,11 +12,11 @@
 | 范围 | 生产入口 | 预览入口 / 场景 | 状态 | 备注 |
 |---|---|---|---|---|
 | 顶部导航、资金栏、状态栏、行业涨跌条 | `TradingWorkstationHeaderViewV1`、`TradingTerminalWorkstationPresenterV1`、`TradingTerminalWorkstationLayoutV1` | `TradingWorkstationPreview.renderShell`、`PreviewContextHeaderV1` | 已接入 / 共用 | 交易总监与指数为显式禁用占位；舷窗是独立工作区入口 |
-| 交易页、行情左轨、价格图表 | `PriceChartViewV1`、`PriceChartCanvasV1`、`MarketRailViewV1`、`TradingWorkstationHeaderViewV1` | `trading`、`PreviewPriceChartV1`、`PreviewMarketRailV1` | 已接入 / 共用 | 图表周期、指标切换、视口拖放和指针命中由 retained 视图持有 |
+| 交易页、行情左轨、价格图表 | `PriceChartViewV1`、`PriceChartCanvasV1`、`MarketRailViewV1`、`TradingWorkstationHeaderViewV1` | `trading`、`PreviewPriceChartV1`、`PriceChartFixtureContentV1`、`PreviewMarketRailV1` | 已接入 / 共用 | 图表周期、指标、覆盖层、回合泳道和按钮动作由生产证据场景与预览共享同一夹具；视口拖放和指针命中由 retained 视图持有 |
 | 交易票据、仓位卡、退出计划、数值输入 | `TradingTicketViewV1`、`TradingPanelViewV1`、`TradingPositionCardViewV1`、`NumericInputModalV1`、`TradingFormViewV1` | `trading`、`input`、`exit-plan`、`PreviewTradingControlsV1` | 已接入 / 共用 | 输入使用 `TradingTextFieldV1`；模态层由 `UiRoot` 统一路由 |
 | 行情列表、分组、行业/公司热力图、板块/公司排行浮层 | `MarketScreenerViewV1`、`SectorHeatmapV1`、`SectorBreadthTableViewV1`、`MarketRankingOverlayPanelV1` | `markets-list`、`markets-grouped`、`markets-heatmap`、`markets-heatmap-companies`、`markets-ranking-sectors`、`markets-ranking-companies` | 已接入 / 共用 | 排行按确认后的设计改为按钮浮层；热力图使用平方化矩形与月度权重取样 |
 | 订单活动、订单历史、订单检查器 | `OrdersDashboardViewV1`、`OrdersInspectorViewV1`、`TradingFormViewV1` | `orders-active`、`orders-history`、`OrdersFixtureContentV1` | 已接入 / 共用 | 活动/历史共用同一卡片与详情检查器；生产证据场景与预览已收敛到同一夹具 Content |
-| 账户总览、成交、风险事件、交易流水 | `AccountDashboardViewV1`、`AccountActivityPanelViewV1`、`AccountInspectorViewV1` | `account-ledger`、`account-fills`、`account-risk-events`、`PreviewAccountContentV1` | 已接入 / 部分共用 | 指标条、仓位表、风险面板、活动滚动区使用同一 retained 组件；样本 Content 仍由预览夹具构造，待抽成单一共享夹具 |
+| 账户总览、成交、风险事件、交易流水 | `AccountDashboardViewV1`、`AccountActivityPanelViewV1`、`AccountInspectorViewV1` | `account-ledger`、`account-fills`、`account-risk-events`、`AccountFixtureContentV1` | 已接入 / 共用 | 指标条、仓位表、风险面板、活动滚动区、钱包、日历检查器由生产证据场景与预览共享同一夹具 |
 | 交易日历（月/年 × 金额/百分比） | `AccountCalendarViewV1`、`AccountCalendarInspectorViewV1` | `account-calendar-month-amount`、`account-calendar-month-percent`、`account-calendar-year-amount`、`account-calendar-year-percent` | 已接入 / 共用 | 每年 12 月、每月 30 日；未来与缺失日期禁用/占位 |
 | 公司左轨、搜索、势力/行业/状态筛选 | `CompanyRailViewV1`、`CompanyFilterPopoverV1` | `company-*` 场景中的左侧轨道与 `company-filter-faction`、`company-filter-industry` | 已接入 / 共用 | 实时搜索占用整行；三类筛选都有持久摘要条；行容量按摘要数量计算 |
 | 公司概览、经营资产、财务、股东股本 | `CompanyResearchViewV1`、`CompanyOverviewViewV1`、`CompanyBreakdownViewV1`、`CompanyInspectorViewV1` | `company-overview`、`company-operations`、`company-financials`、`company-ownership` | 已接入 / 共用 | 指标条与公司右侧检查器共用同一内容模型；价格/市值走势为真实价格历史，其余无历史指标保持纯文字 |
@@ -24,7 +24,7 @@
 | 公司迁移（状态、阻断、失败） | `TradingFormViewV1` / 公司迁移 Presenter 状态链 | `company-migration`、`company-migration-blocked`、`company-migration-failed` | 已接入 / 共用 | 状态与失败文案来自同一状态机，不提供假确认动作 |
 | 观景台大舷窗与视觉控制 | `PortholeDeckViewV1`、`PortholeVisualSettingsV1`、`TradingTerminalWorkstationPaintV1` | `porthole`、`PreviewPortholeDeckV1`、`PortholeDeckFixtureContentV1` | 已接入 / 共用 | 生产证据场景与预览使用同一 Content；离线星空只在开口内做环境适配 |
 | 共享滚动、焦点与输入路由 | `ScrollView`、`UiScrollbarV1`、`UiRoot`、`UiInputEventV1`、`UiProductionDataChainV1` | 各场景实际 retained 树 | 已接入 | 单一滚动 owner；拖动取消、命中边界、Modal 焦点恢复由共享节点处理 |
-| 主题与语义色 | `UiTheme`、`UiSemanticToneV1`、`TradingWorkstationPaletteV1`、`CompanyNameColorV1` | 全部中英文浅色预览 + 深色抽查 | 已接入 | 涨跌方向色与成功/危急状态色分离；文字按所在表面计算对比度，公司名按当前主题全部主要面板达到 7:1；深浅主题使用同一布局几何 |
+| 主题与语义色 | `UiTheme`、`UiSemanticToneV1`、`TradingWorkstationPaletteV1`、`CompanyNameColorV1` | 全部中英文浅色 + 深色预览 | 已接入 | 涨跌方向色与成功/危急状态色分离；文字按所在表面计算对比度，公司名按当前主题全部主要面板达到 7:1；深浅主题使用同一布局几何 |
 
 ## 问题分类结论
 
@@ -37,7 +37,7 @@
 ### 仅预览样例 / 待领域投影
 
 - **季度经营趋势柱状图**：0.10.2 已由 Rust 持久化季度财务历史投影提供最近四季事实，生产 `CompanyFinancialProjectionReadViewV1.quarterlyBars()` 已接入共享的 `CompanyOverviewViewV1` / `CompanyBreakdownViewV1`；预览不再使用伪造柱状图。跨年季度标签和季度边界已由回归测试覆盖。
-- **其余预览样本 Content**：账户、行情筛选器、公司研究和价格图表仍保留 `tools/ui_preview/Preview*` 夹具构造器；它们与生产 Presenter 共用 retained View、布局公式和主题 token，但尚未全部收敛到单一共享夹具。后续继续移除重复样本构造，不能用离线夹具冒充实机 Presenter 证据。
+- **其余预览样本 Content**：行情筛选器和公司研究仍保留 `tools/ui_preview/Preview*` 夹具构造器；它们与生产 Presenter 共用 retained View、布局公式和主题 token，但尚未全部收敛到单一共享夹具。后续继续移除重复样本构造，不能用离线夹具冒充实机 Presenter 证据。
 - **生产场景组装**：`TradingWorkstationProductionSceneV1` 仍独立组装 inventory/三视口证据用的 retained 场景；Content/View 类型与共享布局已复用，后续继续把完整 surface factory 收敛到生产布局与证据场景的共同入口。
 
 ### 明确允许的环境适配

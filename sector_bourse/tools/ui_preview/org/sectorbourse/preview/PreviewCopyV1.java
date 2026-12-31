@@ -148,7 +148,7 @@ final class PreviewCopyV1 {
     }
     matcher = Pattern.compile("^昨收 ([0-9.]+)$").matcher(text);
     if (matcher.matches()) {
-      return "Prev close " + matcher.group(1);
+      return "Prev " + matcher.group(1);
     }
     matcher = Pattern.compile("^量\\s*(.*)$").matcher(text);
     if (matcher.matches()) {
@@ -900,10 +900,10 @@ final class PreviewCopyV1 {
     put(map, "3月", "3M");
     put(map, "1年", "1Y");
     put(map, "复位", "Reset");
-    put(map, "回合泳道", "Round trips");
+    put(map, "回合泳道", "Trips");
     put(map, "当前区间暂无已平仓回合", "No closed round trips in this range");
     put(map, "止损 1230.00", "Stop 1230.00");
-    put(map, "昨收 1355.70", "Prev close 1355.70");
+    put(map, "昨收 1355.70", "Prev 1355.70");
     put(map, "持仓均价 1326.00", "Avg cost 1326.00");
     put(map, "限价买 1260.00", "Buy limit 1260.00");
     put(map, "限价卖 1522.50", "Sell limit 1522.50");

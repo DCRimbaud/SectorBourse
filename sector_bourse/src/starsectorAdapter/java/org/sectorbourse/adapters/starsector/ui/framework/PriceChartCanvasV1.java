@@ -1317,14 +1317,6 @@ public final class PriceChartCanvasV1 extends UiNode {
       float textWidth = Math.max(1f, tag.rect.width() - 12f);
       tag.textRect = UiRect.of(tag.rect.x() + 7f, tag.rect.y(), textWidth, tag.rect.height());
       tag.fittedText = UiSingleLineTextFitV1.fit(context, tag.text, UI_FONT, textWidth);
-      if (tag.summary != null) {
-        tag.emphasizedTextRect =
-            UiRect.of(
-                tag.textRect.x() + 0.55f,
-                tag.textRect.y(),
-                tag.textRect.width(),
-                tag.textRect.height());
-      }
       tag.connector = tag.summary != null && tag.candleIndex >= 0;
       if (tag.connector) {
         tag.anchorX =
@@ -2249,10 +2241,6 @@ public final class PriceChartCanvasV1 extends UiNode {
         }
         context.drawText(
             tag.fittedText, tag.textRect, UI_FONT, textColor, 1f, UiTextAlignment.LEFT);
-        if (tag.summary != null) {
-          context.drawText(
-              tag.fittedText, tag.emphasizedTextRect, UI_FONT, textColor, 1f, UiTextAlignment.LEFT);
-        }
       }
     } finally {
       context.popClip();
@@ -4220,7 +4208,6 @@ public final class PriceChartCanvasV1 extends UiNode {
     private UiRect rect = UiRect.EMPTY;
     private UiRect accentRect = UiRect.EMPTY;
     private UiRect textRect = UiRect.EMPTY;
-    private UiRect emphasizedTextRect = UiRect.EMPTY;
     private String fittedText = "";
     private float anchorX = Float.NaN;
     private boolean connector;

@@ -12,9 +12,6 @@ import java.util.List;
 import java.util.Objects;
 import org.sectorbourse.ui.AccountActivityModeV1;
 import org.sectorbourse.ui.PlayerFactionColorPresetV1;
-import org.sectorbourse.ui.PriceChartIndicatorV1;
-import org.sectorbourse.ui.PriceChartProjectedSeriesV1;
-import org.sectorbourse.ui.PriceChartViewportV1;
 import org.sectorbourse.ui.TextInputStateV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationMetricsV1;
@@ -200,7 +197,9 @@ public final class TradingWorkstationProductionSceneV1 {
         "trading",
         shell.chart(),
         new PriceChartViewV1(
-            sizeWidth(shell.chart()), sizeHeight(shell.chart()), priceChartContent(actions)));
+            sizeWidth(shell.chart()),
+            sizeHeight(shell.chart()),
+            PriceChartFixtureContentV1.create(actions::press)));
     addSurface(
         surfaces,
         "trading.ticket",
@@ -841,151 +840,6 @@ public final class TradingWorkstationProductionSceneV1 {
                                         : "sxb.market.screener.clear_sector";
     return new MarketScreenerContentV1.ActionV1(
         id, label, true, selected, () -> actions.press(route));
-  }
-
-  private static PriceChartContentV1 priceChartContent(ActionPortV1 actions) {
-    List<PriceChartContentV1.ActionV1> controls = new ArrayList<PriceChartContentV1.ActionV1>();
-    for (String period : Arrays.asList("DAY", "WEEK", "MONTH", "YEAR")) {
-      controls.add(
-          chartAction(
-              "sxb.chart.period." + period,
-              period,
-              PriceChartContentV1.ToneV1.MUTED,
-              PriceChartContentV1.AlignmentV1.LEFT,
-              actions));
-    }
-    addChartAction(
-        controls, "sxb.chart.mode.cycle", "K线", PriceChartContentV1.AlignmentV1.RIGHT, actions);
-    addChartAction(
-        controls, "sxb.chart.follow", "最新", PriceChartContentV1.AlignmentV1.RIGHT, actions);
-    for (String range : Arrays.asList("1m", "3m", "1y", "all")) {
-      addChartAction(
-          controls,
-          "sxb.chart.range." + range,
-          range.toUpperCase(java.util.Locale.ROOT),
-          PriceChartContentV1.AlignmentV1.RIGHT,
-          actions);
-    }
-    addChartAction(
-        controls, "sxb.chart.reset", "复位", PriceChartContentV1.AlignmentV1.RIGHT, actions);
-    addChartAction(
-        controls,
-        "sxb.chart.indicator.cycle",
-        "指标",
-        PriceChartContentV1.AlignmentV1.RIGHT,
-        actions);
-    addChartAction(
-        controls, "sxb.chart.indicator.kdj", "KDJ", PriceChartContentV1.AlignmentV1.RIGHT, actions);
-    addChartAction(
-        controls,
-        "sxb.chart.indicator.macd",
-        "MACD",
-        PriceChartContentV1.AlignmentV1.RIGHT,
-        actions);
-    addChartAction(
-        controls,
-        "sxb.chart.indicator.volume",
-        "量",
-        PriceChartContentV1.AlignmentV1.RIGHT,
-        actions);
-    addChartAction(
-        controls, "sxb.chart.period.cycle", "周期", PriceChartContentV1.AlignmentV1.RIGHT, actions);
-    PriceChartContentV1.CopyV1 copy =
-        new PriceChartContentV1.CopyV1() {
-          @Override
-          public String instrumentName() {
-            return "科尔文材料集团";
-          }
-
-          @Override
-          public int instrumentNameColorArgb() {
-            return PlayerFactionColorPresetV1.PURPLE.displayArgb();
-          }
-
-          @Override
-          public String periodLabel() {
-            return "日";
-          }
-
-          @Override
-          public String ohlcHeader(PriceChartContentV1.FrameV1 frame) {
-            return "开 1326.00 高 1368.30 低 1320.10 收 1367.70";
-          }
-
-          @Override
-          public String readout(PriceChartContentV1.FrameV1 frame) {
-            return "MA5 1340.00  MA10 1328.00  MA20 1302.00";
-          }
-
-          @Override
-          public String indicatorLegend(PriceChartContentV1.FrameV1 frame) {
-            return "";
-          }
-
-          @Override
-          public String priceLabel(long raw) {
-            return "1367.70";
-          }
-
-          @Override
-          public String dateLabel(long dayId, long tick) {
-            return "206-03-14";
-          }
-
-          @Override
-          public String overlayLabel(
-              org.sectorbourse.ui.PriceChartOverlayProjectionV1.Kind kind, long priceRaw) {
-            return "最新 1367.70";
-          }
-        };
-    PriceChartProjectedSeriesV1.CandleV1 candle =
-        PriceChartProjectedSeriesV1.CandleV1.of(
-            2060314L,
-            0L,
-            2060314L,
-            52L,
-            1326L * 10_000L,
-            1368L * 10_000L,
-            1320L * 10_000L,
-            1367L * 10_000L,
-            12_500L);
-    return PriceChartContentV1.builder(copy)
-        .mode(PriceChartContentV1.ModeV1.CANDLE)
-        .indicator(PriceChartIndicatorV1.MACD)
-        .volumeVisible(true)
-        .candles(Collections.singletonList(candle))
-        .actions(controls)
-        .watchlistAction(
-            chartAction(
-                "sxb.watchlist.toggle",
-                "移除自选",
-                PriceChartContentV1.ToneV1.INFO,
-                PriceChartContentV1.AlignmentV1.RIGHT,
-                actions))
-        .initialViewport(PriceChartViewportV1.initial(1))
-        .leftToolbarCaption("周期")
-        .rightToolbarCaption("工具")
-        .helpText("Ctrl+滚轮 双轴 · Shift+滚轮 X轴 · 滚轮 Y轴 · 拖动")
-        .build();
-  }
-
-  private static void addChartAction(
-      List<PriceChartContentV1.ActionV1> output,
-      String id,
-      String label,
-      PriceChartContentV1.AlignmentV1 alignment,
-      ActionPortV1 actions) {
-    output.add(chartAction(id, label, PriceChartContentV1.ToneV1.INFO, alignment, actions));
-  }
-
-  private static PriceChartContentV1.ActionV1 chartAction(
-      String id,
-      String label,
-      PriceChartContentV1.ToneV1 tone,
-      PriceChartContentV1.AlignmentV1 alignment,
-      ActionPortV1 actions) {
-    return new PriceChartContentV1.ActionV1(
-        id, label, true, false, tone, alignment, () -> actions.press(id));
   }
 
   private static TradingTicketViewV1.Content tradingTicketContent(ActionPortV1 actions) {

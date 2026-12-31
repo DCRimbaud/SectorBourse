@@ -37,6 +37,7 @@
     {"id": "chart.mode", "surface": "chart", "kind": "DYNAMIC_FIELD"},
     {"id": "chart.indicator", "surface": "chart", "kind": "DYNAMIC_FIELD"},
     {"id": "chart.viewport", "surface": "chart", "kind": "DYNAMIC_FIELD"},
+    {"id": "sxb.chart.period.", "surface": "chart", "kind": "INTERACTIVE_CONTROL"},
     {"id": "sxb.chart.period.DAY", "surface": "chart", "kind": "INTERACTIVE_CONTROL"},
     {"id": "sxb.chart.period.WEEK", "surface": "chart", "kind": "INTERACTIVE_CONTROL"},
     {"id": "sxb.chart.period.MONTH", "surface": "chart", "kind": "INTERACTIVE_CONTROL"},
@@ -48,11 +49,9 @@
     {"id": "sxb.chart.range.1y", "surface": "chart", "kind": "INTERACTIVE_CONTROL"},
     {"id": "sxb.chart.range.all", "surface": "chart", "kind": "INTERACTIVE_CONTROL"},
     {"id": "sxb.chart.reset", "surface": "chart", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "sxb.chart.indicator.cycle", "surface": "chart", "kind": "INTERACTIVE_CONTROL"},
     {"id": "sxb.chart.indicator.kdj", "surface": "chart", "kind": "INTERACTIVE_CONTROL"},
     {"id": "sxb.chart.indicator.macd", "surface": "chart", "kind": "INTERACTIVE_CONTROL"},
     {"id": "sxb.chart.indicator.volume", "surface": "chart", "kind": "INTERACTIVE_CONTROL"},
-    {"id": "sxb.chart.period.cycle", "surface": "chart", "kind": "INTERACTIVE_CONTROL"},
     {"id": "sxb.watchlist.toggle", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "chart.canvas", "surface": "chart", "kind": "INTERACTIVE_CONTROL"},
     {"id": "ticket.side", "surface": "trading", "kind": "DYNAMIC_FIELD"},
@@ -611,6 +610,17 @@
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"}
     },
     {
+      "id": "sxb.chart.period.",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.chart", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.priceHistory",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimePriceHistoryResult", "strict": true},
+      "view_model": {"field": "chart.viewport", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.chart.period.*", "postcondition": {"changed_view_model_fields": ["chart.viewport"], "requires_committed_refresh": true}}
+    },
+    {
       "id": "sxb.chart.period.DAY",
       "kind": "INTERACTIVE_CONTROL",
       "sources": [{"name": "RustCommittedSnapshot.chart", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
@@ -732,17 +742,6 @@
       "action": {"action_id": "sxb.chart.reset", "postcondition": {"changed_view_model_fields": ["chart.viewport"], "requires_committed_refresh": true}}
     },
     {
-      "id": "sxb.chart.indicator.cycle",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.chart", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.priceHistory",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimePriceHistoryResult", "strict": true},
-      "view_model": {"field": "chart.indicator", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
-      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.chart.indicator.cycle", "postcondition": {"changed_view_model_fields": ["chart.indicator"], "requires_committed_refresh": true}}
-    },
-    {
       "id": "sxb.chart.indicator.kdj",
       "kind": "INTERACTIVE_CONTROL",
       "sources": [{"name": "RustCommittedSnapshot.chart", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
@@ -774,17 +773,6 @@
       "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
       "action": {"action_id": "sxb.chart.indicator.volume", "postcondition": {"changed_view_model_fields": ["chart.indicator"], "requires_committed_refresh": true}}
-    },
-    {
-      "id": "sxb.chart.period.cycle",
-      "kind": "INTERACTIVE_CONTROL",
-      "sources": [{"name": "RustCommittedSnapshot.chart", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
-      "abi_field": "snapshot.priceHistory",
-      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimePriceHistoryResult", "strict": true},
-      "view_model": {"field": "chart.viewport", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
-      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
-      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
-      "action": {"action_id": "sxb.chart.period.cycle", "postcondition": {"changed_view_model_fields": ["chart.viewport"], "requires_committed_refresh": true}}
     },
     {
       "id": "sxb.watchlist.toggle",

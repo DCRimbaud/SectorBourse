@@ -2441,13 +2441,19 @@ class GameEntryContractTest {
     assertFalse(copy.contains("sxb.ui.chart.cursor"));
     assertFalse(dialog.contains("private String chartActivityReadoutText("));
     assertFalse(dialog.contains("sxb.ui.chart.activity.model"));
+    String chartFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "PriceChartFixtureContentV1.java");
     String preview = read("tools/ui_preview/org/sectorbourse/preview/PreviewPriceChartV1.java");
-    assertTrue(preview.contains("ohlcHeaderParts("));
-    assertTrue(preview.contains("indicatorLegendParts("));
-    assertTrue(preview.contains("volumeLegend("));
-    assertFalse(preview.contains("视口"));
-    assertFalse(preview.contains("模型活动量"));
-    assertFalse(preview.contains("游标 "));
+    assertTrue(chartFixture.contains("ohlcHeaderParts("));
+    assertTrue(chartFixture.contains("indicatorLegendParts("));
+    assertTrue(chartFixture.contains("volumeLegend("));
+    assertFalse(chartFixture.contains("视口"));
+    assertFalse(chartFixture.contains("模型活动量"));
+    assertFalse(chartFixture.contains("游标 "));
+    assertFalse(preview.contains("PriceChartContentV1.CopyV1"));
+    assertTrue(preview.contains("PriceChartFixtureContentV1.create("));
   }
 
   @Test
@@ -3162,6 +3168,10 @@ class GameEntryContractTest {
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
     String previewChart =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewPriceChartV1.java");
+    String chartFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "PriceChartFixtureContentV1.java");
     String stockChart = methodBody(dialog, "private void buildStockPriceChart(");
     String stockChartBuilder =
         methodBody(dialog, "private PriceChartContentV1.BuilderV1 stockPriceChartBuilder(");
@@ -3196,10 +3206,12 @@ class GameEntryContractTest {
         preview.contains("PreviewPriceChartV1.draw(graphics, layout.chart(), frameTimeNanos);"));
     assertFalse(preview.contains("private static void drawChart("));
     assertTrue(previewChart.contains("new PriceChartViewV1("));
-    assertTrue(previewChart.contains("PriceChartContentV1.builder("));
-    assertTrue(previewChart.contains("leftToolbarCaption("));
-    assertTrue(previewChart.contains("rightToolbarCaption("));
-    assertTrue(previewChart.contains("PriceChartOverlayProjectionV1.Kind"));
+    assertTrue(previewChart.contains("PriceChartFixtureContentV1.create("));
+    assertFalse(previewChart.contains("PriceChartContentV1.builder("));
+    assertTrue(chartFixture.contains("PriceChartContentV1.builder("));
+    assertTrue(chartFixture.contains("leftToolbarCaption("));
+    assertTrue(chartFixture.contains("rightToolbarCaption("));
+    assertTrue(chartFixture.contains("PriceChartOverlayProjectionV1.Kind"));
   }
 
   @Test
@@ -3643,8 +3655,10 @@ class GameEntryContractTest {
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
     String previewHeader =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewContextHeaderV1.java");
-    String previewChart =
-        read("tools/ui_preview/org/sectorbourse/preview/PreviewPriceChartV1.java");
+    String chartFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "PriceChartFixtureContentV1.java");
     String previewRail = read("tools/ui_preview/org/sectorbourse/preview/PreviewMarketRailV1.java");
     String previewScreener =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewMarketScreenerV1.java");
@@ -3711,8 +3725,10 @@ class GameEntryContractTest {
     assertTrue(previewHeader.contains("数据覆盖率 92.4%"));
     assertTrue(previewHeader.contains("保存可用 · 写入已开启"));
     assertTrue(
-        previewChart.contains("initialViewport(PriceChartViewportV1.initial(candles.size()))"));
-    assertFalse(previewChart.contains("create(candles.size(), 90)"));
+        chartFixture.contains(
+            "PriceChartViewportV1 viewport = PriceChartViewportV1.initial(candles.size())"));
+    assertTrue(chartFixture.contains(".initialViewport(viewport)"));
+    assertFalse(chartFixture.contains("create(candles.size(), 90)"));
     assertTrue(
         previewRail.contains("action(\"preview-control-group\", \"势力\", true, grouped, false)"));
     assertFalse(previewRail.contains("\"[\" + GROUPED_FACTIONS"));
