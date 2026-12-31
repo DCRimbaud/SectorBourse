@@ -223,6 +223,10 @@ class UiPlayerCopyContractTest {
     String dialog = read(UI_ROOT + "TradingTerminalDialogPlugin.java");
     String content = methodBody(dialog, "private CompanyRailContentV1 buildCompanyRailContent(");
     String previewRail = read(PREVIEW_ROOT + "PreviewCompanyRailV1.java");
+    String companyRailFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "CompanyRailFixtureContentV1.java");
 
     assertTrue(content.contains("companySelectionDisplayName("));
     assertTrue(content.contains("companySelectionStatusText("));
@@ -231,10 +235,12 @@ class UiPlayerCopyContractTest {
     assertTrue(dialog.contains("catalogCompanyDisplayName(entry, localization.requestedLocale())"));
     assertTrue(dialog.contains("entry.displayName(locale)"));
     assertFalse(content.contains("snapshot.tick()"));
-    assertTrue(previewRail.contains("\"公司列表\""));
-    assertTrue(previewRail.contains("\"搜索公司、行业或势力\""));
-    assertTrue(previewRail.contains("\"当前没有可查看的上市公司。\""));
-    assertNoTokens(previewRail, "\"GENERATION", "\"TICK", "SXB-", "\"ACTIVE\"");
+    assertTrue(previewRail.contains("CompanyRailFixtureContentV1.create("));
+    assertTrue(companyRailFixture.contains("\"公司列表\""));
+    assertTrue(companyRailFixture.contains("\"搜索公司、行业或势力\""));
+    assertTrue(companyRailFixture.contains("\"当前没有可查看的上市公司。\""));
+    assertNoTokens(
+        previewRail + companyRailFixture, "\"GENERATION", "\"TICK", "SXB-", "\"ACTIVE\"");
   }
 
   @Test

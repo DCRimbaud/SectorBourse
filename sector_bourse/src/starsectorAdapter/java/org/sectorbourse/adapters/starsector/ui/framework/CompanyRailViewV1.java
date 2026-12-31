@@ -806,10 +806,12 @@ public final class CompanyRailViewV1 extends UiContainer {
           nameColor,
           UiTextAlignment.LEFT);
       if (hasSubtitle) {
+        // 副标题使用真实 default 字形带，16px 槽位才能完整容纳 14–15px 的视觉行高；
+        // 旧 14px 槽位会把字母下伸部和部分中文字形底边裁掉，多行证据场景会直接失败。
         drawText(
             context,
             row.subtitle(),
-            UiRect.of(nameLeft, rowRect.y() + 21f, nameWidth, 14f),
+            UiRect.of(nameLeft, rowRect.y() + 21f, nameWidth, 16f),
             BODY_FONT,
             colors.readableText(colors.mutedText(), rowSurface),
             UiTextAlignment.LEFT);

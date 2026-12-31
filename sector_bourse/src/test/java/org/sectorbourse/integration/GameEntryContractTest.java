@@ -1788,6 +1788,10 @@ class GameEntryContractTest {
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
     String previewCompanyRail =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewCompanyRailV1.java");
+    String companyRailFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "CompanyRailFixtureContentV1.java");
     String previewData =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewReadOnlyDataV1.java");
     String diagnosticsFixture =
@@ -1836,10 +1840,12 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("marketPerformancePeriod"));
     assertTrue(dialog.contains("readPriceHistoryDirect(instrumentId)"));
     assertTrue(dialog.contains("saveMarketPerformancePeriodPreference()"));
-    assertTrue(previewCompanyRail.contains("\"势力\""));
-    assertTrue(previewCompanyRail.contains("\"行业\""));
-    assertTrue(previewCompanyRail.contains("\"状态\""));
-    assertTrue(previewCompanyRail.contains("搜索公司、行业或势力"));
+    assertTrue(previewCompanyRail.contains("CompanyRailFixtureContentV1.create("));
+    assertTrue(previewCompanyRail.contains("CompanyRailFixtureContentV1.popover("));
+    assertTrue(companyRailFixture.contains("\"势力\""));
+    assertTrue(companyRailFixture.contains("\"行业\""));
+    assertTrue(companyRailFixture.contains("\"状态\""));
+    assertTrue(companyRailFixture.contains("搜索公司、行业或势力"));
     String previewOrders =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
@@ -3419,6 +3425,14 @@ class GameEntryContractTest {
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
     String previewRail =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewCompanyRailV1.java");
+    String companyRailFixture =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "CompanyRailFixtureContentV1.java");
+    String scene =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "TradingWorkstationProductionSceneV1.java");
     String view =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
@@ -3458,8 +3472,14 @@ class GameEntryContractTest {
     assertTrue(preview.contains("PreviewCompanyRailV1.draw("));
     assertFalse(preview.contains("private static void drawCompanyList("));
     assertTrue(previewRail.contains("new CompanyRailViewV1("));
-    assertTrue(previewRail.contains("CompanyRailContentV1.builder("));
+    assertTrue(previewRail.contains("CompanyRailFixtureContentV1.create("));
+    assertTrue(previewRail.contains("CompanyRailFixtureContentV1.popover("));
+    assertFalse(previewRail.contains("CompanyRailContentV1.builder("));
     assertTrue(previewRail.contains("UiRoot root = new UiRoot(view)"));
+    assertTrue(
+        companyRailFixture.contains("TradingWorkstationProductionSceneV1.buildCompanyRail("));
+    assertTrue(scene.contains("CompanyRailFixtureContentV1.create("));
+    assertTrue(scene.contains("CompanyRailFixtureContentV1.popover("));
   }
 
   @Test

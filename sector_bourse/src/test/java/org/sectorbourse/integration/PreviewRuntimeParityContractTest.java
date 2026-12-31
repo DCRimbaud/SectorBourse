@@ -247,6 +247,7 @@ class PreviewRuntimeParityContractTest {
     String rail = read(PREVIEW + "PreviewMarketRailV1.java");
     String railFixture = read(FRAMEWORK + "MarketRailFixtureContentV1.java");
     String companyRail = read(PREVIEW + "PreviewCompanyRailV1.java");
+    String companyRailFixture = read(FRAMEWORK + "CompanyRailFixtureContentV1.java");
     String screener = read(FRAMEWORK + "MarketScreenerFixtureContentV1.java");
     String previewScreener = read(PREVIEW + "PreviewMarketScreenerV1.java");
     String sample = read(PREVIEW + "PreviewCatalogSampleV1.java");
@@ -265,7 +266,9 @@ class PreviewRuntimeParityContractTest {
     assertTrue(tradingForm.contains("SAMPLE_COMPANY = \"科尔文材料集团\""));
     assertTrue(tradingForm.contains("SAMPLE_PRICE = \"1367.70\""));
     assertTrue(rail.contains("MarketRailFixtureContentV1.create("));
-    assertTrue(companyRail.contains("PreviewCatalogSampleV1.DEFAULT_COMPANY"));
+    assertTrue(companyRail.contains("CompanyRailFixtureContentV1.create("));
+    assertTrue(companyRailFixture.contains("DEFAULT_COMPANY = \"科尔文材料集团\""));
+    assertFalse(companyRail.contains("CompanyRailContentV1.builder("));
     assertTrue(railFixture.contains("科尔文材料集团"));
     assertTrue(railFixture.contains("晶格材料集团"));
 

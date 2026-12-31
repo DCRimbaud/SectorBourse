@@ -439,8 +439,18 @@ tasks.named('processResources') {
   }
 }
 
+// 契约测试会直接读取源码、本地化和 checked-in fixture；显式登记为输入，避免 Gradle 把旧测试结果误判为 UP-TO-DATE。
+def sourceContractInputs = files(
+        fileTree(dir: 'src', includes: ['**/*.java', '**/*.json']),
+        fileTree(dir: 'tools/ui_preview', includes: ['**/*.java']),
+        fileTree(dir: 'docs', includes: ['**/*.md', '**/*.json']),
+        fileTree(dir: 'rust', includes: ['**/tests/fixtures/*.json']),
+        fileTree(dir: 'mod', includes: ['**/mod_info.json']),
+        file('build.gradle'))
+
 tasks.named('test') {
   useJUnitPlatform()
+  inputs.files(sourceContractInputs)
   dependsOn tasks.named('rustRelease')
   dependsOn tasks.named('testAbiBridgeClasses')
   systemProperty 'file.encoding', 'UTF-8'
@@ -451,6 +461,7 @@ tasks.named('test') {
 tasks.register('uiFrameworkTest', Test) {
   group = 'verification'
   description = 'Runs the independent Java 17 UI framework tests.'
+  inputs.files(sourceContractInputs)
   dependsOn tasks.named('uiFrameworkTestClasses')
   dependsOn tasks.named('uiViewportEvidence')
   testClassesDirs = sourceSets.uiFrameworkTest.output.classesDirs

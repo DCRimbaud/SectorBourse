@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 import org.sectorbourse.ui.AccountActivityModeV1;
-import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.ui.UiDataChainCollectorV1;
 import org.sectorbourse.ui.UiDataChainInventoryV1;
@@ -318,7 +317,7 @@ public final class TradingWorkstationProductionSceneV1 {
         new CompanyRailViewV1(
             sizeWidth(shell.marketWatch()),
             sizeHeight(shell.marketWatch()),
-            companyRailContent(actions)));
+            companyRailContent(shell.marketWatch(), actions)));
     addSurface(
         surfaces,
         "company.research",
@@ -425,24 +424,8 @@ public final class TradingWorkstationProductionSceneV1 {
         overlayRoot(
             width,
             height,
-            new CompanyFilterPopoverV1(
-                240,
-                172,
-                "势力",
-                UiProductionDataChainV1.COMPANY_FILTER_OPTION_BINDING,
-                Arrays.asList(
-                    new CompanyFilterPopoverV1.OptionV1(
-                        "", "全部势力", true, () -> actions.press("sxb.company.faction.select:")),
-                    new CompanyFilterPopoverV1.OptionV1(
-                        "hegemony",
-                        "霸主",
-                        false,
-                        () -> actions.press("sxb.company.faction.select:hegemony")),
-                    new CompanyFilterPopoverV1.OptionV1(
-                        "persean",
-                        "英仙座联盟",
-                        false,
-                        () -> actions.press("sxb.company.faction.select:persean"))))));
+            CompanyRailFixtureContentV1.popover(
+                true, "", 240, Function.identity(), actions::press)));
     MarketScreenerContentV1 sectorRanking =
         MarketScreenerFixtureContentV1.create(
             MarketScreenerFixtureContentV1.ModeV1.SECTOR_HEATMAP,
@@ -605,72 +588,10 @@ public final class TradingWorkstationProductionSceneV1 {
         actions::press);
   }
 
-  private static CompanyRailContentV1 companyRailContent(ActionPortV1 actions) {
-    CompanyRailContentV1.SearchV1 search =
-        new CompanyRailContentV1.SearchV1(
-            "company-rail-search",
-            "",
-            "搜索公司、行业或势力",
-            "查找",
-            true,
-            () -> actions.press("sxb.company.search.apply"),
-            value -> actions.press("sxb.company.search.change"),
-            value -> actions.press("sxb.company.search.apply"),
-            () -> actions.press("sxb.company.search.cancel"));
-    List<CompanyRailContentV1.ActionV1> filters =
-        Arrays.asList(
-            companyFilter("sxb.company.faction.cycle", "势力", false, actions),
-            companyFilter("sxb.company.industry.cycle", "行业", false, actions),
-            companyFilter("sxb.company.status.cycle", "状态", true, actions));
-    List<CompanyRailContentV1.SelectionV1> selections =
-        Collections.singletonList(
-            new CompanyRailContentV1.SelectionV1(
-                "faction", "势力", "霸主", CompanyRailContentV1.ToneV1.ACCENT));
-    List<CompanyRailContentV1.RowV1> rows =
-        Arrays.asList(
-            new CompanyRailContentV1.RowV1(
-                "instrument:0",
-                "科尔文材料集团",
-                "上市",
-                CompanyRailContentV1.ToneV1.SUCCESS,
-                true,
-                PlayerFactionColorPresetV1.PURPLE.displayArgb(),
-                () -> actions.press("sxb.select-market:instrument:0")),
-            new CompanyRailContentV1.RowV1(
-                "catalog:1",
-                "晶格材料集团",
-                "已暂停",
-                CompanyRailContentV1.ToneV1.WARNING,
-                false,
-                PlayerFactionColorPresetV1.CYAN.displayArgb(),
-                () -> actions.press("sxb.select-company-catalog:catalog:1")));
-    return buildCompanyRail(
-        "公司",
-        "82",
-        "公司",
-        "状态",
-        search,
-        filters,
-        selections,
-        companyFilter("company-clear-filters", "清除", false, actions),
-        new RailScrollV1(0, rows.size(), 8, TradingWorkstationProductionSceneV1::ignoreScrollRows),
-        rows,
-        "没有匹配公司。");
-  }
-
-  private static CompanyRailContentV1.ActionV1 companyFilter(
-      String id, String label, boolean selected, ActionPortV1 actions) {
-    return new CompanyRailContentV1.ActionV1(
-        id,
-        label,
-        true,
-        selected,
-        selected ? CompanyRailContentV1.ToneV1.ACCENT : CompanyRailContentV1.ToneV1.MUTED,
-        () -> actions.press(id));
-  }
-
-  private static void ignoreScrollRows(int ignored) {
-    return;
+  private static CompanyRailContentV1 companyRailContent(
+      TradingWorkstationLayoutV1.Bounds bounds, ActionPortV1 actions) {
+    return CompanyRailFixtureContentV1.create(
+        false, 10, sizeHeight(bounds), true, false, Function.identity(), actions::press);
   }
 
   private static ContextHeaderContentV1 contextHeaderContent(ActionPortV1 actions) {
