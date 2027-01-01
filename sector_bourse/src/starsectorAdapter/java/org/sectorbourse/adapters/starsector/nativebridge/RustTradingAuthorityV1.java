@@ -456,6 +456,11 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
           companyCount++;
         }
       }
+      // 日开准备会观察公开事件并可能通过同一 live handle 写入事件档案，从而合法推进 sequence。
+      // 提交栅栏必须在这里重新取当前 observation，不能沿用准备前捕获的旧序列；同时要求准备阶段
+      // 没有改变 generation、day 或 tick，保证 targetDay/targetTick 仍建立在同一时钟位置上。
+      CashTradingObservationV1 commitFence =
+          requireMarketAdvanceCommitFence(observation, cashSession.observation());
       sxb.protocol.SxbMarketAdvanceMarketTargetDtoV1T target =
           new sxb.protocol.SxbMarketAdvanceMarketTargetDtoV1T();
       target.setDayId(targetDay);
@@ -463,8 +468,8 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       sxb.protocol.SxbOp117AdvanceMarketSessionRequestV1T request =
           new sxb.protocol.SxbOp117AdvanceMarketSessionRequestV1T();
       request.setSchemaVersion(1L);
-      request.setExpectedGeneration(observation.generationId().value());
-      request.setExpectedSequence(observation.sequence());
+      request.setExpectedGeneration(commitFence.generationId().value());
+      request.setExpectedSequence(commitFence.sequence());
       request.setTarget(target);
       request.setDayOpenFacts(dayOpenFacts);
       request.setCompanyDayObservations(
@@ -541,6 +546,26 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
 
   private static long elapsedUs(long startedNanos) {
     return Math.max(0L, (System.nanoTime() - startedNanos) / 1_000L);
+  }
+
+  /**
+   * 校验日开准备前后仍位于同一运行时代际与时钟位置，并返回提交时使用的最新栅栏。
+   *
+   * <p>准备阶段允许向同一 handle 写入公开事件而推进 sequence；但只要 generation、day 或 tick 改变，先前计算的 target
+   * 就已经过期，必须失败关闭而不是把推进请求投到错误时钟位置。
+   */
+  static CashTradingObservationV1 requireMarketAdvanceCommitFence(
+      CashTradingObservationV1 prepared, CashTradingObservationV1 current) {
+    Objects.requireNonNull(prepared, "prepared");
+    Objects.requireNonNull(current, "current");
+    if (!prepared.generationId().equals(current.generationId())
+        || prepared.dayId() != current.dayId()
+        || prepared.tick() != current.tick()
+        || current.sequence() < prepared.sequence()) {
+      throw new IllegalStateException(
+          "market advance preparation changed runtime generation, clock, or sequence");
+    }
+    return current;
   }
 
   private StarsectorMarketDayOpenSource.RawDayOpenPlanV1 planRawDayOpenObservation(

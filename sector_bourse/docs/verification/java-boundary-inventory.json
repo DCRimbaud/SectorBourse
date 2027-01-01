@@ -17,7 +17,7 @@
     "productionFiles": 656,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 206458,
+    "totalLines": 206483,
     "categories": {
       "delete-legacy": 2,
       "host-required": 374,
@@ -3783,7 +3783,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/RustTradingAuthorityV1.java",
       "package": "org.sectorbourse.adapters.starsector.nativebridge",
       "className": "RustTradingAuthorityV1",
-      "lineCount": 1409,
+      "lineCount": 1434,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Owner-thread live handle bridge, fail-closed error mapping, read port, or immutable DTO boundary only; day-end plans, fund/commodity rules, and state transitions live in Rust."

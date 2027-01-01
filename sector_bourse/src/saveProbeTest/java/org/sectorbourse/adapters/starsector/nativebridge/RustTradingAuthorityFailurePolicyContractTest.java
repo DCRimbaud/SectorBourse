@@ -5,6 +5,8 @@
 package org.sectorbourse.adapters.starsector.nativebridge;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -12,6 +14,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.contracts.persistence.GenerationId;
+import org.sectorbourse.contracts.runtime.CashTradingObservationV1;
 
 class RustTradingAuthorityFailurePolicyContractTest {
   @Test
@@ -55,6 +59,15 @@ class RustTradingAuthorityFailurePolicyContractTest {
     assertTrue(
         executeCatch.indexOf("isRetryableMarketAdvanceFailure(failure)")
             < executeCatch.indexOf("markFailed("));
+    int commitFence =
+        authoritySource.indexOf(
+            "requireMarketAdvanceCommitFence(observation, cashSession.observation())",
+            executeStart);
+    assertTrue(commitFence > executeStart && commitFence < catchStart);
+    assertTrue(
+        authoritySource
+            .substring(commitFence, catchStart)
+            .contains("request.setExpectedSequence(commitFence.sequence())"));
 
     String pluginSource =
         readSource(
@@ -72,6 +85,38 @@ class RustTradingAuthorityFailurePolicyContractTest {
     assertTrue(retryBranch > 0);
     assertTrue(disableCall > retryBranch);
     assertTrue(uiMethod.substring(retryBranch, disableCall).contains("return false;"));
+  }
+
+  @Test
+  void marketAdvanceCommitFenceAcceptsPreparationSequenceAdvanceButRejectsClockChanges() {
+    GenerationId generation = new GenerationId("0000000001");
+    CashTradingObservationV1 prepared =
+        new CashTradingObservationV1(generation, 1L, 100L, 3L, 3L, repeat('a'));
+    CashTradingObservationV1 advancedSequence =
+        new CashTradingObservationV1(generation, 2L, 100L, 3L, 3L, repeat('b'));
+    assertSame(
+        advancedSequence,
+        RustTradingAuthorityV1.requireMarketAdvanceCommitFence(prepared, advancedSequence));
+
+    CashTradingObservationV1 changedDay =
+        new CashTradingObservationV1(generation, 2L, 101L, 3L, 3L, repeat('c'));
+    CashTradingObservationV1 changedTick =
+        new CashTradingObservationV1(generation, 2L, 100L, 4L, 4L, repeat('d'));
+    CashTradingObservationV1 changedGeneration =
+        new CashTradingObservationV1(new GenerationId("0000000002"), 2L, 100L, 3L, 3L, repeat('e'));
+    assertThrows(
+        IllegalStateException.class,
+        () -> RustTradingAuthorityV1.requireMarketAdvanceCommitFence(prepared, changedDay));
+    assertThrows(
+        IllegalStateException.class,
+        () -> RustTradingAuthorityV1.requireMarketAdvanceCommitFence(prepared, changedTick));
+    assertThrows(
+        IllegalStateException.class,
+        () -> RustTradingAuthorityV1.requireMarketAdvanceCommitFence(prepared, changedGeneration));
+  }
+
+  private static String repeat(char value) {
+    return new String(new char[64]).replace('\0', value);
   }
 
   private static String readSource(String relativePath) throws IOException {
