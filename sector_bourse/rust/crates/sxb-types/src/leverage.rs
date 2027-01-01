@@ -1,6 +1,7 @@
 //! 逐单股票保证金杠杆。
 //!
-//! 以半倍单位保存，避免浮点误差；默认 2.0x，硬上限 5.0x。所有保证金率均从同一构造器派生。
+//! 以半倍单位保存，避免浮点误差；单笔旧档默认 2.0x，新配置默认上限 5.0x，硬上限 10.0x。
+//! 所有保证金率均从同一构造器派生。
 
 use crate::{DomainError, DomainResult, RatePpm};
 
@@ -13,8 +14,11 @@ pub const MIN_LEVERAGE_HALF_UNITS: i64 = 2;
 /// 兼容旧档的默认保证金杠杆 2.0x。
 pub const DEFAULT_LEVERAGE_HALF_UNITS: i64 = 4;
 
-/// 硬上限 5.0x。
-pub const MAX_LEVERAGE_HALF_UNITS: i64 = 10;
+/// 新安装配置默认允许的最大杠杆 5.0x；不作为单笔旧档默认值使用。
+pub const DEFAULT_MAXIMUM_LEVERAGE_HALF_UNITS: i64 = 10;
+
+/// 硬上限 10.0x；玩家配置只能在硬上限内进一步收紧。
+pub const MAX_LEVERAGE_HALF_UNITS: i64 = 20;
 
 const MAINTENANCE_PERCENT: i64 = 60;
 const WARNING_PERCENT: i64 = 70;
@@ -128,7 +132,7 @@ mod tests {
         let maximum = MarginLeverageV1::from_half_units(MAX_LEVERAGE_HALF_UNITS);
         assert_eq!(
             maximum.map(MarginLeverageV1::initial_margin_ppm),
-            Ok(200_000)
+            Ok(100_000)
         );
         assert!(MarginLeverageV1::from_half_units(MAX_LEVERAGE_HALF_UNITS + 1).is_err());
     }

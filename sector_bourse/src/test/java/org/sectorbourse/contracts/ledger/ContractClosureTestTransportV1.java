@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import org.sectorbourse.contracts.order.MarginLeverageV1;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
@@ -273,8 +274,10 @@ public final class ContractClosureTestTransportV1 {
         || request.getPrimaryOrderQuantity() > TerminalTradingSettingsV1.MAX_ORDER_QUANTITY
         || request.getSecondaryOrderQuantity() < 1L
         || request.getSecondaryOrderQuantity() > TerminalTradingSettingsV1.MAX_ORDER_QUANTITY
-        || request.getMaximumMarginLeverageHalfUnits() < 2L
-        || request.getMaximumMarginLeverageHalfUnits() > 10L
+        // 离线传输替身必须复用生产杠杆边界常量；这里曾硬编码 2..10，导致权限上限放宽到
+        // 10x 后纯 Java 测试仍把合法请求判成 INVALID_INPUT，制造与真实 Rust 内核不一致的假失败。
+        || request.getMaximumMarginLeverageHalfUnits() < MarginLeverageV1.MIN_HALF_UNITS
+        || request.getMaximumMarginLeverageHalfUnits() > MarginLeverageV1.MAX_HALF_UNITS
         || !("DAY".equals(request.getDefaultTimeInForce())
             || "GTC".equals(request.getDefaultTimeInForce()))
         || request.getStopTriggerDiscountMinorUnits() <= 0L

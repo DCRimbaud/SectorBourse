@@ -167,10 +167,11 @@ public final class LunaSettingsRegistrar {
       api.decimal(
           "sxb_maximumLeverage",
           text.value("Maximum leverage", "最大杠杆"),
-          text.value("Player-enabled leverage cap from 1.0x to 5.0x.", "玩家可选最大杠杆，范围 1.0x 到 5.0x。"),
-          2.0,
-          1.0,
+          text.value(
+              "Player-enabled leverage cap from 1.0x to 10.0x.", "玩家可选最大杠杆，范围 1.0x 到 10.0x。"),
           5.0,
+          1.0,
+          10.0,
           trading);
       api.bool(
           "sxb_shortSellingEnabled",

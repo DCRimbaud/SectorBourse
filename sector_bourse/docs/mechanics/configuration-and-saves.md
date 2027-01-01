@@ -37,7 +37,7 @@
 | `trading.walletDepositCredits` / `walletWithdrawalCredits` | 存入/取出的默认金额 |
 | `trading.primaryOrderQuantity` / `secondaryOrderQuantity` | 下单常用数量快捷值 |
 | `trading.marginLongEnabled` / `shortSellingEnabled` | 是否开放保证金多头 / 做空入口 |
-| `trading.maximumLeverage` | 玩家可用最大杠杆（发布默认 `2.0x`，可放宽至 `5.0x`；权威硬上限 `5.0x`） |
+| `trading.maximumLeverage` | 玩家可用最大杠杆（发布默认 `5.0x`，可在 `1.0x`–`10.0x` 内调整；权威硬上限 `10.0x`） |
 | `trading.defaultTimeInForce` | 默认有效期（`GTC` 或 `DAY`） |
 | `trading.stopLossPercent` / `stopProtectionPercent` | 基础止损与价格保护的默认百分比 |
 | `orders.maximumActiveOrdersPerAccount` | 每账户活动订单上限（默认 `20`） |

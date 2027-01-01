@@ -92,7 +92,8 @@ const TERMINAL_DEFAULT_PRIMARY_ORDER_QUANTITY: i64 = 100;
 const TERMINAL_DEFAULT_SECONDARY_ORDER_QUANTITY: i64 = 1_000;
 const TERMINAL_DEFAULT_MARGIN_LONG_ENABLED: bool = true;
 const TERMINAL_DEFAULT_SHORT_SELLING_ENABLED: bool = true;
-const TERMINAL_DEFAULT_MAXIMUM_LEVERAGE_HALF_UNITS: i64 = sxb_types::DEFAULT_LEVERAGE_HALF_UNITS;
+const TERMINAL_DEFAULT_MAXIMUM_LEVERAGE_HALF_UNITS: i64 =
+    sxb_types::DEFAULT_MAXIMUM_LEVERAGE_HALF_UNITS;
 const TERMINAL_DEFAULT_STOP_PERCENT_MINOR_UNITS: i64 = 5_000_000;
 const TERMINAL_MAXIMUM_STOP_MINOR_UNITS: i64 = RATE_BPS_RATIO_DENOMINATOR;
 
@@ -1321,7 +1322,7 @@ mod tests {
         assert_eq!(defaults.wallet_withdrawal_credits, 1_000);
         assert_eq!(defaults.primary_order_quantity, 100);
         assert_eq!(defaults.secondary_order_quantity, 1_000);
-        assert_eq!(defaults.maximum_margin_leverage_half_units, 4);
+        assert_eq!(defaults.maximum_margin_leverage_half_units, 10);
         assert_eq!(defaults.default_time_in_force, TerminalTimeInForceV1::Gtc);
         assert_eq!(defaults.stop_trigger_discount_minor_units, 5_000_000);
         assert_eq!(defaults.stop_protection_minor_units, 5_000_000);
@@ -1355,7 +1356,7 @@ mod tests {
             wallet_withdrawal_credits: Some(-1),
             primary_order_quantity: Some(0),
             secondary_order_quantity: Some(0),
-            maximum_margin_leverage: Some(5.5),
+            maximum_margin_leverage: Some(10.5),
             default_time_in_force: Some("bad".to_owned()),
             stop_loss_percent: Some(100.0),
             stop_protection_percent: Some(101.0),
@@ -1365,7 +1366,7 @@ mod tests {
         assert_eq!(invalid.wallet_withdrawal_credits, 1_000);
         assert_eq!(invalid.primary_order_quantity, 100);
         assert_eq!(invalid.secondary_order_quantity, 1_000);
-        assert_eq!(invalid.maximum_margin_leverage_half_units, 4);
+        assert_eq!(invalid.maximum_margin_leverage_half_units, 10);
         assert_eq!(invalid.default_time_in_force, TerminalTimeInForceV1::Gtc);
         assert_eq!(invalid.stop_trigger_discount_minor_units, 5_000_000);
         assert_eq!(invalid.stop_protection_minor_units, 5_000_000);

@@ -8,7 +8,7 @@ package org.sectorbourse.contracts.order;
 /**
  * 不可变的逐单股票保证金杠杆。
  *
- * <p>数值以半倍单位保存。例如 {@code halfUnits=2} 表示 1.0x，{@code halfUnits=4} 表示 2.0x，硬上限为 5.0x。
+ * <p>数值以半倍单位保存。例如 {@code halfUnits=2} 表示 1.0x，{@code halfUnits=4} 表示 2.0x， 默认配置上限为 5.0x，硬上限为 10.0x。
  */
 public final class MarginLeverageV1 implements Comparable<MarginLeverageV1> {
   /** 每个整倍杠杆包含的半倍单位数。 */
@@ -20,8 +20,16 @@ public final class MarginLeverageV1 implements Comparable<MarginLeverageV1> {
   /** 兼容旧档的默认保证金杠杆 2.0x。 */
   public static final int DEFAULT_HALF_UNITS = 4;
 
-  /** 硬上限 5.0x；玩家配置只能在硬上限内进一步收紧。 */
-  public static final int MAX_HALF_UNITS = 10;
+  /**
+   * 新安装配置默认允许的最大杠杆 5.0x。
+   *
+   * <p>这与单笔订单兼容默认值 {@link #DEFAULT_HALF_UNITS}=2.0x 不同：前者决定玩家可通过 LunaLib
+   * 选择的上限，后者只是尚未调整逐单杠杆时的旧档兼容标记，不能因默认上限提高而悄悄改写旧订单。
+   */
+  public static final int DEFAULT_MAXIMUM_HALF_UNITS = 10;
+
+  /** 硬上限 10.0x；玩家配置只能在硬上限内进一步收紧。 */
+  public static final int MAX_HALF_UNITS = 20;
 
   /** 半倍规范值。 */
   private final int halfUnits;
@@ -33,7 +41,7 @@ public final class MarginLeverageV1 implements Comparable<MarginLeverageV1> {
   /**
    * 承载半倍规范值杠杆。
    *
-   * @param halfUnits 2 到 10 的半倍值
+   * @param halfUnits 2 到 20 的半倍值
    * @return 不可变杠杆 DTO
    */
   public static MarginLeverageV1 ofHalfUnits(int halfUnits) {

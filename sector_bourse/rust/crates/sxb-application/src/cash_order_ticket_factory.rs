@@ -837,7 +837,9 @@ mod tests {
     fn advanced_mode_preserves_gtd_take_profit_trailing_and_leverage() {
         let mut gtd = custom("STOP_SELL", Some(90_000), Some(5_000_000));
         gtd.mode = "ADVANCED".to_owned();
-        gtd.margin_leverage_half_units = 10;
+        // 20 个半倍单位就是 10.0x 新硬上限；21 个（10.5x）随后必须在票据构造处拒绝，
+        // 防止只改配置默认值却仍让订单工厂沿用旧的 5.0x 边界。
+        gtd.margin_leverage_half_units = 20;
         gtd.advanced_spec = Some(CashOrderTicketAdvancedSpecInputV1 {
             kind: None,
             expires_at_moment: Some(123),
@@ -845,7 +847,7 @@ mod tests {
             trailing: None,
         });
         let gtd_command = create_cash_order_ticket(gtd).expect("gtd");
-        assert_eq!(gtd_command.margin_leverage().half_units(), 10);
+        assert_eq!(gtd_command.margin_leverage().half_units(), 20);
         assert_eq!(
             gtd_command
                 .advanced_spec()
@@ -911,7 +913,7 @@ mod tests {
             Err(CashOrderTicketFactoryErrorV1::MarketTick)
         );
 
-        let mut bad_leverage = quoted("MARKET_BUY", "GTC", 11);
+        let mut bad_leverage = quoted("MARKET_BUY", "GTC", 21);
         bad_leverage.market_tick = 0;
         assert_eq!(
             create_cash_order_ticket(bad_leverage),

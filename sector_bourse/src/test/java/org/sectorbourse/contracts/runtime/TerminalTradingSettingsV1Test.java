@@ -28,7 +28,7 @@ class TerminalTradingSettingsV1Test {
     assertEquals(1_000L, defaults.secondaryOrderQuantity());
     assertTrue(defaults.marginLongEnabled());
     assertTrue(defaults.shortSellingEnabled());
-    assertEquals(4, defaults.maximumMarginLeverageHalfUnits());
+    assertEquals(10, defaults.maximumMarginLeverageHalfUnits());
     assertEquals(TimeInForce.GTC, defaults.defaultTimeInForce());
     assertEquals(5_000_000L, defaults.stopTriggerDiscountBps().minorUnits());
     assertEquals(5_000_000L, defaults.stopProtectionBps().minorUnits());
@@ -77,9 +77,9 @@ class TerminalTradingSettingsV1Test {
   }
 
   @Test
-  void maximumLeverageIsBoundedAndChangesConfigurationHash() {
+  void maximumLeverageDefaultsToFiveTimesAndAllowsTenTimes() {
     TerminalTradingSettingsV1 defaults = TerminalTradingSettingsV1.defaults();
-    TerminalTradingSettingsV1 fiveTimes =
+    TerminalTradingSettingsV1 tenTimes =
         new TerminalTradingSettingsV1(
             defaults.walletDepositCredits(),
             defaults.walletWithdrawalCredits(),
@@ -87,13 +87,14 @@ class TerminalTradingSettingsV1Test {
             defaults.secondaryOrderQuantity(),
             true,
             true,
-            10,
+            20,
             defaults.defaultTimeInForce(),
             defaults.stopTriggerDiscountBps(),
             defaults.stopProtectionBps());
-    assertEquals(10, fiveTimes.maximumMarginLeverageHalfUnits());
-    assertNotEquals(defaults, fiveTimes);
-    assertNotEquals(defaults.configurationHash(), fiveTimes.configurationHash());
+    assertEquals(10, defaults.maximumMarginLeverageHalfUnits());
+    assertEquals(20, tenTimes.maximumMarginLeverageHalfUnits());
+    assertNotEquals(defaults, tenTimes);
+    assertNotEquals(defaults.configurationHash(), tenTimes.configurationHash());
     assertThrows(
         IllegalArgumentException.class,
         () ->
@@ -104,7 +105,7 @@ class TerminalTradingSettingsV1Test {
                 defaults.secondaryOrderQuantity(),
                 true,
                 true,
-                11,
+                21,
                 defaults.defaultTimeInForce(),
                 defaults.stopTriggerDiscountBps(),
                 defaults.stopProtectionBps()));

@@ -76,7 +76,7 @@
     "primaryOrderQuantity": 100,
     "secondaryOrderQuantity": 1000,
     "marginLongEnabled": true,
-    "maximumLeverage": 2.0,
+    "maximumLeverage": 5.0,
     "shortSellingEnabled": true,
     "defaultTimeInForce": "GTC",
     "stopLossPercent": 5.0,

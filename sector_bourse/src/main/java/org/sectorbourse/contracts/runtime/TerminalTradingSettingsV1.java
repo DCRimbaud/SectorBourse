@@ -28,9 +28,9 @@ public final class TerminalTradingSettingsV1 {
   /** 默认允许玩家建立新的借券空头。 */
   public static final boolean DEFAULT_SHORT_SELLING_ENABLED = true;
 
-  /** 默认最大保证金杠杆 2.0x。 */
+  /** 新安装默认允许的最大保证金杠杆 5.0x；单笔旧档兼容默认仍为 2.0x。 */
   public static final int DEFAULT_MAXIMUM_MARGIN_LEVERAGE_HALF_UNITS =
-      MarginLeverageV1.DEFAULT_HALF_UNITS;
+      MarginLeverageV1.DEFAULT_MAXIMUM_HALF_UNITS;
 
   /** 支持的玩家单笔订单数量上限；与市场数量契约共用同一领域上限，避免大额账户“全部”被截断后重绘回退。 */
   public static final long MAX_ORDER_QUANTITY = Quantity.MAX_UNITS;
