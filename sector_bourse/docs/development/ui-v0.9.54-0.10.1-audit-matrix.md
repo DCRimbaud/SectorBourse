@@ -1,6 +1,6 @@
 # 交易终端 UI 审计矩阵（v0.9.54-preview 至 0.10.8）
 
-本文档对账 v0.9.54-preview 之后到当前工作树的玩家界面，权威入口是生产 `Presenter → Content → retained View → UiRoot` 链路与 `docs/assets/previews/v0.10.1-preview`。状态术语：
+本文档对账 v0.9.54-preview 之后到当前工作树的玩家界面，权威入口是生产 `Presenter → Content → retained View → UiRoot` 链路与唯一的滚动预览集 `docs/assets/previews/current`。状态术语：
 
 - **已接入**：生产页面使用 retained 组件树，数据与动作来自真实 Presenter/Session 契约。
 - **共用**：生产与离线预览构造同一份 Content，并交给同一个 retained View 渲染。

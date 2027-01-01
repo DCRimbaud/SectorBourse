@@ -183,16 +183,17 @@ public final class TradingWorkstationPreview {
   }
 
   /**
-   * 重做预览只能写入仓库的唯一版本目录，避免临时试验图与正式图集混在一起。
+   * 重做预览只能写入仓库的唯一滚动目录，避免临时试验图与正式图集混在一起。
    *
-   * <p>允许从仓库根或 `sector_bourse` 子目录启动，但最终路径必须位于 `docs/assets/previews/v0.10.1-preview` 之下。
+   * <p>允许从仓库根或 `sector_bourse` 子目录启动，但最终路径必须位于 `docs/assets/previews/current`
+   * 之下。该目录随主线更新，不再用版本号命名；若目录名停留在 旧版本，玩家会把当前界面误判成历史版素材，旧版本目录也不得重新出现。
    */
   private static void enforceCanonicalPreviewOutput(File output) throws IOException {
     Path normalizedOutput = output.toPath().toAbsolutePath().normalize();
     Path workingDirectory = Paths.get("").toAbsolutePath().normalize();
     Path[] allowedRoots = {
-      workingDirectory.resolve("docs/assets/previews/v0.10.1-preview").normalize(),
-      workingDirectory.resolve("sector_bourse/docs/assets/previews/v0.10.1-preview").normalize()
+      workingDirectory.resolve("docs/assets/previews/current").normalize(),
+      workingDirectory.resolve("sector_bourse/docs/assets/previews/current").normalize()
     };
     for (Path allowedRoot : allowedRoots) {
       if (normalizedOutput.startsWith(allowedRoot)) {
@@ -200,7 +201,7 @@ public final class TradingWorkstationPreview {
       }
     }
     throw new IOException(
-        "Redesign previews must be written under docs/assets/previews/v0.10.1-preview: "
+        "Redesign previews must be written under docs/assets/previews/current: "
             + normalizedOutput);
   }
 

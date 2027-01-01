@@ -400,7 +400,9 @@ tasks.register('verifyUiPreviewArtifacts', JavaExec) {
   group = 'verification'
   description = 'Verifies light/dark and locale preview sets, gallery links, and zero-diagnostic evidence.'
   dependsOn tasks.named('compileUiPreviewJava')
-  inputs.dir layout.projectDirectory.dir('docs/assets/previews/v0.10.1-preview')
+  // 当前预览集固定落在不带版本号的共享目录，随主线滚动更新；历史版本目录已移除，
+  // 避免预览路径与实际运行时代码脱节，也避免把旧版本截图误当成当前界面。
+  inputs.dir layout.projectDirectory.dir('docs/assets/previews/current')
   classpath = files(
     layout.buildDirectory.dir('classes/java/uiPreview'),
     sourceSets.uiFramework.output,
@@ -408,7 +410,7 @@ tasks.register('verifyUiPreviewArtifacts', JavaExec) {
   )
   mainClass = 'org.sectorbourse.preview.PreviewScenarioCatalogV1'
   args '--verify-artifacts', layout.projectDirectory.dir(
-    'docs/assets/previews/v0.10.1-preview'
+    'docs/assets/previews/current'
   ).asFile.absolutePath
 }
 

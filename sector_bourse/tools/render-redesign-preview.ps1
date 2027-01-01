@@ -9,8 +9,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-# 预览产物只允许落在仓库内的唯一版本目录，禁止再用参数或临时目录分散输出。
-$OutDir = Join-Path $root 'docs\assets\previews\v0.10.1-preview'
+# 预览产物只允许落在仓库内唯一的滚动目录；目录名不绑定版本号，避免代码已经继续演进、
+# 预览路径却仍被误读成某个旧版本的专属素材。禁止用参数或临时目录分散输出。
+$OutDir = Join-Path $root 'docs\assets\previews\current'
 $classpath = @(
     (Join-Path $root 'build\classes\java\uiPreview'),
     (Join-Path $root 'build\ui-preview-classes'),

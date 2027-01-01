@@ -1,6 +1,6 @@
-# 0.10.1 界面预览 / 0.10.1 UI Previews
+# 当前界面预览 / Current UI Previews
 
-本目录沿用 `v0.10.1-preview` 历史路径，当前内容已随 `0.10.8` 测试版更新，用于核对生产 retained 组件、固定布局、中英文长度和状态覆盖。
+本目录是仓库唯一保留的界面预览集，路径固定为 `docs/assets/previews/current`，内容随主线生产 UI 滚动更新，用于核对生产 retained 组件、固定布局、中英文长度和状态覆盖。
 
 ## 视觉与证据边界
 
@@ -13,7 +13,7 @@
 - 页面矩阵：每个语言 31 张，覆盖交易、行情（行业与公司热力图、板块与公司排行）、订单、账户（总览、成交、风险与月历/年历金额与百分比）、公司（概览、经营资产、财务、股东、资讯、详情弹窗与筛选浮窗）、公司迁移、输入与退出计划、观景台；内部诊断页只留给开发者模式，不生成玩家预览；中英文使用同一份渲染清单。
 - 自动检查：`PreviewScenarioCatalogV1` 是唯一场景注册表，`tools/render-redesign-preview.ps1` 从它读取任务并自动渲染中英文与浅色/深色四套图；出现 `MISSING_PREVIEW_COPY` 或 `TRUNCATED_PREVIEW_TEXT` 会失败并写入 `preview-diagnostics.log`。`previewScenarioCatalogSelfTest` 与 `verifyUiPreviewArtifacts` 会核验全部玩家页面/页签覆盖、浅深主题与双语 PNG、本 README 链接和 `DIAGNOSTIC_COUNT=0`。
 - 证据边界：图片由 Java2D 离线夹具渲染，不是游戏内实机截图，不替代真实 Campaign、GL 裁剪、BMFont、DPI、输入命中与性能验收。
-- 实机截图：本版 UI 接入游戏后，README 首页、行情热力图、公司页和大舷窗必须重新拍摄并绑定新版本；不要沿用 `v0.9.51-preview` 的旧实机图。
+- 实机截图：README 首页、行情热力图、公司页和大舷窗必须与当前主线 UI 同步重拍；历史版本预览目录已删除，旧实机图不得冒充当前界面。
 
 ## 参考依据
 
