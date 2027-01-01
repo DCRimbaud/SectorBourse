@@ -5214,7 +5214,9 @@ class GameEntryContractTest {
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/render/"
                 + "StarsectorUiRenderContext.java");
     String drawLine = methodBody(font, "public void drawLine(");
-    String batch = methodBody(context, "public void drawSpriteRegionsAtHost(");
+    // 五参数兼容重载只做转发，真正的批绘逻辑位于带 textureScale 的六参数重载；
+    // 继续按首个同名方法截取会把转发函数误判成缺少纹理绑定实现。
+    String batch = methodBody(context, "float textureScale) {");
 
     assertTrue(font.contains("private float[] regionScratch"));
     assertTrue(font.contains("private final int[] glyphCodePoints"));
@@ -5225,15 +5227,19 @@ class GameEntryContractTest {
     assertFalse(methodBody(font, "private GlyphV1 findGlyph(").contains("Integer.valueOf("));
     assertTrue(drawLine.contains("regionScratch[regionOffset + 7] = textureHeight"));
     assertFalse(drawLine.contains("Integer.valueOf("));
+    assertTrue(drawLine.contains("context.drawSpriteRegionsAtHost("));
     assertTrue(
-        drawLine.contains(
-            "context.drawSpriteRegionsAtHost(texturePath, regionScratch, regionCount"));
+        drawLine.contains("regionScratch, regionCount, argb, opacity, renderScale"),
+        "bitmap glyph batching must pass logical renderScale into texture filtering");
     assertFalse(drawLine.contains("drawSpriteRegionAtHost("));
     assertTrue(batch.contains("sprite.bindTexture()"));
     assertTrue(batch.contains("GL11.glBegin(GL11.GL_QUADS)"));
     assertTrue(batch.contains("GL11.glTexCoord2f(textureX, textureY)"));
     assertTrue(batch.contains("for (int index = 0; index < regionCount; index++)"));
     assertTrue(batch.contains("(tintArgb >>> 24)"));
+    assertTrue(
+        batch.contains("fontTextureFilter(contentScale * safeTextureScale)"),
+        "worker scale and logical glyph scale must both participate in filter selection");
     assertFalse(batch.contains("new Color"));
   }
 

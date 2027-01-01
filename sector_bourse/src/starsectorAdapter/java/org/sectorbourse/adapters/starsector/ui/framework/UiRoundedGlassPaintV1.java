@@ -739,9 +739,9 @@ final class UiRoundedGlassPaintV1 {
           clamp01(faceOpacity));
       return;
     }
-    // 旧实现把整段内缩都涂成一条金属倒角，浅色主题里它贴到白底仍像“粗一点的蓝线”。
-    // 现在同一总厚度拆成约 68% 的金属倒角与 32% 的暗槽：外沿、方向性倒角、暗槽、面层
-    // 四种实体角色都拥有独立宽度。暗槽在面层四周形成真实台阶，不增加额外描边；总内缩不变，
+    // 防复发：不要把整段内缩都涂成单一金属倒角，否则浅色主题贴到白底仍会像“粗一点的蓝线”。
+    // 同一总厚度须拆成约 68% 的金属倒角与 32% 的暗槽：外沿、方向性倒角、暗槽、面层
+    // 四种实体角色各有独立宽度。暗槽在面层四周形成真实台阶，不增加额外描边；总内缩不变，
     // 因而不会挤占已有的文字安全区或改变按钮、卡片的命中矩形。
     float metallicSide = safeBevelSide * METALLIC_BEVEL_SHARE;
     float metallicTop = safeBevelTop * METALLIC_BEVEL_SHARE;

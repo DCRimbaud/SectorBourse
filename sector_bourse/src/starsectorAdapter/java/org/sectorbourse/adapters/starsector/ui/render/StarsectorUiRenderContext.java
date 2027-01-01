@@ -1321,9 +1321,28 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
    * 一次绑定纹理并批量提交同一图集内的多个局部矩形，避免每个字形都进入 Sprite 状态机。
    *
    * <p>每个区域占 8 个 float：局部 x/y/宽/高与归一化纹理 u/v/宽/高。调用方只传同一张图集的区域；空白或非法区域会被跳过，不改变裁剪或透明度栈。
+   *
+   * <p>保留五参数入口给不依赖逻辑字号的通用贴图批绘；它等价于纹理缩放 1.0，字体字形必须走 下方带 {@code textureScale} 的重载，否则小数逻辑字号会丢失真实采样倍率。
    */
   public void drawSpriteRegionsAtHost(
       String resourceKey, float[] regions, int regionCount, int tintArgb, float opacity) {
+    drawSpriteRegionsAtHost(resourceKey, regions, regionCount, tintArgb, opacity, 1f);
+  }
+
+  /**
+   * 批量提交同一图集字形区域，并把字体自身逻辑缩放纳入纹理过滤判断。
+   *
+   * <p>逻辑字号如 default12 会加载 15px 原生 BMFont 再以 14/15 等比缩放。防复发：过滤倍率 不能只取工作台 {@code
+   * contentScale}；当工作台缩放为 1.0 时，即使字形实际缩放为 0.933， 仍按最近邻采样会丢掉细笔画或产生锯齿，随后人工叠柔光又会发糊。这里以 {@code
+   * contentScale * textureScale} 作为真实像素缩放，非整数时线性过滤，整数倍才保留像素边缘。
+   */
+  public void drawSpriteRegionsAtHost(
+      String resourceKey,
+      float[] regions,
+      int regionCount,
+      int tintArgb,
+      float opacity,
+      float textureScale) {
     if (resourceKey == null
         || regions == null
         || regionCount <= 0
@@ -1356,7 +1375,13 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       GL11.glEnable(GL11.GL_TEXTURE_2D);
       GL11.glEnable(GL11.GL_BLEND);
       GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
-      int fontFilter = fontTextureFilter(contentScale);
+      // ABI 或旧调用方可能传入 NaN/非正倍率；这类值不能悄悄改变过滤模式，回退到 1.0
+      // 保持与兼容入口相同的行为，再由工作台 contentScale 单独决定是否整数倍。
+      float safeTextureScale =
+          Float.isFinite(textureScale) && textureScale > 0f ? textureScale : 1f;
+      // 真正采样倍率是“工作台像素缩放 × 字体逻辑缩放”。过去只传 contentScale，导致
+      // default12 在 14/15 缩放下仍被判成整数倍最近邻，细笔画因此断裂或发糊。
+      int fontFilter = fontTextureFilter(contentScale * safeTextureScale);
       GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, fontFilter);
       GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, fontFilter);
       GL11.glColor4f(red, green, blue, alpha);

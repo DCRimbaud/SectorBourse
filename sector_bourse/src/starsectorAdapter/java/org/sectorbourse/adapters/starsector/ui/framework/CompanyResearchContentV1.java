@@ -263,15 +263,15 @@ public final class CompanyResearchContentV1 {
     /**
      * 创建带真实走势小图的指标卡。
      *
-     * <p>sparkline 是业务层按真实历史序列取样的原始数值；没有真实序列时传空数组，视图不会 自造折线。数组在构造期复制并校验为 2..256 个有限数，允许承载一个季度以上的日线，
-     * 同时避免调用方后续修改展示数据。
+     * <p>sparkline 是业务层按真实历史序列取样的原始数值；没有真实序列时传空数组，视图不会自造折线。 数组在构造期复制并校验为 2..720
+     * 个有限数，最多承载两年日线，同时避免调用方后续修改展示数据。
      */
     public MetricV1(String label, String value, String caption, ToneV1 tone, float... sparkline) {
       this.label = requireText(label, "metric label");
       this.value = requireText(value, "metric value");
       this.caption = caption == null ? "" : caption.trim();
       this.tone = Objects.requireNonNull(tone, "metric tone");
-      this.sparkline = copySparkline(sparkline, "metric sparkline");
+      this.sparkline = UiSparklineDataV1.copy(sparkline, "metric sparkline");
     }
 
     public MetricV1(String label, String value, ToneV1 tone) {
@@ -298,30 +298,6 @@ public final class CompanyResearchContentV1 {
     public float[] sparkline() {
       return sparkline.length == 0 ? new float[0] : sparkline.clone();
     }
-  }
-
-  /**
-   * 校验并复制指标走势序列，供公司内容模型和共享指标条共同使用。
-   *
-   * <p>只有 2 个以上有限点才进入内容模型；最多 256 点控制每张卡的原始点数上限，避免业务 层把数千个原始样本塞进每帧重绘的 retained 节点。实际绘制门槛由共享指标条按时间桶聚合
-   * 后判断，内容层不自行补点。
-   */
-  static float[] copySparkline(float[] source, String label) {
-    if (source == null || source.length == 0) {
-      return new float[0];
-    }
-    if (source.length < 2 || source.length > 256) {
-      throw new IllegalArgumentException(label + " must contain 2 to 256 points");
-    }
-    float[] copy = new float[source.length];
-    for (int index = 0; index < source.length; index++) {
-      float value = source[index];
-      if (!Float.isFinite(value)) {
-        throw new IllegalArgumentException(label + " contains a non-finite value");
-      }
-      copy[index] = value;
-    }
-    return copy;
   }
 
   /** 公司页顶部指标条；与订单、账户页共用同一个 MetricStripViewV1 视觉组件。 */

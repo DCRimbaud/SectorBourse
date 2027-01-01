@@ -172,6 +172,9 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
         new AccountDashboardUiSupportV1.PreparedText[4];
     private final AccountDashboardUiSupportV1.PreparedText[] notes =
         new AccountDashboardUiSupportV1.PreparedText[4];
+    // 原始序列只在构造期向内容模型取一次副本；绘制时若反复调用 metric.sparkline()，
+    // 720 个 float 会在每一帧被重新克隆，直接破坏 retained 视图的热路径零分配约束。
+    private final float[][] sourceSparklines = new float[4][];
     private final float[][] normalizedSparklines = new float[4][];
     private final UiRect[] sparklineBounds = {
       UiRect.EMPTY, UiRect.EMPTY, UiRect.EMPTY, UiRect.EMPTY
@@ -189,7 +192,8 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
         values[index] = AccountDashboardUiSupportV1.left(metric.value(), "insignia15LTaa", 28);
         captions[index] = AccountDashboardUiSupportV1.left(metric.caption(), "default", 14);
         notes[index] = AccountDashboardUiSupportV1.right(metric.visualNote(), "default", 12);
-        normalizedSparklines[index] = MetricStripViewV1.normalizeSparkline(metric.sparkline());
+        sourceSparklines[index] = metric.sparkline();
+        normalizedSparklines[index] = MetricStripViewV1.normalizeSparkline(sourceSparklines[index]);
         sparklineSegments.add(Collections.<UiRenderContext.LineSegment>emptyList());
       }
     }
@@ -303,7 +307,7 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
       float visualX = card.right() - 14f - 72f;
       switch (metric.visual()) {
         case SPARKLINE:
-          paintSparkline(context, index, metric, colors);
+          paintSparkline(context, index, colors);
           break;
         case SEGMENTS:
           UiRect track = UiRect.of(visualX, card.y() + 32f, 72f, 9f);
@@ -324,29 +328,17 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
      * 复用指标条已验证的真实走势规则：至少 60 个日样本、相对波动大于 1.5%，先用等宽 时间桶均值压低单日噪声，再用双层 Chaikin 平滑，不把短序列拉成闪电，也不把平线
      * 放大成假趋势。线段在布局阶段缓存，paint 只读取列表与当前主题 token。
      */
-    private void paintSparkline(
-        UiRenderContext context,
-        int index,
-        AccountDashboardContentV1.MetricV1 metric,
-        UiTheme.Colors colors) {
+    private void paintSparkline(UiRenderContext context, int index, UiTheme.Colors colors) {
       List<UiRenderContext.LineSegment> segments = sparklineSegments.get(index);
       UiRect slot = sparklineBounds[index];
       if (segments.isEmpty() || !slot.isPositive()) {
         return;
       }
-      float[] normalized = normalizedSparklines[index];
-      float top = slot.y() + 5f;
-      float bottom = Math.max(top + 1f, slot.bottom() - 5f);
-      float lastY = bottom - normalized[normalized.length - 1] * (bottom - top);
-      // 趋势颜色优先跟随涨跌/盈亏说明，再回退到数值语义；实际叠在卡片表面上绘制，
-      // 因此再按卡片表面校正对比度，避免浅色主题用太浅的主色。
-      int preferred =
-          metric.captionTone() == UiSemanticToneV1.POSITIVE
-                  || metric.captionTone() == UiSemanticToneV1.NEGATIVE
-              ? metric.captionTone().argb(colors)
-              : metric.valueTone().argb(colors);
-      int color = colors.readableText(preferred, colors.surface());
-      MetricStripViewV1.paintSparkline(context, segments, slot, lastY, color);
+      // 趋势颜色由整段真实序列的起止净变化决定，而不是由卡片标题或 caption tone 决定；
+      // 例如资产曲线整体下跌时仍必须遵循当前 LunaLib 的下跌色，不能继续沿用主题蓝。
+      // 读取构造期缓存的原始数组，既保留真实首尾方向，也避免每帧克隆 720 点防御副本。
+      int color = MetricStripViewV1.sparklineSeriesColor(sourceSparklines[index], colors);
+      MetricStripViewV1.paintSparkline(context, segments, color);
     }
 
     private static float tileWidth(float totalWidth) {

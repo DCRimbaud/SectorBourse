@@ -562,12 +562,12 @@ public final class CompanyResearchFixtureContentV1 {
   }
 
   /**
-   * 构造 90 个交易日的确定性价格样本，长度与生产公司页迷你趋势一致。
+   * 构造 720 个交易日的确定性价格样本，长度与生产公司页两年迷你趋势一致。
    *
-   * <p>趋势只用于验证共享无边框折线组件、时间桶均值和最窄布局；真实页面从 committed 价格历史读取同样长度的日收盘，预览不另画一套形状。
+   * <p>趋势只用于验证共享无边框折线组件、24 控制点、方向色和箭头；真实页面从 committed 价格历史 读取最多两年日收盘，预览不另画一套形状。
    */
   private static float[] fixturePriceTrend() {
-    int count = 90;
+    int count = MetricStripViewV1.MAX_RENDERABLE_SPARKLINE_POINTS;
     float[] values = new float[count];
     for (int index = 0; index < count; index++) {
       double progress = index / (double) (count - 1);

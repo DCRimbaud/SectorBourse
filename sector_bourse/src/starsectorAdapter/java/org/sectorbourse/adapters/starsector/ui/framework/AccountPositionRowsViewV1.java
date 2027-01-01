@@ -110,9 +110,9 @@ final class AccountPositionRowsViewV1 extends UiNode {
                   ? TradingWorkstationPaletteV1.mixRgb(
                       AccountDashboardUiSupportV1.panelSurface(colors), colors.surface(), 0.56f)
                   : AccountDashboardUiSupportV1.panelSurface(colors);
-      // 旧实现只给选中、悬停行装甲面，普通行退化成一条底线；滚动时整张表看起来被切碎，
-      // 悬停移走后甚至无法判断行边界属于哪一项。这里让每行常驻同一块轻装甲板，
-      // 仅用外圈强调色区分默认、悬停、选中，形状与文字位置不跳变，也不在选中时改行高。
+      // 防复发：不能只给选中、悬停行装甲面而让普通行退化成一条底线；滚动时整张表会被切碎，
+      // 悬停移走后甚至无法判断行边界属于哪一项。这里让每行常驻同一块轻装甲板，仅用外圈
+      // 强调色区分默认、悬停、选中，形状与文字位置不跳变，也不在选中时改行高。
       UiRoundedGlassPaintV1.fillPanel(
           context,
           rowBounds.inset(1f),

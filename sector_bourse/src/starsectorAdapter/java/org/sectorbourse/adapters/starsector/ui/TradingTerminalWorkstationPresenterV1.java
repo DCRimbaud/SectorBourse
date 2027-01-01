@@ -18,6 +18,7 @@ import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
@@ -146,8 +147,13 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   private static final UiLocalizedTabSetV1<CompanyResearchSectionV1> COMPANY_RESEARCH_TABS =
       CompanyResearchSectionV1.tabSet();
 
-  /** 账户权益迷你趋势使用最近 90 个自然日，横跨整个季度，避免月初样本太少把噪声拉成陡线。 */
-  static final int ACCOUNT_SPARKLINE_LOOKBACK_DAYS = 90;
+  /**
+   * 账户与公司迷你趋势统一覆盖最近两年日样本。
+   *
+   * <p>只取 60–90 天时，长期上涨或下跌会被季节性噪声淹没，用户看到的只是局部波动。720 天能跨两个 完整游戏年，同时由共享指标条压到 24
+   * 个控制点；该常量只限制展示窗口，不截断任何业务历史或训练数据。
+   */
+  static final int SPARKLINE_LOOKBACK_DAYS = MetricStripViewV1.MAX_RENDERABLE_SPARKLINE_POINTS;
 
   String[] campaignClockLines() {
     if (Global.getSector() == null || Global.getSector().getClock() == null) {
@@ -3259,10 +3265,11 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   }
 
   /**
-   * 从会话已缓存的真实价格历史取最近最多 90 个交易日日收盘，供概览价格/市值卡绘制迷你走势。
+   * 从会话已缓存的真实价格历史取最近最多 720 个交易日日收盘，供概览价格/市值卡绘制迷你走势。
    *
-   * <p>只在公司页内容重建时调用一次；复用图表已缓存的 ABI 分页结果，不新增 ABI 读取， 不伪造缺失历史。原始历史若含同日多 tick，只保留当日最后一个已提交样本，确保横轴是
-   * 交易日而不是任意 tick 数；末点再与当前已提交清洁价对齐。不足共享渲染器要求的 20 个 交易日时由视图退回纯文字，避免新上市公司的少量点被放大成假趋势。
+   * <p>只在公司页内容重建时调用一次；复用图表已缓存的 ABI 分页结果，不新增 ABI 读取，不伪造缺失历史。 原始历史若含同日多
+   * tick，只保留当日最后一个已提交样本，确保横轴是交易日而不是任意 tick 数； 末点再与当前已提交清洁价对齐。不足共享渲染器要求的门槛时由视图退回纯文字，避免新上市公司的
+   * 少量点被放大成假趋势。
    */
   private float[] companyPriceSparkline(
       CommittedSnapshotV1 snapshot, String instrumentId, FillStagedCommitMarketStateV1 market) {
@@ -3275,43 +3282,64 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         source, market.snapshot().dayId(), market.snapshot().cleanMark().raw());
   }
 
-  /** 纯序列投影：按交易日去重、取最近 90 日并以当前清洁价覆盖末日，便于定向回归。 */
+  /** 纯序列投影：按交易日去重、取最近最多 720 日并以当前清洁价覆盖末日，便于定向回归。 */
   static float[] buildCompanyPriceSparkline(
       List<CommittedPriceSampleV1> source, long currentDay, long currentCloseRaw) {
     if (source == null || source.size() < 2) {
       return new float[0];
     }
-    // 历史按时间升序返回；从尾端向前只收集 90 个不同交易日即可，避免每家公司重建时
-    // 扫描整页最多 5,000 条历史。同日多 tick 只取时间最新的那条，再逆序回时间正序。
-    List<Float> newestFirst = new ArrayList<Float>(90);
+    // 历史按时间升序返回；从尾端向前只收集最多 720 个不同交易日，避免每家公司重建时扫描整页
+    // 最多 5,000 条历史。使用原始 float[] 暂存，避免为两年日样本额外创建数百个 Float 装箱对象。
+    // 未来日号属于跨快照不一致证据，直接跳过，不能画进当前收盘价之前。
+    float[] newestFirst = new float[SPARKLINE_LOOKBACK_DAYS];
     long lastDay = Long.MAX_VALUE;
     long newestDay = Long.MIN_VALUE;
-    for (int index = source.size() - 1; index >= 0 && newestFirst.size() < 90; index--) {
+    int newestCount = 0;
+    for (int index = source.size() - 1;
+        index >= 0 && newestCount < SPARKLINE_LOOKBACK_DAYS;
+        index--) {
       CommittedPriceSampleV1 sample = source.get(index);
-      if (sample == null || sample.dayId() == lastDay) {
+      if (sample == null || sample.dayId() > currentDay || sample.dayId() == lastDay) {
         continue;
       }
-      if (newestFirst.isEmpty()) {
+      if (newestCount == 0) {
         newestDay = sample.dayId();
       }
-      newestFirst.add(Float.valueOf(sample.price().raw()));
+      newestFirst[newestCount++] = (float) sample.price().raw();
       lastDay = sample.dayId();
     }
-    float currentClose = currentCloseRaw;
-    if (!newestFirst.isEmpty() && newestDay == currentDay) {
-      newestFirst.set(0, Float.valueOf(currentClose));
-    } else if (!newestFirst.isEmpty() && newestDay < currentDay) {
-      newestFirst.add(0, Float.valueOf(currentClose));
-    }
-    if (newestFirst.isEmpty()) {
+    if (newestCount == 0) {
       return new float[0];
     }
-    int points = Math.min(90, newestFirst.size());
-    float[] trend = new float[points];
-    for (int index = 0; index < points; index++) {
-      trend[index] = newestFirst.get(points - 1 - index).floatValue();
+    float currentClose = (float) currentCloseRaw;
+    if (newestDay == currentDay) {
+      // 只有“今天”这一个新的交易日时，历史已被同日去重或全部缺失；单点不是折线，
+      // 必须返回空数组满足共享 2..720 点契约，不能让内容模型构造函数抛异常。
+      if (newestCount < 2) {
+        return new float[0];
+      }
+      newestFirst[0] = currentClose;
+      float[] trend = new float[newestCount];
+      for (int index = 0; index < newestCount; index++) {
+        trend[index] = newestFirst[newestCount - 1 - index];
+      }
+      return trend;
     }
-    return trend;
+    if (newestDay < currentDay) {
+      int outputCount = Math.min(SPARKLINE_LOOKBACK_DAYS, newestCount + 1);
+      int historicalCount = outputCount - 1;
+      float[] trend = new float[outputCount];
+      // newestFirst 是倒序采样；只保留最靠近当前日的 historicalCount 条，再反向写成
+      // “旧 → 新”，最后追加当前清洁价。旧错误写法把现价放首端，会让首尾方向反转。
+      for (int outputIndex = 0; outputIndex < historicalCount; outputIndex++) {
+        trend[outputIndex] = newestFirst[historicalCount - 1 - outputIndex];
+      }
+      trend[historicalCount] = currentClose;
+      return trend;
+    }
+    // 未来样本此前已跳过，且 newestCount 已保证非零，因此这里只可能是快照关系自相矛盾。
+    // 失败关闭为空走势，绝不把顺序可疑的数据伪装成可绘制趋势。
+    return new float[0];
   }
 
   private CompanyResearchContentV1.SignalPanelV1 companySignalPanel(
@@ -3467,12 +3495,23 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
               : periodGrowthTone(growth, value, previous.operatingResultMinorUnits());
       rows.add(
           new CompanyResearchContentV1.QuarterRowV1(
-              bar.calendarCycleNumber() + " Q" + bar.calendarQuarterNumber(),
+              companyQuarterPeriodLabel(bar),
               session().signedMoney(value),
               growth == null ? "--" : compactGrowthPercent(growth),
               tone));
     }
     return rows;
+  }
+
+  /**
+   * 把季度事实格式化成带完整游戏周期的稳定标签。
+   *
+   * <p>季度表跨年时若只显示 Q1..Q4，玩家无法区分相邻两年的同一季度；这里始终携带 {@code calendarCycleNumber}，且只格式化 Rust
+   * 已提交事实，不重新从日期推算季度。
+   */
+  static String companyQuarterPeriodLabel(CompanyFinancialProjectionReadViewV1.QuarterBarV1 bar) {
+    Objects.requireNonNull(bar, "quarter bar");
+    return bar.calendarCycleNumber() + " Q" + bar.calendarQuarterNumber();
   }
 
   /** 在季度历史列表中按稳定季度索引定位上一季；只供数字表判断环比连续性。 */
@@ -6727,13 +6766,13 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             : "-";
     long netAssetsMinor =
         context != null && context.hasNetAssets ? context.netAssetsMinorUnits : 0L;
-    // 顶部走势必须来自真实 committed 日线历史：净资产卡滚动取最近 90 个自然日的逐日
-    // 累计盈亏形状，避免固定八天或月初少量样本把噪声拉陡；今日盈亏当前没有分时净值序列，
-    // 因此保持静态，不拿多日曲线冒充当日走势。两处都不生成样例点，也不从填充文本反推数据。
+    // 顶部走势必须来自真实 committed 日线历史：净资产卡滚动取最近 720 个自然日的逐日
+    // 累计盈亏形状，避免只看到局部噪声；今日盈亏当前没有分时净值序列，因此保持静态，
+    // 不拿多日曲线冒充当日走势。两处都不生成样例点，也不从填充文本反推数据。
     long todayForSeries = session().accountCalendarToday();
-    List<Float> assetCurve =
+    float[] assetCurve =
         accountTrailingAssetCurve(snapshot.account().dailyHistory(), todayForSeries);
-    List<Float> todayCurve = Collections.emptyList();
+    float[] todayCurve = new float[0];
     long cash = snapshot.account().cash().minorUnits();
     long cashFree = snapshot.account().cashFree().minorUnits();
     float cashAvailability =
@@ -6987,17 +7026,23 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             : Collections.singletonList(
                 new AccountDashboardContentV1.ProgressSegmentV1(
                     cashAvailability, UiSemanticToneV1.ACCENT));
+    // 趋势范围（如“近两年”）只是时间窗口元数据，不代表资产上涨；不能用 POSITIVE 绿色，
+    // 否则下跌曲线配上绿色标题会自相矛盾。方向只由真实序列绘制进折线与箭头。
+    UiSemanticToneV1 assetTrendCaptionTone =
+        assetCurve.length < MetricStripViewV1.MIN_RENDERABLE_SPARKLINE_POINTS
+            ? UiSemanticToneV1.MUTED
+            : UiSemanticToneV1.INFO;
     return new AccountDashboardContentV1(
         Arrays.asList(
             new AccountDashboardContentV1.MetricV1(
                 session().label("sxb.ui.account.net_assets", "Net assets"),
                 netAssets,
-                assetCurve.size() < MetricStripViewV1.MIN_RENDERABLE_SPARKLINE_POINTS
+                assetCurve.length < MetricStripViewV1.MIN_RENDERABLE_SPARKLINE_POINTS
                     ? ""
-                    : session().label("sxb.ui.account.trend_90d", "90D"),
+                    : accountTrendRangeLabel(assetCurve.length),
                 UiSemanticToneV1.TEXT,
-                assetCurve.isEmpty() ? UiSemanticToneV1.MUTED : UiSemanticToneV1.POSITIVE,
-                assetCurve.size() < MetricStripViewV1.MIN_RENDERABLE_SPARKLINE_POINTS
+                assetTrendCaptionTone,
+                assetCurve.length < MetricStripViewV1.MIN_RENDERABLE_SPARKLINE_POINTS
                     ? AccountDashboardContentV1.MetricVisualV1.NONE
                     : AccountDashboardContentV1.MetricVisualV1.SPARKLINE,
                 Collections.<AccountDashboardContentV1.ProgressSegmentV1>emptyList(),
@@ -7016,7 +7061,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                     : AccountDashboardContentV1.MetricVisualV1.SEGMENTS,
                 cashSegments,
                 cashAvailabilityNote,
-                Collections.<Float>emptyList()),
+                new float[0]),
             new AccountDashboardContentV1.MetricV1(
                 session().label("sxb.ui.runtime.position_value", "Position value"),
                 session().money(snapshot.positionValueMinorUnits()),
@@ -7030,7 +7075,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                     : AccountDashboardContentV1.MetricVisualV1.SEGMENTS,
                 exposureSegments,
                 exposureSide + " " + exposurePercent + "%",
-                Collections.<Float>emptyList()),
+                new float[0]),
             new AccountDashboardContentV1.MetricV1(
                 session().label("sxb.ui.account.today_pl", "Today's P&L"),
                 session().signedMoney(todayNet),
@@ -7049,40 +7094,53 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   }
 
   /**
-   * 把最近 90 个游戏日已提交的逐日账户净额增量投影为滚动累计曲线。
+   * 把最近最多 720 个游戏日已提交的逐日账户净额增量投影为滚动累计曲线。
    *
-   * <p>窗口包含当前日与之前 89 个自然日，严格排除未来日期和窗口外旧数据。曲线值只是 净额增量的相对累计，用于迷你趋势形状，具体金额仍由上方净资产文本承担；无事件日期
-   * 保持累计值不变以保留完整 90 日横轴。缺少当前日或输入为空时返回空列表；全窗口无活动 时得到平线并由共享渲染器拒绝绘制。调用方再按共享渲染器的最小样本数判断是否显示折线， 避免不足 60
-   * 个点时把少量事件拉成陡折线。
+   * <p>窗口包含当前日与之前 719 个自然日，严格排除未来日期和窗口外旧数据。防复发：不能从 窗口起点就一直填零；账户只有 30 天历史时会把前 60 天伪造成平线，却仍声称展示完整窗口。
+   * 当前从窗口内最早一条真实观察记录开始，保留其后的无事件日期为水平延伸，直到当前日； 若窗口内完全没有观察记录则返回空数组，不能把“没有历史”画成趋势。数组使用原始 float，
+   * 避免每帧重建时创建数百个装箱对象。
    */
-  static List<Float> accountTrailingAssetCurve(
+  static float[] accountTrailingAssetCurve(
       List<AccountDailyHistoryEntryV1> history, long currentGameDay) {
     if (history == null || currentGameDay < 0L) {
-      return Collections.emptyList();
+      return new float[0];
     }
-    long windowStart = Math.max(0L, currentGameDay - (long) (ACCOUNT_SPARKLINE_LOOKBACK_DAYS - 1));
-    double[] netByOffset = new double[ACCOUNT_SPARKLINE_LOOKBACK_DAYS];
-    boolean anyActivity = false;
+    long windowStart = Math.max(0L, currentGameDay - (long) (SPARKLINE_LOOKBACK_DAYS - 1));
+    double[] netByOffset = new double[SPARKLINE_LOOKBACK_DAYS];
+    int firstObservedOffset = SPARKLINE_LOOKBACK_DAYS;
     for (AccountDailyHistoryEntryV1 entry : history) {
       if (entry == null || entry.gameDay() < windowStart || entry.gameDay() > currentGameDay) {
         continue;
       }
       int offset = (int) (entry.gameDay() - windowStart);
       netByOffset[offset] += entry.netPnlMinorDelta() / 10_000d;
-      anyActivity = true;
+      firstObservedOffset = Math.min(firstObservedOffset, offset);
     }
-    if (!anyActivity) {
-      return Collections.emptyList();
+    // 只有一条观察记录时长度为 1，既无法表示时间变化，也会违反共享趋势输入要求。
+    // 与公司走势相同，在生产者边界直接返回空数组；至少两条真实观察日才构造曲线。
+    if (firstObservedOffset >= SPARKLINE_LOOKBACK_DAYS - 1) {
+      return new float[0];
     }
-    List<Float> curve = new ArrayList<Float>(ACCOUNT_SPARKLINE_LOOKBACK_DAYS);
+    float[] curve = new float[SPARKLINE_LOOKBACK_DAYS - firstObservedOffset];
     double cumulative = 0d;
-    for (double dailyDelta : netByOffset) {
+    for (int offset = firstObservedOffset; offset < SPARKLINE_LOOKBACK_DAYS; offset++) {
       // 没有账本事件的日期保持累计值不变，仍占一个自然日横轴位置；这使曲线刻画完整的
-      // 90 日时间长度，而不是只在偶发成交日之间跳跃。全窗口无活动时得到平线，渲染器会拒绝。
-      cumulative += dailyDelta;
-      curve.add(Float.valueOf((float) cumulative));
+      // 已观察时间长度，而不是只在偶发成交日之间跳跃；最早观察日之前则完全省略。
+      cumulative += netByOffset[offset];
+      curve[offset - firstObservedOffset] = (float) cumulative;
     }
     return curve;
+  }
+
+  /** 返回账户趋势标题：满两年显示 2Y，较短真实历史显示实际观察天数，不把缺史伪装成固定窗口。 */
+  private String accountTrendRangeLabel(int observedDays) {
+    if (observedDays >= SPARKLINE_LOOKBACK_DAYS) {
+      return session().label("sxb.ui.account.trend_2y", "2Y");
+    }
+    return String.format(
+        Locale.ROOT,
+        session().label("sxb.ui.account.trend_days", "%dD"),
+        Math.max(1, observedDays));
   }
 
   /**

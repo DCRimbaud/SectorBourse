@@ -105,9 +105,10 @@ public final class AccountFixtureContentV1 {
             new AccountDashboardContentV1.MetricV1(
                 "账户权益",
                 "1.24M cr",
-                copy("近90日", "90D"),
+                copy("近两年", "2Y"),
                 UiSemanticToneV1.TEXT,
-                UiSemanticToneV1.POSITIVE,
+                // 时间范围不是涨跌信号，保持中性信息色，方向由真实序列与箭头表达。
+                UiSemanticToneV1.INFO,
                 AccountDashboardContentV1.MetricVisualV1.SPARKLINE,
                 Collections.<AccountDashboardContentV1.ProgressSegmentV1>emptyList(),
                 "",
@@ -123,7 +124,7 @@ public final class AccountFixtureContentV1 {
                     new AccountDashboardContentV1.ProgressSegmentV1(
                         0.743f, UiSemanticToneV1.ACCENT)),
                 copy("74% 可用", "74% free"),
-                Collections.<Float>emptyList()),
+                new float[0]),
             new AccountDashboardContentV1.MetricV1(
                 "持仓市值",
                 "415.80K cr",
@@ -137,7 +138,7 @@ public final class AccountFixtureContentV1 {
                     new AccountDashboardContentV1.ProgressSegmentV1(
                         0.16f, UiSemanticToneV1.NEGATIVE)),
                 copy("多 84%", "Long 84%"),
-                Collections.<Float>emptyList()),
+                new float[0]),
             new AccountDashboardContentV1.MetricV1(
                 "今日盈亏",
                 "+18.40K cr",
@@ -148,7 +149,7 @@ public final class AccountFixtureContentV1 {
                 AccountDashboardContentV1.MetricVisualV1.NONE,
                 Collections.<AccountDashboardContentV1.ProgressSegmentV1>emptyList(),
                 "",
-                Collections.<Float>emptyList()));
+                new float[0]));
     AccountDashboardContentV1.RiskV1 risk =
         new AccountDashboardContentV1.RiskV1(
             "风险状态",
@@ -1020,21 +1021,21 @@ public final class AccountFixtureContentV1 {
   }
 
   /**
-   * 为账户权益卡生成 90 个确定性日样本，长度与生产滚动窗口一致。
+   * 为账户权益卡生成 720 个确定性日样本，长度与生产两年滚动窗口一致。
    *
-   * <p>只用于离线预览和证据场景；真实 Presenter 从 committed 日线历史计算同样的 90 日 序列并交给同一个 retained
-   * 视图。长序列叠加温和周期，用来验证时间桶均值和宽度规则， 不能用短折线冒充长趋势。
+   * <p>只用于离线预览和证据场景；真实 Presenter 从 committed 日线历史计算最多两年序列并交给同一个 retained 视图。长序列叠加温和周期，用来验证时间桶均值、24
+   * 控制点与箭头收尾，不能用短折线冒充长趋势。
    */
-  private static List<Float> accountTrailingEquitySeries() {
-    List<Float> points = new ArrayList<Float>(90);
+  private static float[] accountTrailingEquitySeries() {
+    float[] points = new float[MetricStripViewV1.MAX_RENDERABLE_SPARKLINE_POINTS];
     double cumulative = 0d;
-    for (int index = 0; index < 90; index++) {
+    for (int index = 0; index < points.length; index++) {
       double dailyWave =
           0.018d
               + 0.030d * Math.sin(index * 0.115d - 0.80d)
               + 0.009d * Math.sin(index * 0.37d + 0.40d);
       cumulative += dailyWave;
-      points.add(Float.valueOf((float) cumulative));
+      points[index] = (float) cumulative;
     }
     return points;
   }

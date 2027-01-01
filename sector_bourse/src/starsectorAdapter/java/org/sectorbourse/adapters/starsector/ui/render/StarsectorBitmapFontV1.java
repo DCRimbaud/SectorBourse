@@ -267,7 +267,10 @@ public final class StarsectorBitmapFontV1 {
       offset += Character.charCount(codePoint);
     }
     if (regionCount > 0) {
-      context.drawSpriteRegionsAtHost(texturePath, regionScratch, regionCount, argb, opacity);
+      // renderScale 是逻辑字号相对原生 BMFont 的缩放；必须连同 contentScale 一起决定最近邻/线性
+      // 过滤，否则 default12 的 14/15 缩放会在工作台整数缩放下按最近邻抽样并丢失细笔画。
+      context.drawSpriteRegionsAtHost(
+          texturePath, regionScratch, regionCount, argb, opacity, renderScale);
     }
   }
 

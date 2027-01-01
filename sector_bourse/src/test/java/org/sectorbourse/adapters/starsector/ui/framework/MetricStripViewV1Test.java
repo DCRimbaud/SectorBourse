@@ -6,6 +6,7 @@ package org.sectorbourse.adapters.starsector.ui.framework;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
@@ -143,14 +144,107 @@ final class MetricStripViewV1Test {
   }
 
   @Test
-  void listSparklineReusesMinimumPointsRangeGateAndChaikinSmoothing() {
-    assertTrue(MetricStripViewV1.normalizeSparkline(pointList(series(19, 0.2f))).length == 0);
-    assertTrue(MetricStripViewV1.normalizeSparkline(pointList(series(72, 0.0001f))).length == 0);
-    float[] normalized = MetricStripViewV1.normalizeSparkline(pointList(series(72, 0.25f)));
-    assertTrue(normalized.length > 20);
+  void sparklineReusesMinimumPointsRangeGateAndChaikinSmoothing() {
+    assertTrue(MetricStripViewV1.normalizeSparkline(series(19, 0.2f)).length == 0);
+    assertTrue(MetricStripViewV1.normalizeSparkline(series(72, 0.0001f)).length == 0);
+    float[] normalized = MetricStripViewV1.normalizeSparkline(series(720, 0.25f));
+    // 24 控制点经两次 Chaikin 精确扩展为 1 + 2×2×(24-1) + 1 = 96 点，即 95 条线段；
+    // 锁定精确预算，防止以后顺手提高控制点数量却把每帧顶点提交量悄悄翻倍。
+    assertEquals(96, normalized.length, normalized.length + " points");
     for (float value : normalized) {
       assertTrue(value >= 0.05f && value <= 0.95f);
     }
+
+    // 有限输入并不保证 float 极差在 float 运算里有限；大值序列仍须产出有限归一化点，
+    // 不能把 Infinity/NaN 传进线段坐标和 OpenGL 顶点。
+    float[] extreme = new float[720];
+    for (int index = 0; index < extreme.length; index++) {
+      extreme[index] = index % 2 == 0 ? -Float.MAX_VALUE : Float.MAX_VALUE;
+    }
+    float[] normalizedExtreme = MetricStripViewV1.normalizeSparkline(extreme);
+    assertEquals(96, normalizedExtreme.length);
+    for (float value : normalizedExtreme) {
+      assertTrue(Float.isFinite(value), "extreme finite input produced " + value);
+      assertTrue(value >= 0.05f && value <= 0.95f, "extreme normalized value " + value);
+    }
+  }
+
+  @Test
+  void twoYearSparklineUsesSingleCrispDirectionalStrokeAndArrow() {
+    UiTheme.Colors colors = UiTheme.defaults().colors();
+    float[] rising = series(720, 0.20f);
+    // 卡片 tone 故意使用 warning，证明折线方向来自真实序列首尾涨跌，而不是沿用文字语义色。
+    MetricStripViewV1 strip =
+        view(
+            420,
+            java.util.Collections.singletonList(
+                new MetricStripViewV1.MetricV1(
+                    "Last", "1,367.70", "Two-year trend", colors.warning(), rising)));
+    UiRoot root = new UiRoot(strip);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(420f, 90f), context);
+    root.paint(context);
+
+    int expectedRising = colors.directionalText(UiSemanticToneV1.POSITIVE, colors.surface());
+    assertEquals(expectedRising, MetricStripViewV1.sparklineSeriesColor(rising, colors));
+    assertTrue(
+        context.lines().stream()
+            .anyMatch(line -> line.contains(":" + Integer.toHexString(expectedRising) + ":")),
+        "rising two-year trend must follow configured positive color");
+    assertFalse(
+        context.lines().stream().anyMatch(line -> line.contains(":5.2:") || line.contains(":3.2:")),
+        "miniature trend must not stack wide translucent glow strokes");
+    java.util.List<UiRenderContext.LineSegment> drawn = context.lineSegments();
+    assertTrue(drawn.size() >= 3);
+    UiRenderContext.LineSegment leftArrowWing = drawn.get(drawn.size() - 2);
+    UiRenderContext.LineSegment rightArrowWing = drawn.get(drawn.size() - 1);
+    assertEquals(leftArrowWing.x2(), rightArrowWing.x2(), 0.001f);
+    assertEquals(leftArrowWing.y2(), rightArrowWing.y2(), 0.001f);
+    assertTrue(
+        Math.abs(leftArrowWing.x1() - rightArrowWing.x1()) > 0.5f
+            || Math.abs(leftArrowWing.y1() - rightArrowWing.y1()) > 0.5f,
+        "two distinct arrow wings must converge on the trend endpoint");
+
+    // 最后两个控制桶完全横盘时，末端线段长度为零；箭头必须回溯最近的非零走势，
+    // 仍以真实末点收尾，不能因为最后一天价格没变就整个消失。
+    float[] flatTail = series(720, 0.20f);
+    float settled = flatTail[659];
+    for (int index = 660; index < flatTail.length; index++) {
+      flatTail[index] = settled;
+    }
+    MetricStripViewV1 flatTailStrip =
+        view(
+            420,
+            java.util.Collections.singletonList(
+                new MetricStripViewV1.MetricV1(
+                    "Last", "1,367.70", "Flat endpoint", colors.warning(), flatTail)));
+    UiRoot flatTailRoot = new UiRoot(flatTailStrip);
+    UiFrameworkTestSupport.RecordingRenderContext flatTailContext =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    flatTailRoot.layout(UiRect.viewport(420f, 90f), flatTailContext);
+    flatTailRoot.paint(flatTailContext);
+    java.util.List<UiRenderContext.LineSegment> flatTailLines = flatTailContext.lineSegments();
+    assertTrue(flatTailLines.size() >= 3);
+    UiRenderContext.LineSegment flatLeftWing = flatTailLines.get(flatTailLines.size() - 2);
+    UiRenderContext.LineSegment flatRightWing = flatTailLines.get(flatTailLines.size() - 1);
+    assertEquals(flatLeftWing.x2(), flatRightWing.x2(), 0.001f);
+    assertEquals(flatLeftWing.y2(), flatRightWing.y2(), 0.001f);
+    assertTrue(
+        Math.abs(flatLeftWing.x1() - flatRightWing.x1()) > 0.5f
+            || Math.abs(flatLeftWing.y1() - flatRightWing.y1()) > 0.5f,
+        "flat tail must reuse the last nonzero tangent for both arrow wings");
+
+    // 下跌序列必须切换到当前主题的 negative token；同时验证 721 点会被共享输入门禁拒绝，
+    // 避免未来为追求更长历史而无上限复制数组。
+    float[] falling = series(720, -0.20f);
+    assertEquals(
+        colors.directionalText(UiSemanticToneV1.NEGATIVE, colors.surface()),
+        MetricStripViewV1.sparklineSeriesColor(falling, colors));
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            new MetricStripViewV1.MetricV1("Too long", "1", "", colors.focus(), series(721, 0.1f)));
   }
 
   private static float[] series(int count, float rise) {
@@ -160,14 +254,6 @@ final class MetricStripViewV1Test {
           (float) (100d + index * rise + Math.sin(index * 0.31d) * Math.min(1.2d, rise * 2.5d));
     }
     return values;
-  }
-
-  private static java.util.List<Float> pointList(float[] values) {
-    java.util.List<Float> points = new java.util.ArrayList<Float>(values.length);
-    for (float value : values) {
-      points.add(Float.valueOf(value));
-    }
-    return points;
   }
 
   private static java.util.List<UiRect> cornerFacetBounds(

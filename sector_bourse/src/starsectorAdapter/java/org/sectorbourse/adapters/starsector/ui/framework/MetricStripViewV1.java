@@ -33,8 +33,15 @@ public final class MetricStripViewV1 extends UiContainer {
    */
   public static final int MIN_RENDERABLE_SPARKLINE_POINTS = 60;
 
-  private static final int MAX_SPARKLINE_INPUT_POINTS = 256;
-  private static final int MAX_SPARKLINE_CONTROL_POINTS = 12;
+  /**
+   * 趋势输入与展示窗口共享的上限：720 个日样本，对应两个 360 日游戏年。
+   *
+   * <p>生产者按此窗口取数，内容模型按同一上限复制校验，视图再把长序列压到固定控制点预算； 三处共用一个常量，避免窗口悄悄扩大后内容模型开始拒绝真实序列，或模型放宽上限而 Presenter
+   * 仍只提供短历史。
+   */
+  public static final int MAX_RENDERABLE_SPARKLINE_POINTS = UiSparklineDataV1.MAX_INPUT_POINTS;
+
+  private static final int MAX_SPARKLINE_CONTROL_POINTS = 24;
   private static final float MIN_SPARKLINE_RELATIVE_RANGE = 0.015f;
   private static final float SPARKLINE_VERTICAL_PADDING_RATIO = 0.08f;
   private static final float MIN_SPARKLINE_CARD_WIDTH = 210f;
@@ -59,14 +66,14 @@ public final class MetricStripViewV1 extends UiContainer {
     /**
      * 创建带可选真实走势的指标卡。
      *
-     * <p>sparkline 只接受 2..256 个有限点；展示层至少要有 60 个真实日样本、相对波动大于 1.5% 且卡片宽度足够时才绘制，避免短序列和微小噪声被放大成陡折线。
+     * <p>sparkline 只接受 2..720 个有限点；展示层至少要有 60 个真实日样本、相对波动大于 1.5% 且卡片宽度足够时才绘制，避免短序列和微小噪声被放大成陡折线。
      */
     public MetricV1(String label, String value, String caption, int toneArgb, float... sparkline) {
       this.label = requireText(label, "label");
       this.value = requireText(value, "value");
       this.caption = caption == null ? "" : caption.trim();
       this.toneArgb = toneArgb;
-      this.sparkline = copySparkline(sparkline, "metric sparkline");
+      this.sparkline = UiSparklineDataV1.copy(sparkline, "metric sparkline");
     }
 
     public String label() {
@@ -201,74 +208,40 @@ public final class MetricStripViewV1 extends UiContainer {
     return checked;
   }
 
-  private static float[] copySparkline(float[] source, String label) {
-    if (source == null || source.length == 0) {
-      return new float[0];
-    }
-    if (source.length < 2 || source.length > MAX_SPARKLINE_INPUT_POINTS) {
-      throw new IllegalArgumentException(label + " must contain 2 to 256 points");
-    }
-    float[] copy = new float[source.length];
-    for (int index = 0; index < source.length; index++) {
-      float value = source[index];
-      if (!Float.isFinite(value)) {
-        throw new IllegalArgumentException(label + " contains a non-finite value");
-      }
-      copy[index] = value;
-    }
-    return copy;
-  }
-
   /**
    * 把真实历史压成平滑且不越界的展示采样。
    *
-   * <p>先把长序列按等宽时间桶取均值压到最多 12 个控制点，再做两次 Chaikin 圆角切割。桶均值 能压低单日噪声，圆角凸组合不会在真实价格之外制造虚假尖峰；纵向保留 8% 上下安全带，
-   * 避免曲线顶到槽边。点数不足 60 或相对波动不足 1.5% 时返回空数组，卡片自动退回静态切角。 结果在构造期一次算完，paint 热路径不再分配数组。
+   * <p>先把最多 720 个日样本按等宽时间桶取均值压到 24 个控制点，再做两次 Chaikin 圆角切割。旧 12 控制点配置会把两年趋势压成少数折角，60
+   * 天输入窗口又只能看到局部噪声；24 点既保留跨年走势，又让最终结果精确落在 96 个采样点、95 条线段，不会把原始 720 点逐点提交。点数不足 60 或相对波动不足 1.5%
+   * 时返回空数组，卡片自动退回静态布局；结果在构造期一次算完，paint 热路径不再分配数组。
    */
-  private static float[] normalizeSparkline(float[] source) {
+  static float[] normalizeSparkline(float[] source) {
     if (source.length < MIN_RENDERABLE_SPARKLINE_POINTS) {
       return new float[0];
     }
-    float minimum = Float.POSITIVE_INFINITY;
-    float maximum = Float.NEGATIVE_INFINITY;
+    // 用 double 累计极值与跨度：输入虽然已保证有限，但两个 Float.MAX_VALUE 相减会在 float
+    // 中溢出为 Infinity，继而把归一化结果污染成 NaN；展示层必须在坏几何生成前失败关闭。
+    double minimum = Double.POSITIVE_INFINITY;
+    double maximum = Double.NEGATIVE_INFINITY;
     for (float value : source) {
-      minimum = Math.min(minimum, value);
-      maximum = Math.max(maximum, value);
+      double widened = value;
+      minimum = Math.min(minimum, widened);
+      maximum = Math.max(maximum, widened);
     }
-    float span = maximum - minimum;
-    float magnitude = Math.max(Math.abs(minimum), Math.abs(maximum));
-    float minimumVisibleSpan = Math.max(1.0e-6f, magnitude * MIN_SPARKLINE_RELATIVE_RANGE);
+    double span = maximum - minimum;
+    double magnitude = Math.max(Math.abs(minimum), Math.abs(maximum));
+    double minimumVisibleSpan = Math.max(1.0e-6d, magnitude * MIN_SPARKLINE_RELATIVE_RANGE);
     if (!(span >= minimumVisibleSpan)) {
       return new float[0];
     }
     float[] control = aggregateSparkline(source, MAX_SPARKLINE_CONTROL_POINTS);
     float[] normalized = new float[control.length];
     for (int index = 0; index < control.length; index++) {
-      float ratio = (control[index] - minimum) / span;
+      float ratio = (float) ((control[index] - minimum) / span);
       normalized[index] =
           SPARKLINE_VERTICAL_PADDING_RATIO + ratio * (1f - SPARKLINE_VERTICAL_PADDING_RATIO * 2f);
     }
     return chaikin(chaikin(normalized));
-  }
-
-  /**
-   * 供账户等 retained 指标卡复用的列表入口：沿用同一 60 点、1.5% 波动门槛、时间桶均值与 双层 Chaikin 平滑。
-   *
-   * <p>任意点为空、非有限或点数不足 60 时返回空数组，调用方自动退回静态背景，不补造走势。
-   */
-  static float[] normalizeSparkline(List<Float> source) {
-    if (source == null || source.size() < MIN_RENDERABLE_SPARKLINE_POINTS) {
-      return new float[0];
-    }
-    float[] values = new float[source.size()];
-    for (int index = 0; index < source.size(); index++) {
-      Float point = source.get(index);
-      if (point == null || !Float.isFinite(point.floatValue())) {
-        return new float[0];
-      }
-      values[index] = point.floatValue();
-    }
-    return normalizeSparkline(values);
   }
 
   /**
@@ -304,27 +277,68 @@ public final class MetricStripViewV1 extends UiContainer {
   }
 
   /**
-   * 以无边框、径向柔化的统一视觉绘制迷你趋势。
+   * 以无边框、单主线的统一视觉绘制迷你趋势，并在末端沿切线方向画出箭头。
    *
-   * <p>趋势直接落在卡片中性表面上，不再套一个小描边框；三层逐渐收窄的线分别承担柔光、 过渡和主线，末端用外晕加实心圆点收尾。所有几何与颜色由调用方按当前主题传入，热路径
-   * 只提交已有线段，不创建新对象。颜色仍需按真实主线底色校正对比度，保证浅深主题都清晰。
+   * <p>防复发：不要在 28px 小槽叠三层半透明线和末端光晕，这会把相邻折点糊成一团且看不出 方向。当前只保留一条 2.2px 实线和两条箭头翼线：颜色由起止净变化决定，箭头提供第二个
+   * 非颜色方向通道。热路径只复用布局阶段线段，不创建集合；起点小圆点标示时间轴左端， 不用大光晕占用数据区域。
    */
   static void paintSparkline(
-      UiRenderContext context,
-      List<UiRenderContext.LineSegment> segments,
-      UiRect bounds,
-      float lastY,
-      int color) {
-    if (segments == null || segments.isEmpty() || bounds == null || !bounds.isPositive()) {
+      UiRenderContext context, List<UiRenderContext.LineSegment> segments, int color) {
+    if (context == null || segments == null || segments.isEmpty()) {
       return;
     }
     int readable = context.theme().colors().readableText(color, context.theme().colors().surface());
-    context.drawLines(segments, readable, 5.2f, 0.07f);
-    context.drawLines(segments, readable, 3.2f, 0.15f);
-    context.drawLines(segments, readable, 1.9f, 0.95f);
-    float lastX = Math.max(bounds.x() + 5f, bounds.right() - 5f);
-    UiRoundedGlassPaintV1.fillCircle(context, lastX, lastY, 4.2f, readable, 0.16f);
-    UiRoundedGlassPaintV1.fillCircle(context, lastX, lastY, 2.1f, readable, 1f);
+    context.drawLines(segments, readable, 2.2f, 0.98f);
+    UiRenderContext.LineSegment last = segments.get(segments.size() - 1);
+    float deltaX = 0f;
+    float deltaY = 0f;
+    float length = 0f;
+    // 最后一个交易日横盘时，末端采样会退化成长度为零的线段。若只读最后一段，
+    // 真实走势明明存在却不会画方向箭头；因此倒序寻找最后一段非零切线，箭头尖端仍落在真实末点。
+    for (int index = segments.size() - 1; index >= 0; index--) {
+      UiRenderContext.LineSegment candidate = segments.get(index);
+      deltaX = candidate.x2() - candidate.x1();
+      deltaY = candidate.y2() - candidate.y1();
+      length = (float) Math.hypot(deltaX, deltaY);
+      if (length > 0.001f) {
+        break;
+      }
+    }
+    if (length > 0.001f) {
+      float unitX = deltaX / length;
+      float unitY = deltaY / length;
+      float endX = last.x2();
+      float endY = last.y2();
+      float baseX = endX - unitX * 6f;
+      float baseY = endY - unitY * 6f;
+      float wingX = -unitY * 3.1f;
+      float wingY = unitX * 3.1f;
+      context.drawLine(baseX + wingX, baseY + wingY, endX, endY, readable, 2.2f, 0.98f);
+      context.drawLine(baseX - wingX, baseY - wingY, endX, endY, readable, 2.2f, 0.98f);
+    }
+    UiRenderContext.LineSegment first = segments.get(0);
+    UiRoundedGlassPaintV1.fillCircle(context, first.x1(), first.y1(), 2.0f, readable, 0.96f);
+  }
+
+  /**
+   * 按整段真实序列的起止净变化选择涨跌色，并映射到当前主题与 LunaLib 方向约定。
+   *
+   * <p>旧颜色来自卡片文字 tone：即使序列从 100 跌到 80，只要 caption 仍是 “Session” 主题蓝， 折线就会画成蓝色。现在先比较源序列首尾值，再调用 {@link
+   * UiTheme.Colors#directionalText} 保证浅深背景都达到对比度；首尾持平才回退到焦点蓝。该方法只做展示映射，不修改业务数值。
+   */
+  static int sparklineSeriesColor(float[] source, UiTheme.Colors colors) {
+    UiTheme.Colors checkedColors = Objects.requireNonNull(colors, "colors");
+    if (source == null || source.length < 2) {
+      return checkedColors.focus();
+    }
+    double delta = (double) source[source.length - 1] - (double) source[0];
+    if (delta > 0d) {
+      return checkedColors.directionalText(UiSemanticToneV1.POSITIVE, checkedColors.surface());
+    }
+    if (delta < 0d) {
+      return checkedColors.directionalText(UiSemanticToneV1.NEGATIVE, checkedColors.surface());
+    }
+    return checkedColors.readableText(checkedColors.focus(), checkedColors.surface());
   }
 
   /**
@@ -342,11 +356,12 @@ public final class MetricStripViewV1 extends UiContainer {
       int start = bucket * source.length / bucketCount;
       int end = (bucket + 1) * source.length / bucketCount;
       end = Math.max(start + 1, end);
-      float sum = 0f;
+      // 先扩成 double 求和，避免 720 个同号大浮点样本在中间步骤溢出成 Infinity。
+      double sum = 0d;
       for (int index = start; index < end; index++) {
         sum += source[index];
       }
-      aggregated[bucket] = sum / (end - start);
+      aggregated[bucket] = (float) (sum / (end - start));
     }
     return aggregated;
   }
@@ -383,7 +398,6 @@ public final class MetricStripViewV1 extends UiContainer {
     private UiRect sparklineBounds = UiRect.EMPTY;
     private List<UiRenderContext.LineSegment> sparklineSegments =
         Collections.<UiRenderContext.LineSegment>emptyList();
-    private float sparklineLastY;
 
     private MetricCard(MetricV1 metric, UiTheme.Colors colors) {
       super(UiStyle.of().fillWidth(true).fillHeight(true));
@@ -473,46 +487,21 @@ public final class MetricStripViewV1 extends UiContainer {
       } else {
         sparklineBounds = UiRect.EMPTY;
         sparklineSegments = Collections.emptyList();
-        sparklineLastY = 0f;
       }
     }
 
     /** 布局阶段一次性建立平滑曲线线段，避免每帧绘制时构造集合。 */
     private void rebuildSparklineGeometry() {
       sparklineSegments = buildSparklineSegments(normalizedSparkline, sparklineBounds);
-      if (sparklineSegments.isEmpty()) {
-        sparklineLastY = 0f;
-        return;
-      }
-      float top = sparklineBounds.y() + 5f;
-      float bottom = Math.max(top + 1f, sparklineBounds.bottom() - 5f);
-      sparklineLastY =
-          bottom - normalizedSparkline[normalizedSparkline.length - 1] * (bottom - top);
     }
 
     @Override
     public void paint(UiRenderContext context) {
       UiTheme.Colors colors = context.theme().colors();
       if (!sparklineSegments.isEmpty() && sparklineBounds.isPositive()) {
-        paintSparkline(
-            context, sparklineSegments, sparklineBounds, sparklineLastY, sparklineColor(colors));
+        paintSparkline(context, sparklineSegments, sparklineSeriesColor(sparkline, colors));
       }
       super.paint(context);
-    }
-
-    /** 走势线优先沿用涨跌语义色；中性指标统一走主题焦点蓝，并再次按实际槽底色校正对比度。 */
-    private int sparklineColor(UiTheme.Colors colors) {
-      int preferred;
-      if (toneArgb == colors.positive()) {
-        preferred = colors.positive();
-      } else if (toneArgb == colors.negative()) {
-        preferred = colors.negative();
-      } else if (toneArgb == colors.warning()) {
-        preferred = colors.warning();
-      } else {
-        preferred = colors.focus();
-      }
-      return colors.readableText(preferred, colors.surfaceAlternate());
     }
   }
 }

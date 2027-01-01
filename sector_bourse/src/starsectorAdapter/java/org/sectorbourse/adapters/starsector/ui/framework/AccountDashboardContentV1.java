@@ -52,7 +52,7 @@ public final class AccountDashboardContentV1 {
     private final MetricVisualV1 visual;
     private final List<ProgressSegmentV1> segments;
     private final String visualNote;
-    private final List<Float> sparkline;
+    private final float[] sparkline;
 
     public MetricV1(
         String label,
@@ -63,7 +63,7 @@ public final class AccountDashboardContentV1 {
         MetricVisualV1 visual,
         List<ProgressSegmentV1> segments,
         String visualNote,
-        List<Float> sparkline) {
+        float[] sparkline) {
       this.label = requireText(label, "metric label");
       this.value = requireText(value, "metric value");
       this.caption = optionalText(caption);
@@ -84,17 +84,9 @@ public final class AccountDashboardContentV1 {
       }
       this.segments = Collections.unmodifiableList(copiedSegments);
       this.visualNote = optionalText(visualNote);
-      List<Float> copiedSparkline = new ArrayList<Float>();
-      if (sparkline != null) {
-        for (Float point : sparkline) {
-          Float checked = Objects.requireNonNull(point, "sparkline point");
-          if (!Float.isFinite(checked.floatValue())) {
-            throw new IllegalArgumentException("sparkline point must be finite");
-          }
-          copiedSparkline.add(checked);
-        }
-      }
-      this.sparkline = Collections.unmodifiableList(copiedSparkline);
+      // 账户权益趋势最多覆盖两年日样本；使用原始 float[] 避免把 720 个日点装箱成 Float 列表。
+      // 数组仍由共享输入工具深复制和校验，调用方之后修改原数组不会污染 retained 内容。
+      this.sparkline = UiSparklineDataV1.copy(sparkline, "account metric sparkline");
     }
 
     public String label() {
@@ -129,8 +121,8 @@ public final class AccountDashboardContentV1 {
       return visualNote;
     }
 
-    public List<Float> sparkline() {
-      return sparkline;
+    public float[] sparkline() {
+      return sparkline.length == 0 ? new float[0] : sparkline.clone();
     }
   }
 
