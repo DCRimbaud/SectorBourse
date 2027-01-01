@@ -363,6 +363,12 @@ final class StarsectorEconomyTypedWireV1 {
 
   static SxbEconomyObservationAssemblyCatalogEntryRequestV1T[] toObservationCatalog(
       CompanyCatalogV1 catalog) {
+    return StableEconomyWireCacheV1.observationCatalog(catalog);
+  }
+
+  /** 直接编码公司日 ABI138 目录，仅供稳定 wire 缓存未命中时调用。 */
+  static SxbEconomyObservationAssemblyCatalogEntryRequestV1T[] encodeObservationCatalogDirect(
+      CompanyCatalogV1 catalog) {
     SxbEconomyObservationAssemblyCatalogEntryRequestV1T[] output =
         new SxbEconomyObservationAssemblyCatalogEntryRequestV1T[catalog.entries().size()];
     for (int index = 0; index < output.length; index++) {
@@ -391,6 +397,12 @@ final class StarsectorEconomyTypedWireV1 {
   }
 
   static SxbEconomyObservationAssemblyPolicyRequestV1T toObservationPolicy(
+      EconomyCompanyProjectionPolicyV1 policy) {
+    return StableEconomyWireCacheV1.observationPolicy(policy);
+  }
+
+  /** 直接编码公司日 ABI138 投影策略，仅供稳定 wire 缓存未命中时调用。 */
+  static SxbEconomyObservationAssemblyPolicyRequestV1T encodeObservationPolicyDirect(
       EconomyCompanyProjectionPolicyV1 policy) {
     SxbEconomyObservationAssemblyPolicyRequestV1T output =
         new SxbEconomyObservationAssemblyPolicyRequestV1T();

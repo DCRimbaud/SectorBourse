@@ -125,7 +125,7 @@ final class StarsectorCompanyDayObservationProjectionV1 {
         capture.visibleMarketCount(),
         companyStates.size(),
         observationCount,
-        CompanyObservationDiagnosticsV1.anchorClassificationCount(classification));
+        classification);
     CompanyObservationDiagnosticsV1.auditDailyMobile(
         LOG, gameDay, capture, classification, companyStates, observationResult);
     return observationResult;
@@ -184,7 +184,7 @@ final class StarsectorCompanyDayObservationProjectionV1 {
         economy.visibleMarketCount(),
         0,
         CompanyObservationDiagnosticsV1.bootstrapObservationCount(initialization),
-        CompanyObservationDiagnosticsV1.anchorClassificationCount(economy.classification()));
+        economy.classification());
     return initialization;
   }
 

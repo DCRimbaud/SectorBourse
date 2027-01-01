@@ -81,9 +81,11 @@ public final class StarsectorCompanyLifecycleObserver {
         Objects.requireNonNull(companyCatalogLoader.get(), "companyCatalog");
     long startedNanos = System.nanoTime();
     List<CompanyLifecycleStateV1> states = context.states();
+    long auditStartedNanos = System.nanoTime();
     CompanyObservationDiagnosticsV1.auditCommittedStates(LOG, gameDay, states);
     CompanyObservationDiagnosticsV1.auditStateTransitions(
         LOG, gameDay, previousCommittedStates, states);
+    long auditUs = elapsedUs(auditStartedNanos);
     Optional<IndustryDisruptionLedgerSnapshotV1> ledger = context.industryDisruptionLedger();
     long captureStartedNanos = System.nanoTime();
     StarsectorEconomyObserver.CaptureV1 capture = economyObserver.captureForCompanyDay(sector);
@@ -103,6 +105,8 @@ public final class StarsectorCompanyLifecycleObserver {
             + elapsedUs(startedNanos)
             + " captureUs="
             + captureUs
+            + " auditUs="
+            + auditUs
             + " projectUs="
             + projectUs
             + " states="

@@ -81,24 +81,31 @@ public final class CompanyObservationDiagnosticsV1 {
       int visibleMarkets,
       int stateCount,
       int observationCount,
-      int anchorCount) {
-    String context =
-        "phase="
-            + phase
-            + " day="
-            + gameDay
-            + " markets="
-            + visibleMarkets
-            + " states="
-            + stateCount
-            + " anchors="
-            + anchorCount
-            + " observations="
-            + observationCount;
-    if (observationCount == 0 && anchorCount > 0) {
-      SectorBourseDiagnosticLog.error(logger, "SXB-COMPANY-DAY-ANCHOR-DROPPED", context);
-    } else if (observationCount == 0 && stateCount == 0 && visibleMarkets > 0) {
-      SectorBourseDiagnosticLog.severeWarning(logger, "SXB-COMPANY-DAY-NO-COMPANIES", context);
+      EconomySectorClassificationBatchV1 classification) {
+    // 正常公司日每天都有非零观察；锚点统计要遍历全部行业分类，只在真正疑似丢光观察时计算，
+    // 不把纯诊断成本放进每个游戏日的主线程热路径。诊断字段与错误分支保持完全一致。
+    if (observationCount == 0) {
+      int anchorCount = classification == null ? 0 : anchorClassificationCount(classification);
+      String context =
+          "phase="
+              + phase
+              + " day="
+              + gameDay
+              + " markets="
+              + visibleMarkets
+              + " states="
+              + stateCount
+              + " anchors="
+              + anchorCount
+              + " observations="
+              + observationCount;
+      if (anchorCount > 0) {
+        SectorBourseDiagnosticLog.error(logger, "SXB-COMPANY-DAY-ANCHOR-DROPPED", context);
+        return;
+      }
+      if (stateCount == 0 && visibleMarkets > 0) {
+        SectorBourseDiagnosticLog.severeWarning(logger, "SXB-COMPANY-DAY-NO-COMPANIES", context);
+      }
     }
   }
 
@@ -119,6 +126,10 @@ public final class CompanyObservationDiagnosticsV1 {
         observation == null ? null : observation.getMobileOperatingObservations();
     int rowCount = rows == null ? 0 : rows.length;
     Set<String> mobileMarketIds = new HashSet<String>(capture.mobileMarketIds());
+    if (rowCount == 0 && mobileMarketIds.isEmpty()) {
+      // 没有移动市场也没有贡献行时，所有后续异常分支都不可能成立；提前返回避免每天构造映射和集合。
+      return;
+    }
     Map<String, CompanyLifecycleStateV1> listedByCompany =
         new HashMap<String, CompanyLifecycleStateV1>();
     for (CompanyLifecycleStateV1 state : states) {
@@ -191,23 +202,9 @@ public final class CompanyObservationDiagnosticsV1 {
     Set<String> companyIds = new HashSet<String>();
     for (CompanyLifecycleStateV1 state : states) {
       String companyId = state.identity().companyId();
-      String context =
-          "day="
-              + gameDay
-              + " company="
-              + companyId
-              + " lifecycle="
-              + state.instrumentLifecycle()
-              + " existence="
-              + state.marketExistence()
-              + " quality="
-              + state.observationQuality()
-              + " ownership="
-              + state.ownershipReview()
-              + " blockers="
-              + state.blockers().size();
       if (!companyIds.add(companyId)) {
-        SectorBourseDiagnosticLog.error(logger, "SXB-COMPANY-DUPLICATE-STATE", context);
+        SectorBourseDiagnosticLog.error(
+            logger, "SXB-COMPANY-DUPLICATE-STATE", committedStateContext(gameDay, state));
       }
       if (state.listed()
           && (state.instrumentLifecycle() != InstrumentLifecycle.ACTIVE
@@ -215,26 +212,30 @@ public final class CompanyObservationDiagnosticsV1 {
               || state.observationQuality() != ObservationQuality.VALID
               || state.ownershipReview() == OwnershipReview.REVIEW
               || !state.blockers().isEmpty())) {
-        SectorBourseDiagnosticLog.error(logger, "SXB-COMPANY-LISTED-INVALID-DIMENSION", context);
+        SectorBourseDiagnosticLog.error(
+            logger, "SXB-COMPANY-LISTED-INVALID-DIMENSION", committedStateContext(gameDay, state));
       }
       if (state.marketExistence() == MarketExistence.REPLACED
           && state.instrumentLifecycle() != InstrumentLifecycle.DELIST_PENDING) {
-        SectorBourseDiagnosticLog.error(logger, "SXB-COMPANY-REPLACED-NOT-DELISTING", context);
+        SectorBourseDiagnosticLog.error(
+            logger, "SXB-COMPANY-REPLACED-NOT-DELISTING", committedStateContext(gameDay, state));
       }
       if (state.marketExistence() == MarketExistence.TOMBSTONE_CONFIRMED
           && state.instrumentLifecycle() != InstrumentLifecycle.DELIST_PENDING
           && state.instrumentLifecycle() != InstrumentLifecycle.SETTLED) {
-        SectorBourseDiagnosticLog.error(logger, "SXB-COMPANY-TOMBSTONE-ACTIVE", context);
+        SectorBourseDiagnosticLog.error(
+            logger, "SXB-COMPANY-TOMBSTONE-ACTIVE", committedStateContext(gameDay, state));
       }
       if (!state.coveredMarketIds().containsAll(state.missingMarketIds())) {
-        SectorBourseDiagnosticLog.error(logger, "SXB-COMPANY-MISSING-OUTSIDE-COVERAGE", context);
+        SectorBourseDiagnosticLog.error(
+            logger, "SXB-COMPANY-MISSING-OUTSIDE-COVERAGE", committedStateContext(gameDay, state));
       }
       if (state.mobileEconomicFlowProxy() > state.economicFlowProxy()
           || state.mobileAssetProxy() > state.assetProxy()) {
         SectorBourseDiagnosticLog.error(
             logger,
             "SXB-COMPANY-MOBILE-EXCEEDS-TOTAL",
-            context
+            committedStateContext(gameDay, state)
                 + " mobileFlow="
                 + state.mobileEconomicFlowProxy()
                 + " totalFlow="
@@ -272,33 +273,67 @@ public final class CompanyObservationDiagnosticsV1 {
       if (before == null) {
         continue;
       }
-      String context =
-          "day="
-              + gameDay
-              + " company="
-              + companyId
-              + " beforeLifecycle="
-              + before.instrumentLifecycle()
-              + " afterLifecycle="
-              + state.instrumentLifecycle()
-              + " beforeGeneration="
-              + before.identity().generation()
-              + " afterGeneration="
-              + state.identity().generation();
       if (before.listed() && !state.listed() && state.blockers().isEmpty()) {
-        SectorBourseDiagnosticLog.error(logger, "SXB-COMPANY-UNLISTED-WITHOUT-BLOCKER", context);
+        SectorBourseDiagnosticLog.error(
+            logger,
+            "SXB-COMPANY-UNLISTED-WITHOUT-BLOCKER",
+            transitionContext(gameDay, companyId, before, state));
       }
       if (before.instrumentLifecycle() != InstrumentLifecycle.SETTLED
           && before.instrumentLifecycle() != InstrumentLifecycle.DELIST_PENDING
           && state.instrumentLifecycle() == InstrumentLifecycle.SETTLED) {
-        SectorBourseDiagnosticLog.error(logger, "SXB-COMPANY-SETTLED-WITHOUT-REVIEW", context);
+        SectorBourseDiagnosticLog.error(
+            logger,
+            "SXB-COMPANY-SETTLED-WITHOUT-REVIEW",
+            transitionContext(gameDay, companyId, before, state));
       }
       if (before.instrumentLifecycle() == InstrumentLifecycle.SETTLED
           && state.instrumentLifecycle() == InstrumentLifecycle.ACTIVE
           && state.identity().generation() <= before.identity().generation()) {
-        SectorBourseDiagnosticLog.error(logger, "SXB-REBIRTH-GENERATION-NOT-ADVANCED", context);
+        SectorBourseDiagnosticLog.error(
+            logger,
+            "SXB-REBIRTH-GENERATION-NOT-ADVANCED",
+            transitionContext(gameDay, companyId, before, state));
       }
     }
+  }
+
+  /** 仅在确实发现公司状态异常时构造诊断上下文，避免正常日每天为全部公司分配长字符串。 */
+  private static String committedStateContext(long gameDay, CompanyLifecycleStateV1 state) {
+    return "day="
+        + gameDay
+        + " company="
+        + state.identity().companyId()
+        + " lifecycle="
+        + state.instrumentLifecycle()
+        + " existence="
+        + state.marketExistence()
+        + " quality="
+        + state.observationQuality()
+        + " ownership="
+        + state.ownershipReview()
+        + " blockers="
+        + state.blockers().size();
+  }
+
+  /** 仅在生命周期跳变真的违反闭合规则时构造前后态摘要。 */
+  private static String transitionContext(
+      long gameDay,
+      String companyId,
+      CompanyLifecycleStateV1 before,
+      CompanyLifecycleStateV1 after) {
+    return "day="
+        + gameDay
+        + " company="
+        + companyId
+        + " beforeLifecycle="
+        + before.instrumentLifecycle()
+        + " afterLifecycle="
+        + after.instrumentLifecycle()
+        + " beforeGeneration="
+        + before.identity().generation()
+        + " afterGeneration="
+        + after.identity().generation();
   }
 
   private static boolean hasAnchor(EconomyIndustryObservationV1 observation) {

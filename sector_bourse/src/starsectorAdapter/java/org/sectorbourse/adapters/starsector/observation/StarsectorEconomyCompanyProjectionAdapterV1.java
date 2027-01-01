@@ -424,6 +424,12 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
 
   static SxbEconomyCompanyProjectionPolicyRequestV1T encodePolicy(
       EconomyCompanyProjectionPolicyV1 policy) {
+    return StableEconomyWireCacheV1.projectionPolicy(policy);
+  }
+
+  /** 直接编码不可变投影策略，仅供稳定 wire 缓存未命中时调用。 */
+  static SxbEconomyCompanyProjectionPolicyRequestV1T encodePolicyDirect(
+      EconomyCompanyProjectionPolicyV1 policy) {
     Objects.requireNonNull(policy, "policy");
     return encodePolicy(
         policy.policyVersion(),
@@ -547,6 +553,16 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
   }
 
   static SxbEconomyCompanyProjectionCatalogEntryRequestV1T[] encodeCatalog(
+      CompanyCatalogV1 catalog) {
+    return StableEconomyWireCacheV1.projectionCatalog(catalog);
+  }
+
+  /**
+   * 直接编码公司目录，仅供稳定 wire 缓存未命中时调用。
+   *
+   * <p>这里返回的数组会被缓存为只读请求输入；调用方不得在后续发送前原地修改任何元素。
+   */
+  static SxbEconomyCompanyProjectionCatalogEntryRequestV1T[] encodeCatalogDirect(
       CompanyCatalogV1 catalog) {
     Objects.requireNonNull(catalog, "catalog");
     List<CompanyCatalogEntryV1> entries = catalog.entries();

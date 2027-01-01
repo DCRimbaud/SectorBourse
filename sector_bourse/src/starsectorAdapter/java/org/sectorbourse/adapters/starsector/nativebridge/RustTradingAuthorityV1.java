@@ -410,6 +410,8 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     long startedNanos = System.nanoTime();
     long dayOpenUs = 0L;
     long companyUs = 0L;
+    long companyContextUs = 0L;
+    long companyPrepareUs = 0L;
     long commitUs = 0L;
     long fundUs = 0L;
     long commodityUs = 0L;
@@ -428,7 +430,8 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
         }
         long companyStartedNanos = System.nanoTime();
         companyDayContext = cashSession.companyLifecycleAuthority().readDailyObservationContext();
-        companyUs += elapsedUs(companyStartedNanos);
+        companyContextUs = elapsedUs(companyStartedNanos);
+        companyUs += companyContextUs;
         Map<String, Long> mobileIncomeAdjustments =
             StarsectorEconomyCompanyProjectionAdapterV1.committedMobileIncomeAdjustments(
                 companyDayContext.states());
@@ -452,7 +455,9 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
               Objects.requireNonNull(
                   companyDaySource.prepare(closedDay, companyDayContext),
                   "company day observation " + closedDay));
-          companyUs += elapsedUs(companyStartedNanos);
+          long prepareUs = elapsedUs(companyStartedNanos);
+          companyPrepareUs += prepareUs;
+          companyUs += prepareUs;
           companyCount++;
         }
       }
@@ -519,6 +524,10 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
                 + dayOpenUs
                 + " compUs="
                 + companyUs
+                + " compCtxUs="
+                + companyContextUs
+                + " compPrepUs="
+                + companyPrepareUs
                 + " compN="
                 + companyCount
                 + " commitUs="
