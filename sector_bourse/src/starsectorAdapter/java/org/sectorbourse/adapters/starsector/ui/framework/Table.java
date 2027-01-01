@@ -133,6 +133,11 @@ public final class Table extends UiNode {
   private List<UiTextLayoutV1> headerLayouts = Collections.emptyList();
   private List<List<UiTextLayoutV1>> cellLayouts = Collections.emptyList();
   private List<Integer> rowHeights = Collections.emptyList();
+  // 每次 paint 对可见行刷新并复用的颜色缓存；保留“先全部底色、再全部文字”的顺序，避免字形抗锯齿被下一行底色覆盖。
+  private int[] rowTextColors = new int[0];
+  private int[] rowSemanticColors = new int[0];
+  private int[] rowHighlightColors = new int[0];
+  private boolean[] rowVisible = new boolean[0];
   private int selectedIndex = -1;
   private int hoveredIndex = -1;
 
@@ -263,36 +268,65 @@ public final class Table extends UiNode {
     }
     context.pushClip(content.toRect());
     try {
+      UiTheme.Colors colors = theme.colors();
       UiRect header = UiRect.of(content.x(), content.y(), content.width(), headerHeight);
-      UiRoundedGlassPaintV1.fillArmor(context, header, theme.colors().rail(), 0.96f, 14f);
-      UiRoundedGlassPaintV1.outlineArmor(context, header, theme.colors().border(), 0.34f, 1f, 14f);
-      int y = content.y() + headerHeight;
+      UiRoundedGlassPaintV1.fillArmor(context, header, colors.rail(), 0.96f, 14f);
+      UiRoundedGlassPaintV1.outlineArmor(context, header, colors.border(), 0.34f, 1f, 14f);
+      int headerColor = colors.readableText(headerTextArgb, colors.rail());
+      int rowY = content.y() + headerHeight;
       for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
         int height = rowHeights.get(rowIndex).intValue();
-        UiRect rowBounds = UiRect.of(content.x(), y, content.width(), height);
+        UiRect rowBounds = UiRect.of(content.x(), rowY, content.width(), height);
+        rowVisible[rowIndex] = false;
         if (!context.intersectsClip(rowBounds)) {
-          y += height;
+          rowY += height;
           continue;
         }
-        if (rowIndex == selectedIndex) {
-          // 选中行是本页少数铺满语义色的组件；白字由后续单元格颜色分支统一保证。
-          UiRoundedGlassPaintV1.fillArmor(
-              context, rowBounds.inset(1f), theme.colors().primaryAction(), 0.96f, 12f);
-        } else if (rowIndex == hoveredIndex) {
-          UiRoundedGlassPaintV1.fillArmor(
-              context, rowBounds.inset(1f), theme.colors().surface(), 0.92f, 10f);
+        rowVisible[rowIndex] = true;
+        Row row = rows.get(rowIndex);
+        boolean selectedRow = rowIndex == selectedIndex;
+        boolean hoveredRow = rowIndex == hoveredIndex;
+        int rowSurface =
+            selectedRow
+                ? colors.primaryAction()
+                : hoveredRow
+                    ? colors.surface()
+                    : (rowIndex & 1) != 0
+                        ? TradingWorkstationPaletteV1.mixRgb(
+                            colors.surface(), colors.surfaceAlternate(), 0.62f)
+                        : colors.surface();
+        if (selectedRow) {
+          UiRoundedGlassPaintV1.fillArmor(context, rowBounds.inset(1f), rowSurface, 0.96f, 12f);
+        } else if (hoveredRow) {
+          UiRoundedGlassPaintV1.fillArmor(context, rowBounds.inset(1f), rowSurface, 0.92f, 10f);
           UiRoundedGlassPaintV1.outlineArmor(
-              context, rowBounds.inset(1f), theme.colors().focus(), 0.24f, 1f, 10f);
+              context, rowBounds.inset(1f), colors.focus(), 0.24f, 1f, 10f);
         } else if ((rowIndex & 1) != 0) {
+          // 背景仍用 surfaceAlternate 以 0.62 透明度叠在父表面上；rowSurface 是合成后的文字底色，二者不能混用。
           UiRoundedGlassPaintV1.fillArmor(
-              context, rowBounds.inset(2f), theme.colors().surfaceAlternate(), 0.62f, 10f);
+              context, rowBounds.inset(2f), colors.surfaceAlternate(), 0.62f, 10f);
         }
-        y += height;
+        int selectedInk =
+            selectedRow
+                ? colors.readableText(colors.inkFor(colors.primaryAction()), colors.primaryAction())
+                : 0;
+        int rowTextColor = selectedRow ? selectedInk : colors.readableText(rowTextArgb, rowSurface);
+        rowTextColors[rowIndex] = rowTextColor;
+        int semanticColor =
+            row.colorArgb == Integer.MIN_VALUE
+                ? rowTextColor
+                : selectedRow ? selectedInk : colors.readableText(row.colorArgb, rowSurface);
+        rowSemanticColors[rowIndex] = semanticColor;
+        rowHighlightColors[rowIndex] =
+            !selectedRow && row.highlightColorArgb != 0
+                ? colors.ensureContrast(row.highlightColorArgb, rowSurface, 7.0d)
+                : 0;
+        rowY += height;
       }
-      y = content.y() + headerHeight;
+
+      // 保持旧列优先文字提交顺序，确保相邻列的字形抗锯齿与完整底色叠放像素不变；屏外行直接跳过。
+      rowY = content.y() + headerHeight;
       int x = content.x();
-      int rowY = y;
-      int headerColor = theme.colors().readableText(headerTextArgb, theme.colors().rail());
       for (int columnIndex = 0; columnIndex < columns.size(); columnIndex++) {
         int width = columnWidths[columnIndex];
         paintCell(
@@ -306,6 +340,10 @@ public final class Table extends UiNode {
             0);
         for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
           int height = rowHeights.get(rowIndex).intValue();
+          if (!rowVisible[rowIndex]) {
+            rowY += height;
+            continue;
+          }
           UiRect cellBounds =
               UiRect.of(
                   x + cellPadding,
@@ -315,41 +353,20 @@ public final class Table extends UiNode {
           if (context.intersectsClip(cellBounds)) {
             Row row = rows.get(rowIndex);
             boolean selectedRow = rowIndex == selectedIndex;
-            int rowSurface =
-                selectedRow
-                    ? theme.colors().primaryAction()
-                    : rowIndex == hoveredIndex
-                        ? theme.colors().surface()
-                        : (rowIndex & 1) != 0
-                            ? TradingWorkstationPaletteV1.mixRgb(
-                                theme.colors().surface(), theme.colors().surfaceAlternate(), 0.62f)
-                            : theme.colors().surface();
-            int preferredColor =
-                selectedRow
-                    ? theme
-                        .colors()
-                        .readableText(
-                            theme.colors().inkFor(theme.colors().primaryAction()),
-                            theme.colors().primaryAction())
-                    : row.colorArgb == Integer.MIN_VALUE
-                        ? rowTextArgb
-                        : semanticColumn(columnIndex) ? row.colorArgb : rowTextArgb;
             int color =
-                selectedRow
-                    ? preferredColor
-                    : theme.colors().readableText(preferredColor, rowSurface);
+                row.colorArgb != Integer.MIN_VALUE && semanticColumn(columnIndex)
+                    ? rowSemanticColors[rowIndex]
+                    : rowTextColors[rowIndex];
             String highlightText = "";
             int highlightColor = 0;
             if (!selectedRow
                 && columnIndex == row.highlightColumnIndex
                 && row.highlightColorArgb != 0) {
-              int readableHighlight =
-                  theme.colors().ensureContrast(row.highlightColorArgb, rowSurface, 7.0d);
               if (row.highlightText.isEmpty()) {
-                color = readableHighlight;
+                color = rowHighlightColors[rowIndex];
               } else {
                 highlightText = row.highlightText;
-                highlightColor = readableHighlight;
+                highlightColor = rowHighlightColors[rowIndex];
               }
             }
             paintCell(
@@ -363,7 +380,7 @@ public final class Table extends UiNode {
           }
           rowY += height;
         }
-        rowY = y;
+        rowY = content.y() + headerHeight;
         x += width;
       }
     } finally {
@@ -440,6 +457,10 @@ public final class Table extends UiNode {
       copied.add(checked);
     }
     rows = Collections.unmodifiableList(copied);
+    rowTextColors = new int[rows.size()];
+    rowSemanticColors = new int[rows.size()];
+    rowHighlightColors = new int[rows.size()];
+    rowVisible = new boolean[rows.size()];
     selectedIndex = -1;
     hoveredIndex = -1;
   }
