@@ -1049,16 +1049,6 @@ public final class AccountDashboardContentV1 {
     return activity;
   }
 
-  private static <T> List<T> immutable(List<T> values, String label) {
-    List<T> copied = new ArrayList<T>();
-    if (values != null) {
-      for (T value : values) {
-        copied.add(Objects.requireNonNull(value, label));
-      }
-    }
-    return Collections.unmodifiableList(copied);
-  }
-
   /** 深复制有界展示集合；超过约定上限直接拒绝，不留下半截可渲染内容。 */
   private static <T> List<T> immutableBounded(List<T> values, int maximumSize, String label) {
     if (maximumSize <= 0) {
