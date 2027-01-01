@@ -1,7 +1,7 @@
 /*
  * 职责：提供共享的圆角/装甲切角填充与描边原语，并集中实现按钮、卡片、凹槽和输入框的实体装甲边缘。
  * 输入/输出：逻辑矩形、语义色、透明度和角部尺度输出单层数据面、双层凹槽或带实心厚度的组件装甲面。
- * 不变量：外圈、亮带、暗槽和面层都沿切角平行内缩并保持实体厚度；上层斜边只叠加在下层实色内，颜色全部来自主题 token。
+ * 不变量：外圈、金属倒角、暗槽和面层都沿切角平行内缩并保持实体厚度；上层斜边只叠加在下层实色内，颜色全部来自主题 token。
  * 边界：只调用共享 UiRenderContext，不读取业务状态、字体、游戏对象或宿主实现。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
@@ -17,8 +17,8 @@ final class UiRoundedGlassPaintV1 {
   // 统一设置可读的最小边框宽度，调用方仍可通过更大的 lineWidth 表达焦点或模态层级。
   private static final float MIN_OUTLINE_WIDTH = 1.5f;
 
-  // 组件装甲的两段实心环带刻意不是三道等粗细线：亮色外沿锁定轮廓，银蓝倒角承接面层，
-  // 底边比顶边更厚，模拟光线从上方落下时板材下沿形成的真实厚度。尺寸保持逻辑像素，
+  // 组件装甲由外沿、金属倒角、暗槽三圈实体环带包围面层，刻意不是三道等粗细线：
+  // 亮色外沿锁定轮廓，银蓝倒角承接面层；底边比顶边更厚，模拟板材下沿厚度。尺寸保持逻辑像素，
   // 实机 OpenGL 与离线 Java2D 读取同一常量，避免预览和实机分别“调厚一点”。
   private static final float PLATE_OUTER_SIDE = 2.20f;
   private static final float PLATE_OUTER_TOP = 1.80f;
@@ -82,8 +82,8 @@ final class UiRoundedGlassPaintV1 {
   /**
    * 绘制常规卡片或内嵌面板的实体装甲底板。
    *
-   * <p>外圈用冷青装甲边锁定轮廓，内层依次为上方/左方受光、下方/右方压暗的金属倒角、深色内槽和真实面层。 四段都是连续实心凸八边形而不是重复描边；环带随高度从 0.5 到 1 倍收窄，因此
-   * 14–32px 的小签、表头与徽章也能保留清楚厚度，缩放到 1366×768 时不会退化成一条稍粗的蓝线。 选中或悬停只替换外圈混色，不再另叠第二道轮廓。
+   * <p>外圈用冷青装甲边锁定轮廓，内层依次为金属倒角、深色内槽和真实面层。 四段都是连续实心凸八边形而不是重复描边；环带随高度从 0.5 到 1 倍收窄，因此 14–32px
+   * 的小签、表头与徽章也能保留清楚厚度，缩放到 1366×768 时不会退化成一条稍粗的蓝线。 选中或悬停只替换外圈混色，不再另叠第二道轮廓。
    */
   static void fillPanel(
       UiRenderContext context,
@@ -169,7 +169,7 @@ final class UiRoundedGlassPaintV1 {
   /**
    * 绘制带圆角舷窗开口的实体装甲面板。
    *
-   * <p>订单页等主体容器也需要和卡片一致的装甲厚度，但开口会让普通整块叠层穿帮。这里让外圈、亮倒角和面层
+   * <p>订单页等主体容器也需要和卡片一致的装甲厚度，但开口会让普通整块叠层穿帮。这里让外圈、金属倒角、暗槽和面层
    * 各自使用同一套切角外轮廓，并把内孔逐层按环带厚度向外扩，使开口四周也留下连续的金属包边。缩进后的孔若被 面板边界夹紧，渲染后端会安全退化为无孔层，不把透明区扩展到容器之外。
    */
   static void fillPanelWithRoundedHole(
@@ -212,7 +212,7 @@ final class UiRoundedGlassPaintV1 {
    * 绘制带真实圆形舷窗开口的实体装甲面板。
    *
    * <p>舷窗内容由底层 Campaign 渲染，面板本身必须把外框安全带以外的区域完整挖空，否则后绘制的 不透明面板会盖住舷窗，只留下一个空白矩形。这里统一按 {@link
-   * TradingWorkstationPortholeV1} 的外框偏移和圆角公式扩大裁空范围，再把扩大后的孔交给五层实体结构绘制；开口越界或尺寸过小时
+   * TradingWorkstationPortholeV1} 的外框偏移和圆角公式扩大裁空范围，再把扩大后的孔交给四层实体结构绘制；开口越界或尺寸过小时
    * 安全退化为完整面板，绝不把透明区域切到节点边界之外。
    */
   static void fillPanelWithPortholeOpening(
@@ -319,7 +319,7 @@ final class UiRoundedGlassPaintV1 {
   /**
    * 绘制按钮与外层点选控件的实体装甲面。
    *
-   * <p>按钮不能用“平涂 + 细框”冒充层次：外圈先按面色亮度生成更深的轮廓，再用一条亮倒角环带过渡到真实按钮面。
+   * <p>按钮不能用“平涂 + 细框”冒充层次：外圈先按面色亮度生成更深的轮廓，再用一条金属倒角环带过渡到真实按钮面。
    * 底边留得比顶边厚，让按钮看起来像一块被托起的飞船面板；选中、悬停和按压只改变外圈强调混色，文字仍叠在调用方 传入的 {@code faceArgb}
    * 上，因此既有对比度公式不需要重算。极矮控件按高度收窄环带，避免厚度吃掉按钮文字行。
    */
@@ -703,7 +703,7 @@ final class UiRoundedGlassPaintV1 {
   }
 
   /**
-   * 把外轮廓、方向性金属倒角、压暗内槽和真实面层依次向内缩进，生成有实体厚度的切角装甲板。
+   * 把外轮廓、金属倒角、压暗内槽和真实面层依次向内缩进，生成有实体厚度的切角装甲板。
    *
    * <p>倒角缩进量按相邻两条边的平均法向厚度推导平行切角，避免外层与内层在斜边上共线；四角允许分别退化到直角，
    * 但任何仍有切角的层都必须落在下层实色内部，防止覆盖率抗锯齿叠出背景白缝。当倒角带厚度为零时，只提交外圈 和面层两段，供凹槽与输入框复用而没有多余的一层薄膜。
@@ -774,9 +774,9 @@ final class UiRoundedGlassPaintV1 {
       return;
     }
     // 防复发：不要把整段内缩都涂成单一金属倒角，否则浅色主题贴到白底仍会像“粗一点的蓝线”。
-    // 同一总厚度须拆成约 68% 的金属倒角与 32% 的暗槽：外沿、方向性倒角、暗槽、面层
-    // 四种实体角色各有独立宽度。暗槽在面层四周形成真实台阶，不增加额外描边；总内缩不变，
-    // 因而不会挤占已有的文字安全区或改变按钮、卡片的命中矩形。
+    // 同一总厚度拆成金属倒角与暗槽两种实体环带：外沿、倒角、暗槽、面层各占独立宽度。
+    // 倒角上若再叠方向性多边形，会与暗槽边或外轮廓共线并在抗锯齿处露出白弧；这里只使用
+    // 严格嵌套的实心层，既保留装甲厚度，也让每层斜边只与下层混合。
     float metallicSide = safeBevelSide * METALLIC_BEVEL_SHARE;
     float metallicTop = safeBevelTop * METALLIC_BEVEL_SHARE;
     float metallicBottom = safeBevelBottom * METALLIC_BEVEL_SHARE;
@@ -789,32 +789,20 @@ final class UiRoundedGlassPaintV1 {
         bevelTopRight,
         bevelBottomRight,
         bevelBottomLeft,
-        directionalBevelShadowArgb(context.theme().colors(), bevelArgb),
-        0.96f);
+        bevelArgb,
+        0.98f);
     UiRect channelBounds = insetAsymmetric(bevelBounds, metallicSide, metallicTop, metallicBottom);
     float channelTopLeft = insetCut(bevelTopLeft, metallicSide, metallicTop);
     float channelTopRight = insetCut(bevelTopRight, metallicSide, metallicTop);
     float channelBottomRight = insetCut(bevelBottomRight, metallicSide, metallicBottom);
     float channelBottomLeft = insetCut(bevelBottomLeft, metallicSide, metallicBottom);
-    fillDirectionalBevelOverlay(
-        context,
-        bevelBounds,
-        bevelTopLeft,
-        bevelTopRight,
-        bevelBottomRight,
-        bevelBottomLeft,
-        channelBounds,
-        channelBottomRight,
-        bevelArgb,
-        metallicSide,
-        metallicBottom);
     context.fillChamfered(
         channelBounds,
         channelTopLeft,
         channelTopRight,
         channelBottomRight,
         channelBottomLeft,
-        directionalBevelChannelArgb(context.theme().colors(), bevelArgb),
+        armorChannelColor(context.theme().colors(), bevelArgb),
         0.98f);
     UiRect faceBounds = insetAsymmetric(channelBounds, channelSide, channelTop, channelBottom);
     float faceTopLeft = insetFaceCut(channelTopLeft, channelSide, channelTop);
@@ -912,27 +900,13 @@ final class UiRoundedGlassPaintV1 {
         bevelBottomLeft,
         bevelHole,
         holeRadiusOnBevel,
-        directionalBevelShadowArgb(context.theme().colors(), bevelArgb),
-        0.96f);
+        bevelArgb,
+        0.98f);
     float channelTopLeft = insetCut(bevelTopLeft, metallicSide, metallicTop);
     float channelTopRight = insetCut(bevelTopRight, metallicSide, metallicTop);
     float channelBottomRight = insetCut(bevelBottomRight, metallicSide, metallicBottom);
     float channelBottomLeft = insetCut(bevelBottomLeft, metallicSide, metallicBottom);
     float holeRadiusOnChannel = holeRadiusOnBevel + metallicSide;
-    fillDirectionalBevelOverlayWithRoundedHole(
-        context,
-        bevelBounds,
-        bevelTopLeft,
-        bevelTopRight,
-        bevelBottomRight,
-        bevelBottomLeft,
-        channelBounds,
-        channelBottomRight,
-        channelHole,
-        holeRadiusOnChannel,
-        bevelArgb,
-        metallicSide,
-        metallicBottom);
     context.fillChamferedWithRoundedHole(
         channelBounds,
         channelTopLeft,
@@ -941,7 +915,7 @@ final class UiRoundedGlassPaintV1 {
         channelBottomLeft,
         channelHole,
         holeRadiusOnChannel,
-        directionalBevelChannelArgb(context.theme().colors(), bevelArgb),
+        armorChannelColor(context.theme().colors(), bevelArgb),
         0.98f);
     float faceTopLeft = insetFaceCut(channelTopLeft, channelSide, channelTop);
     float faceTopRight = insetFaceCut(channelTopRight, channelSide, channelTop);
@@ -1007,8 +981,8 @@ final class UiRoundedGlassPaintV1 {
         insetCut(bottomLeftCut, outerSide, outerBottom),
         bevelFirst,
         bevelSecond,
-        directionalBevelShadowArgb(context.theme().colors(), bevelArgb),
-        0.96f);
+        bevelArgb,
+        0.98f);
     UiRect channelBounds = insetAsymmetric(bevelBounds, metallicSide, metallicTop, metallicBottom);
     UiRect channelFirst =
         expandHoleWithin(bevelFirst, metallicSide, metallicTop, metallicBottom, channelBounds);
@@ -1031,20 +1005,6 @@ final class UiRoundedGlassPaintV1 {
     float faceTopRight = insetFaceCut(channelTopRight, channelSide, channelTop);
     float faceBottomRight = insetFaceCut(channelBottomRight, channelSide, channelBottom);
     float faceBottomLeft = insetFaceCut(channelBottomLeft, channelSide, channelBottom);
-    fillDirectionalBevelOverlayWithRectHoles(
-        context,
-        bevelBounds,
-        bevelTopLeft,
-        bevelTopRight,
-        bevelBottomRight,
-        bevelBottomLeft,
-        channelBounds,
-        channelBottomRight,
-        channelFirst,
-        channelSecond,
-        bevelArgb,
-        metallicSide,
-        metallicBottom);
     context.fillChamferedWithRectHoles(
         channelBounds,
         channelTopLeft,
@@ -1053,7 +1013,7 @@ final class UiRoundedGlassPaintV1 {
         channelBottomLeft,
         channelFirst,
         channelSecond,
-        directionalBevelChannelArgb(context.theme().colors(), bevelArgb),
+        armorChannelColor(context.theme().colors(), bevelArgb),
         0.98f);
     context.fillChamferedWithRectHoles(
         faceBounds,
@@ -1068,154 +1028,11 @@ final class UiRoundedGlassPaintV1 {
   }
 
   /**
-   * 在压暗倒角层上覆盖上、左受光的连续结构面。
-   *
-   * <p>受光面从倒角板左上角出发，右下边界精确贴到内槽外框。内槽随后覆盖中央，最终只留下 “上方、左方亮，下方、右方暗”的金属倒角。这里曾考虑直接改成 1px 双色描边，但实机缩放会让它
-   * 在斜切角处断续，而且正是玩家连续否决过的细线框，因此必须继续用有厚度的凸多边形叠出方向性。
-   */
-  private static void fillDirectionalBevelOverlay(
-      UiRenderContext context,
-      UiRect bevelBounds,
-      float bevelTopLeft,
-      float bevelTopRight,
-      float bevelBottomRight,
-      float bevelBottomLeft,
-      UiRect innerBounds,
-      float innerBottomRight,
-      int bevelArgb,
-      float bevelSide,
-      float bevelBottom) {
-    UiRect lit = litOverlayBounds(bevelBounds, innerBounds);
-    if (!lit.isPositive()) {
-      return;
-    }
-    context.fillChamfered(
-        lit,
-        bevelTopLeft,
-        insetCut(bevelTopRight, bevelSide, 0f),
-        innerBottomRight,
-        insetCut(bevelBottomLeft, 0f, bevelBottom),
-        directionalBevelHighlightArgb(context.theme().colors(), bevelArgb),
-        0.96f);
-  }
-
-  /**
-   * 圆孔面板的受光倒角只覆盖外轮廓，孔边继续保留压暗收口。
-   *
-   * <p>受光覆盖层使用内槽外框的扩孔矩形而不是原始舷窗孔；若误用原始孔，亮色会盖住外圈到孔边之间的装甲带，
-   * 舷窗周围会多出一圈不连续的白色边。孔内仍由底层宿主渲染，内槽与面层随后继续收口，这里只提交带孔结构面。
-   */
-  private static void fillDirectionalBevelOverlayWithRoundedHole(
-      UiRenderContext context,
-      UiRect bevelBounds,
-      float bevelTopLeft,
-      float bevelTopRight,
-      float bevelBottomRight,
-      float bevelBottomLeft,
-      UiRect innerBounds,
-      float innerBottomRight,
-      UiRect innerHole,
-      float innerHoleRadius,
-      int bevelArgb,
-      float bevelSide,
-      float bevelBottom) {
-    UiRect lit = litOverlayBounds(bevelBounds, innerBounds);
-    if (!lit.isPositive()) {
-      return;
-    }
-    context.fillChamferedWithRoundedHole(
-        lit,
-        bevelTopLeft,
-        insetCut(bevelTopRight, bevelSide, 0f),
-        innerBottomRight,
-        insetCut(bevelBottomLeft, 0f, bevelBottom),
-        innerHole,
-        innerHoleRadius,
-        directionalBevelHighlightArgb(context.theme().colors(), bevelArgb),
-        0.96f);
-  }
-
-  /**
-   * 双矩形孔面板复用同一受光覆盖公式。
-   *
-   * <p>孔位直接使用内槽层已经计算过的扩展孔，确保受光层不会侵入舷窗或长条透明安全带；如果覆盖矩形退化则跳过受光层， 底层压暗倒角仍然完整，最坏结果只是短暂失去方向性，不会破洞或露底。
-   */
-  private static void fillDirectionalBevelOverlayWithRectHoles(
-      UiRenderContext context,
-      UiRect bevelBounds,
-      float bevelTopLeft,
-      float bevelTopRight,
-      float bevelBottomRight,
-      float bevelBottomLeft,
-      UiRect innerBounds,
-      float innerBottomRight,
-      UiRect innerFirstHole,
-      UiRect innerSecondHole,
-      int bevelArgb,
-      float bevelSide,
-      float bevelBottom) {
-    UiRect lit = litOverlayBounds(bevelBounds, innerBounds);
-    if (!lit.isPositive()) {
-      return;
-    }
-    context.fillChamferedWithRectHoles(
-        lit,
-        bevelTopLeft,
-        insetCut(bevelTopRight, bevelSide, 0f),
-        innerBottomRight,
-        insetCut(bevelBottomLeft, 0f, bevelBottom),
-        innerFirstHole,
-        innerSecondHole,
-        directionalBevelHighlightArgb(context.theme().colors(), bevelArgb),
-        0.96f);
-  }
-
-  /**
-   * 返回从倒角板左上角延伸至内槽外框右下角的覆盖矩形。
-   *
-   * <p>上、左边与倒角板重合，右、下边与内槽外框重合，是形成方向性且不引入裁剪栈的关键几何。 任一边收缩超过剩余空间时返回空，宁可保留完整压暗倒角也不提交反转矩形。
-   */
-  private static UiRect litOverlayBounds(UiRect bevelBounds, UiRect faceBounds) {
-    if (bevelBounds == null || faceBounds == null) {
-      return UiRect.EMPTY;
-    }
-    float width = faceBounds.right() - bevelBounds.x();
-    float height = faceBounds.bottom() - bevelBounds.y();
-    if (!(width > 0f) || !(height > 0f)) {
-      return UiRect.EMPTY;
-    }
-    return UiRect.of(bevelBounds.x(), bevelBounds.y(), width, height);
-  }
-
-  /** 倒角受光色只从现有装甲高光 token 派生，不读取涨跌、警告或装饰语义色。 */
-  private static int directionalBevelHighlightArgb(UiTheme.Colors colors, int bevelArgb) {
-    // 深色主题只允许约 24% 高光混入，受光面应是低亮度钢蓝；浅色主题的浅色面层约用 58%
-    // 高光拉出层级。浅色主题深色面（选中青色按钮）只加约 14% 高光，让倒角保持同色系冷青台阶，
-    // 不能再把内圈拉成近白亮边。
-    boolean darkFace =
-        !colors.isDarkMode() && TradingWorkstationPaletteV1.relativeLuminance(bevelArgb) < 0.34d;
-    float highlightMix = colors.isDarkMode() ? 0.24f : darkFace ? 0.14f : 0.58f;
-    return TradingWorkstationPaletteV1.mixRgb(
-        bevelArgb, TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT, highlightMix);
-  }
-
-  /** 倒角压暗色只从装甲阴影 token 派生，浅色保持蓝灰层级，深色压向石墨黑而不变成霓虹边。 */
-  private static int directionalBevelShadowArgb(UiTheme.Colors colors, int bevelArgb) {
-    if (!colors.isDarkMode() && TradingWorkstationPaletteV1.relativeLuminance(bevelArgb) < 0.34d) {
-      // 浅色主题的 ARMOR_SHADE 比深青面更亮，不能充当深色面的阴影；
-      // 向主题暗墨色收口才能在深色面上形成真正的暗倒角台阶。
-      return TradingWorkstationPaletteV1.mixRgb(bevelArgb, colors.text(), 0.46f);
-    }
-    return TradingWorkstationPaletteV1.mixRgb(
-        bevelArgb, TradingWorkstationPaletteV1.ARMOR_SHADE, colors.isDarkMode() ? 0.78f : 0.68f);
-  }
-
-  /**
    * 内槽色必须比金属阴面更深，才能把白色面层从外框中切出来。
    *
    * <p>如果继续使用同一条蓝色外沿或金属倒角色，暗槽在浅色主题下会和面板面层糊平，玩家看到的仍只是 “一根较粗的蓝线”。这里只混合现有装甲阴影 token，不读取警告或涨跌语义色。
    */
-  private static int directionalBevelChannelArgb(UiTheme.Colors colors, int bevelArgb) {
+  private static int armorChannelColor(UiTheme.Colors colors, int bevelArgb) {
     if (!colors.isDarkMode() && TradingWorkstationPaletteV1.relativeLuminance(bevelArgb) < 0.34d) {
       // 深青选中面的暗槽继续向暗墨色收口，保持面层最深、倒角较浅的凸起关系。
       return TradingWorkstationPaletteV1.mixRgb(bevelArgb, colors.text(), 0.66f);
@@ -1256,7 +1073,7 @@ final class UiRoundedGlassPaintV1 {
     return Math.max(0.50f, Math.min(1f, height / 32f));
   }
 
-  /** 裁剪区与目标不相交时直接失败返回，避免滚动长列表在屏外仍生成五层实心多边形。 */
+  /** 裁剪区与目标不相交时直接失败返回，避免滚动长列表在屏外仍生成四层实心多边形。 */
   private static boolean canPaint(UiRenderContext context, UiRect bounds) {
     return context != null
         && bounds != null

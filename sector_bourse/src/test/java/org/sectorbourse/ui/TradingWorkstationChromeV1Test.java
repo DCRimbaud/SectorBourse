@@ -57,6 +57,19 @@ class TradingWorkstationChromeV1Test {
   }
 
   @Test
+  void insetArmorCutKeepsSmallLayersOnTheSameDiagonal() {
+    assertEquals(0f, TradingWorkstationChromeV1.insetArmorRingCut(0f, 2f, 2f), 0.0001f);
+    assertEquals(
+        0.5f,
+        TradingWorkstationChromeV1.insetArmorRingCut(1.1f, 2f, 2f),
+        0.0001f,
+        "非零小切角内缩后不能退化成直角，否则面层与蓝色斜面不再贴合");
+    assertTrue(
+        TradingWorkstationChromeV1.insetArmorRingCut(2.4f, 1.2f, 1.2f) > 0.5f,
+        "仍有充足余量时必须继续按原平行公式收窄，而不是固定成最小常量");
+  }
+
+  @Test
   void sharedArmorBevelWritesSevenOrderedSegments() {
     float[] output = new float[TradingWorkstationChromeV1.ARMOR_BEVEL_FLOAT_COUNT];
 

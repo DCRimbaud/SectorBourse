@@ -28,8 +28,16 @@ import org.sectorbourse.contracts.company.InstrumentLifecycle;
 import org.sectorbourse.contracts.company.MarketExistence;
 import org.sectorbourse.contracts.company.ObservationQuality;
 import org.sectorbourse.contracts.company.OwnershipReview;
+import org.sectorbourse.contracts.economy.EconomyAggregationKeyV1;
+import org.sectorbourse.contracts.economy.EconomyAggregationKindV1;
+import org.sectorbourse.contracts.economy.EconomyClassificationStatusV1;
+import org.sectorbourse.contracts.economy.EconomyCommodityObservationV1;
 import org.sectorbourse.contracts.economy.EconomyIndustryKindV1;
+import org.sectorbourse.contracts.economy.EconomyIndustryObservationV1;
+import org.sectorbourse.contracts.economy.EconomyIndustryOperationalEvidenceV1;
 import org.sectorbourse.contracts.economy.EconomySectorClassificationBatchV1;
+import org.sectorbourse.contracts.economy.EconomySectorClassificationV1;
+import org.sectorbourse.contracts.economy.EconomySectorDefinitionV1;
 import org.sectorbourse.contracts.economy.EconomySectorRoleV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 import org.sectorbourse.contracts.market.RatePpm;
@@ -45,6 +53,71 @@ import sxb.protocol.SxbOp138AssembleEconomyObservationRequestV1T;
 import sxb.protocol.SxbOp138AssembleEconomyObservationResultV1T;
 
 class StarsectorCompanyDayObservationProjectionV1Test {
+  @Test
+  void companyDayObservationEncoderCarriesCommodityAnchorThroughSharedMapping() {
+    EconomyCommodityObservationV1 anchoredCommodity =
+        EconomyCommodityObservationV1.fromAuthoritativeFields(
+            "ore",
+            "ore",
+            Optional.of("Ore"),
+            OptionalLong.of(100L),
+            Collections.<String>emptyList(),
+            Collections.singletonList("commodity_anchor"),
+            repeat('a', 64));
+    EconomyIndustryObservationV1 observation =
+        EconomyIndustryObservationV1.fromAuthoritativeFields(
+            "market-a",
+            "hegemony",
+            "hegemony",
+            "heavy_industry",
+            "heavy_industry",
+            Optional.of("Heavy Industry"),
+            OptionalLong.of(10L),
+            EconomyIndustryKindV1.INDUSTRY,
+            EconomyIndustryOperationalEvidenceV1.npcOperating(),
+            OptionalLong.of(1_000L),
+            OptionalLong.of(200L),
+            OptionalLong.empty(),
+            OptionalLong.empty(),
+            OptionalLong.empty(),
+            Collections.<String>emptyList(),
+            Collections.<String>emptyList(),
+            Collections.singletonList(anchoredCommodity),
+            repeat('b', 64));
+    EconomySectorClassificationV1 classified =
+        EconomySectorClassificationV1.fromAuthoritativeFields(
+            observation,
+            EconomyClassificationStatusV1.CLASSIFIED,
+            Optional.of(
+                EconomySectorDefinitionV1.fromAuthoritativeFields(
+                    "heavy_industry", EconomySectorRoleV1.MANUFACTURING, repeat('c', 64))),
+            Optional.of("rule-heavy_industry"),
+            Collections.singletonList("rule-heavy_industry"),
+            EconomyAggregationKeyV1.fromCanonicalFields(
+                EconomyAggregationKindV1.FACTION_SECTOR,
+                "hegemony",
+                "hegemony",
+                "heavy_industry",
+                repeat('d', 64)),
+            repeat('e', 64));
+    EconomySectorClassificationBatchV1 batch =
+        EconomySectorClassificationBatchV1.fromAuthoritativeFields(
+            Collections.singletonList(classified), repeat('f', 64), repeat('0', 64));
+
+    sxb.protocol.SxbEconomyCompanyProjectionClassificationBatchRequestV1T encoded =
+        StarsectorEconomyTypedWireV1.toCompanyClassificationBatch(batch);
+
+    assertTrue(
+        encoded.getResults()[0].getObservation().getHasCommodityAnchor(),
+        "ABI138 公司日观察必须携带商品锚；漏写会让首日批次静默裁掉全部公司");
+    assertEquals(
+        StarsectorEconomyCompanyProjectionAdapterV1.encodeClassificationBatch(batch)
+            .getResults()[0]
+            .getObservation()
+            .getHasCommodityAnchor(),
+        encoded.getResults()[0].getObservation().getHasCommodityAnchor());
+  }
+
   @Test
   void mapsPlayerOwnedMarketWithoutOwnerFactionIdIntoLifecycleBatch() {
     SxbEconomyObservationAssemblyCompanyMarketObservationViewV1T row =

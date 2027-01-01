@@ -32,8 +32,6 @@ import sxb.protocol.SxbCompanyLifecycleCompanyMarketObservationRequestV1T;
 import sxb.protocol.SxbCompanyLifecycleCompanyObservationBatchRequestV1T;
 import sxb.protocol.SxbEconomyCompanyProjectionCatalogEntryRequestV1T;
 import sxb.protocol.SxbEconomyCompanyProjectionClassificationBatchRequestV1T;
-import sxb.protocol.SxbEconomyCompanyProjectionClassificationRequestV1T;
-import sxb.protocol.SxbEconomyCompanyProjectionObservationRequestV1T;
 import sxb.protocol.SxbEconomyCompanyProjectionPolicyRequestV1T;
 import sxb.protocol.SxbEconomyObservationAssemblyBootstrapFallbackCompanyRequestV1T;
 import sxb.protocol.SxbEconomyObservationAssemblyBootstrapFallbackRequestV1T;
@@ -348,109 +346,19 @@ final class StarsectorEconomyTypedWireV1 {
 
   static SxbEconomyCompanyProjectionClassificationBatchRequestV1T toCompanyClassificationBatch(
       EconomySectorClassificationBatchV1 batch) {
-    SxbEconomyCompanyProjectionClassificationBatchRequestV1T output =
-        new SxbEconomyCompanyProjectionClassificationBatchRequestV1T();
-    output.setClassificationHash(batch.classificationHash());
-    SxbEconomyCompanyProjectionClassificationRequestV1T[] results =
-        new SxbEconomyCompanyProjectionClassificationRequestV1T[batch.results().size()];
-    for (int index = 0; index < batch.results().size(); index++) {
-      EconomySectorClassificationV1 source = batch.results().get(index);
-      SxbEconomyCompanyProjectionClassificationRequestV1T target =
-          new SxbEconomyCompanyProjectionClassificationRequestV1T();
-      target.setClassificationHash(source.classificationHash());
-      target.setStatus(source.status().name());
-      target.setRole(source.role().name());
-      sxb.protocol.SxbEconomyCompanyProjectionAggregationKeyRequestV1T aggregationKey =
-          new sxb.protocol.SxbEconomyCompanyProjectionAggregationKeyRequestV1T();
-      aggregationKey.setKind(source.aggregationKey().kind().name());
-      aggregationKey.setFactionId(source.aggregationKey().factionId());
-      aggregationKey.setNormalizedFactionId(source.aggregationKey().normalizedFactionId());
-      aggregationKey.setAggregationIdentity(source.aggregationKey().aggregationIdentity());
-      aggregationKey.setKeyHash(source.aggregationKey().keyHash());
-      target.setAggregationKey(aggregationKey);
-      EconomyIndustryObservationV1 observation = source.observation();
-      SxbEconomyCompanyProjectionObservationRequestV1T encodedObservation =
-          new SxbEconomyCompanyProjectionObservationRequestV1T();
-      encodedObservation.setMarketId(observation.marketId());
-      encodedObservation.setFactionId(observation.factionId());
-      encodedObservation.setNormalizedFactionId(observation.normalizedFactionId());
-      encodedObservation.setIndustryId(observation.industryId());
-      encodedObservation.setNormalizedIndustryId(observation.normalizedIndustryId());
-      setOptionalLong(
-          observation.sourceQuantity(),
-          encodedObservation::setHasSourceQuantity,
-          encodedObservation::setSourceQuantity);
-      encodedObservation.setKind(observation.kind().name());
-      EconomyIndustryOperationalEvidenceV1 evidence = observation.operationalEvidence();
-      encodedObservation.setPlayerOwned(evidence.playerOwned());
-      encodedObservation.setFunctional(evidence.functional());
-      encodedObservation.setDisrupted(evidence.disrupted());
-      encodedObservation.setBuilding(evidence.building());
-      encodedObservation.setUpgrading(evidence.upgrading());
-      setOptionalLong(
-          observation.incomeMinorUnits(),
-          encodedObservation::setHasIncomeMinorUnits,
-          encodedObservation::setIncomeMinorUnits);
-      setOptionalLong(
-          observation.upkeepMinorUnits(),
-          encodedObservation::setHasUpkeepMinorUnits,
-          encodedObservation::setUpkeepMinorUnits);
-      setOptionalLong(
-          observation.disruptedDaysMilli(),
-          encodedObservation::setHasDisruptedDaysMilli,
-          encodedObservation::setDisruptedDaysMilli);
-      setOptionalLong(
-          observation.permanentDamageMinorUnits(),
-          encodedObservation::setHasPermanentDamageMinorUnits,
-          encodedObservation::setPermanentDamageMinorUnits);
-      setOptionalLong(
-          observation.restartCostMinorUnits(),
-          encodedObservation::setHasRestartCostMinorUnits,
-          encodedObservation::setRestartCostMinorUnits);
-      encodedObservation.setObservationHash(observation.observationHash());
-      target.setObservation(encodedObservation);
-      results[index] = target;
-    }
-    output.setResults(results);
-    return output;
+    // ABI102 与 ABI138 消费同一份分类事实；只保留一套字段映射，防止新增协议字段时
+    // 某条观察路径漏写布尔/可选项后把整批公司静默排除。
+    return StarsectorEconomyCompanyProjectionAdapterV1.encodeClassificationBatch(batch);
   }
 
   static SxbEconomyCompanyProjectionCatalogEntryRequestV1T[] toCompanyCatalog(
       CompanyCatalogV1 catalog) {
-    SxbEconomyCompanyProjectionCatalogEntryRequestV1T[] output =
-        new SxbEconomyCompanyProjectionCatalogEntryRequestV1T[catalog.entries().size()];
-    for (int index = 0; index < output.length; index++) {
-      CompanyCatalogEntryV1 entry = catalog.entries().get(index);
-      SxbEconomyCompanyProjectionCatalogEntryRequestV1T target =
-          new SxbEconomyCompanyProjectionCatalogEntryRequestV1T();
-      target.setCompanyId(entry.companyId());
-      target.setProfileId(entry.profileId());
-      target.setSourceModId(entry.sourceModId());
-      target.setFactionId(entry.factionId());
-      target.setCategoryId(entry.categoryId());
-      target.setChineseName(entry.chineseName());
-      target.setEnglishName(entry.englishName());
-      target.setTicker(entry.ticker());
-      target.setCatalogSource(entry.catalogSource());
-      target.setRuntimeState(entry.runtimeState());
-      target.setDisplayNameOverride(entry.displayNameOverride().orElse(null));
-      output[index] = target;
-    }
-    return output;
+    return StarsectorEconomyCompanyProjectionAdapterV1.encodeCatalog(catalog);
   }
 
   static SxbEconomyCompanyProjectionPolicyRequestV1T toCompanyPolicy(
       EconomyCompanyProjectionPolicyV1 policy) {
-    SxbEconomyCompanyProjectionPolicyRequestV1T output =
-        new SxbEconomyCompanyProjectionPolicyRequestV1T();
-    output.setPolicyVersion(policy.policyVersion());
-    output.setEligibleRoles(enumNames(policy.eligibleRoles()));
-    output.setEligibleKinds(enumNames(policy.eligibleKinds()));
-    output.setAllowPlayerOwned(policy.allowPlayerOwned());
-    output.setAllowNonFunctional(policy.allowNonFunctional());
-    output.setAllowBuilding(policy.allowBuilding());
-    output.setAllowUpgrading(policy.allowUpgrading());
-    return output;
+    return StarsectorEconomyCompanyProjectionAdapterV1.encodePolicy(policy);
   }
 
   static SxbEconomyObservationAssemblyCatalogEntryRequestV1T[] toObservationCatalog(

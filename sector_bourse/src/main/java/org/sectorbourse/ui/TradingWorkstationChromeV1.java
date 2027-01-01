@@ -162,21 +162,27 @@ public final class TradingWorkstationChromeV1 {
 
   private TradingWorkstationChromeV1() {}
 
+  /** 小切角经多层内缩后保留的最小可见斜边，防止顶层面层退化成直角。 */
+  private static final float MIN_VISIBLE_ARMOR_CUT = 0.5f;
+
   /**
    * 计算装甲环带在斜切边上的平行内缩切角。
    *
    * <p>外框向内收 {@code horizontalInset} / {@code verticalInset} 后，若直接减掉两者之和，斜切边会与 外层完全共线；OpenGL 固定管线与
-   * Java2D 先后对两条同线边做抗锯齿时，两层覆盖率相乘会让底层背景 从斜边透出，浅色主题就表现为按钮所有倒角上的白色细缝。这里按平均法向内缩推导平行线： {@code cut' = cut
-   * + normal * sqrt(2) - horizontal - vertical}，其中 {@code normal = (horizontal + vertical) /
-   * 2}。这样环带沿水平、竖直和 45° 斜边都拥有连续厚度， 上层斜边落在下层已完全不透明的区域内，只发生颜色混合而不会重新露出背景。
+   * Java2D 先后对两条同线边做抗锯齿时，两层覆盖率相乘会让底层背景从斜边透出。这里按平均法向内缩推导平行线： {@code cut' = cut + normal * sqrt(2) -
+   * horizontal - vertical}，其中 {@code normal = (horizontal + vertical) / 2}。 当原始切角非零但计算结果小于可见阈值时，保留
+   * {@link #MIN_VISIBLE_ARMOR_CUT}，避免小切角在面层突然退化成直角并与外圈斜面错位。
    */
   public static float insetArmorRingCut(float cut, float horizontalInset, float verticalInset) {
     float safeCut = Float.isFinite(cut) ? Math.max(0f, cut) : 0f;
+    if (!(safeCut > 0f)) {
+      return 0f;
+    }
     float horizontal = Float.isFinite(horizontalInset) ? Math.max(0f, horizontalInset) : 0f;
     float vertical = Float.isFinite(verticalInset) ? Math.max(0f, verticalInset) : 0f;
     float normalOffset = (horizontal + vertical) * 0.5f;
     float parallelCut = safeCut + normalOffset * (float) Math.sqrt(2.0) - horizontal - vertical;
-    return Math.max(0f, parallelCut);
+    return Math.min(safeCut, Math.max(MIN_VISIBLE_ARMOR_CUT, parallelCut));
   }
 
   /**

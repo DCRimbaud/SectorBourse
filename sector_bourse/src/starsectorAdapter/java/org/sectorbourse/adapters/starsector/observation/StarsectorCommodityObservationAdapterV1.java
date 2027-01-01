@@ -4,7 +4,7 @@
  * 边界：只读公开 getter；不修改市场，不持有游戏对象，不把缺失值转换为成功的零值。
  * 失败语义：商品主字段不可读时由调用方跳过；跨市场价格字段单独失败时保持 OptionalLong.empty。
  * 线程/生命周期：调用方必须在 Campaign 主线程执行；返回对象可安全跨线程只读传递。
- * 最近修改：2026-12-13。
+ * 最近修改：2026-12-31。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
@@ -48,9 +48,14 @@ public final class StarsectorCommodityObservationAdapterV1 {
     return captured.withProjectedSourceHash(hashes.get(0));
   }
 
-  /** 读取未投影商品观察，供经济快照与其他来源一次批量投影。 */
+  /**
+   * 读取未投影商品观察，供经济快照与其他来源一次批量投影。
+   *
+   * <p>{@code includeCrossMarketFields} 只控制跨市场统计与库存投影；供给合法性、违禁状态与需求合法性是分类和公司
+   * 资格判断的最小事实，必须在轻量日开路径中始终保留。这里曾把三项合法性与跨市场统计一起省略，导致新档首日靠完整 采集能建公司，第二天起却被分类成“无商品锚”并把全部行情通道冻结。
+   */
   GameCommodityObservation capture(
-      MarketAPI market, CommodityOnMarketAPI commodity, boolean includeSourceProjectionFields) {
+      MarketAPI market, CommodityOnMarketAPI commodity, boolean includeCrossMarketFields) {
     String rawCommodityId = safe(commodity.getId(), "unknown");
     String commodityId = stableIdentity(rawCommodityId, "unknown", false);
     CommoditySpecAPI spec = commodity.getCommodity();
@@ -67,21 +72,19 @@ public final class StarsectorCommodityObservationAdapterV1 {
             ? Collections.<String>emptyList()
             : new ArrayList<String>(spec.getTags());
     long stockpileUnits = 0L;
-    boolean illegal = false;
-    boolean supplyLegal = false;
-    boolean demandLegal = false;
+    // 合法性由当前市场的商品对象直接给出，不依赖昂贵的跨市场统计，也不能在轻量日开路径里被默认成 false。
+    boolean illegal = commodity.isIllegal();
+    boolean supplyLegal = commodity.isSupplyLegal();
+    boolean demandLegal = commodity.isDemandLegal();
     OptionalLong exportMarketSharePpm = OptionalLong.empty();
     OptionalLong marketValueSharePpm = OptionalLong.empty();
     OptionalLong maxExportGlobal = OptionalLong.empty();
     OptionalLong maxExportForFaction = OptionalLong.empty();
     OptionalLong marketValueRaw = OptionalLong.empty();
     OptionalLong marketValueOutsideFactionRaw = OptionalLong.empty();
-    if (includeSourceProjectionFields) {
+    if (includeCrossMarketFields) {
       CommodityMarketDataAPI marketData = safeCommodityMarketData(commodity);
       stockpileUnits = roundedLong(commodity.getStockpile());
-      illegal = commodity.isIllegal();
-      supplyLegal = commodity.isSupplyLegal();
-      demandLegal = commodity.isDemandLegal();
       exportMarketSharePpm = optionalPercentPpm(marketData, market, true);
       marketValueSharePpm = optionalPercentPpm(marketData, market, false);
       maxExportGlobal = optionalMaxExport(marketData, market.getFactionId(), true);

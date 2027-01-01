@@ -154,6 +154,10 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     "advanced_materials"
   };
 
+  // 非公司市场通道没有真实势力身份；协议字段仍要求非空，因此使用稳定哨兵而不是空字符串。
+  private static final String UNCLASSIFIED_FACTION_ID = "SXB";
+  private static final String UNCLASSIFIED_SECTOR_ID = "SXB";
+
   /** 顶栏行业项硬上限，避免 Mod 商品或历史公司把导航挤爆。 */
   static final int MAX_VISIBLE_SECTOR_ENTRIES_V1 = 10;
 
@@ -482,18 +486,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     Set<String> visibleFactions = new TreeSet<String>();
     List<InstrumentMetadataV1> metadata = new ArrayList<InstrumentMetadataV1>();
     for (String instrumentId : snapshot.markets().keySet()) {
-      InstrumentMetadataV1 item = new InstrumentMetadataV1();
-      item.instrumentId = instrumentId;
-      item.displayName = instrumentDisplayName(instrumentId);
-      item.sectorId = instrumentSectorKey(instrumentId);
-      item.sectorDisplayName = marketSectorDisplayName(item.sectorId);
-      CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
-      if (company != null) {
-        item.factionId = company.identity().factionId();
-        item.factionDisplayName = factionDisplayName(item.factionId);
-        visibleFactions.add(item.factionId.toLowerCase(Locale.ROOT));
-      }
-      metadata.add(item);
+      metadata.add(marketInstrumentMetadata(instrumentId, visibleFactions));
     }
     if (businessTitleSnapshot != null) {
       visibleFactions.add("player");
@@ -517,6 +510,43 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     }
     request.catalogMetadata = Collections.unmodifiableList(catalog);
     return request;
+  }
+
+  /**
+   * 构造单条 ABI148 展示元数据，并对无公司身份的原始市场通道提供非空中性身份。
+   *
+   * <p>ABI148 的字段是展示元数据而不是业务事实；但 Java 传输层要求字符串非空。没有公司的通道不能伪装成任何真实势力， 因此统一写入 {@code SXB}
+   * 哨兵和本地化“未分类”名称，避免一条空元数据拖垮整份市场投影。
+   */
+  InstrumentMetadataV1 marketInstrumentMetadata(String instrumentId, Set<String> visibleFactions) {
+    Objects.requireNonNull(instrumentId, "instrumentId");
+    Objects.requireNonNull(visibleFactions, "visibleFactions");
+    InstrumentMetadataV1 item = new InstrumentMetadataV1();
+    item.instrumentId = instrumentId;
+    // 桥接层对六个展示字段逐一执行非空校验；任意外部名称或分类缺失都不能再拖垮整份 ABI148 投影。
+    item.displayName = nonBlank(instrumentDisplayName(instrumentId), instrumentId);
+    item.sectorId = nonBlank(instrumentSectorKey(instrumentId), UNCLASSIFIED_SECTOR_ID);
+    item.sectorDisplayName = nonBlank(marketSectorDisplayName(item.sectorId), item.sectorId);
+    CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
+    String factionId =
+        company == null ? "" : Objects.toString(company.identity().factionId(), "").trim();
+    if (factionId.isEmpty()) {
+      item.factionId = UNCLASSIFIED_FACTION_ID;
+      item.factionDisplayName = label("sxb.ui.sector.unclassified", "未分类");
+      return item;
+    }
+    item.factionId = factionId;
+    item.factionDisplayName =
+        nonBlank(factionDisplayName(factionId), label("sxb.ui.sector.unclassified", "未分类"));
+    visibleFactions.add(factionId.toLowerCase(Locale.ROOT));
+    return item;
+  }
+
+  /** ABI 字符串字段统一拒绝 null/纯空白；缺失时使用调用方给出的稳定展示兜底。 */
+  private static String nonBlank(String value, String fallback) {
+    return value == null || value.trim().isEmpty()
+        ? Objects.requireNonNull(fallback, "fallback")
+        : value;
   }
 
   String sessionMarketProjectionKey(CommittedSnapshotV1 snapshot) {

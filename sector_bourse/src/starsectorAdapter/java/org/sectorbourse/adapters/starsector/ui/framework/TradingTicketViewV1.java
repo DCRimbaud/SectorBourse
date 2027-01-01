@@ -4,7 +4,7 @@
  * 不变量：顶部表单只有一个 ScrollView；仓位卡不覆盖滚动区；动作/滑杆 ID 在整张票据内唯一。
  * 边界：不构造订单、不计算保证金、不开启 Modal；动作只调用内容规格注入的回调。
  * 失败语义：非正尺寸或重复动作/滑杆 ID 在构造期拒绝；紧凑高度优先保留操作表单而非挤掉按钮。
- * 最近修改：2026-12-15。
+ * 最近修改：2026-12-31。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
@@ -116,6 +116,15 @@ public final class TradingTicketViewV1 extends UiContainer {
   @Override
   public void paint(UiRenderContext context) {
     Objects.requireNonNull(context, "context");
+    // 票据是独立的一级容器：先画外圈、倒角、暗槽和面层四段实体装甲，再绘制表单与仓位卡；
+    // 若只覆盖子组件，未选中时整张票据会显得像旧细线框，与预览和同页其它面板割裂。
+    UiRoundedGlassPaintV1.fillPanelWithPortholeOpening(
+        context,
+        bounds(),
+        UiRoundedGlassPaintV1.panelRadius(context),
+        context.theme().colors().surface(),
+        1f,
+        portholeBounds());
     super.paint(context);
   }
 

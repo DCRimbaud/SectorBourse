@@ -247,7 +247,7 @@ class UiComponentKitTest {
     root.layout(UiRect.viewport(110f, 32f), context);
     root.paint(context);
 
-    assertEquals(5, context.chamferedFillBounds().size());
+    assertEquals(4, context.chamferedFillBounds().size());
     assertTrue(context.chamferedStrokes().isEmpty());
   }
 
@@ -264,7 +264,7 @@ class UiComponentKitTest {
 
     int face = TradingWorkstationPaletteV1.mixRgb(colors.surface(), tone, 0.12f);
     int expectedInk = colors.readableText(tone, face);
-    assertEquals(5, context.chamferedFillBounds().size());
+    assertEquals(4, context.chamferedFillBounds().size());
     assertTrue(context.chamferedStrokes().isEmpty());
     assertTrue(
         context.texts().get(0).contains(":" + Integer.toHexString(expectedInk) + ":"),
@@ -1388,6 +1388,8 @@ class UiComponentKitTest {
     assertTrue(view.positionCard().bounds().isPositive());
     assertTrue(!context.fills().isEmpty());
     assertFalse(context.texts().isEmpty());
+    assertEquals(
+        view.bounds(), context.chamferedFillBounds().get(0), "下单票据根面板必须先绘制自己的实体装甲底板，不能继续依赖宿主旧壳层细线");
 
     Button buy = view.action("buy");
     root.requestFocus(buy);
@@ -1497,6 +1499,7 @@ class UiComponentKitTest {
     root.paint(context);
 
     TradingTextFieldV1 field = panel.textField("quantity");
+    assertEquals(panel.bounds(), context.chamferedFillBounds().get(0), "共享交易面板根视图必须绘制自己的实体装甲底板");
     assertTrue(panel.hasTextField("quantity"));
     assertFalse(field.isFocused());
     assertTrue(field.bounds().width() >= 120f);

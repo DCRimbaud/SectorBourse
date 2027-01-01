@@ -17,7 +17,7 @@
     "productionFiles": 656,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 206483,
+    "totalLines": 206267,
     "categories": {
       "delete-legacy": 2,
       "host-required": 374,
@@ -3243,7 +3243,7 @@
       "path": "src/main/java/org/sectorbourse/ui/TradingWorkstationChromeV1.java",
       "package": "org.sectorbourse.ui",
       "className": "TradingWorkstationChromeV1",
-      "lineCount": 646,
+      "lineCount": 652,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Pure UI layout, palette, geometry, transient navigation/input state, command descriptor, or resource key may remain Java only when it does not compute business results."
@@ -3990,7 +3990,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/StarsectorCommodityObservationAdapterV1.java",
       "package": "org.sectorbourse.adapters.starsector.observation",
       "className": "StarsectorCommodityObservationAdapterV1",
-      "lineCount": 210,
+      "lineCount": 213,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Campaign/Economy/Market/Industry API observation or event listener is host-forced Java; signal, valuation, and aggregation logic must stay out of it."
@@ -4035,7 +4035,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/StarsectorEconomyObserver.java",
       "package": "org.sectorbourse.adapters.starsector.observation",
       "className": "StarsectorEconomyObserver",
-      "lineCount": 1158,
+      "lineCount": 1160,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Campaign/Economy/Market/Industry API observation or event listener is host-forced Java; signal, valuation, and aggregation logic must stay out of it."
@@ -4044,7 +4044,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/StarsectorEconomyTypedWireV1.java",
       "package": "org.sectorbourse.adapters.starsector.observation",
       "className": "StarsectorEconomyTypedWireV1",
-      "lineCount": 1261,
+      "lineCount": 1169,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Campaign/Economy/Market/Industry API observation or event listener is host-forced Java; signal, valuation, and aggregation logic must stay out of it."
@@ -5304,7 +5304,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/TradingPanelViewV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "TradingPanelViewV1",
-      "lineCount": 203,
+      "lineCount": 212,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -5340,7 +5340,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/TradingTicketViewV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "TradingTicketViewV1",
-      "lineCount": 299,
+      "lineCount": 308,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -5664,7 +5664,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/UiRoundedGlassPaintV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "UiRoundedGlassPaintV1",
-      "lineCount": 1413,
+      "lineCount": 1230,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -6258,7 +6258,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalSessionPresenterV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui",
       "className": "TradingTerminalSessionPresenterV1",
-      "lineCount": 4268,
+      "lineCount": 4298,
       "category": "ui-host-required",
       "owner": "WP1/WP6",
       "reason": "Thin UI composition, retained view assembly, protocol calls, caches, and localized display formatting only; all trading, risk, dividend, ranking, aggregation, and projection rules live in Rust."

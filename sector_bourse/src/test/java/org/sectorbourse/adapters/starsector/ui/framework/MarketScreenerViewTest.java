@@ -746,7 +746,7 @@ class MarketScreenerViewTest {
           "porthole must never cover an industry heatmap tile");
     }
     assertEquals(
-        5,
+        4,
         context.chamferedRoundedHoleFills().size(),
         "only the outer market surface must cut the right-side porthole; the square heatmap "
             + "panel does not overlap the hole and must stay a clean rounded plate");

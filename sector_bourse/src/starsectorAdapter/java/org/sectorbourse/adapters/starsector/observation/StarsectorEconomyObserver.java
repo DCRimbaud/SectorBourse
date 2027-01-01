@@ -1,7 +1,7 @@
 /*
  * 职责：在战役主线程读取市场、工业、商品、条件和停产证据来源并生成不可变原始观察。
  * 边界：不保留游戏对象引用、不修改经济、不推导分类或回退；来源哈希、停产证据合并和分类由 Rust ABI138 产生。
- * 最近修改：2026-12-30。
+ * 最近修改：2026-12-31。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
@@ -181,7 +181,7 @@ public final class StarsectorEconomyObserver {
   }
 
   private RawCaptureV1 readRawCapture(
-      SectorAPI sector, boolean includeConditions, boolean includeFullCommoditySourceFields) {
+      SectorAPI sector, boolean includeConditions, boolean includeCrossMarketCommodityFields) {
     EconomyAPI economy = sector.getEconomy();
     List<MarketAPI> sourceMarkets =
         economy == null
@@ -276,8 +276,10 @@ public final class StarsectorEconomyObserver {
               continue;
             }
             try {
+              // 轻量日开只省跨市场统计与哈希投影；商品合法性仍由适配器无条件读取，
+              // 否则当前势力的违禁品规则会被误当成“无合法供给”，把所有公司通道裁空。
               GameCommodityObservation observation =
-                  commodityObserver.capture(market, commodity, includeFullCommoditySourceFields);
+                  commodityObserver.capture(market, commodity, includeCrossMarketCommodityFields);
               observedCommodities.add(observation);
               commodityIds.add(observation.id());
               rawSourceModIds.add(observation.sourceModId());

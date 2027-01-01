@@ -64,7 +64,7 @@ class AccountRetainedViewsV1Test {
     UiRect porthole = view.portholeBounds();
     assertTrue(porthole.isPositive());
     // 生产原语必须把孔向外扩出舷窗外框安全带，所以这里检查“开孔覆盖原孔且保留余量”，
-    // 而不是要求记录文本逐字等于布局矩形；并要求外沿、双向倒角、内槽和面层五层都实际带孔，
+    // 而不是要求记录文本逐字等于布局矩形；并要求外沿、金属倒角、内槽和面层四层都实际带孔，
     // 防止只画外圈后排成实心板，也防止新增暗槽悄悄盖住舷窗。
     long cutoutCount =
         context.chamferedRoundedHoleBounds().stream()
@@ -76,8 +76,8 @@ class AccountRetainedViewsV1Test {
                         && hole.bottom() > porthole.bottom())
             .count();
     assertTrue(
-        cutoutCount >= 5L,
-        "all five calendar armor layers must cut around the reserved porthole: "
+        cutoutCount >= 4L,
+        "all four calendar armor layers must cut around the reserved porthole: "
             + context.chamferedRoundedHoleFills());
   }
 
