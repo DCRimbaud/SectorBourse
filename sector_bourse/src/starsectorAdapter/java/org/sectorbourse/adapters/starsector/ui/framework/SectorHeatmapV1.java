@@ -527,7 +527,49 @@ public final class SectorHeatmapV1 extends UiNode {
     }
     if (best != focusIndex) {
       focusIndex = best;
+      ensureFocusedTileVisible();
       invalidate(bounds());
+    }
+  }
+
+  /**
+   * 键盘焦点移动到外层滚动视口之外时，按最小距离滚动最近的祖先 ScrollView。
+   *
+   * <p>热力图在一个节点内管理全部色块，UiRoot 的焦点目标始终是整张图而不是每个色块；若不主动同步，
+   * 数百家公司时方向键会把焦点移到屏外矩形，回车将选中看不见的公司。这里仅在焦点矩形完整越过视口上沿或 下沿时滚动差额，已经可见的色块不会触发滚动，避免方向键导致页面无意义跳动。
+   */
+  private void ensureFocusedTileVisible() {
+    if (focusIndex < 0 || focusIndex >= tileBounds.size()) {
+      return;
+    }
+    UiRect focused = tileBounds(focusIndex);
+    if (!focused.isPositive()) {
+      return;
+    }
+    UiContainer parent = parentNode();
+    ScrollView scroll = null;
+    while (parent != null) {
+      if (parent instanceof ScrollView) {
+        scroll = (ScrollView) parent;
+        break;
+      }
+      parent = parent.parentNode();
+    }
+    if (scroll == null) {
+      return;
+    }
+    UiRect viewport = scroll.contentViewport();
+    if (!viewport.isPositive()) {
+      return;
+    }
+    int delta = 0;
+    if (focused.y() < viewport.y()) {
+      delta = (int) Math.floor(focused.y() - viewport.y());
+    } else if (focused.bottom() > viewport.bottom()) {
+      delta = (int) Math.ceil(focused.bottom() - viewport.bottom());
+    }
+    if (delta != 0) {
+      scroll.scrollBy(delta);
     }
   }
 

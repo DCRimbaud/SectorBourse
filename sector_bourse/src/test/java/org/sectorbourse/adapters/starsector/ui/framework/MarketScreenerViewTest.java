@@ -592,6 +592,58 @@ class MarketScreenerViewTest {
   }
 
   @Test
+  void keyboardNavigationScrollsFocusedHeatmapTileIntoViewport() {
+    List<MarketScreenerContentV1.HeatmapTileV1> tiles =
+        new ArrayList<MarketScreenerContentV1.HeatmapTileV1>();
+    for (int index = 0; index < 160; index++) {
+      tiles.add(weightedTile("keyboard-company-" + index, "+1.00%", 160d - index * 0.5d));
+    }
+    List<String> selected = new ArrayList<String>();
+    MarketScreenerContentV1 content =
+        MarketScreenerContentV1.builder("列表", "热力图")
+            .selectedView(MarketScreenerContentV1.ViewV1.HEATMAP, index -> {})
+            .summary("160 家公司", "方向键聚焦的色块必须滚入可见视口")
+            .heatmap("公司热力图", tiles, selected::add)
+            .build();
+    MarketScreenerViewV1 view = new MarketScreenerViewV1(1000, 560, content);
+    UiRoot root = new UiRoot(view);
+    for (UiNode target : view.focusTargets()) {
+      root.registerFocusTarget(target);
+    }
+    SectorHeatmapV1 heatmap = view.heatmap();
+    assertNotNull(heatmap);
+    root.registerFocusTarget(heatmap);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(1000f, 560f), context);
+    root.requestFocus(heatmap);
+    root.paint(context);
+
+    for (int step = 0; step < 80; step++) {
+      assertTrue(root.dispatchInput(UiInputEventV1.keyDown(UiInputEventV1.KEY_DOWN, 0)));
+    }
+    ScrollView scroll = view.scrollView();
+    assertTrue(scroll.scrollY() > 0, "keyboard focus must drive the enclosing scroll viewport");
+    assertTrue(root.dispatchInput(UiInputEventV1.keyDown(UiInputEventV1.KEY_ENTER, 0)));
+    assertEquals(1, selected.size());
+
+    int focusedIndex = -1;
+    for (int index = 0; index < heatmap.tileCount(); index++) {
+      if (heatmap.tiles().get(index).sectorId().equals(selected.get(0))) {
+        focusedIndex = index;
+        break;
+      }
+    }
+    assertTrue(focusedIndex >= 0);
+    UiRect focused = heatmap.tileBounds(focusedIndex);
+    UiRect viewport = scroll.contentViewport();
+    assertTrue(focused.y() >= viewport.y() - 0.5f, "focused tile must not remain above viewport");
+    assertTrue(
+        focused.bottom() <= viewport.bottom() + 0.5f,
+        "focused tile must not remain below viewport");
+  }
+
+  @Test
   void heatmapWrapsCompleteEnglishNameInsteadOfEllipsis() {
     MarketScreenerContentV1.HeatmapTileV1 tile =
         new MarketScreenerContentV1.HeatmapTileV1(

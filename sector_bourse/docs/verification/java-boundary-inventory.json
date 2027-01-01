@@ -17,7 +17,7 @@
     "productionFiles": 649,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 201027,
+    "totalLines": 201069,
     "categories": {
       "delete-legacy": 2,
       "host-required": 374,
@@ -5124,7 +5124,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/SectorHeatmapV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "SectorHeatmapV1",
-      "lineCount": 964,
+      "lineCount": 1006,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
