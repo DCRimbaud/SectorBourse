@@ -3,8 +3,9 @@
  * 线程：游戏 API、市场观察和保存回调只在战役主线程访问；静态入口按当前 sector 的 transient listener 查找会话。
  * 持久化：保存把 ABI120 不透明单 key 快照写入唯一 sector_bourse.save；恢复由 ABI121 原子重建同一 live handle。
  * 失败语义：命令级 native 拒绝只拒绝当前动作并保留 authority；传输、协议、恢复或发布状态不可证明时才锁定交易入口。
- * 市场推进：Java 只规划原始日开事实与公司日观察；tick/day、冲击、闭市、开盘与恢复由 ABI117 单一 committed owner 提交。
- * 最近修改：2026-12-23。
+ * 市场推进：Java 只规划原始日开事实与公司日观察；跨日可先分帧冻结宿主快照，再由单 worker
+ * 在受控 handle 租约内提交 ABI117，主线程完成归并与后置发布。
+ * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector;
 
@@ -429,6 +430,12 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     }
     try {
       if (session.marketClockScript != null) {
+        try {
+          // 在移除脚本与关闭 authority 前收敛 pending worker；否则旧 session 的迟到回调会失去 owner。
+          session.marketClockScript.close();
+        } catch (RuntimeException | LinkageError failure) {
+          LOG.warn("[SXB][SESSION] Market clock script close failed.", failure);
+        }
         owner.removeTransientScript(session.marketClockScript);
       }
     } catch (RuntimeException | LinkageError failure) {
@@ -2466,9 +2473,22 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
           && transientScripts.contains(session.marketClockScript)) {
         return;
       }
+      if (session.marketClockScript != null) {
+        try {
+          session.marketClockScript.close();
+        } catch (RuntimeException | LinkageError failure) {
+          LOG.warn("[SXB][CLOCK] Stale market clock script close failed.", failure);
+        }
+        session.marketClockScript = null;
+      }
       if (transientScripts != null) {
         for (EveryFrameScript script : new ArrayList<EveryFrameScript>(transientScripts)) {
           if (script instanceof StarsectorMarketClockScript) {
+            try {
+              ((StarsectorMarketClockScript) script).close();
+            } catch (RuntimeException | LinkageError failure) {
+              LOG.warn("[SXB][CLOCK] Orphan market clock script close failed.", failure);
+            }
             sector.removeTransientScript(script);
           }
         }
@@ -2486,6 +2506,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
                       : Optional.<RustTradingAuthorityV1>empty(),
               maximumCatchUpTicksPerFrame,
               companyLifecycleObserver::prepareObservation,
+              companyLifecycleObserver,
               SectorBourseModPlugin::afterRustMarketAdvance,
               () -> isCampaignSessionCurrent(session));
       session.marketClockScript = clockScript;

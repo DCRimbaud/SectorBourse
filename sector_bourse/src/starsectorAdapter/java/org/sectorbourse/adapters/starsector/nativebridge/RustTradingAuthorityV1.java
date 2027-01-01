@@ -2,7 +2,9 @@
  * 职责：持有唯一 Rust 市场、账户、订单与风险 live handle，并把终端的交易命令送入同一权威。
  * 边界：Java 只提供原始日开观察与公司观察输入，不再持有可写的第二套报价、tick 或日游标。
  * 失败语义：任一 fence、推进、快照或 native 闭包失败都设置写锁并停止后续交易。
- * 最近修改：2026-12-20。
+ * 线程与异步：全部 owner 决策仍在战役主线程；市场日切允许单一 worker 在一次性 handle 租约内
+ * 完成无状态投影与 ABI117 提交，主线程只在完成后归并、发布基金/商品并进入同一失败策略。
+ * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -12,11 +14,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.Executor;
+import java.util.concurrent.locks.LockSupport;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
+import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
+import org.sectorbourse.adapters.starsector.observation.StarsectorCompanyLifecycleObserver;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyCompanyProjectionAdapterV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyObserver;
+import org.sectorbourse.adapters.starsector.observation.StarsectorPublicMarketSignalAdapter;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.company.CompanyDailyObservationContextV1;
 import org.sectorbourse.contracts.ledger.Money;
@@ -76,6 +83,12 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
 
   /** 是否已经完成关闭。 */
   private volatile boolean closed;
+
+  /** 唯一正在 worker 中提交的市场日切；worker 启动前为 null，避免阻塞纯主线程采集。 */
+  private MarketAdvanceTaskV1 activeAsyncAdvance;
+
+  /** 主线程递归进入 authority（基金/商品后置步骤）时防止重复等待自己。 */
+  private boolean completingAsyncAdvance;
 
   private RustTradingAuthorityV1(
       GenerationId generationId,
@@ -397,6 +410,114 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     return advanceMarketClockTo(Math.addExact(currentDay, 1L), 0, maximumSteps, companyDaySource);
   }
 
+  /**
+   * 创建一个由主线程分帧采集、worker 提交的市场推进任务。
+   *
+   * <p>本方法只解析本次有界推进目标并读取即时 observation，不采集经济、不写 handle。 若时钟已经对齐则返回 {@code
+   * null}；跨日任务必须绑定捕获感知的公司日来源，否则 fail closed。
+   */
+  public MarketAdvanceTaskV1 beginAsyncMarketAdvanceToward(
+      long campaignDay,
+      int campaignTick,
+      int maximumSteps,
+      StarsectorCompanyLifecycleObserver capturedCompanyDaySource,
+      Runnable afterAdvance) {
+    requireTradingOpen();
+    requireOwnerThread();
+    if (maximumSteps < 1 || maximumSteps > 32) {
+      throw new IllegalArgumentException("maximumSteps must be between 1 and 32");
+    }
+    CashTradingObservationV1 observation = cashSession.observation();
+    long currentDay = observation.dayId();
+    int currentTick = Math.toIntExact(observation.tick());
+    int ticksPerDay = tradingSession.ticksPerDay();
+    AdvanceTargetV1 resolved =
+        resolveAsyncAdvanceTarget(
+            currentDay, currentTick, campaignDay, campaignTick, maximumSteps, ticksPerDay);
+    if (resolved == null) {
+      return null;
+    }
+    long targetDay = resolved.dayId;
+    int targetTick = resolved.tick;
+    boolean dayBoundary = resolved.dayBoundary;
+    if (dayBoundary) {
+      if (capturedCompanyDaySource == null) {
+        throw new IllegalStateException("captured company day observation source is not bound");
+      }
+      if (!(dayOpenSource instanceof StarsectorMarketDayOpenSource)) {
+        throw new IllegalStateException(
+            "market day-open source does not implement captured raw observations");
+      }
+    }
+    MarketAdvanceTaskV1 task =
+        new MarketAdvanceTaskV1(
+            observation,
+            targetDay,
+            targetTick,
+            dayBoundary,
+            capturedCompanyDaySource,
+            afterAdvance == null ? () -> {} : afterAdvance);
+    return task;
+  }
+
+  /**
+   * 计算一次有界异步追赶的目标位置，不读取 handle、不访问游戏对象。
+   *
+   * <p>跨日追赶先消耗当前日剩余 tick，再最多推进到下一日 tick 0；同一日只向目标 tick 前进， 不倒退也不越界。返回 null 表示已对齐，不需要创建任务。
+   */
+  static AdvanceTargetV1 resolveAsyncAdvanceTarget(
+      long currentDay,
+      int currentTick,
+      long campaignDay,
+      int campaignTick,
+      int maximumSteps,
+      int ticksPerDay) {
+    if (maximumSteps < 1 || maximumSteps > 32) {
+      throw new IllegalArgumentException("maximumSteps must be between 1 and 32");
+    }
+    if (ticksPerDay < 1 || currentTick < 0 || currentTick >= ticksPerDay) {
+      throw new IllegalArgumentException("current tick is outside ticksPerDay");
+    }
+    if (campaignDay < currentDay) {
+      throw new IllegalArgumentException("market day regression is not permitted");
+    }
+    long requestedDay = currentDay < campaignDay ? Math.addExact(currentDay, 1L) : campaignDay;
+    int requestedTick =
+        currentDay < campaignDay ? 0 : Math.max(0, Math.min(campaignTick, ticksPerDay - 1));
+    long targetDay;
+    int targetTick;
+    if (requestedDay == currentDay) {
+      if (requestedTick <= currentTick) {
+        return null;
+      }
+      targetDay = currentDay;
+      targetTick = currentTick + Math.min(maximumSteps, requestedTick - currentTick);
+    } else {
+      int remainingTicks = ticksPerDay - currentTick;
+      if (maximumSteps < remainingTicks) {
+        targetDay = currentDay;
+        targetTick = currentTick + maximumSteps;
+      } else {
+        targetDay = Math.addExact(currentDay, 1L);
+        targetTick = 0;
+      }
+    }
+    return new AdvanceTargetV1(targetDay, targetTick, targetDay > currentDay);
+  }
+
+  /** 无副作用的异步推进目标投影。 */
+  static final class AdvanceTargetV1 {
+    final long dayId;
+    final int tick;
+    final boolean dayBoundary;
+
+    AdvanceTargetV1(long dayId, int tick, boolean dayBoundary) {
+      this.dayId = dayId;
+      this.tick = tick;
+      this.dayBoundary = dayBoundary;
+    }
+  }
+
   private LiveRuntimeDomainAdapterV1.AdvanceMarketSessionResultV1 executeMarketAdvance(
       CashTradingObservationV1 observation,
       long targetDay,
@@ -551,6 +672,501 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
         StarsectorEconomyObserver.endDayTransitionCaptureScope();
       }
     }
+  }
+
+  /**
+   * 一次市场日切/日内 tick 推进的异步任务。
+   *
+   * <p>生命周期严格分为：主线程分帧采集（仅跨日）、主线程冻结只读输入、worker 纯计算与 ABI117 提交、主线程归并及基金/商品后置发布。任何主线程 authority 入口撞上
+   * worker 阶段， 都会先阻塞等待本任务完整闭合并完成后置步骤，再继续原操作，因此外部看不到半提交状态。
+   */
+  public final class MarketAdvanceTaskV1 {
+    private final CashTradingObservationV1 initialObservation;
+    private final long closedDay;
+    private final long targetDay;
+    private final int targetTick;
+    private final boolean dayBoundary;
+    private final StarsectorCompanyLifecycleObserver companyDaySource;
+    private final Runnable afterAdvance;
+    private final long beganNanos = System.nanoTime();
+
+    private StarsectorEconomyObserver.MarketDayCaptureSessionV1 captureSession;
+    private StarsectorEconomyObserver.RawMarketDayCaptureV1 rawCapture;
+    private CompanyDailyObservationContextV1 companyContext;
+    private StarsectorCompanyLifecycleObserver.CapturedInputV1 companyCapture;
+    private Map<String, Long> mobileIncomeAdjustments;
+    private Map<String, MarketDayOpenCarryV1> carry;
+    private org.sectorbourse.contracts.company.CompanyCatalogV1 companyCatalog;
+    private StarsectorPublicMarketSignalAdapter.CapturedEventsV1 publicEvents;
+    private CashTradingObservationV1 commitFence;
+    private LiveRuntimeDomainAdapterV1.AsyncMarketAdvanceLeaseV1<WorkerOutcome> workerLease;
+    private WorkerOutcome completedOutcome;
+    private Throwable deferredFailure;
+    private boolean mainCaptureFinished;
+    private boolean workerStarted;
+    private boolean completed;
+    private boolean cancelled;
+    private boolean afterAdvanceInvoked;
+    private long captureUs;
+    private long captureMainUs;
+    private long companyContextUs;
+    private long eventsCaptureUs;
+
+    private MarketAdvanceTaskV1(
+        CashTradingObservationV1 initialObservation,
+        long targetDay,
+        int targetTick,
+        boolean dayBoundary,
+        StarsectorCompanyLifecycleObserver companyDaySource,
+        Runnable afterAdvance) {
+      this.initialObservation = Objects.requireNonNull(initialObservation, "initialObservation");
+      this.closedDay = initialObservation.dayId();
+      this.targetDay = targetDay;
+      this.targetTick = targetTick;
+      this.dayBoundary = dayBoundary;
+      this.companyDaySource = companyDaySource;
+      this.afterAdvance = Objects.requireNonNull(afterAdvance, "afterAdvance");
+    }
+
+    /** 是否跨市场日；只有跨日任务需要主线程分帧采集。 */
+    public boolean dayBoundary() {
+      return dayBoundary;
+    }
+
+    /** 目标市场日。 */
+    public long targetDay() {
+      return targetDay;
+    }
+
+    /** 目标日 local tick。 */
+    public int targetTick() {
+      return targetTick;
+    }
+
+    /** 在战役主线程按预算推进跨日经济采集；不跨日时立即完成。 */
+    public boolean stepMainCaptureOnMain(long budgetNanos) {
+      requireTaskOwnerThread();
+      if (!(budgetNanos > 0L)) {
+        throw new IllegalArgumentException("budgetNanos must be positive");
+      }
+      if (!dayBoundary || rawCapture != null) {
+        return true;
+      }
+      if (captureSession == null) {
+        StarsectorMarketDayOpenSource source = requireCapturedDayOpenSource();
+        captureSession = source.beginMarketDayCaptureOnMain();
+      }
+      long startedNanos = System.nanoTime();
+      boolean done = captureSession.step(budgetNanos);
+      captureUs += elapsedUs(startedNanos);
+      if (done) {
+        rawCapture = captureSession.rawCapture();
+        captureSession = null;
+      }
+      return done;
+    }
+
+    /**
+     * 原始经济采集完成后，在主线程冻结公司上下文、盘前 carry、目录与公开事件。
+     *
+     * <p>这里允许 ABI132 写公开事件并推进 handle sequence；之后才读取最终 commit fence 并签发 worker 租约，保证请求 fence
+     * 与主线程最后一次写入一致。
+     */
+    public void finishMainCaptureOnMain() {
+      requireTaskOwnerThread();
+      if (!dayBoundary || mainCaptureFinished) {
+        return;
+      }
+      if (rawCapture == null) {
+        throw new IllegalStateException("raw market day capture is not complete");
+      }
+      StarsectorMarketDayOpenSource source = requireCapturedDayOpenSource();
+      long startedNanos = System.nanoTime();
+      long contextStarted = System.nanoTime();
+      companyContext = cashSession.companyLifecycleAuthority().readDailyObservationContext();
+      companyContextUs = elapsedUs(contextStarted);
+      mobileIncomeAdjustments =
+          StarsectorEconomyCompanyProjectionAdapterV1.committedMobileIncomeAdjustments(
+              companyContext.states());
+      carry = tradingSession.marketDayOpenCarry();
+      companyCatalog = source.captureCompanyCatalogOnMain();
+      companyCapture = companyDaySource.captureForWorkerOnMain(companyCatalog);
+      long eventsStarted = System.nanoTime();
+      publicEvents = source.capturePublicSignalsOnMain(targetDay);
+      eventsCaptureUs = elapsedUs(eventsStarted);
+      captureMainUs = elapsedUs(startedNanos);
+      mainCaptureFinished = true;
+    }
+
+    /**
+     * 校验主线程快照仍对应同一 generation/day/tick 后启动单 worker。
+     *
+     * @return false 表示等待期间 authority 已被其它合法入口推进，本任务应直接丢弃并重新对齐； true 表示 worker 已接管提交，调用方只能轮询或让其它
+     *     authority 入口等待闭合。
+     */
+    public boolean startWorkerOnMain(Executor executor) {
+      requireTaskOwnerThread();
+      Objects.requireNonNull(executor, "executor");
+      if (cancelled) {
+        throw new IllegalStateException("market advance task was cancelled");
+      }
+      if (workerStarted || completed) {
+        return true;
+      }
+      if (dayBoundary && (!mainCaptureFinished || rawCapture == null)) {
+        throw new IllegalStateException("main-thread day capture is not finished");
+      }
+      CashTradingObservationV1 current = cashSession.observation();
+      if (!samePreparationPosition(initialObservation, current)) {
+        cancelBeforeWorkerStartOnOwnerThread();
+        return false;
+      }
+      commitFence = current;
+      LiveRuntimeDomainAdapterV1.AsyncMarketAdvanceLeaseV1<WorkerOutcome> lease =
+          cashSession.beginAsyncMarketAdvanceSession(this::onWorkerOutcomeMergedOnOwnerThread);
+      workerLease = lease;
+      workerStarted = true;
+      activeAsyncAdvance = this;
+      try {
+        executor.execute(() -> lease.executeOnWorker(shadow -> prepareAndCommitOnWorker(shadow)));
+      } catch (RuntimeException | Error failure) {
+        workerLease = null;
+        workerStarted = false;
+        activeAsyncAdvance = null;
+        try {
+          lease.abortUnstartedOnOwnerThread();
+        } catch (RuntimeException | Error abortFailure) {
+          failure.addSuppressed(abortFailure);
+        }
+        throw failure;
+      }
+      return true;
+    }
+
+    /** 非阻塞轮询；仅在 worker 完成并已归并 observation 时返回结果。 */
+    @SuppressFBWarnings(
+        value = "RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE",
+        justification =
+            "cashSession.poll invokes the owner-thread merge callback, "
+                + "which publishes deferredFailure as a side effect.")
+    public Optional<WorkerOutcome> pollOnMain() {
+      requireTaskOwnerThread();
+      if (deferredFailure != null) {
+        Throwable failure = deferredFailure;
+        deferredFailure = null;
+        rethrowUnchecked(failure);
+      }
+      if (completed) {
+        notifyAfterAdvanceOnce();
+        return Optional.of(completedOutcome);
+      }
+      if (!workerStarted || workerLease == null) {
+        return Optional.empty();
+      }
+      Optional<WorkerOutcome> polled;
+      try {
+        polled = cashSession.pollAsyncMarketAdvanceOnOwnerThread(workerLease);
+      } catch (RuntimeException | LinkageError failure) {
+        activeAsyncAdvance = null;
+        workerLease = null;
+        workerStarted = false;
+        if (!completed) {
+          recordAdvanceFailure(failure);
+        }
+        throw failure;
+      }
+      if (!polled.isPresent()) {
+        return Optional.empty();
+      }
+      if (deferredFailure != null) {
+        Throwable failure = deferredFailure;
+        deferredFailure = null;
+        rethrowUnchecked(failure);
+      }
+      if (!completed || completedOutcome == null) {
+        throw new IllegalStateException(
+            "worker lease returned without running authority merge completion");
+      }
+      return Optional.of(completedOutcome);
+    }
+
+    /** 供撞上 pending worker 的 authority 入口阻塞收敛；返回最终 worker 结果。 */
+    WorkerOutcome awaitCompletedOnOwnerThread() {
+      requireTaskOwnerThread();
+      if (!workerStarted && !completed) {
+        return null;
+      }
+      while (!completed) {
+        Optional<WorkerOutcome> polled = pollOnMain();
+        if (polled.isPresent()) {
+          return polled.get();
+        }
+        LockSupport.parkNanos(200_000L);
+      }
+      return completedOutcome;
+    }
+
+    /** 主线程在尚未启动 worker 前丢弃采集；已启动任务必须先等待闭合。 */
+    public void cancelBeforeWorkerStartOnOwnerThread() {
+      requireTaskOwnerThread();
+      if (workerStarted) {
+        throw new IllegalStateException("cannot cancel a running market advance worker");
+      }
+      cancelled = true;
+      captureSession = null;
+      rawCapture = null;
+      companyContext = null;
+      companyCapture = null;
+      mobileIncomeAdjustments = null;
+      carry = null;
+      companyCatalog = null;
+      publicEvents = null;
+      commitFence = null;
+    }
+
+    /** 会话关闭时在主线程完成已启动任务；尚未启动则只释放采集引用。 */
+    public void closeOnOwnerThread() {
+      requireTaskOwnerThread();
+      if (workerStarted && !completed) {
+        awaitCompletedOnOwnerThread();
+      } else if (!workerStarted) {
+        cancelBeforeWorkerStartOnOwnerThread();
+      }
+    }
+
+    private void completeAuthorityOutcomeOnOwnerThread(WorkerOutcome outcome) {
+      Objects.requireNonNull(outcome, "outcome");
+      if (dayBoundary) {
+        companyDaySource.acceptPreparedOnOwnerThread(closedDay, companyContext, companyCapture);
+      }
+      if (outcome.result.rejected()) {
+        throw new MarketAdvanceRejectedException(
+            "Rust market advance rejected: "
+                + outcome.result.rejectionReasonCode().orElse("UNKNOWN")
+                + " "
+                + outcome.result.rejectionDiagnosticCode().orElse("UNKNOWN")
+                + " "
+                + outcome.result.rejectionDiagnostic().orElse(""));
+      }
+      long fundUs = 0L;
+      long commodityUs = 0L;
+      if (outcome.result.applied()
+          && outcome.result.fundServiceAfterTick().isPresent()
+          && outcome.result.fundServiceAfterDay().isPresent()) {
+        long fundStarted = System.nanoTime();
+        publishScheduledFundNavIfDue(
+            outcome.result.fundServiceAfterTick().getAsLong(),
+            outcome.result.fundServiceAfterDay().getAsLong());
+        fundUs = elapsedUs(fundStarted);
+      }
+      if (cashSession.observation().dayId() > closedDay) {
+        long commodityStarted = System.nanoTime();
+        processCommodityDayEnd(closedDay);
+        commodityUs = elapsedUs(commodityStarted);
+      }
+      long totalUs = elapsedUs(beganNanos);
+      SectorBourseDiagnosticLog.developer(
+          LOG,
+          "SXB-DEV-DAY-SLOW",
+          "advanceAsync mode="
+              + (dayBoundary ? "day" : "tick")
+              + " dayBoundary="
+              + dayBoundary
+              + " day="
+              + targetDay
+              + " tick="
+              + targetTick
+              + " totalUs="
+              + totalUs
+              + " captureHostUs="
+              + captureUs
+              + " captureMainUs="
+              + captureMainUs
+              + " eventsCapUs="
+              + eventsCaptureUs
+              + " compCtxUs="
+              + companyContextUs
+              + " compPrepWorkerUs="
+              + outcome.companyUs
+              + " classifyUs="
+              + outcome.classifyUs
+              + " openWorkerUs="
+              + outcome.openUs
+              + " commitUs="
+              + outcome.commitUs
+              + " fundUs="
+              + fundUs
+              + " commUs="
+              + commodityUs
+              + " states="
+              + (companyContext == null ? 0 : companyContext.states().size()));
+    }
+
+    /**
+     * pending 栅栏释放后的唯一主线程闭合回调。
+     *
+     * <p>无论入口来自时钟脚本 poll，还是 UI/钱包/持久化直接触碰底层 cash session，都由适配器在 observation
+     * 原子发布后同步调用本方法，保证基金、商品、失败锁与训练通知不会延后越界。
+     */
+    private void onWorkerOutcomeMergedOnOwnerThread(WorkerOutcome outcome) {
+      requireTaskOwnerThread();
+      if (completed) {
+        return;
+      }
+      completingAsyncAdvance = true;
+      try {
+        completeAuthorityOutcomeOnOwnerThread(outcome);
+        completedOutcome = outcome;
+        completed = true;
+      } catch (MarketAdvanceRejectedException rejection) {
+        // ABI117 明确拒绝时 Rust 已回滚且 observation 未变；直接触碰底层会话的读请求可继续，
+        // 但时钟脚本下一次 poll 必须收到同一可重试拒绝，不能把可恢复拒绝误锁成致命故障。
+        deferredFailure = rejection;
+      } catch (RuntimeException | LinkageError failure) {
+        deferredFailure = failure;
+        recordAdvanceFailure(failure);
+        throw failure;
+      } finally {
+        completingAsyncAdvance = false;
+        activeAsyncAdvance = null;
+        workerLease = null;
+        workerStarted = false;
+      }
+      if (completed) {
+        notifyAfterAdvanceOnce();
+      }
+    }
+
+    private WorkerOutcome prepareAndCommitOnWorker(LiveRuntimeDomainAdapterV1 shadow) {
+      StarsectorMarketDayOpenSource.RawDayOpenPlanV1 plan = null;
+      sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T companyObservation = null;
+      GameEconomySnapshot economy = null;
+      long classifyUs = 0L;
+      long openUs = 0L;
+      long companyUs = 0L;
+      if (dayBoundary) {
+        long classifyStarted = System.nanoTime();
+        economy = rawCapture.classifyForMarketDayOnWorker();
+        classifyUs = elapsedUs(classifyStarted);
+        long openStarted = System.nanoTime();
+        StarsectorMarketDayOpenSource source = requireCapturedDayOpenSource();
+        plan =
+            source.observeRawNextDayFromCapturedOnWorker(
+                economy, companyCatalog, closedDay, carry, mobileIncomeAdjustments, publicEvents);
+        openUs = elapsedUs(openStarted);
+        if (plan.dayId() != targetDay) {
+          throw new IllegalStateException(
+              "raw day-open observation does not match the committed lane set");
+        }
+        long companyStarted = System.nanoTime();
+        companyObservation =
+            companyDaySource.prepareObservationFromCaptureOnWorker(
+                closedDay, companyContext, companyCapture, rawCapture, economy);
+        companyUs = elapsedUs(companyStarted);
+      }
+      sxb.protocol.SxbMarketAdvanceMarketTargetDtoV1T target =
+          new sxb.protocol.SxbMarketAdvanceMarketTargetDtoV1T();
+      target.setDayId(targetDay);
+      target.setLocalTick(targetTick);
+      sxb.protocol.SxbOp117AdvanceMarketSessionRequestV1T request =
+          new sxb.protocol.SxbOp117AdvanceMarketSessionRequestV1T();
+      request.setSchemaVersion(1L);
+      request.setExpectedGeneration(commitFence.generationId().value());
+      request.setExpectedSequence(commitFence.sequence());
+      request.setTarget(target);
+      request.setDayOpenFacts(
+          plan == null
+              ? new sxb.protocol.SxbMarketAdvanceRawDayOpenObservationDtoV1T[0]
+              : new sxb.protocol.SxbMarketAdvanceRawDayOpenObservationDtoV1T[] {
+                plan.advanceObservation()
+              });
+      request.setCompanyDayObservations(
+          companyObservation == null
+              ? new sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T[0]
+              : new sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T[] {
+                companyObservation
+              });
+      LiveRuntimeDomainAdapterV1.ObservationV1 shadowObservation = shadow.observation();
+      if (!commitFence.generationId().equals(shadowObservation.generation())
+          || commitFence.sequence() != shadowObservation.sequence()
+          || commitFence.dayId() != shadowObservation.dayId()
+          || commitFence.tick() != shadowObservation.tick()
+          || commitFence.ledgerTick() != shadowObservation.ledgerTick()) {
+        throw LiveRuntimeDomainTypedMappingV1.stateFenceFailure(
+            "worker shadow observation drifted from the main commit fence");
+      }
+      long commitStarted = System.nanoTime();
+      LiveRuntimeDomainAdapterV1.AdvanceMarketSessionResultV1 result =
+          shadow.advanceMarketSession(request);
+      long commitUs = elapsedUs(commitStarted);
+      return new WorkerOutcome(result, classifyUs, openUs, companyUs, commitUs);
+    }
+
+    private StarsectorMarketDayOpenSource requireCapturedDayOpenSource() {
+      if (!(dayOpenSource instanceof StarsectorMarketDayOpenSource)) {
+        throw new IllegalStateException(
+            "market day-open source does not implement captured raw observations");
+      }
+      return (StarsectorMarketDayOpenSource) dayOpenSource;
+    }
+
+    private void notifyAfterAdvanceOnce() {
+      if (completedOutcome == null
+          || completedOutcome.result == null
+          || !completedOutcome.result.applied()
+          || afterAdvanceInvoked
+          || !isCurrentCampaignClockScriptActive()) {
+        return;
+      }
+      afterAdvanceInvoked = true;
+      afterAdvance.run();
+    }
+
+    /** 会话关闭或切换后时钟脚本已失去 active 资格，不得向新会话误投旧任务的训练通知。 */
+    private boolean isCurrentCampaignClockScriptActive() {
+      return !closed && !cashSession.isClosed();
+    }
+
+    private void requireTaskOwnerThread() {
+      if (Thread.currentThread() != ownerThread) {
+        throw new IllegalStateException(
+            "market advance task must run on its authority owner thread");
+      }
+    }
+  }
+
+  /** worker 返回值；不持有任何游戏对象，只携带主线程后置与诊断所需字段。 */
+  public static final class WorkerOutcome {
+    private final LiveRuntimeDomainAdapterV1.AdvanceMarketSessionResultV1 result;
+    private final long classifyUs;
+    private final long openUs;
+    private final long companyUs;
+    private final long commitUs;
+
+    private WorkerOutcome(
+        LiveRuntimeDomainAdapterV1.AdvanceMarketSessionResultV1 result,
+        long classifyUs,
+        long openUs,
+        long companyUs,
+        long commitUs) {
+      this.result = Objects.requireNonNull(result, "result");
+      this.classifyUs = classifyUs;
+      this.openUs = openUs;
+      this.companyUs = companyUs;
+      this.commitUs = commitUs;
+    }
+
+    /** 返回 ABI117 提交结果。 */
+    public LiveRuntimeDomainAdapterV1.AdvanceMarketSessionResultV1 result() {
+      return result;
+    }
+  }
+
+  private static boolean samePreparationPosition(
+      CashTradingObservationV1 prepared, CashTradingObservationV1 current) {
+    return prepared.generationId().equals(current.generationId())
+        && prepared.dayId() == current.dayId()
+        && prepared.tick() == current.tick();
   }
 
   private static long elapsedUs(long startedNanos) {
@@ -1317,8 +1933,28 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     if (closed) {
       return;
     }
-    closed = true;
-    cashSession.close();
+    Throwable pendingFailure = null;
+    if (activeAsyncAdvance != null) {
+      try {
+        activeAsyncAdvance.awaitCompletedOnOwnerThread();
+      } catch (Throwable failure) {
+        pendingFailure = failure;
+      }
+    }
+    Throwable closeFailure = null;
+    try {
+      closed = true;
+      cashSession.close();
+    } catch (Throwable failure) {
+      closeFailure = failure;
+    }
+    if (pendingFailure != null && closeFailure != null) {
+      pendingFailure.addSuppressed(closeFailure);
+    }
+    Throwable primary = pendingFailure != null ? pendingFailure : closeFailure;
+    if (primary != null) {
+      rethrowUnchecked(primary);
+    }
   }
 
   /** 校验 live handle 与创建时 Rust committed generation 仍一致。 */
@@ -1345,6 +1981,13 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   private void markFailed(String message) {
     if (failureDiagnostic == null) {
       failureDiagnostic = message;
+    }
+  }
+
+  /** 把异步 worker 的失败并入与同步日切完全相同的失败锁策略。 */
+  private void recordAdvanceFailure(Throwable failure) {
+    if (!isRetryableMarketAdvanceFailure(failure)) {
+      markFailed("Rust market advancement failed");
     }
   }
 
@@ -1403,6 +2046,9 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   /** 要求会话未关闭且没有不可逆失败锁。 */
   private void requireOpen() {
     requireOwnerThread();
+    if (!completingAsyncAdvance && activeAsyncAdvance != null) {
+      activeAsyncAdvance.awaitCompletedOnOwnerThread();
+    }
     if (closed || cashSession.isClosed()) {
       throw new IllegalStateException("Rust trading authority is closed");
     }
@@ -1426,6 +2072,16 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       throw new IllegalArgumentException(label + " must not be empty");
     }
     return value;
+  }
+
+  private static void rethrowUnchecked(Throwable failure) {
+    if (failure instanceof RuntimeException) {
+      throw (RuntimeException) failure;
+    }
+    if (failure instanceof Error) {
+      throw (Error) failure;
+    }
+    throw new IllegalStateException("market authority failure", failure);
   }
 
   /** 同一状态对无法自行恢复的跨代或陈旧快照拒绝。 */

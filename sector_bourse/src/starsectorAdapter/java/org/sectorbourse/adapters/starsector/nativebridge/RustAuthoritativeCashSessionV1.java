@@ -5,7 +5,7 @@
  * 生命周期：handle 必须在同一线程 init、command、read、snapshot、close；关闭后不得重用。
  * 边界：当前作为插件默认现金交易权威，Java 市场适配器不得写入第二份账户或订单。
  * 失败语义：fence 过期、字段未物化或 owner 结果不完整时 fail closed；不得伪造 ledger 或 lot 数据。
- * 最近修改：2026-12-21。
+ * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -1044,6 +1044,35 @@ public final class RustAuthoritativeCashSessionV1
     requireOwnerThread();
     requireOpen();
     return client.advanceMarketSession(request);
+  }
+
+  /**
+   * 为一次受控市场日切签发 worker 租约。
+   *
+   * <p>调用后到 poll 收敛前，本会话任一 owner 线程入口都会先等待 worker 完成，保证外部看不到 “Rust 已换日、Java 尚未归并 observation”的中间态。
+   */
+  <T> LiveRuntimeDomainAdapterV1.AsyncMarketAdvanceLeaseV1<T> beginAsyncMarketAdvanceSession() {
+    return beginAsyncMarketAdvanceSession(result -> {});
+  }
+
+  /**
+   * 为一次受控市场日切签发 worker 租约，并绑定主线程归并完成回调。
+   *
+   * <p>回调与 pending 栅栏同步执行，确保直接持有现金会话的 UI、钱包或持久化入口也不会越过 基金净值、商品日终与训练通知等 authority 后置步骤。
+   */
+  <T> LiveRuntimeDomainAdapterV1.AsyncMarketAdvanceLeaseV1<T> beginAsyncMarketAdvanceSession(
+      java.util.function.Consumer<T> onMergedOnOwnerThread) {
+    requireOwnerThread();
+    requireOpen();
+    return client.beginAsyncMarketAdvanceSession(onMergedOnOwnerThread);
+  }
+
+  /** 主线程非阻塞查询 worker 是否完成；完成时原子归并影子 observation 并返回结果。 */
+  <T> java.util.Optional<T> pollAsyncMarketAdvanceOnOwnerThread(
+      LiveRuntimeDomainAdapterV1.AsyncMarketAdvanceLeaseV1<T> lease) {
+    requireOwnerThread();
+    requireOpen();
+    return client.pollAsyncMarketAdvanceOnOwnerThread(lease);
   }
 
   /** 在 owner 线程上且仅关闭一次原生 handle。 */

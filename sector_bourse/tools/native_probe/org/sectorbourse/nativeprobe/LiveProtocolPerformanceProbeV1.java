@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicReference;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientException;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainAdapterV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveHandleLeaseProbeV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
@@ -104,6 +105,7 @@ public final class LiveProtocolPerformanceProbeV1 {
             + " callbackCleanup=PASS"
             + " restore=PASS"
             + " close=PASS"
+            + " workerLease=PASS"
             + " typedChain=PASS"
             + " typedChainSequence="
             + chain.sequenceAfterDividend
@@ -253,6 +255,12 @@ public final class LiveProtocolPerformanceProbeV1 {
     }
     if (foreign.isAlive() || foreignThreadFailure.get() == null) {
       throw new IllegalStateException("foreign-thread handle binding was not rejected");
+    }
+    requireHandleCount(baseline + 1L);
+    try {
+      LiveHandleLeaseProbeV1.verify(client);
+    } catch (Exception failure) {
+      throw new IllegalStateException("native worker lease probe failed", failure);
     }
     requireHandleCount(baseline + 1L);
 

@@ -31,7 +31,7 @@
 //!   活动句柄数量只受进程内存约束，已分配但不再活动的句柄由单调高水位识别为关闭；跨线程
 //!   调用只能返回稳定错误，不能替代 Java 平台对象生命周期。
 //!
-//! 最近修改：2026-12-23
+//! 最近修改：2027-01-02
 //! SXB-RUST-FILE-HEADER:END
 #[path = "live_runtime_account_snapshot.rs"]
 mod account_snapshot;
@@ -426,6 +426,7 @@ const MAX_ACTIVE_FUND_RUNTIME_BYTES: usize = 64 * 1024 * 1024;
 const MAX_ACTIVE_DIVIDEND_RUNTIME_BYTES: usize = 64 * 1024 * 1024;
 
 static NEXT_HANDLE_ID: AtomicU64 = AtomicU64::new(1);
+static NEXT_HANDLE_LEASE_TOKEN: AtomicU64 = AtomicU64::new(1);
 static REGISTRY: OnceLock<Mutex<BTreeMap<u64, HandleSlot>>> = OnceLock::new();
 static PRODUCT_CATALOGS: OnceLock<Mutex<BTreeMap<String, Weak<SharedProductCatalog>>>> =
     OnceLock::new();
@@ -740,12 +741,23 @@ impl LiveCommittedStateV1 {
 
 struct HandleEntry {
     owner: ThreadId,
+    /// 仅在一次受控市场日切期间存在；原 owner 主动签发，worker 认领后临时接管线程身份。
+    /// 任何普通协议入口仍走 `acquire_handle` 的 owner 校验，因此租约外跨线程依旧失败关闭。
+    worker_lease: Option<WorkerLease>,
     sequence: u64,
     state_hash: String,
     committed: LiveCommittedStateV1,
     company_settlements: BTreeMap<u64, CompanySettlementCandidateV1>,
     next_company_settlement_id: u64,
     wallet_short_transactions: WalletShortTransactionOwnerV1,
+}
+
+/// 一次性 worker 租约。令牌只证明“原 owner 已授权这次移交”，不绕过 Registry 串行化。
+#[derive(Clone, Copy)]
+struct WorkerLease {
+    token: u64,
+    original_owner: ThreadId,
+    claimed_by: Option<ThreadId>,
 }
 
 struct SharedProductCatalog {
@@ -1268,6 +1280,136 @@ fn handle_id_successor(current: u64) -> Option<u64> {
     current.checked_add(1)
 }
 
+fn next_handle_lease_token() -> Result<u64, HandleLeaseError> {
+    let mut current = NEXT_HANDLE_LEASE_TOKEN.load(Ordering::Relaxed);
+    loop {
+        if current == 0 || current > i64::MAX as u64 {
+            return Err(HandleLeaseError::Exhausted);
+        }
+        let next = current.checked_add(1).ok_or(HandleLeaseError::Exhausted)?;
+        match NEXT_HANDLE_LEASE_TOKEN.compare_exchange_weak(
+            current,
+            next,
+            Ordering::Relaxed,
+            Ordering::Relaxed,
+        ) {
+            Ok(_) => return Ok(current),
+            Err(actual) => current = actual,
+        }
+    }
+}
+
+/// 受控后台租约失败分类；数值直接映射到 Java 侧稳定状态码，不携带堆栈或业务载荷。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum HandleLeaseError {
+    NotFound,
+    NotOwner,
+    Busy,
+    InvalidToken,
+    Exhausted,
+}
+
+impl HandleLeaseError {
+    pub(crate) const fn status_code(self) -> i32 {
+        match self {
+            Self::NotFound => -1,
+            Self::NotOwner => -2,
+            Self::Busy => -3,
+            Self::InvalidToken => -4,
+            Self::Exhausted => -5,
+        }
+    }
+}
+
+/// 由当前 handle owner 签发一次性 worker 租约。
+///
+/// 签发本身不改变 owner；worker 必须显式 `claim` 才临时接管。租约期间主线程若误入 handle，
+/// Registry 仍以 `SXB-LIVE-HANDLE-THREAD` 拒绝，避免 Java 栅栏漏网时产生并发写。
+pub(crate) fn begin_handle_worker_lease(handle_id: u64) -> Result<u64, HandleLeaseError> {
+    let caller = thread::current().id();
+    let mut handles = lock_registry();
+    let entry = match handles.get_mut(&handle_id) {
+        Some(HandleSlot::Open(entry)) => entry,
+        Some(HandleSlot::Busy(_)) => return Err(HandleLeaseError::Busy),
+        None => return Err(HandleLeaseError::NotFound),
+    };
+    if entry.owner != caller {
+        return Err(HandleLeaseError::NotOwner);
+    }
+    if entry.worker_lease.is_some() {
+        return Err(HandleLeaseError::Busy);
+    }
+    let token = next_handle_lease_token()?;
+    entry.worker_lease = Some(WorkerLease {
+        token,
+        original_owner: caller,
+        claimed_by: None,
+    });
+    Ok(token)
+}
+
+/// 由指定 worker 认领一次性租约，把 handle 的临时 owner 切到当前线程。
+pub(crate) fn claim_handle_worker_lease(
+    handle_id: u64,
+    token: u64,
+) -> Result<(), HandleLeaseError> {
+    let worker = thread::current().id();
+    let mut handles = lock_registry();
+    let entry = match handles.get_mut(&handle_id) {
+        Some(HandleSlot::Open(entry)) => entry,
+        Some(HandleSlot::Busy(_)) => return Err(HandleLeaseError::Busy),
+        None => return Err(HandleLeaseError::NotFound),
+    };
+    let lease = entry.worker_lease.ok_or(HandleLeaseError::InvalidToken)?;
+    if lease.token != token || lease.claimed_by.is_some() {
+        return Err(HandleLeaseError::InvalidToken);
+    }
+    if entry.owner != lease.original_owner {
+        return Err(HandleLeaseError::Busy);
+    }
+    entry.owner = worker;
+    entry.worker_lease = Some(WorkerLease {
+        claimed_by: Some(worker),
+        ..lease
+    });
+    Ok(())
+}
+
+/// 归还原 owner：worker 归还已认领租约，原 owner 也可撤销尚未被认领的租约。
+/// 调用完成前不得跳过，否则后续主线程入口会继续被拒绝或持有错误 owner。
+pub(crate) fn release_handle_worker_lease(
+    handle_id: u64,
+    token: u64,
+) -> Result<(), HandleLeaseError> {
+    let worker = thread::current().id();
+    let mut handles = lock_registry();
+    let entry = match handles.get_mut(&handle_id) {
+        Some(HandleSlot::Open(entry)) => entry,
+        Some(HandleSlot::Busy(_)) => return Err(HandleLeaseError::Busy),
+        None => return Err(HandleLeaseError::NotFound),
+    };
+    let lease = entry.worker_lease.ok_or(HandleLeaseError::InvalidToken)?;
+    if lease.token != token {
+        return Err(HandleLeaseError::InvalidToken);
+    }
+    if lease.claimed_by.is_none() {
+        if worker != lease.original_owner || entry.owner != lease.original_owner {
+            return Err(HandleLeaseError::NotOwner);
+        }
+        entry.worker_lease = None;
+        return Ok(());
+    }
+    if lease.claimed_by != Some(worker) {
+        return Err(HandleLeaseError::InvalidToken);
+    }
+    if entry.owner != worker {
+        return Err(HandleLeaseError::NotOwner);
+    }
+    entry.owner = lease.original_owner;
+    entry.worker_lease = None;
+    Ok(())
+}
+
 fn next_handle_id() -> Result<u64, LiveFailure> {
     let mut current = NEXT_HANDLE_ID.load(Ordering::Relaxed);
     loop {
@@ -1559,6 +1701,7 @@ fn insert_open_committed_handle(
     let handle_id = next_handle_id()?;
     let entry = HandleEntry {
         owner: thread::current().id(),
+        worker_lease: None,
         sequence: observation.sequence,
         state_hash: observation.state_hash.clone(),
         committed,
@@ -8026,6 +8169,64 @@ mod tests {
         assert_eq!(
             submitted["result"]["order"]["fillPolicy"],
             "REMAINING_ACTIVE"
+        );
+        assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
+        Ok(())
+    }
+
+    #[test]
+    fn worker_lease_temporarily_transfers_owner_and_restores_on_release(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let _guard = test_guard();
+        let initialized = response(&initialize_test_fixture())?;
+        let handle_id = handle(&initialized)?;
+        let token = super::begin_handle_worker_lease(handle_id)
+            .map_err(|error| format!("lease begin failed: {error:?}"))?;
+        assert_eq!(
+            super::begin_handle_worker_lease(handle_id),
+            Err(super::HandleLeaseError::Busy)
+        );
+
+        // 签发后、认领前仍必须由原 owner 持有；worker 不能凭猜测令牌抢走 handle。
+        assert_ne!(
+            response(&snapshot(handle_id))?["diagnosticCode"],
+            "SXB-LIVE-HANDLE-THREAD"
+        );
+        let wrong_token = std::thread::spawn(move || {
+            let claim = super::claim_handle_worker_lease(handle_id, token + 1);
+            let denied = snapshot(handle_id);
+            let release = super::release_handle_worker_lease(handle_id, token + 1);
+            (claim, denied, release)
+        })
+        .join()
+        .map_err(|_| "wrong-token worker panicked")?;
+        assert_eq!(wrong_token.0, Err(super::HandleLeaseError::InvalidToken));
+        assert_eq!(
+            response(&wrong_token.1)?["diagnosticCode"],
+            "SXB-LIVE-HANDLE-THREAD"
+        );
+        assert_eq!(wrong_token.2, Err(super::HandleLeaseError::InvalidToken));
+
+        let leased = std::thread::spawn(move || {
+            let claim = super::claim_handle_worker_lease(handle_id, token);
+            let during = snapshot(handle_id);
+            let release = super::release_handle_worker_lease(handle_id, token);
+            (claim, during, release)
+        })
+        .join()
+        .map_err(|_| "leased worker panicked")?;
+        assert_eq!(leased.0, Ok(()));
+        assert_ne!(
+            response(&leased.1)?["diagnosticCode"],
+            "SXB-LIVE-HANDLE-THREAD",
+            "leased worker must be able to use the transferred handle"
+        );
+        assert_eq!(leased.2, Ok(()));
+
+        // 归还后原 owner 立即可继续使用；任何一次未归还都会在这里失败。
+        assert_ne!(
+            response(&snapshot(handle_id))?["diagnosticCode"],
+            "SXB-LIVE-HANDLE-THREAD"
         );
         assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
         Ok(())

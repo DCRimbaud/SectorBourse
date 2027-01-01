@@ -1,8 +1,9 @@
 /*
- * 文件职责：加载唯一 Rust DLL，在业务调用前完成 ABI 40 握手，并提供有界值型 live/shadow 入口。
+ * 文件职责：加载唯一 Rust DLL，在业务调用前完成 ABI 41 握手，并提供有界值型 live/shadow 与受控 worker 租约入口。
  * 关键输入输出：DLL 绝对路径、生产 typed FlatBuffers 帧/direct-buffer，以及仅探针使用的有界 UTF-8 shadow 输入；
  * 稳定 ProbeResult、响应长度和错误码。
- * 边界与线程：Java 对象不跨越原生边界，不长期持有 Rust 指针；live handle 仅接受 owner 线程调用。
+ * 边界与线程：Java 对象不跨越原生边界，不长期持有 Rust 指针；live handle 仅接受 owner 线程调用，
+ * 市场日切只能在 Java pending 栅栏冻结后凭一次性令牌临时移交给单 worker。
  * ABI 边界：仅暴露仍由当前客户端使用的缓冲操作；ABI126 承载无状态 NPC equity bootstrap 计划与策略读取，
  * ABI127/128 承载钱包信用额度策略，ABI129 承载玩家运行时设置归一，ABI130 承载开局配置冻结与规范编解码，
  * ABI131 承载公开市场信号来源的无状态批次投影，ABI132/133 承载公开事件事实持久写入与窗口读取，
@@ -42,7 +43,7 @@ import org.sectorbourse.ui.PriceChartProjectionTransportV1;
 /** 单 Sector Bourse Rust DLL 的进程内加载器与 ABI 握手入口。 */
 public final class SectorBourseNativeBridge {
   /** Java 适配器期望的原生 ABI 版本。 */
-  public static final int EXPECTED_ABI_VERSION = 40;
+  public static final int EXPECTED_ABI_VERSION = 41;
 
   /** 两个 value-only shadow 入口接受的最大 UTF-8 字节数。 */
   public static final int MAX_SHADOW_JSON_UTF8_BYTES = 8 * 1024 * 1024;
@@ -268,6 +269,45 @@ public final class SectorBourseNativeBridge {
 
   /** 清空当前线程上指定 handle 尚未消费的 typed 响应帧。 */
   private static native void clearLiveProtocolPendingNative(long handleId);
+
+  /** 由 live handle owner 线程签发一次性 worker 租约；成功返回正整数令牌，失败返回负状态码。 */
+  private static native long beginLiveHandleLeaseNative(long handleId);
+
+  /** 由指定 worker 线程认领租约；零成功，负值为稳定失败状态。 */
+  private static native int claimLiveHandleLeaseNative(long handleId, long leaseToken);
+
+  /** 由认领租约的 worker 归还原 owner；零成功，负值为稳定失败状态。 */
+  private static native int releaseLiveHandleLeaseNative(long handleId, long leaseToken);
+
+  /**
+   * 在主线程签发一次只供市场日切 worker 使用的 live handle 租约。
+   *
+   * <p>调用方必须先通过 Java pending 栅栏冻结同一 adapter 的全部 handle 入口；本方法只改变 Rust Registry 的授权状态，不代替栅栏。返回值
+   * {@code <= 0} 属于 fail-closed 生命周期错误。
+   */
+  static long beginLiveHandleLease(long handleId) {
+    long token = beginLiveHandleLeaseNative(handleId);
+    if (token <= 0L) {
+      throw new IllegalStateException("typed live handle lease begin failed: status=" + token);
+    }
+    return token;
+  }
+
+  /** worker 认领租约；必须与 {@link #releaseLiveHandleLease(long, long)} 成对。 */
+  static void claimLiveHandleLease(long handleId, long leaseToken) {
+    int status = claimLiveHandleLeaseNative(handleId, leaseToken);
+    if (status != 0) {
+      throw new IllegalStateException("typed live handle lease claim failed: status=" + status);
+    }
+  }
+
+  /** worker 归还租约；失败表示跨线程边界已失配，必须使整次推进失败关闭。 */
+  static void releaseLiveHandleLease(long handleId, long leaseToken) {
+    int status = releaseLiveHandleLeaseNative(handleId, leaseToken);
+    if (status != 0) {
+      throw new IllegalStateException("typed live handle lease release failed: status=" + status);
+    }
+  }
 
   /** 通过可复用直接缓冲发送一个协议帧；分片中间帧返回 {@code null}。 */
   @SuppressFBWarnings(

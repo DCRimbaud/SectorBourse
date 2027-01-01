@@ -1,8 +1,9 @@
 /*
- * 职责：在主线程抓取原始经济观察，并把已提交公司快照交给 Rust ABI138 装配完整公司日观察。
+ * 职责：在主线程抓取原始经济观察，并把已提交公司快照交给 Rust ABI138 装配完整公司日观察；
+ * 日切异步路径下，主线程只冻结目录与前态，worker 复用预采经济原始值完成同一装配。
  * 边界：只读取宿主经济 API 与 Rust 权威只读快照；不计算覆盖集合、目录模式、投影、分类或停产证据。
  * 失败语义：gameDay 非负、市场覆盖完整性和停产门控均由 Rust 校验；任何协议或领域失败向上抛出。
- * 最近修改：2026-12-31。
+ * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
@@ -34,6 +35,34 @@ public final class StarsectorCompanyLifecycleObserver {
   private final EconomyCompanyProjectionPolicyV1 projectionPolicy;
   private final StarsectorCompanyDayObservationProjectionV1 observationProjection;
   private Map<String, CompanyLifecycleStateV1> previousCommittedStates = Collections.emptyMap();
+
+  /**
+   * 主线程冻结的公司日只读输入。
+   *
+   * <p>目录与前态映射都不可变，不持有 SectorAPI、MarketAPI、Industry 或 Commodity 对象； worker 可以读取它们生成 ABI138
+   * 请求，但成功后的前态推进仍由主线程独占。
+   */
+  public static final class CapturedInputV1 {
+    private final CompanyCatalogV1 companyCatalog;
+    private final Map<String, CompanyLifecycleStateV1> previousStates;
+
+    private CapturedInputV1(
+        CompanyCatalogV1 capturedCatalog, Map<String, CompanyLifecycleStateV1> previousStates) {
+      this.companyCatalog = Objects.requireNonNull(capturedCatalog, "capturedCatalog");
+      this.previousStates =
+          Collections.unmodifiableMap(
+              new java.util.LinkedHashMap<String, CompanyLifecycleStateV1>(
+                  Objects.requireNonNull(previousStates, "previousStates")));
+    }
+
+    private CompanyCatalogV1 companyCatalog() {
+      return companyCatalog;
+    }
+
+    private Map<String, CompanyLifecycleStateV1> previousStates() {
+      return previousStates;
+    }
+  }
 
   /** 创建绑定当前战役会话与公司资格策略的观察器。 */
   public StarsectorCompanyLifecycleObserver(
@@ -117,6 +146,89 @@ public final class StarsectorCompanyLifecycleObserver {
     previousCommittedStates =
         Collections.unmodifiableMap(CompanyObservationDiagnosticsV1.indexStates(states));
     return result;
+  }
+
+  /**
+   * 在战役主线程冻结同一日切使用的 canonical 目录与前态快照。
+   *
+   * @param companyCatalog 主线程已经捕获并同时提供给日开计划的同一不可变目录
+   * @return 可交给 worker 的只读输入
+   */
+  public CapturedInputV1 captureForWorkerOnMain(CompanyCatalogV1 companyCatalog) {
+    return new CapturedInputV1(companyCatalog, previousCommittedStates);
+  }
+
+  /**
+   * 在 worker 上复用日切预采原始经济并执行 ABI138 公司日投影。
+   *
+   * <p>本方法不读取游戏、不调用 catalog loader、不修改 {@link #previousCommittedStates}； 审计仅读取冻结前态并记录日志。成功后由主线程调用
+   * {@link #acceptPreparedOnOwnerThread}。
+   */
+  public sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T
+      prepareObservationFromCaptureOnWorker(
+          long gameDay,
+          CompanyDailyObservationContextV1 context,
+          CapturedInputV1 captured,
+          StarsectorEconomyObserver.RawMarketDayCaptureV1 rawCapture,
+          GameEconomySnapshot economy) {
+    Objects.requireNonNull(context, "context");
+    Objects.requireNonNull(captured, "captured");
+    Objects.requireNonNull(rawCapture, "rawCapture");
+    Objects.requireNonNull(economy, "economy");
+    long startedNanos = System.nanoTime();
+    List<CompanyLifecycleStateV1> states = context.states();
+    long auditStartedNanos = System.nanoTime();
+    CompanyObservationDiagnosticsV1.auditCommittedStates(LOG, gameDay, states);
+    CompanyObservationDiagnosticsV1.auditStateTransitions(
+        LOG, gameDay, captured.previousStates(), states);
+    long auditUs = elapsedUs(auditStartedNanos);
+    Optional<IndustryDisruptionLedgerSnapshotV1> ledger = context.industryDisruptionLedger();
+    long captureStartedNanos = System.nanoTime();
+    StarsectorEconomyObserver.CaptureV1 capture = rawCapture.captureForCompanyDayOnWorker(economy);
+    EconomySectorClassificationBatchV1 classification = capture.classification();
+    long captureUs = elapsedUs(captureStartedNanos);
+    long projectStartedNanos = System.nanoTime();
+    sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T result =
+        observationProjection.project(
+            capture,
+            classification,
+            states,
+            captured.companyCatalog(),
+            projectionPolicy,
+            gameDay,
+            ledger);
+    long projectUs = elapsedUs(projectStartedNanos);
+    SectorBourseDiagnosticLog.developer(
+        LOG,
+        "SXB-DEV-DAY-SLOW",
+        "ctx=company-day-worker day="
+            + gameDay
+            + " totalUs="
+            + elapsedUs(startedNanos)
+            + " captureUs="
+            + captureUs
+            + " auditUs="
+            + auditUs
+            + " projectUs="
+            + projectUs
+            + " states="
+            + states.size()
+            + " markets="
+            + capture.visibleMarketCount());
+    return result;
+  }
+
+  /**
+   * 在 owner 主线程确认 ABI138 已成功返回后推进诊断前态。
+   *
+   * <p>只在 worker 投影成功时调用，异常重试仍与上一次成功观察比较；该方法不写 Rust 或游戏状态。
+   */
+  public void acceptPreparedOnOwnerThread(
+      long gameDay, CompanyDailyObservationContextV1 context, CapturedInputV1 captured) {
+    Objects.requireNonNull(context, "context");
+    Objects.requireNonNull(captured, "captured");
+    previousCommittedStates =
+        Collections.unmodifiableMap(CompanyObservationDiagnosticsV1.indexStates(context.states()));
   }
 
   private static long elapsedUs(long startedNanos) {

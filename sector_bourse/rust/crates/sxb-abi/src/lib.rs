@@ -3,12 +3,13 @@
 //! Crate：sxb-abi
 //!
 //! 职责：
-//!   导出 ABI40 的普通 C/JNI 入口；生产 live 使用 16 字节 FlatBuffers typed 帧与显式分片，
+//!   导出 ABI41 的普通 C/JNI 入口；生产 live 使用 16 字节 FlatBuffers typed 帧与显式分片，
 //!   legacy/shadow 边界保留有界 UTF-8/DirectByteBuffer 调度。
 //!
 //! 边界与不变量：
 //!   JNI panic 不得越过 extern 边界；每个 handle 只能由其所属线程使用，generation/sequence
-//!   必须匹配。缓冲区和 handle 只在调用期间借用，返回值必须遵守固定字节上限。
+//!   必须匹配；仅市场日切可通过一次性 worker 租约临时移交 owner，租约外跨线程仍失败关闭。
+//!   缓冲区和 handle 只在调用期间借用，返回值必须遵守固定字节上限。
 //!   ABI59/60/89/105 的 NPC bootstrap 估值、估值投影与流动性旧槽位不再分派，调用返回
 //!   STATUS_INVALID_OPERATION；替代入口统一为无状态 ABI126。
 //!   ABI112 ledger snapshot digest 槽位不再分派，任何调用返回 STATUS_INVALID_OPERATION；
@@ -35,7 +36,7 @@
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
 //!
-//! 最近修改：2026-12-23
+//! 最近修改：2027-01-02
 //! SXB-RUST-FILE-HEADER:END
 #![allow(unsafe_code)] // 安全性：导出的 JNI 函数必须使用平台 C ABI 属性。
 #![deny(missing_docs)]
@@ -83,7 +84,7 @@ mod live_runtime_wallet_credit_limit_policy;
 mod stateful_shadow;
 
 /// 当前 Sector Bourse 原生 ABI 版本。
-pub const ABI_VERSION: u32 = 40;
+pub const ABI_VERSION: u32 = 41;
 
 const MAX_STATEFUL_RESPONSE_UTF8_BYTES: usize = 16 * 1024 * 1024;
 const BUFFER_OPERATION_CREATE: jint = 0;
@@ -777,6 +778,91 @@ pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_Se
     if let Ok(handle_id) = u64::try_from(handle_id) {
         live_protocol_jni::clear_pending(handle_id);
     }
+}
+
+/// 由 live handle owner 签发一次性 worker 租约；成功返回正整数令牌，失败返回负状态码。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_beginLiveHandleLeaseNative<
+    'caller,
+>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle_id: jlong,
+) -> jlong {
+    unowned_env
+        .with_env(|_env| -> Result<jlong, jni::errors::Error> {
+            let handle_id = match u64::try_from(handle_id) {
+                Ok(value) if value > 0 => value,
+                _ => {
+                    return Ok(i64::from(
+                        live_runtime_handle::HandleLeaseError::NotFound.status_code(),
+                    ))
+                }
+            };
+            Ok(
+                match live_runtime_handle::begin_handle_worker_lease(handle_id) {
+                    Ok(token) => i64::try_from(token).unwrap_or_else(|_| {
+                        i64::from(live_runtime_handle::HandleLeaseError::Exhausted.status_code())
+                    }),
+                    Err(error) => i64::from(error.status_code()),
+                },
+            )
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 由 worker 线程认领已签发的租约；零表示成功，负值表示稳定失败分类。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_claimLiveHandleLeaseNative<
+    'caller,
+>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle_id: jlong,
+    lease_token: jlong,
+) -> jint {
+    unowned_env
+        .with_env(|_env| -> Result<jint, jni::errors::Error> {
+            let (Ok(handle_id), Ok(lease_token)) =
+                (u64::try_from(handle_id), u64::try_from(lease_token))
+            else {
+                return Ok(live_runtime_handle::HandleLeaseError::InvalidToken.status_code());
+            };
+            Ok(
+                match live_runtime_handle::claim_handle_worker_lease(handle_id, lease_token) {
+                    Ok(()) => 0,
+                    Err(error) => error.status_code(),
+                },
+            )
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 由 worker 在租约作用域退出时归还原 owner；零表示成功，负值表示稳定失败分类。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_releaseLiveHandleLeaseNative<
+    'caller,
+>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle_id: jlong,
+    lease_token: jlong,
+) -> jint {
+    unowned_env
+        .with_env(|_env| -> Result<jint, jni::errors::Error> {
+            let (Ok(handle_id), Ok(lease_token)) =
+                (u64::try_from(handle_id), u64::try_from(lease_token))
+            else {
+                return Ok(live_runtime_handle::HandleLeaseError::InvalidToken.status_code());
+            };
+            Ok(
+                match live_runtime_handle::release_handle_worker_lease(handle_id, lease_token) {
+                    Ok(()) => 0,
+                    Err(error) => error.status_code(),
+                },
+            )
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
 }
 
 /// 通过调用方持有的直接 UTF-8 缓冲区执行真实 live runtime 操作。
@@ -1800,7 +1886,7 @@ mod tests {
     #[test]
     fn c_probe_reports_current_abi() {
         assert_eq!(sxb_abi_version(), ABI_VERSION);
-        assert_eq!(ABI_VERSION, 40);
+        assert_eq!(ABI_VERSION, 41);
     }
 
     #[test]

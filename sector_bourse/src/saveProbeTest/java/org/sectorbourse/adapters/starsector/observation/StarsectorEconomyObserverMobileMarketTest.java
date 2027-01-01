@@ -15,6 +15,7 @@ import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class StarsectorEconomyObserverMobileMarketTest {
@@ -77,6 +78,29 @@ class StarsectorEconomyObserverMobileMarketTest {
         () -> StarsectorEconomyObserver.isMobileMarket(sector(null), unreadable));
     assertFalse(StarsectorEconomyObserver.isMobileMarket(null, unreadable));
     assertFalse(StarsectorEconomyObserver.isMobileMarket(sector(null), null));
+  }
+
+  @Test
+  void incrementalCaptureRejectsWorkerThreadBeforeAnyGameApiOrGlobalAccess() throws Exception {
+    StarsectorEconomyObserver.MarketDayCaptureSessionV1 session =
+        new StarsectorEconomyObserver().beginIncrementalMarketDayCapture(sector(null));
+    assertThrows(IllegalStateException.class, session::rawCapture);
+
+    AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+    Thread worker =
+        new Thread(
+            () -> {
+              try {
+                session.step(Long.MAX_VALUE);
+              } catch (Throwable caught) {
+                failure.set(caught);
+              }
+            });
+    worker.start();
+    worker.join(5_000L);
+
+    assertTrue(failure.get() instanceof IllegalStateException);
+    assertTrue(failure.get().getMessage().contains("campaign owner thread"));
   }
 
   private static MarketAPI market(

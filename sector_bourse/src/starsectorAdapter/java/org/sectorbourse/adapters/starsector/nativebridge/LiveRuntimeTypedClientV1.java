@@ -2,6 +2,9 @@
  * 职责：通过生成 typed FlatBuffers DTO 调用协议分派，并维护 owner-thread handle、观察与上下文。
  * 边界：不解析 JSON、不遍历字符串键、不猜测业务字段；响应只使用生成 union 类型。
  * 失败语义：JNI、握手、错误契约、handle 绑定或错误状态均 fail-closed，不静默回退旧边界。
+ * 线程与租约：常规客户端严格限定 owner 线程；只有市场日切可由 owner 签发一次性租约，
+ * 让 worker 影子在 pending 栅栏保护下完成同一 handle 的提交，随后归还原 owner。
+ * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -36,6 +39,15 @@ final class LiveRuntimeTypedClientV1 implements AutoCloseable {
         long diagnosticSessionHandleId);
   }
 
+  /** 仅负责临时线程租约的控制端口；与业务帧传输分离，便于离线测试注入。 */
+  interface LeaseTransport {
+    long begin(long handleId);
+
+    void claim(long handleId, long leaseToken);
+
+    void release(long handleId, long leaseToken);
+  }
+
   private static final Transport NATIVE_TRANSPORT =
       new Transport() {
         @Override
@@ -50,22 +62,46 @@ final class LiveRuntimeTypedClientV1 implements AutoCloseable {
         }
       };
 
+  private static final LeaseTransport NATIVE_LEASE_TRANSPORT =
+      new LeaseTransport() {
+        @Override
+        public long begin(long handleId) {
+          return SectorBourseNativeBridge.beginLiveHandleLease(handleId);
+        }
+
+        @Override
+        public void claim(long handleId, long leaseToken) {
+          SectorBourseNativeBridge.claimLiveHandleLease(handleId, leaseToken);
+        }
+
+        @Override
+        public void release(long handleId, long leaseToken) {
+          SectorBourseNativeBridge.releaseLiveHandleLease(handleId, leaseToken);
+        }
+      };
+
   private final long handleId;
   private final Thread ownerThread;
   private final Transport transport;
+  private final LeaseTransport leaseTransport;
   private final long diagnosticSessionHandleId;
   private volatile boolean closed;
   private LiveRuntimeDomainAdapterV1.ObservationV1 observation;
   private RetryCandidateV1 retryCandidate;
 
   private LiveRuntimeTypedClientV1(
-      long handleId, Thread ownerThread, Transport transport, long diagnosticSessionHandleId) {
+      long handleId,
+      Thread ownerThread,
+      Transport transport,
+      LeaseTransport leaseTransport,
+      long diagnosticSessionHandleId) {
     if (handleId < 0L) {
       throw new IllegalArgumentException("handleId must be non-negative");
     }
     this.handleId = handleId;
     this.ownerThread = Objects.requireNonNull(ownerThread, "ownerThread");
     this.transport = Objects.requireNonNull(transport, "transport");
+    this.leaseTransport = Objects.requireNonNull(leaseTransport, "leaseTransport");
     if (diagnosticSessionHandleId < 0L) {
       throw new IllegalArgumentException("diagnosticSessionHandleId must be non-negative");
     }
@@ -74,16 +110,24 @@ final class LiveRuntimeTypedClientV1 implements AutoCloseable {
 
   static LiveRuntimeTypedClientV1 bootstrap(
       sxb.protocol.SxbOp114BootstrapHostRuntimeRequestV1T request, long diagnosticSessionHandleId) {
-    return bootstrap(request, NATIVE_TRANSPORT, diagnosticSessionHandleId);
+    return bootstrap(request, NATIVE_TRANSPORT, NATIVE_LEASE_TRANSPORT, diagnosticSessionHandleId);
   }
 
   static LiveRuntimeTypedClientV1 bootstrap(
       sxb.protocol.SxbOp114BootstrapHostRuntimeRequestV1T request,
       Transport transport,
       long diagnosticSessionHandleId) {
+    return bootstrap(request, transport, NATIVE_LEASE_TRANSPORT, diagnosticSessionHandleId);
+  }
+
+  static LiveRuntimeTypedClientV1 bootstrap(
+      sxb.protocol.SxbOp114BootstrapHostRuntimeRequestV1T request,
+      Transport transport,
+      LeaseTransport leaseTransport,
+      long diagnosticSessionHandleId) {
     LiveRuntimeTypedClientV1 stateless =
         new LiveRuntimeTypedClientV1(
-            0L, Thread.currentThread(), transport, diagnosticSessionHandleId);
+            0L, Thread.currentThread(), transport, leaseTransport, diagnosticSessionHandleId);
     ResponseEnvelopeV1T response =
         stateless.invokeRaw(
             LiveOperation.BOOTSTRAP_HOST_RUNTIME,
@@ -97,7 +141,11 @@ final class LiveRuntimeTypedClientV1 implements AutoCloseable {
     }
     LiveRuntimeTypedClientV1 client =
         new LiveRuntimeTypedClientV1(
-            response.getHandleId(), Thread.currentThread(), transport, diagnosticSessionHandleId);
+            response.getHandleId(),
+            Thread.currentThread(),
+            transport,
+            leaseTransport,
+            diagnosticSessionHandleId);
     client.applyResponseObservation(response, null);
     if (client.observation == null) {
       throw new IllegalStateException("bootstrap response did not carry an observation");
@@ -111,16 +159,24 @@ final class LiveRuntimeTypedClientV1 implements AutoCloseable {
   static LiveRuntimeTypedClientV1 restore(
       sxb.protocol.SxbOp121RestoreCommittedSnapshotRequestV1T request,
       long diagnosticSessionHandleId) {
-    return restore(request, NATIVE_TRANSPORT, diagnosticSessionHandleId);
+    return restore(request, NATIVE_TRANSPORT, NATIVE_LEASE_TRANSPORT, diagnosticSessionHandleId);
   }
 
   static LiveRuntimeTypedClientV1 restore(
       sxb.protocol.SxbOp121RestoreCommittedSnapshotRequestV1T request,
       Transport transport,
       long diagnosticSessionHandleId) {
+    return restore(request, transport, NATIVE_LEASE_TRANSPORT, diagnosticSessionHandleId);
+  }
+
+  static LiveRuntimeTypedClientV1 restore(
+      sxb.protocol.SxbOp121RestoreCommittedSnapshotRequestV1T request,
+      Transport transport,
+      LeaseTransport leaseTransport,
+      long diagnosticSessionHandleId) {
     LiveRuntimeTypedClientV1 stateless =
         new LiveRuntimeTypedClientV1(
-            0L, Thread.currentThread(), transport, diagnosticSessionHandleId);
+            0L, Thread.currentThread(), transport, leaseTransport, diagnosticSessionHandleId);
     ResponseEnvelopeV1T response =
         stateless.invokeRaw(
             LiveOperation.RESTORE_COMMITTED_SNAPSHOT,
@@ -133,7 +189,11 @@ final class LiveRuntimeTypedClientV1 implements AutoCloseable {
     }
     LiveRuntimeTypedClientV1 client =
         new LiveRuntimeTypedClientV1(
-            response.getHandleId(), Thread.currentThread(), transport, diagnosticSessionHandleId);
+            response.getHandleId(),
+            Thread.currentThread(),
+            transport,
+            leaseTransport,
+            diagnosticSessionHandleId);
     client.applyResponseObservation(response, null);
     if (client.observation == null) {
       throw new IllegalStateException("restore response did not carry an observation");
@@ -162,7 +222,11 @@ final class LiveRuntimeTypedClientV1 implements AutoCloseable {
       long diagnosticSessionHandleId) {
     LiveRuntimeTypedClientV1 stateless =
         new LiveRuntimeTypedClientV1(
-            handleId, Thread.currentThread(), NATIVE_TRANSPORT, diagnosticSessionHandleId);
+            handleId,
+            Thread.currentThread(),
+            NATIVE_TRANSPORT,
+            NATIVE_LEASE_TRANSPORT,
+            diagnosticSessionHandleId);
     return stateless.invokeRaw(operation, typedBody, origin, logicalKey);
   }
 
@@ -176,6 +240,81 @@ final class LiveRuntimeTypedClientV1 implements AutoCloseable {
 
   LiveRuntimeDomainAdapterV1.ObservationV1 observation() {
     return observation;
+  }
+
+  /**
+   * 为一次受控后台市场提交创建同 handle 的工作线程影子客户端。
+   *
+   * <p>必须在 worker 线程调用；影子只复制不可变 observation、重试上下文、handle 与传输引用， 不修改原客户端。原客户端在提交期间由 pending lease
+   * 栅栏冻结，所有主线程使用会先等待归并。
+   */
+  static LiveRuntimeTypedClientV1 shadowForWorker(LiveRuntimeTypedClientV1 owner) {
+    Objects.requireNonNull(owner, "owner");
+    if (owner.closed) {
+      throw new IllegalStateException("live runtime handle is closed");
+    }
+    if (Thread.currentThread() == owner.ownerThread) {
+      throw new IllegalStateException("worker shadow must not run on the handle owner thread");
+    }
+    LiveRuntimeTypedClientV1 shadow =
+        new LiveRuntimeTypedClientV1(
+            owner.handleId,
+            Thread.currentThread(),
+            owner.transport,
+            owner.leaseTransport,
+            owner.diagnosticSessionHandleId);
+    shadow.observation = owner.observation;
+    shadow.retryCandidate = owner.retryCandidate;
+    shadow.closed = owner.closed;
+    return shadow;
+  }
+
+  /** 由 owner 线程签发一次性 worker 租约令牌。 */
+  long beginWorkerLeaseOnOwnerThread() {
+    requireOwnerThread();
+    if (closed) {
+      throw lifecycleFailure("live runtime handle is closed");
+    }
+    return leaseTransport.begin(handleId);
+  }
+
+  /** 由 worker 认领已经签发的租约；失败表示线程或令牌边界失配。 */
+  void claimWorkerLeaseOnWorkerThread(long leaseToken) {
+    if (Thread.currentThread() == ownerThread) {
+      throw lifecycleFailure("worker lease must be claimed off the handle owner thread");
+    }
+    leaseTransport.claim(handleId, leaseToken);
+  }
+
+  /** 由认领租约的 worker 在退出作用域时归还原 owner。 */
+  void releaseWorkerLeaseOnWorkerThread(long leaseToken) {
+    if (Thread.currentThread() == ownerThread) {
+      throw lifecycleFailure("worker lease must be released off the handle owner thread");
+    }
+    leaseTransport.release(handleId, leaseToken);
+  }
+
+  /** 原 owner 在 worker 尚未认领前撤销租约；若 worker 已认领则由 worker 负责归还。 */
+  void cancelUnclaimedWorkerLeaseOnOwnerThread(long leaseToken) {
+    requireOwnerThread();
+    leaseTransport.release(handleId, leaseToken);
+  }
+
+  /** 在 owner 线程将已完成的影子客户端 observation 原子归并回原客户端。 */
+  void adoptShadowOnOwnerThread(LiveRuntimeTypedClientV1 shadow) {
+    if (Thread.currentThread() != ownerThread) {
+      throw lifecycleFailure("worker shadow must be merged by the live runtime owner thread");
+    }
+    Objects.requireNonNull(shadow, "shadow");
+    if (shadow.handleId != handleId) {
+      throw lifecycleFailure("worker shadow handle identity differs from the owner");
+    }
+    if (shadow.closed != closed) {
+      throw lifecycleFailure("worker shadow close state differs from the owner");
+    }
+    observation = Objects.requireNonNull(shadow.observation, "shadow observation");
+    retryCandidate = shadow.retryCandidate;
+    closed = shadow.closed;
   }
 
   ResponseEnvelopeV1T invoke(

@@ -1,7 +1,8 @@
 /*
  * 职责：在战役主线程读取市场、工业、商品、条件和停产证据来源并生成不可变原始观察。
  * 边界：不保留游戏对象引用、不修改经济、不推导分类或回退；来源哈希、停产证据合并和分类由 Rust ABI138 产生。
- * 最近修改：2026-12-31。
+ * 缓存：商品/行业/条件定义对象只按身份缓存展示与来源元数据，所有市场、库存、价格和运行状态仍逐日读取。
+ * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
@@ -58,6 +59,9 @@ public final class StarsectorEconomyObserver {
       new StarsectorMarketConditionObserver();
   private final StarsectorCommodityObservationAdapterV1 commodityObserver =
       new StarsectorCommodityObservationAdapterV1();
+  // 行业定义对象只读且随本次战役观察器存活；按身份缓存名称/来源/标签，动态运行字段仍逐日读取。
+  private final Map<IndustrySpecAPI, CachedIndustrySpecFieldsV1> industrySpecFieldsByIdentity =
+      new IdentityHashMap<IndustrySpecAPI, CachedIndustrySpecFieldsV1>();
   private final Function<
           Industry, List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>>
       disruptionEvidenceSourceProvider;
@@ -184,55 +188,281 @@ public final class StarsectorEconomyObserver {
 
   private RawCaptureV1 readRawCapture(
       SectorAPI sector, boolean includeConditions, boolean includeCrossMarketCommodityFields) {
-    EconomyAPI economy = sector.getEconomy();
-    List<MarketAPI> sourceMarkets =
-        economy == null
-            ? Collections.<MarketAPI>emptyList()
-            : new ArrayList<MarketAPI>(economy.getMarketsCopy());
-    Set<String> factionIds = new HashSet<String>();
-    Map<String, Integer> factionColorsById = new TreeMap<String, Integer>();
-    Set<String> mobileMarketIds = new TreeSet<String>();
-    Set<String> industryIds = new TreeSet<String>();
-    Set<String> commodityIds = new TreeSet<String>();
-    Set<String> rawSourceModIds = new HashSet<String>();
-    Set<String> rawSourceModIdsWithoutConditions = new HashSet<String>();
-    List<GameMarketObservation> visibleMarkets = new ArrayList<GameMarketObservation>();
-    Map<
+    RawCaptureBuilderV1 builder =
+        new RawCaptureBuilderV1(this, sector, includeConditions, includeCrossMarketCommodityFields);
+    builder.step(Long.MAX_VALUE);
+    return builder.finish();
+  }
+
+  /**
+   * 创建可跨帧续跑的市场日原始采集器。
+   *
+   * <p>采集器只在创建它的战役主线程调用 {@link MarketDayCaptureSessionV1#step(long)}；
+   * 每步在时间预算内读取少数市场，全部完成后清空宿主对象引用，只留下不可变数值快照供后台分类。
+   */
+  public MarketDayCaptureSessionV1 beginIncrementalMarketDayCapture(SectorAPI sector) {
+    return new MarketDayCaptureSessionV1(this, sector);
+  }
+
+  /**
+   * 主线程分帧采集会话。
+   *
+   * <p>一个市场内的 getter 组合不可拆分以保证局部一致；步进只按市场粒度让出控制权，避免把 全经济读取一次性压进单帧。完成时在仍处于主线程的 step 调用内完成势力与身份收尾。
+   */
+  public static final class MarketDayCaptureSessionV1 {
+    private final StarsectorEconomyObserver owner;
+    private final Thread ownerThread = Thread.currentThread();
+    private RawCaptureBuilderV1 builder;
+    private RawCaptureV1 finished;
+    private RawMarketDayCaptureV1 rawView;
+
+    private MarketDayCaptureSessionV1(StarsectorEconomyObserver owner, SectorAPI sector) {
+      this.owner = Objects.requireNonNull(owner, "owner");
+      this.builder = new RawCaptureBuilderV1(owner, sector, true, false);
+    }
+
+    /** 在给定纳秒预算内推进；完成时返回 true，之后重复调用保持 true。 */
+    public boolean step(long budgetNanos) {
+      requireOwnerThread();
+      if (finished != null) {
+        return true;
+      }
+      if (!(budgetNanos > 0L)) {
+        throw new IllegalArgumentException("budgetNanos must be positive");
+      }
+      long deadline =
+          budgetNanos == Long.MAX_VALUE ? Long.MAX_VALUE : System.nanoTime() + budgetNanos;
+      builder.step(deadline);
+      if (!builder.isFinished()) {
+        return false;
+      }
+      finished = builder.finish();
+      rawView = new RawMarketDayCaptureV1(owner, finished);
+      builder = null;
+      logRawCaptureContract(finished, CaptureMode.MARKET_DAY);
+      return true;
+    }
+
+    /** 返回不可变原始观察；必须在 step 返回 true 后取用。 */
+    public RawMarketDayCaptureV1 rawCapture() {
+      if (finished == null) {
+        throw new IllegalStateException("market day capture is not complete");
+      }
+      return rawView;
+    }
+
+    private void requireOwnerThread() {
+      if (Thread.currentThread() != ownerThread) {
+        throw new IllegalStateException(
+            "incremental market day capture must stay on its campaign owner thread");
+      }
+    }
+  }
+
+  /**
+   * 可交给后台线程分类和派生公司日输入的不可变原始观察。
+   *
+   * <p>对象不持有 SectorAPI、MarketAPI、Industry 或 FactionAPI 引用，只持有已冻结的字符串和值对象； 因此可在单一日切 worker 上调用无状态
+   * Rust 分类，而不会从非主线程触碰游戏对象。
+   */
+  public static final class RawMarketDayCaptureV1 {
+    private final StarsectorEconomyObserver owner;
+    private final RawCaptureV1 raw;
+    private GameEconomySnapshot classifiedSnapshot;
+
+    private RawMarketDayCaptureV1(StarsectorEconomyObserver owner, RawCaptureV1 raw) {
+      this.owner = Objects.requireNonNull(owner, "owner");
+      this.raw = Objects.requireNonNull(raw, "raw");
+    }
+
+    /** 在后台线程完成市场日条件投影与无状态 Rust 分类，不访问任何游戏对象。 */
+    public synchronized GameEconomySnapshot classifyForMarketDayOnWorker() {
+      if (classifiedSnapshot != null) {
+        return classifiedSnapshot;
+      }
+      CaptureV1 capture = raw.project(CaptureMode.MARKET_DAY, owner);
+      EconomySectorClassificationBatchV1 classification =
+          owner.classifierAdapter.classify(capture.markets());
+      classifiedSnapshot = capture.withClassification(classification);
+      return classifiedSnapshot;
+    }
+
+    /** 复用同一原始观察生成公司日捕获；无证据源时复用日开分类，否则在后台重新分类。 */
+    CaptureV1 captureForCompanyDayOnWorker(GameEconomySnapshot snapshot) {
+      Objects.requireNonNull(snapshot, "snapshot");
+      CaptureV1 capture = raw.project(CaptureMode.COMPANY_DAY, owner);
+      if (!raw.hasAnyIndustryEvidenceSources()) {
+        return capture.withCompanyDayClassification(snapshot.classification());
+      }
+      return capture.withCompanyDayClassification(
+          owner.classifierAdapter.classify(capture.markets()));
+    }
+  }
+
+  /**
+   * 一次原始经济采集的可续跑状态机。
+   *
+   * <p>除市场循环外，所有集合、失败计数与去重规则都与旧一次采集路径共用同一实现； 同步路径以无截止时间一次跑完，异步路径按市场边界返回，确保两路结果逐字段一致。
+   */
+  private static final class RawCaptureBuilderV1 {
+    private final StarsectorEconomyObserver owner;
+    private SectorAPI sector;
+    private final boolean includeConditions;
+    private final boolean includeCrossMarketCommodityFields;
+    private final String modeLabel;
+    private List<MarketAPI> sourceMarkets;
+    private final Set<String> factionIds = new HashSet<String>();
+    private final Map<String, Integer> factionColorsById = new TreeMap<String, Integer>();
+    private final Set<String> mobileMarketIds = new TreeSet<String>();
+    private final Set<String> industryIds = new TreeSet<String>();
+    private final Set<String> commodityIds = new TreeSet<String>();
+    private final Set<String> rawSourceModIds = new HashSet<String>();
+    private final Set<String> rawSourceModIdsWithoutConditions = new HashSet<String>();
+    private final List<GameMarketObservation> visibleMarkets =
+        new ArrayList<GameMarketObservation>();
+    private final Map<
             GameIndustryObservation,
             List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>>
         industryEvidenceSources =
             new IdentityHashMap<
                 GameIndustryObservation,
                 List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>>();
-    int hiddenMarketCount = 0;
-    int conditionOnlyMarketCount = 0;
-    int failedMarketCount = 0;
-    int failedIndustryCount = 0;
-    int failedCommodityCount = 0;
-    int industryInstanceCount = 0;
-    String modeLabel =
-        includeCrossMarketCommodityFields
-            ? "FULL"
-            : includeConditions ? "MARKET_DAY" : "COMPANY_DAY";
+    private int hiddenMarketCount;
+    private int conditionOnlyMarketCount;
+    private int failedMarketCount;
+    private int failedIndustryCount;
+    private int failedCommodityCount;
+    private int industryInstanceCount;
+    private int marketCursor;
+    private boolean marketsFinished;
+    private RawCaptureV1 finished;
 
-    for (MarketAPI market : sourceMarkets) {
+    private RawCaptureBuilderV1(
+        StarsectorEconomyObserver owner,
+        SectorAPI sector,
+        boolean includeConditions,
+        boolean includeCrossMarketCommodityFields) {
+      this.owner = Objects.requireNonNull(owner, "owner");
+      this.sector = Objects.requireNonNull(sector, "sector");
+      this.includeConditions = includeConditions;
+      this.includeCrossMarketCommodityFields = includeCrossMarketCommodityFields;
+      this.modeLabel =
+          includeCrossMarketCommodityFields
+              ? "FULL"
+              : includeConditions ? "MARKET_DAY" : "COMPANY_DAY";
+      EconomyAPI economy = sector.getEconomy();
+      this.sourceMarkets =
+          economy == null
+              ? Collections.<MarketAPI>emptyList()
+              : new ArrayList<MarketAPI>(economy.getMarketsCopy());
+      if (sourceMarkets.isEmpty()) {
+        marketsFinished = true;
+      }
+    }
+
+    /** 按市场边界推进到截止时间；即使预算很小也至少处理一个市场，避免永不前进。 */
+    private void step(long deadlineNanos) {
+      while (!marketsFinished) {
+        if (marketCursor > 0
+            && deadlineNanos != Long.MAX_VALUE
+            && System.nanoTime() >= deadlineNanos) {
+          return;
+        }
+        captureMarket(sourceMarkets.get(marketCursor++));
+        if (marketCursor >= sourceMarkets.size()) {
+          marketsFinished = true;
+        }
+      }
+    }
+
+    private boolean isFinished() {
+      return marketsFinished;
+    }
+
+    private RawCaptureV1 finish() {
+      if (!marketsFinished) {
+        throw new IllegalStateException("raw economy capture is not complete");
+      }
+      if (finished != null) {
+        return finished;
+      }
+      List<FactionAPI> factions = sector.getAllFactions();
+      if (factions != null) {
+        for (FactionAPI faction : factions) {
+          if (faction != null) {
+            String factionId = safe(faction.getId(), "unknown");
+            factionIds.add(factionId);
+            rememberFactionColor(factionColorsById, factionId, faction);
+          }
+        }
+      }
+      visibleMarkets.sort(
+          Comparator.comparingInt(GameMarketObservation::size)
+              .reversed()
+              .thenComparing(GameMarketObservation::name));
+      GameRuntimeIdentity identity =
+          new GameRuntimeIdentity(
+              safe(Global.getSettings().getGameVersion(), "unknown"),
+              formatDate(sector.getClock()),
+              safePlayerName(sector),
+              safePlayerFaction(sector),
+              safe(sector.getSeedString(), "unknown"),
+              safe(sector.getDifficulty(), "unknown"),
+              sector.isIronMode());
+      List<String> sourceModIds =
+          new ArrayList<String>(EconomySourceModIdsV1.of(rawSourceModIds).values());
+      List<String> sourceModIdsWithoutConditions =
+          includeConditions
+              ? new ArrayList<String>(
+                  EconomySourceModIdsV1.of(rawSourceModIdsWithoutConditions).values())
+              : sourceModIds;
+      finished =
+          new RawCaptureV1(
+              identity,
+              factionIds.size(),
+              visibleMarkets.size(),
+              hiddenMarketCount,
+              conditionOnlyMarketCount,
+              failedMarketCount,
+              failedIndustryCount,
+              failedCommodityCount,
+              sourceModIds,
+              sourceModIdsWithoutConditions,
+              industryInstanceCount,
+              industryIds.size(),
+              commodityIds.size(),
+              new ArrayList<String>(industryIds),
+              visibleMarkets,
+              industryEvidenceSources,
+              includeConditions,
+              factionColorsById,
+              new ArrayList<String>(mobileMarketIds));
+      // 原始值快照已经复制完毕；留在 builder 里的宿主列表会跨越后台计算生命周期，必须立即释放。
+      sourceMarkets = Collections.emptyList();
+      sector = null;
+      visibleMarkets.clear();
+      factionColorsById.clear();
+      mobileMarketIds.clear();
+      return finished;
+    }
+
+    private void captureMarket(MarketAPI market) {
       if (market == null) {
-        continue;
+        return;
       }
       try {
         if (market.isHidden()) {
           hiddenMarketCount++;
-          continue;
+          return;
         }
         if (market.isPlanetConditionMarketOnly() || !market.isInEconomy()) {
           conditionOnlyMarketCount++;
-          continue;
+          return;
         }
         String observedMarketId = safe(market.getId(), "unknown");
         try {
           if (isMobileMarket(sector, market)) {
             if (!mobileMarketIds.add(observedMarketId)) {
-              // 多个宿主市场折叠成同一 ID 会让移动经营贡献共享或串到错误公司；保留首条但暴露宿主异常。
               SectorBourseDiagnosticLog.error(
                   LOG,
                   "SXB-OBS-MOBILE-ID-DUPLICATE",
@@ -240,14 +470,13 @@ public final class StarsectorEconomyObserver {
             }
           }
         } catch (RuntimeException | LinkageError failure) {
-          // 无法判断是否移动时不能继续把它当固定市场，否则可能错误创建公司或删除固定覆盖。
           failedMarketCount++;
           SectorBourseDiagnosticLog.error(
               LOG,
               "SXB-OBS-MOBILE-DETECT-FAILED",
               "mode=" + modeLabel + " market=" + observedMarketId,
               failure);
-          continue;
+          return;
         }
 
         String factionId = safe(market.getFactionId(), "unknown");
@@ -264,7 +493,7 @@ public final class StarsectorEconomyObserver {
               continue;
             }
             try {
-              IndustryCaptureV1 captured = observeIndustry(industry);
+              IndustryCaptureV1 captured = owner.observeIndustry(industry);
               GameIndustryObservation observation = captured.observation();
               observedIndustries.add(observation);
               industryEvidenceSources.put(observation, captured.evidenceSources());
@@ -300,10 +529,9 @@ public final class StarsectorEconomyObserver {
               continue;
             }
             try {
-              // 轻量日开只省跨市场统计与哈希投影；商品合法性仍由适配器无条件读取，
-              // 否则当前势力的违禁品规则会被误当成“无合法供给”，把所有公司通道裁空。
               GameCommodityObservation observation =
-                  commodityObserver.capture(market, commodity, includeCrossMarketCommodityFields);
+                  owner.commodityObserver.capture(
+                      market, commodity, includeCrossMarketCommodityFields);
               observedCommodities.add(observation);
               commodityIds.add(observation.id());
               rawSourceModIds.add(observation.sourceModId());
@@ -323,7 +551,7 @@ public final class StarsectorEconomyObserver {
         List<GameMarketConditionObservation> observedConditions =
             !includeConditions
                 ? Collections.<GameMarketConditionObservation>emptyList()
-                : conditionObserver.capture(market);
+                : owner.conditionObserver.capture(market);
         for (GameMarketConditionObservation condition : observedConditions) {
           rawSourceModIds.add(condition.sourceModId());
         }
@@ -355,58 +583,6 @@ public final class StarsectorEconomyObserver {
             failure);
       }
     }
-
-    List<FactionAPI> factions = sector.getAllFactions();
-    if (factions != null) {
-      for (FactionAPI faction : factions) {
-        if (faction != null) {
-          String factionId = safe(faction.getId(), "unknown");
-          factionIds.add(factionId);
-          rememberFactionColor(factionColorsById, factionId, faction);
-        }
-      }
-    }
-
-    visibleMarkets.sort(
-        Comparator.comparingInt(GameMarketObservation::size)
-            .reversed()
-            .thenComparing(GameMarketObservation::name));
-    GameRuntimeIdentity identity =
-        new GameRuntimeIdentity(
-            safe(Global.getSettings().getGameVersion(), "unknown"),
-            formatDate(sector.getClock()),
-            safePlayerName(sector),
-            safePlayerFaction(sector),
-            safe(sector.getSeedString(), "unknown"),
-            safe(sector.getDifficulty(), "unknown"),
-            sector.isIronMode());
-    List<String> sourceModIds =
-        new ArrayList<String>(EconomySourceModIdsV1.of(rawSourceModIds).values());
-    List<String> sourceModIdsWithoutConditions =
-        includeConditions
-            ? new ArrayList<String>(
-                EconomySourceModIdsV1.of(rawSourceModIdsWithoutConditions).values())
-            : sourceModIds;
-    return new RawCaptureV1(
-        identity,
-        factionIds.size(),
-        visibleMarkets.size(),
-        hiddenMarketCount,
-        conditionOnlyMarketCount,
-        failedMarketCount,
-        failedIndustryCount,
-        failedCommodityCount,
-        sourceModIds,
-        sourceModIdsWithoutConditions,
-        industryInstanceCount,
-        industryIds.size(),
-        commodityIds.size(),
-        new ArrayList<String>(industryIds),
-        visibleMarkets,
-        industryEvidenceSources,
-        includeConditions,
-        factionColorsById,
-        new ArrayList<String>(mobileMarketIds));
   }
 
   /**
@@ -521,16 +697,10 @@ public final class StarsectorEconomyObserver {
   private IndustryCaptureV1 observeIndustry(Industry industry) {
     String industryId = safe(industry.getId(), "unknown");
     IndustrySpecAPI spec = industry.getSpec();
-    String industryName = spec == null ? industryId : safe(spec.getName(), industryId);
-    ModSpecAPI sourceMod = spec == null ? null : spec.getSourceMod();
-    String sourceModId =
-        sourceMod == null
-            ? StarsectorStableIdentityV1.CORE_SOURCE_MOD_ID
-            : stableIdentity(sourceMod.getId(), "unknown", true);
-    List<String> tags =
-        spec == null || spec.getTags() == null
-            ? Collections.<String>emptyList()
-            : new ArrayList<String>(spec.getTags());
+    CachedIndustrySpecFieldsV1 specFields = industrySpecFields(spec, industryId);
+    String industryName = specFields.displayName;
+    String sourceModId = specFields.sourceModId;
+    List<String> tags = specFields.tags;
     List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>
         disruptionEvidenceSources = readDisruptionEvidenceSources(industry);
     GameIndustryObservation observation =
@@ -554,6 +724,32 @@ public final class StarsectorEconomyObserver {
             OptionalLong.empty(),
             OptionalLong.empty());
     return new IndustryCaptureV1(observation, disruptionEvidenceSources);
+  }
+
+  private CachedIndustrySpecFieldsV1 industrySpecFields(IndustrySpecAPI spec, String fallbackName) {
+    if (spec == null) {
+      return new CachedIndustrySpecFieldsV1(
+          fallbackName,
+          StarsectorStableIdentityV1.CORE_SOURCE_MOD_ID,
+          Collections.<String>emptyList());
+    }
+    CachedIndustrySpecFieldsV1 cached = industrySpecFieldsByIdentity.get(spec);
+    if (cached != null) {
+      return cached;
+    }
+    String displayName = safe(spec.getName(), fallbackName);
+    ModSpecAPI sourceMod = spec.getSourceMod();
+    String sourceModId =
+        sourceMod == null
+            ? StarsectorStableIdentityV1.CORE_SOURCE_MOD_ID
+            : stableIdentity(sourceMod.getId(), "unknown", true);
+    List<String> tags =
+        spec.getTags() == null
+            ? Collections.<String>emptyList()
+            : Collections.unmodifiableList(new ArrayList<String>(spec.getTags()));
+    cached = new CachedIndustrySpecFieldsV1(displayName, sourceModId, tags);
+    industrySpecFieldsByIdentity.put(spec, cached);
+    return cached;
   }
 
   private List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>
@@ -965,6 +1161,19 @@ public final class StarsectorEconomyObserver {
 
     private boolean hasAnyIndustryEvidenceSources() {
       return StarsectorEconomyObserver.hasAnyEvidenceSources(industryEvidenceSources);
+    }
+  }
+
+  /** 行业定义对象的只读展示字段；不缓存任何市场或工业生产动态值。 */
+  private static final class CachedIndustrySpecFieldsV1 {
+    final String displayName;
+    final String sourceModId;
+    final List<String> tags;
+
+    CachedIndustrySpecFieldsV1(String displayName, String sourceModId, List<String> tags) {
+      this.displayName = displayName;
+      this.sourceModId = sourceModId;
+      this.tags = tags;
     }
   }
 

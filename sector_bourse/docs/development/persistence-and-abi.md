@@ -6,7 +6,7 @@
 
 生产链路只允许一份可写权威：
 
-1. **Starsector 宿主**：在游戏主线程读取 Campaign、经济、市场、行业、商品与存档 API；这些对象只作为不可变观察输入。
+1. **Starsector 宿主**：在游戏主线程读取 Campaign、经济、市场、行业、商品与存档 API；这些对象只作为不可变观察输入，日切 worker 只能接收已复制的值快照。
 2. **Java 薄适配层**：冻结宿主观察、编码生成 DTO、组装请求、把生成结果画到 retained UI，不持有业务状态机或第二套计算公式。
 3. **Rust 权威核心**：校验栅栏与输入，在候选状态上执行订单、成交、持仓、现金、账本、风险、公司、市场与持久化操作，成功后一次提交。
 4. **只读投影**：界面、图表、账户、订单与诊断只消费同一份 committed observation；失败时保留最后可读视图并停止写入。
@@ -28,7 +28,8 @@
 
 ### 2.2 多线程与大载荷
 
-- JNI 入口按当前线程和 handle 隔离未完成的分片与待拉取响应；同一 handle 不能跨线程使用。
+- JNI 入口按当前线程和 handle 隔离未完成的分片与待拉取响应；同一 handle 默认只允许创建线程使用。
+- 市场日切可由 owner 主线程签发一次性 worker 租约：worker 认领后临时成为 handle owner，提交结束必须在 finally 归还；令牌、认领次数和原 owner 都由 Rust Registry 校验，Java pending 栅栏同时冻结原 adapter 的其余入口。
 - 分片重组失败会清空该 handle 的未完成传输，后续请求必须从完整帧重新开始。
 - 生成绑定把请求和结果映射为强类型 FlatBuffers 表，避免 Java 侧手工拼 JSON 与字符串键访问。
 
@@ -37,7 +38,7 @@
 ### 3.1 Handle 生命周期
 
 - Rust 以正整数 handle 标识一次运行时；`0` 保留给无状态纯投影操作。
-- handle 记录创建线程、generation、sequence、当前市场时钟和 committed 状态；跨线程调用、已关闭 handle、旧 generation 或过期 sequence 返回稳定诊断码。
+- handle 记录创建线程、generation、sequence、当前市场时钟和 committed 状态；租约外跨线程调用、重复认领、已关闭 handle、旧 generation 或过期 sequence 返回稳定诊断码。
 - 恢复或替换运行时会在完整校验成功后创建新的 handle，旧 handle 不再可用，避免 Java 继续向半恢复状态写入。
 
 ### 3.2 观察栅栏

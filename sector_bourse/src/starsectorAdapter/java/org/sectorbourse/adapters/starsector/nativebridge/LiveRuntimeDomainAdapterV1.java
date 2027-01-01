@@ -1,8 +1,9 @@
 /*
  * 文件职责：把生成 typed FlatBuffers 请求/结果映射到既有宿主领域 DTO 的薄适配器。
  * 边界：所有 wire 编解码、字段校验、业务规则与持久化均在 Rust；本类不解析 JSON 或动态字段树。
- * 线程/生命周期：owner-thread handle 由 LiveRuntimeTypedClientV1 持有，失败关闭且不发布半响应。
- * 最近修改：2026-12-24。
+ * 线程/生命周期：owner-thread handle 由 LiveRuntimeTypedClientV1 持有，失败关闭且不发布半响应；
+ * 市场日切可通过唯一 pending worker 租约临时移交，期间任一主线程入口先阻塞收敛再继续。
+ * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -17,6 +18,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.TreeMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyDailyObservationContextV1;
@@ -107,6 +111,9 @@ public final class LiveRuntimeDomainAdapterV1
   ObservationV1 observation;
   volatile boolean closed;
 
+  /** 同一时刻至多一个受控 worker 租约；普通主线程入口必须先把它收敛回 owner 状态。 */
+  private AsyncMarketAdvanceStateV1 pendingAsyncAdvance;
+
   private final LiveRuntimeDomainOrdersV1 ordersDomain;
   private final LiveRuntimeDomainRiskV1 riskDomain;
   private final LiveRuntimeDomainMarketV1 marketDomain;
@@ -132,6 +139,244 @@ public final class LiveRuntimeDomainAdapterV1
     return new LiveRuntimeDomainAdapterV1(typedCore);
   }
 
+  /**
+   * worker 在临时持有同一 handle 租约期间执行的受控动作。
+   *
+   * @param <T> 动作返回并交给主线程归并回调的结果类型
+   */
+  @FunctionalInterface
+  public interface WorkerActionV1<T> {
+    T executeOnWorker(LiveRuntimeDomainAdapterV1 shadow);
+  }
+
+  /**
+   * 一次市场日切 worker 的一次性租约句柄。
+   *
+   * <p>主线程签发后，worker 才能认领同 handle 影子并执行动作；动作完成前，主线程对原 adapter 的任何入口都会在 pending
+   * 栅栏等待归并。该对象不可复用，也不得传给第二个 worker。
+   *
+   * @param <T> worker 动作与主线程归并回调共享的结果类型
+   */
+  public static final class AsyncMarketAdvanceLeaseV1<T> {
+    private final AsyncMarketAdvanceStateV1 state;
+
+    private AsyncMarketAdvanceLeaseV1(AsyncMarketAdvanceStateV1 state) {
+      this.state = Objects.requireNonNull(state, "state");
+    }
+
+    /**
+     * 在 worker 线程认领租约、执行动作并在 finally 归还线程所有权。
+     *
+     * <p>动作失败只记录在租约状态中，由主线程 poll/drain 统一重抛并进入 authority 的失败策略； worker 不直接触碰 authority
+     * 或发布基金、商品、训练等主线程后置动作。
+     */
+    @SuppressWarnings("unchecked")
+    public T executeOnWorker(WorkerActionV1<T> action) {
+      Objects.requireNonNull(action, "action");
+      LiveRuntimeDomainAdapterV1 owner = state.owner;
+      if (!state.started.compareAndSet(false, true)) {
+        throw new IllegalStateException("market advance worker lease was already started");
+      }
+      Throwable failure = null;
+      Object result = null;
+      boolean claimed = false;
+      try {
+        owner.typedCore.claimWorkerLeaseOnWorkerThread(state.leaseToken);
+        claimed = true;
+        LiveRuntimeDomainAdapterV1 shadow =
+            fromTypedCore(LiveRuntimeTypedClientV1.shadowForWorker(owner.typedCore));
+        state.shadow = shadow;
+        result = action.executeOnWorker(shadow);
+      } catch (Throwable workerFailure) {
+        failure = workerFailure;
+      } finally {
+        if (claimed) {
+          try {
+            owner.typedCore.releaseWorkerLeaseOnWorkerThread(state.leaseToken);
+          } catch (Throwable releaseFailure) {
+            if (failure == null) {
+              failure = releaseFailure;
+            } else {
+              failure.addSuppressed(releaseFailure);
+            }
+          }
+        }
+      }
+      state.failure = failure;
+      state.result = failure == null ? result : null;
+      state.done.countDown();
+      return failure == null ? (T) result : null;
+    }
+
+    /**
+     * 在 worker 尚未认领前由 owner 撤销租约。
+     *
+     * <p>仅用于 executor 拒绝提交等启动失败；worker 已启动后必须等待它自行归还，不能并发撤销。
+     */
+    public void abortUnstartedOnOwnerThread() {
+      LiveRuntimeDomainAdapterV1 owner = state.owner;
+      owner.requireOwnerThreadOnly();
+      if (owner.pendingAsyncAdvance != state) {
+        throw stateFenceFailure("market advance lease is no longer current");
+      }
+      if (state.started.get()) {
+        throw new IllegalStateException("market advance worker lease already started");
+      }
+      try {
+        owner.typedCore.cancelUnclaimedWorkerLeaseOnOwnerThread(state.leaseToken);
+      } finally {
+        owner.pendingAsyncAdvance = null;
+        state.merged = true;
+        state.resultClaimed = true;
+        state.done.countDown();
+      }
+    }
+  }
+
+  /** 签发唯一 pending 市场日切 worker 租约；调用后必须提交给 executor 或显式撤销。 */
+  <T> AsyncMarketAdvanceLeaseV1<T> beginAsyncMarketAdvanceSession() {
+    return beginAsyncMarketAdvanceSession(result -> {});
+  }
+
+  /**
+   * 签发唯一 pending 市场日切 worker 租约，并注册归并完成回调。
+   *
+   * <p>回调在 owner 主线程、影子 observation 已原子发布且 pending 栅栏释放后执行一次；
+   * 任何底层会话入口触发等待归并时都会先完成该回调，再继续原请求，防止外部越过基金/商品后置步骤。
+   */
+  @SuppressWarnings("unchecked")
+  <T> AsyncMarketAdvanceLeaseV1<T> beginAsyncMarketAdvanceSession(
+      Consumer<T> onMergedOnOwnerThread) {
+    requireOwnerThread();
+    requireOpen();
+    Objects.requireNonNull(onMergedOnOwnerThread, "onMergedOnOwnerThread");
+    if (pendingAsyncAdvance != null) {
+      throw new IllegalStateException("a market advance worker lease is already pending");
+    }
+    long leaseToken = typedCore.beginWorkerLeaseOnOwnerThread();
+    AsyncMarketAdvanceStateV1 state = new AsyncMarketAdvanceStateV1(this, leaseToken, observation);
+    state.onMergedOnOwnerThread = result -> onMergedOnOwnerThread.accept((T) result);
+    pendingAsyncAdvance = state;
+    return new AsyncMarketAdvanceLeaseV1<T>(state);
+  }
+
+  /**
+   * 主线程非阻塞领取已完成的 worker 结果；未完成时不读取或修改任何 handle 状态。
+   *
+   * <p>这使战役时钟在后台计算期间只轮询自己的任务，绝不因检查 observation 而意外阻塞主线程。
+   */
+  @SuppressWarnings("unchecked")
+  <T> Optional<T> pollAsyncMarketAdvanceOnOwnerThread(AsyncMarketAdvanceLeaseV1<T> lease) {
+    requireOwnerThreadOnly();
+    Objects.requireNonNull(lease, "lease");
+    AsyncMarketAdvanceStateV1 state = lease.state;
+    if (state.owner != this || pendingAsyncAdvance != state) {
+      throw stateFenceFailure("market advance lease is not current");
+    }
+    if (state.done.getCount() != 0L) {
+      return Optional.empty();
+    }
+    Object result = finishPendingAsyncAdvanceOnOwnerThread(state, true);
+    return Optional.of((T) result);
+  }
+
+  /** 主线程阻塞等待 pending 任务完成并把影子 observation 原子归并回原客户端。 */
+  private void drainPendingAsyncAdvanceOnOwnerThread() {
+    AsyncMarketAdvanceStateV1 state = pendingAsyncAdvance;
+    if (state == null) {
+      return;
+    }
+    finishPendingAsyncAdvanceOnOwnerThread(state, false);
+  }
+
+  private Object finishPendingAsyncAdvanceOnOwnerThread(
+      AsyncMarketAdvanceStateV1 state, boolean claimResult) {
+    requireOwnerThreadOnly();
+    awaitUninterruptibly(state.done);
+    Throwable failure = state.failure;
+    try {
+      if (failure != null) {
+        pendingAsyncAdvance = null;
+        state.resultClaimed = true;
+        rethrowWorkerFailure(failure);
+      }
+      if (!state.merged) {
+        if (!observation.equals(state.startObservation)) {
+          throw stateFenceFailure(
+              "market advance owner observation changed while its worker lease was pending");
+        }
+        LiveRuntimeDomainAdapterV1 shadow = state.shadow;
+        if (shadow == null) {
+          throw stateFenceFailure("market advance worker completed without a shadow adapter");
+        }
+        if (shadow.observation != shadow.typedCore.observation()) {
+          throw stateFenceFailure(
+              "market advance worker skipped validated domain observation publication");
+        }
+        typedCore.adoptShadowOnOwnerThread(shadow.typedCore);
+        observation = Objects.requireNonNull(shadow.observation, "worker observation");
+        state.merged = true;
+      }
+      pendingAsyncAdvance = null;
+      if (state.resultClaimed) {
+        throw stateFenceFailure("market advance worker result was already consumed");
+      }
+      state.resultClaimed = true;
+      state.onMergedOnOwnerThread.accept(state.result);
+      return claimResult ? state.result : null;
+    } finally {
+      if (failure != null || pendingAsyncAdvance == state) {
+        pendingAsyncAdvance = null;
+      }
+    }
+  }
+
+  private static void awaitUninterruptibly(CountDownLatch latch) {
+    boolean interrupted = false;
+    while (true) {
+      try {
+        latch.await();
+        break;
+      } catch (InterruptedException interruptedFailure) {
+        interrupted = true;
+      }
+    }
+    if (interrupted) {
+      Thread.currentThread().interrupt();
+    }
+  }
+
+  private static void rethrowWorkerFailure(Throwable failure) {
+    if (failure instanceof RuntimeException) {
+      throw (RuntimeException) failure;
+    }
+    if (failure instanceof Error) {
+      throw (Error) failure;
+    }
+    throw new IllegalStateException("market advance worker failed", failure);
+  }
+
+  private static final class AsyncMarketAdvanceStateV1 {
+    final LiveRuntimeDomainAdapterV1 owner;
+    final long leaseToken;
+    final ObservationV1 startObservation;
+    final CountDownLatch done = new CountDownLatch(1);
+    final AtomicBoolean started = new AtomicBoolean();
+    volatile LiveRuntimeDomainAdapterV1 shadow;
+    volatile Object result;
+    volatile Throwable failure;
+    Consumer<Object> onMergedOnOwnerThread = ignored -> {};
+    boolean merged;
+    boolean resultClaimed;
+
+    AsyncMarketAdvanceStateV1(
+        LiveRuntimeDomainAdapterV1 owner, long leaseToken, ObservationV1 startObservation) {
+      this.owner = owner;
+      this.leaseToken = leaseToken;
+      this.startObservation = startObservation;
+    }
+  }
+
   /** 使用生成 typed bootstrap DTO 创建生产客户端。 */
   public static LiveRuntimeDomainAdapterV1 bootstrapHostRuntimeClient(
       sxb.protocol.SxbOp114BootstrapHostRuntimeRequestV1T request, long diagnosticSessionHandleId) {
@@ -152,9 +397,9 @@ public final class LiveRuntimeDomainAdapterV1
       Object typedBody,
       LiveRuntimeOperationContextV1.Origin origin,
       String logicalKey) {
-    sxb.protocol.ResponseEnvelopeV1T response =
-        typedCore.invokeRaw(operation, typedBody, origin, logicalKey);
-    return response;
+    requireOwnerThread();
+    requireOpen();
+    return typedCore.invokeRaw(operation, typedBody, origin, logicalKey);
   }
 
   /**
@@ -367,9 +612,30 @@ public final class LiveRuntimeDomainAdapterV1
   /** 在 owner 线程上只关闭一次原生 handle；重复调用保持幂等。 */
   @Override
   public void close() {
-    typedCore.close();
-    observation = typedCore.observation();
-    closed = true;
+    requireOwnerThreadOnly();
+    Throwable pendingFailure = null;
+    if (pendingAsyncAdvance != null) {
+      try {
+        drainPendingAsyncAdvanceOnOwnerThread();
+      } catch (Throwable failure) {
+        pendingFailure = failure;
+      }
+    }
+    Throwable closeFailure = null;
+    try {
+      typedCore.close();
+      observation = typedCore.observation();
+      closed = true;
+    } catch (Throwable failure) {
+      closeFailure = failure;
+    }
+    if (pendingFailure != null && closeFailure != null) {
+      pendingFailure.addSuppressed(closeFailure);
+    }
+    Throwable primary = pendingFailure != null ? pendingFailure : closeFailure;
+    if (primary != null) {
+      rethrowWorkerFailure(primary);
+    }
     return;
   }
 
@@ -536,6 +802,11 @@ public final class LiveRuntimeDomainAdapterV1
   }
 
   void requireOwnerThread() {
+    requireOwnerThreadOnly();
+    drainPendingAsyncAdvanceOnOwnerThread();
+  }
+
+  private void requireOwnerThreadOnly() {
     if (Thread.currentThread() != ownerThread) {
       throw new LiveRuntimeClientException(
           THREAD_DIAGNOSTIC,
@@ -548,6 +819,7 @@ public final class LiveRuntimeDomainAdapterV1
   }
 
   void requireOpen() {
+    requireOwnerThread();
     if (closed) {
       throw new LiveRuntimeClientException(
           CLOSED_DIAGNOSTIC,

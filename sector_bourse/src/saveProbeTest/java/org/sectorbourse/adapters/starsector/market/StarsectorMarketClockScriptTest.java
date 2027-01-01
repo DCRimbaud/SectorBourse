@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.contracts.persistence.GenerationId;
+import org.sectorbourse.contracts.runtime.CashTradingObservationV1;
 import sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T;
 
 class StarsectorMarketClockScriptTest {
@@ -61,5 +63,21 @@ class StarsectorMarketClockScriptTest {
 
     // 进入战斗或暂停时 Campaign 不会调度 runWhilePaused=false 的脚本，市场时钟随宿主人为冻结。
     assertFalse(script.runWhilePaused());
+  }
+
+  @Test
+  void catchUpDecisionDistinguishesDayAndTickWithoutAdvancingBackwards() {
+    String hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    GenerationId generation = new GenerationId("0000000001");
+    CashTradingObservationV1 dayTwoTickZero =
+        new CashTradingObservationV1(generation, 4L, 2L, 0L, hash);
+    assertTrue(StarsectorMarketClockScript.needsAdvance(dayTwoTickZero, 2L, 1));
+    assertFalse(StarsectorMarketClockScript.needsAdvance(dayTwoTickZero, 2L, 0));
+    assertFalse(StarsectorMarketClockScript.needsAdvance(dayTwoTickZero, 1L, 5));
+
+    CashTradingObservationV1 dayOneTickThree =
+        new CashTradingObservationV1(generation, 4L, 1L, 3L, hash);
+    assertTrue(StarsectorMarketClockScript.needsAdvance(dayOneTickThree, 2L, 0));
+    assertFalse(StarsectorMarketClockScript.needsAdvance(dayOneTickThree, 1L, 3));
   }
 }

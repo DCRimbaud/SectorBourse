@@ -3,8 +3,9 @@
  * 边界与不变量：Java 只复制宿主观察与已持久化事件原始事实；来源合并、筛选、匹配、优先级、权重、
  * 有效期、规范哈希和稳定排序全部由 Rust 持有。
  * 失败语义：已持久化事件读取失败时标记缺失来源；协议或领域错误全部 fail closed。
- * 线程与生命周期：所有调用在战役主线程完成；实例只缓存当前仍活动的管理事件来源哈希，
- * 用于避免重复写入持久事件日志，不保存业务权威状态或游戏对象；每次返回不可变 TreeMap。
+ * 线程与生命周期：宿主读取、持久事件读写与去重缓存只能在战役主线程完成；预采为不可变值快照后，
+ * 编码和 ABI139 生产信号装配可在 worker 上无状态执行。实例不保存业务权威状态或游戏对象。
+ * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
@@ -83,6 +84,48 @@ public final class StarsectorPublicMarketSignalAdapter {
   // 每轮 observe 用当前管理事件集合裁剪，规模受同时存在的战役事件与 Intel 数量约束。
   private final Set<String> recordedManagedEventHashes = new LinkedHashSet<String>();
   private final Set<String> activeManagedEventHashes = new LinkedHashSet<String>();
+
+  /**
+   * 主线程已捕获、可供后台纯计算读取的公开事件值快照。
+   *
+   * <p>管理事件列表和持久事件列表都复制为不可变集合；读取失败用显式的 available=false 表达， 不得伪装成空列表。该对象不持有 Campaign、Intel 或任何可增长缓存。
+   */
+  public static final class CapturedEventsV1 {
+    private final List<GamePublicEventObservation> managedEvents;
+    private final List<GamePublicEventObservation> persistedEvents;
+    private final boolean persistedAvailable;
+
+    private CapturedEventsV1(
+        List<GamePublicEventObservation> managedEvents,
+        List<GamePublicEventObservation> persistedEvents,
+        boolean persistedAvailable) {
+      this.managedEvents =
+          Collections.unmodifiableList(
+              new ArrayList<GamePublicEventObservation>(
+                  Objects.requireNonNull(managedEvents, "managedEvents")));
+      this.persistedEvents =
+          persistedEvents == null
+              ? null
+              : Collections.unmodifiableList(
+                  new ArrayList<GamePublicEventObservation>(persistedEvents));
+      this.persistedAvailable = persistedAvailable;
+      if (persistedAvailable && this.persistedEvents == null) {
+        throw new IllegalArgumentException("available persisted events must carry a list");
+      }
+    }
+
+    private List<GamePublicEventObservation> managedEvents() {
+      return managedEvents;
+    }
+
+    private List<GamePublicEventObservation> persistedEvents() {
+      return persistedEvents;
+    }
+
+    private boolean persistedAvailable() {
+      return persistedAvailable;
+    }
+  }
 
   /** 生产无参构造，固定经 handle 0 调用无状态 ABI131/ABI139。 */
   public StarsectorPublicMarketSignalAdapter() {
@@ -185,15 +228,57 @@ public final class StarsectorPublicMarketSignalAdapter {
       GameEconomySnapshot snapshot,
       EconomyCompanyProjectionBatchV1 projections,
       long currentDay) {
+    return assembleCapturedEvents(
+        snapshot, projections, currentDay, captureEventsOnMain(sector, currentDay));
+  }
+
+  /**
+   * 在主线程读取当前活动事件并写入持久信号档案，返回脱离游戏对象的不可变快照。
+   *
+   * <p>该步骤可能通过同一 Rust live handle 写入 ABI132，因此必须在日切 worker 租约签发前完成。 后续 {@link
+   * #assembleCapturedEvents} 不再触碰事件源或去重集合，可安全在 worker 执行。
+   */
+  public CapturedEventsV1 captureEventsOnMain(SectorAPI sector, long currentDay) {
     Objects.requireNonNull(sector, "sector");
+    if (currentDay < 0L) {
+      throw new IllegalArgumentException("currentDay must be non-negative");
+    }
     List<GamePublicEventObservation> managedEvents = eventObserver.observe(sector);
     recordManagedEvents(currentDay, managedEvents);
-    return observeCaptured(
+    LongFunction<List<GamePublicEventObservation>> persistedEventReader =
+        gameDay -> campaignEventJournal.observationsForSignal(gameDay);
+    List<GamePublicEventObservation> persistedEvents = null;
+    boolean persistedAvailable = false;
+    try {
+      List<GamePublicEventObservation> loadedPersistedEvents =
+          Objects.requireNonNull(persistedEventReader.apply(currentDay), "persistedEvents");
+      rememberPersistedManagedEvents(loadedPersistedEvents);
+      persistedEvents = loadedPersistedEvents;
+      persistedAvailable = true;
+    } catch (RuntimeException | LinkageError failure) {
+      // 这里只捕获 Rust 读窗口故障并显式降级；上面管理事件写入失败仍按原语义向上抛出。
+      LOG.warn("Sector Bourse skipped persisted public events because the read failed.", failure);
+    }
+    return new CapturedEventsV1(managedEvents, persistedEvents, persistedAvailable);
+  }
+
+  /** 使用主线程已捕获值快照执行 ABI139 纯装配；不读取游戏 API、不修改去重缓存，可在 worker 调用。 */
+  public Map<String, PublicMarketSignalBatchV1> assembleCapturedEvents(
+      GameEconomySnapshot snapshot,
+      EconomyCompanyProjectionBatchV1 projections,
+      long currentDay,
+      CapturedEventsV1 captured) {
+    Objects.requireNonNull(captured, "captured");
+    if (currentDay < 0L) {
+      throw new IllegalArgumentException("currentDay must be non-negative");
+    }
+    return assembleProduction(
         snapshot,
         projections,
         currentDay,
-        managedEvents,
-        gameDay -> campaignEventJournal.observationsForSignal(gameDay));
+        captured.managedEvents(),
+        captured.persistedEvents(),
+        captured.persistedAvailable());
   }
 
   Map<String, PublicMarketSignalBatchV1> observeCaptured(
@@ -220,6 +305,17 @@ public final class StarsectorPublicMarketSignalAdapter {
       persistedAvailable = false;
       LOG.warn("Sector Bourse skipped persisted public events because the read failed.", failure);
     }
+    return assembleProduction(
+        snapshot, projections, currentDay, managedEvents, persistedEvents, persistedAvailable);
+  }
+
+  private Map<String, PublicMarketSignalBatchV1> assembleProduction(
+      GameEconomySnapshot snapshot,
+      EconomyCompanyProjectionBatchV1 projections,
+      long currentDay,
+      List<GamePublicEventObservation> managedEvents,
+      List<GamePublicEventObservation> persistedEvents,
+      boolean persistedAvailable) {
     SxbOp139AssembleProductionPublicMarketSignalsRequestV1T request =
         encodeProductionRequest(
             snapshot,

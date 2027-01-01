@@ -17,7 +17,7 @@
     "productionFiles": 658,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 207234,
+    "totalLines": 209295,
     "categories": {
       "delete-legacy": 2,
       "host-required": 376,
@@ -3549,7 +3549,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/StarsectorMarketClockScript.java",
       "package": "org.sectorbourse.adapters.starsector.market",
       "className": "StarsectorMarketClockScript",
-      "lineCount": 227,
+      "lineCount": 514,
       "category": "host-required",
       "owner": "WP1/CLK-01",
       "reason": "Starsector clock hook, catch-up script, or day-open wrapper observes host campaign time and must stay thin."
@@ -3558,7 +3558,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/StarsectorMarketDayOpenSource.java",
       "package": "org.sectorbourse.adapters.starsector.market",
       "className": "StarsectorMarketDayOpenSource",
-      "lineCount": 626,
+      "lineCount": 712,
       "category": "host-required",
       "owner": "WP1/CLK-01",
       "reason": "Starsector clock hook, catch-up script, or day-open wrapper observes host campaign time and must stay thin."
@@ -3630,7 +3630,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/LiveRuntimeDomainAdapterV1.java",
       "package": "org.sectorbourse.adapters.starsector.nativebridge",
       "className": "LiveRuntimeDomainAdapterV1",
-      "lineCount": 7337,
+      "lineCount": 7609,
       "category": "host-required",
       "owner": "WP1/WP3",
       "reason": "Owner-thread typed FlatBuffers transport, handle lifecycle, and generated DTO mapping only; framing, dispatch, business rules, and error semantics remain authoritative in Rust."
@@ -3720,7 +3720,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/LiveRuntimeTypedClientV1.java",
       "package": "org.sectorbourse.adapters.starsector.nativebridge",
       "className": "LiveRuntimeTypedClientV1",
-      "lineCount": 538,
+      "lineCount": 677,
       "category": "host-required",
       "owner": "WP1/WP3",
       "reason": "Owner-thread typed FlatBuffers transport, handle lifecycle, and generated DTO mapping only; framing, dispatch, business rules, and error semantics remain authoritative in Rust."
@@ -3756,7 +3756,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/RustAuthoritativeCashSessionV1.java",
       "package": "org.sectorbourse.adapters.starsector.nativebridge",
       "className": "RustAuthoritativeCashSessionV1",
-      "lineCount": 2427,
+      "lineCount": 2456,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Owner-thread live handle bridge, fail-closed error mapping, read port, or immutable DTO boundary only; day-end plans, fund/commodity rules, and state transitions live in Rust."
@@ -3783,7 +3783,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/RustTradingAuthorityV1.java",
       "package": "org.sectorbourse.adapters.starsector.nativebridge",
       "className": "RustTradingAuthorityV1",
-      "lineCount": 1443,
+      "lineCount": 2099,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Owner-thread live handle bridge, fail-closed error mapping, read port, or immutable DTO boundary only; day-end plans, fund/commodity rules, and state transitions live in Rust."
@@ -3801,7 +3801,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/SectorBourseNativeBridge.java",
       "package": "org.sectorbourse.adapters.starsector.nativebridge",
       "className": "SectorBourseNativeBridge",
-      "lineCount": 890,
+      "lineCount": 930,
       "category": "host-required",
       "owner": "WP1/WP3",
       "reason": "JNI declaration, native-library loading, or direct Starsector API observation is host-forced and must remain a thin adapter."
@@ -4008,7 +4008,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/StarsectorCommodityObservationAdapterV1.java",
       "package": "org.sectorbourse.adapters.starsector.observation",
       "className": "StarsectorCommodityObservationAdapterV1",
-      "lineCount": 213,
+      "lineCount": 287,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Campaign/Economy/Market/Industry API observation or event listener is host-forced Java; signal, valuation, and aggregation logic must stay out of it."
@@ -4026,7 +4026,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/StarsectorCompanyLifecycleObserver.java",
       "package": "org.sectorbourse.adapters.starsector.observation",
       "className": "StarsectorCompanyLifecycleObserver",
-      "lineCount": 125,
+      "lineCount": 237,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Campaign-thread capture plus strict ABI138 raw-observation and classified-batch request serialization, native binding, response validation and DTO mapping only; financial fallback, allocation, classification, company-day initialization, projection, coverage sets, shutdown gating and canonical hashes live in Rust."
@@ -4053,7 +4053,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/StarsectorEconomyObserver.java",
       "package": "org.sectorbourse.adapters.starsector.observation",
       "className": "StarsectorEconomyObserver",
-      "lineCount": 1217,
+      "lineCount": 1426,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Campaign/Economy/Market/Industry API observation or event listener is host-forced Java; signal, valuation, and aggregation logic must stay out of it."
@@ -4098,7 +4098,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/StarsectorMarketConditionObserver.java",
       "package": "org.sectorbourse.adapters.starsector.observation",
       "className": "StarsectorMarketConditionObserver",
-      "lineCount": 131,
+      "lineCount": 171,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Campaign/Economy/Market API observation or Rust-backed event journal adapter only; pressure interpretation, signal formulas, lifecycle decisions, and durable state remain in Rust."
@@ -4134,7 +4134,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/StarsectorPublicMarketSignalAdapter.java",
       "package": "org.sectorbourse.adapters.starsector.observation",
       "className": "StarsectorPublicMarketSignalAdapter",
-      "lineCount": 766,
+      "lineCount": 862,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Captures managed and persisted public event facts, isolates persisted-journal read failure, serializes ABI131/ABI139 requests, and strictly maps Rust signal batches; source merge, override, ordering, selection, hashes, and formulas live in Rust."
@@ -4206,7 +4206,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/SectorBourseModPlugin.java",
       "package": "org.sectorbourse.adapters.starsector",
       "className": "SectorBourseModPlugin",
-      "lineCount": 2500,
+      "lineCount": 2521,
       "category": "host-required",
       "owner": "WP1/WP5",
       "reason": "Campaign lifecycle, transient per-Sector session ownership, bootstrap scheduling, or host clock access is a thin Starsector boundary object."

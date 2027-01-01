@@ -3,7 +3,10 @@
  * 输入：当前日、精确 instrument 集合、generation、tick 节奏、流动性和公司策略。
  * 边界：只输出原始 OBSERVED/FROZEN lane，不构造最终报价、预算或 lane 状态；信号合并保持既有输入语义，
  * 上下文关系与哈希由 Rust 校验，最终市场状态只能由 Rust live handle 提交。
+ * 线程：宿主经济、目录和公开事件只在战役主线程预采为不可变值；预采完成后的投影、ABI126/139
+ * 与参与者计算不读取任何游戏对象，可由日切 worker 执行。
  * 已退役完整开盘包入口保持 fail closed。
+ * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.market;
 
@@ -158,6 +161,65 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     return observeRawDay(targetDay, instrumentIds, currentMarkets, null, mobileIncomeAdjustments);
   }
 
+  /** 在战役主线程创建按市场边界续跑的经济原始采集；worker 不得调用返回会话。 */
+  public StarsectorEconomyObserver.MarketDayCaptureSessionV1 beginMarketDayCaptureOnMain() {
+    return economyObserver.beginIncrementalMarketDayCapture(sector);
+  }
+
+  /** 在战役主线程捕获当前 canonical 公司目录，供 worker 生成同一日开与公司日输入。 */
+  public CompanyCatalogV1 captureCompanyCatalogOnMain() {
+    return Objects.requireNonNull(companyCatalogLoader.get(), "companyCatalog");
+  }
+
+  /**
+   * 在战役主线程读取活动公开事件并完成 ABI132 持久化，返回可交给 worker 的纯值快照。
+   *
+   * <p>该步骤会推进 live handle 的 sequence，必须在签发日切 worker 租约前执行。
+   */
+  public StarsectorPublicMarketSignalAdapter.CapturedEventsV1 capturePublicSignalsOnMain(
+      long targetDay) {
+    return publicSignalAdapter.captureEventsOnMain(sector, targetDay);
+  }
+
+  /**
+   * 使用主线程已冻结的经济、目录和事件快照生成下一日原始开盘计划。
+   *
+   * <p>本方法不得访问 {@link #sector}；ABI126、ABI139 与参与者服务全部只吃不可变值对象， 因此可由持有唯一市场日切租约的 worker 调用。
+   */
+  public RawDayOpenPlanV1 observeRawNextDayFromCapturedOnWorker(
+      GameEconomySnapshot economy,
+      CompanyCatalogV1 companyCatalog,
+      long currentDayId,
+      Map<String, MarketDayOpenCarryV1> currentMarkets,
+      Map<String, Long> mobileIncomeAdjustments,
+      StarsectorPublicMarketSignalAdapter.CapturedEventsV1 capturedEvents) {
+    Objects.requireNonNull(economy, "economy");
+    Objects.requireNonNull(companyCatalog, "companyCatalog");
+    Objects.requireNonNull(currentMarkets, "currentMarkets");
+    Objects.requireNonNull(mobileIncomeAdjustments, "mobileIncomeAdjustments");
+    Objects.requireNonNull(capturedEvents, "capturedEvents");
+    if (currentDayId < 0L) {
+      throw new IllegalArgumentException("currentDayId must be non-negative");
+    }
+    long targetDay = Math.addExact(currentDayId, 1L);
+    List<String> instrumentIds = new ArrayList<String>(currentMarkets.keySet());
+    DayInputs inputs =
+        collectDayInputsFromSnapshot(
+            targetDay,
+            instrumentIds,
+            null,
+            mobileIncomeAdjustments,
+            economy,
+            companyCatalog,
+            capturedEvents);
+    return assembleRawDayPlan(
+        targetDay,
+        instrumentIds,
+        currentMarkets,
+        Collections.<String, NpcEquityBootstrapPlanV1.SelectionV1>emptyMap(),
+        inputs);
+  }
+
   /**
    * 为新存档首个市场日收集与下一日相同格式的原始观察，不构造最终报价、预算、哈希或 lane 状态。
    *
@@ -192,11 +254,20 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
       Map<String, MarketDayOpenCarryV1> currentMarkets,
       Map<String, NpcEquityBootstrapPlanV1.SelectionV1> initialSelections,
       Map<String, Long> mobileIncomeAdjustments) {
-    long startedNanos = System.nanoTime();
     DayInputs inputs =
         collectDayInputs(targetDay, instrumentIds, initialSelections, mobileIncomeAdjustments);
-    instrumentIds = mergeDayOpenInstrumentIds(instrumentIds, inputs.selections.keySet());
-    long collectUs = elapsedUs(startedNanos);
+    return assembleRawDayPlan(targetDay, instrumentIds, currentMarkets, initialSelections, inputs);
+  }
+
+  private RawDayOpenPlanV1 assembleRawDayPlan(
+      long targetDay,
+      List<String> requestedInstrumentIds,
+      Map<String, MarketDayOpenCarryV1> currentMarkets,
+      Map<String, NpcEquityBootstrapPlanV1.SelectionV1> initialSelections,
+      DayInputs inputs) {
+    long startedNanos = System.nanoTime();
+    List<String> instrumentIds =
+        mergeDayOpenInstrumentIds(requestedInstrumentIds, inputs.selections.keySet());
     long participantsStartedNanos = System.nanoTime();
     List<SxbMarketAdvanceRawDayOpenLaneDtoV1T> lanes =
         new ArrayList<SxbMarketAdvanceRawDayOpenLaneDtoV1T>();
@@ -205,7 +276,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     for (String instrumentId : instrumentIds) {
       NpcEquityBootstrapPlanV1.SelectionV1 selection = inputs.selections.get(instrumentId);
       MarketDayOpenCarryV1 current = currentMarkets.get(instrumentId);
-      if (selection == null && current == null) {
+      if (selection == null && current == null && initialSelections.get(instrumentId) == null) {
         throw new IllegalArgumentException(
             "day-open economy no longer contains instrument " + instrumentId);
       }
@@ -228,8 +299,6 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
             + targetDay
             + " totalUs="
             + elapsedUs(startedNanos)
-            + " collectUs="
-            + collectUs
             + " participantsUs="
             + participantsUs
             + " lanes="
@@ -253,15 +322,33 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
       List<String> currentInstrumentIds,
       Map<String, NpcEquityBootstrapPlanV1.SelectionV1> initialSelections,
       Map<String, Long> mobileIncomeAdjustments) {
-    long startedNanos = System.nanoTime();
     CompanyCatalogV1 companyCatalog =
         Objects.requireNonNull(companyCatalogLoader.get(), "companyCatalog");
+    GameEconomySnapshot economy = economyObserver.observeForMarketDay(sector);
+    StarsectorPublicMarketSignalAdapter.CapturedEventsV1 capturedEvents =
+        publicSignalAdapter.captureEventsOnMain(sector, targetDay);
+    return collectDayInputsFromSnapshot(
+        targetDay,
+        currentInstrumentIds,
+        initialSelections,
+        mobileIncomeAdjustments,
+        economy,
+        companyCatalog,
+        capturedEvents);
+  }
+
+  private DayInputs collectDayInputsFromSnapshot(
+      long targetDay,
+      List<String> currentInstrumentIds,
+      Map<String, NpcEquityBootstrapPlanV1.SelectionV1> initialSelections,
+      Map<String, Long> mobileIncomeAdjustments,
+      GameEconomySnapshot economy,
+      CompanyCatalogV1 companyCatalog,
+      StarsectorPublicMarketSignalAdapter.CapturedEventsV1 capturedEvents) {
+    long startedNanos = System.nanoTime();
     boolean catalogMode =
         !companyCatalog.entries().isEmpty()
             && CompanyCatalogIdentityModeV1.catalogMarketSet(currentInstrumentIds);
-    long economyStartedNanos = System.nanoTime();
-    GameEconomySnapshot economy = economyObserver.observeForMarketDay(sector);
-    long economyUs = elapsedUs(economyStartedNanos);
     CompanyCatalogV1 activeCatalog = catalogMode ? companyCatalog : CompanyCatalogV1.empty();
     long projectionUs = 0L;
     long planUs = 0L;
@@ -334,7 +421,8 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     long signalsStartedNanos = System.nanoTime();
     Map<String, PublicMarketSignalBatchV1> signalBatches =
         Objects.requireNonNull(
-            publicSignalAdapter.observe(sector, economy, projections, targetDay),
+            publicSignalAdapter.assembleCapturedEvents(
+                economy, projections, targetDay, capturedEvents),
             "publicSignalBatches");
     long signalsUs = elapsedUs(signalsStartedNanos);
     logDayTiming(
@@ -342,8 +430,6 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
             + targetDay
             + " totalUs="
             + elapsedUs(startedNanos)
-            + " economyUs="
-            + economyUs
             + " projectionUs="
             + projectionUs
             + " planUs="

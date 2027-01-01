@@ -185,4 +185,23 @@ public final class SectorBourseNativeBridge {
   private static native int pullLiveProtocolFrameNative(long handleId, ByteBuffer responseBuffer);
 
   private static native void clearLiveProtocolPendingNative(long handleId);
+
+  /**
+   * 测试桥仅覆盖 handle 0 无状态投影，不创建真实 live handle。
+   *
+   * <p>若离线测试误触生产 worker 租约路径，必须立即失败而不是伪造线程转移成功。
+   */
+  static long beginLiveHandleLease(long handleId) {
+    throw new UnsupportedOperationException("test ABI bridge does not own live handles");
+  }
+
+  /** 测试桥不支持真实 live handle worker 租约。 */
+  static void claimLiveHandleLease(long handleId, long leaseToken) {
+    throw new UnsupportedOperationException("test ABI bridge does not own live handles");
+  }
+
+  /** 测试桥不支持真实 live handle worker 租约。 */
+  static void releaseLiveHandleLease(long handleId, long leaseToken) {
+    throw new UnsupportedOperationException("test ABI bridge does not own live handles");
+  }
 }
