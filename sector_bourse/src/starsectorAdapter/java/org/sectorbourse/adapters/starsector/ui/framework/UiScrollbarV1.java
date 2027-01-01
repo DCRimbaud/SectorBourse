@@ -118,18 +118,25 @@ final class UiScrollbarV1 {
     return changed || hovered;
   }
 
-  boolean handlePointerUp() {
+  /**
+   * 结束拖动并按释放位置刷新悬停态。
+   *
+   * <p>指针捕获允许在轨道外松手；此时不能继续保留滑块 hover 高亮到下一次鼠标移动， 所以释放点命中轨道才保持 hovered，轨道外释放立即清除。
+   */
+  boolean handlePointerUp(UiRect hitBounds, float x, float y) {
     if (!dragging) {
       return false;
     }
     dragging = false;
     dragOffset = 0f;
+    hovered = hitBounds != null && hitBounds.contains(x, y);
     return true;
   }
 
   void cancelDrag() {
     dragging = false;
     dragOffset = 0f;
+    hovered = false;
   }
 
   /** 绘制真实可见轨道和滑块；命中区可以比 5px 轨道更宽，但视觉仍保持紧凑。 */

@@ -498,7 +498,8 @@ public final class MarketRailViewV1 extends UiContainer {
       invalidate(bounds());
       return true;
     }
-    if (event.kind() == UiInputEventV1.Kind.POINTER_UP && scrollbar.handlePointerUp()) {
+    if (event.kind() == UiInputEventV1.Kind.POINTER_UP
+        && scrollbar.handlePointerUp(hit, event.x(), event.y())) {
       invalidate(bounds());
       return true;
     }
