@@ -111,7 +111,7 @@ final class CompanyEconomyEquityContractTestTransportV1 {
   /**
    * 为离线 JVM 测试执行 ABI155 {@code COMPANY_CATALOG} 的薄投影替身。
    *
-   * <p>数据流与边界：生产代码仍负责组装请求和消费结果；这里只验证目录唯一索引所需的 {@code companyId} 与规范化 {@code factionId|categoryId}
+   * <p>数据流与边界：生产代码仍负责组装请求和消费结果；这里只验证目录唯一索引所需的 {@code companyId} 与规范化 {@code factionId|profileId}
    * 不重复，然后把请求字段逐项复制 回响应 DTO。测试替身不自行增删 display override，也不推导业务身份或哈希，因此能够真实 暴露宿主层“把显示覆盖误写入 canonical
    * 目录”的接线错误。
    */
@@ -124,24 +124,24 @@ final class CompanyEconomyEquityContractTestTransportV1 {
     SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T[] projected =
         new SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T[source.length];
     Set<String> companyIds = new HashSet<String>();
-    Set<String> factionCategories = new HashSet<String>();
+    Set<String> factionProfiles = new HashSet<String>();
     for (int index = 0; index < source.length; index++) {
       SxbCompanyEconomyEquityClosureContractCompanyCatalogEntryV1T entry =
           Objects.requireNonNull(source[index], "catalog entry");
-      // 与 Rust ABI155 的索引闭包保持一致：companyId 必须全局唯一，faction/category 必须先
+      // 与 Rust ABI155 的索引闭包保持一致：companyId 必须全局唯一，faction/profile 必须先
       // trim 再按 Locale.ROOT 小写归并；重复键直接返回 INVALID_INPUT 而不是静默覆盖。
       String companyId = Objects.requireNonNull(entry.getCompanyId(), "companyId");
       String factionId = Objects.requireNonNull(entry.getFactionId(), "factionId");
-      String categoryId = Objects.requireNonNull(entry.getCategoryId(), "categoryId");
+      String profileId = Objects.requireNonNull(entry.getProfileId(), "profileId");
       if (!companyIds.add(companyId)) {
         throw new IllegalArgumentException("duplicate companyId: " + companyId);
       }
-      String categoryKey =
+      String profileKey =
           factionId.trim().toLowerCase(Locale.ROOT)
               + "|"
-              + categoryId.trim().toLowerCase(Locale.ROOT);
-      if (!factionCategories.add(categoryKey)) {
-        throw new IllegalArgumentException("duplicate faction/category: " + categoryKey);
+              + profileId.trim().toLowerCase(Locale.ROOT);
+      if (!factionProfiles.add(profileKey)) {
+        throw new IllegalArgumentException("duplicate faction/profile: " + profileKey);
       }
       projected[index] = copyCatalogEntry(entry);
     }

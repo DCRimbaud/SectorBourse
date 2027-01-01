@@ -17,9 +17,9 @@ public final class TradingWorkstationHeaderLayoutV1 {
   public static final float NAVIGATION_VERTICAL_INSET = 5f;
   public static final float NAVIGATION_BUTTON_VERTICAL_INSET = 4f;
 
-  // 顶栏原先把行业条限制在 430px，字号提升后会迫使四列各缩到 105px，四字行业名与涨幅
-  // 只能互相挤压。加宽到 520px 正好利用“指数”和“时间”之间原有的大段空白，不改变右侧卡片。
-  public static final float SECTOR_WIDTH = 520f;
+  // 顶栏行业条最多容纳十个行业。加宽到 700px 后，宽屏可使用五列两行或四列三行，
+  // 中英文行业名与涨跌幅无需缩到不可读字号，也不会越过右侧指数和时间卡片。
+  public static final float SECTOR_WIDTH = 700f;
   public static final float MIN_SECTOR_WIDTH = 128f;
   public static final float SECTOR_GAP = 8f;
   public static final float TRADE_DIRECTOR_WIDTH = 68f;
@@ -117,8 +117,7 @@ public final class TradingWorkstationHeaderLayoutV1 {
   /**
    * 根据真实导航项数量和首选宽度解析单行命令栏。
    *
-   * <p>1920 母版严格保留目标几何：导航槽、430 行业条、68/54 预留入口，以及右侧 128/330/60/82
-   * 四段。宽度不足时固定右侧卡片的紧凑尺寸并压缩行业条，避免返回重叠矩形。
+   * <p>1920 母版使用扩展后的行业条宽度容纳十个行业，并保留导航、预留入口和右侧账户动作 的互不重叠几何。宽度不足时固定右侧卡片的紧凑尺寸并压缩行业条，避免返回重叠矩形。
    */
   public static TradingWorkstationHeaderLayoutV1 resolve(
       float width, float height, float navigationItemWidth, int navigationItemCount) {

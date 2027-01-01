@@ -21,7 +21,7 @@ final class TradingWorkstationHeaderLayoutV1Test {
     assertEquals(layout.navigation().right() + 8f, layout.ticker().x(), 0.001f);
     // 正文提升到 13px 后，行业条与资金卡从原 430/330px 扩到 520/370px；
     // 新增宽度来自原本闲置的中央空隙，不挤压左右主栏。
-    assertEquals(520f, layout.ticker().width(), 0.001f);
+    assertEquals(TradingWorkstationHeaderLayoutV1.SECTOR_WIDTH, layout.ticker().width(), 0.001f);
     assertEquals(68f, layout.tradeDirector().width(), 0.001f);
     // 宽屏英文 Indices/Porthole/Close [ESC] 均在 14px 正文下完整显示；72/72/104px
     // 只在 1920 母版及更宽视口启用，紧凑最小宽度另走独立常量避免 1170 溢出。

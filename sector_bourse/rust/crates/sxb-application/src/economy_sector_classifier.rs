@@ -450,14 +450,14 @@ fn vanilla_provider() -> EconomySectorRuleProviderFactV1 {
     add_exact(
         &mut rules,
         "farming",
-        "agriculture",
+        "food_production",
         EconomySectorRoleV1::Productive,
         &["farming"],
     );
     add_exact(
         &mut rules,
         "aquaculture",
-        "aquaculture",
+        "food_production",
         EconomySectorRoleV1::Productive,
         &["aquaculture"],
     );
@@ -513,8 +513,8 @@ fn vanilla_provider() -> EconomySectorRuleProviderFactV1 {
     add_exact(
         &mut rules,
         "defense",
-        "defense",
-        EconomySectorRoleV1::Defense,
+        "fleet_services",
+        EconomySectorRoleV1::Services,
         &[
             "militarybase",
             "patrolhq",
@@ -529,8 +529,8 @@ fn vanilla_provider() -> EconomySectorRuleProviderFactV1 {
     add_exact(
         &mut rules,
         "population",
-        "population",
-        EconomySectorRoleV1::Social,
+        "fleet_services",
+        EconomySectorRoleV1::Services,
         &["population"],
     );
     add_exact(
@@ -543,7 +543,7 @@ fn vanilla_provider() -> EconomySectorRuleProviderFactV1 {
     add_exact(
         &mut rules,
         "cryosanctum",
-        "life_sciences",
+        "medical_sciences",
         EconomySectorRoleV1::Research,
         &["cryosanctum"],
     );
@@ -554,6 +554,13 @@ fn vanilla_provider() -> EconomySectorRuleProviderFactV1 {
         "mining",
         EconomySectorRoleV1::Productive,
         "mining",
+    );
+    add_tag_fallback(
+        &mut rules,
+        "tag-food-production",
+        "food_production",
+        EconomySectorRoleV1::Productive,
+        "farming",
     );
     add_tag_fallback(
         &mut rules,
@@ -579,34 +586,90 @@ fn vanilla_provider() -> EconomySectorRuleProviderFactV1 {
     add_tag_fallback(
         &mut rules,
         "tag-military",
-        "defense",
-        EconomySectorRoleV1::Defense,
+        "fleet_services",
+        EconomySectorRoleV1::Services,
         "military",
     );
     add_tag_fallback(
         &mut rules,
         "tag-population",
-        "population",
-        EconomySectorRoleV1::Social,
+        "fleet_services",
+        EconomySectorRoleV1::Services,
         "population",
     );
     add_category_fallback(
         &mut rules,
         "category-agriculture",
-        "agriculture",
+        "food_production",
         EconomySectorRoleV1::Productive,
         &["agriculture", "farming", "aquaculture"],
     );
     add_category_fallback(
         &mut rules,
         "category-research",
-        "research_services",
+        "medical_sciences",
         EconomySectorRoleV1::Research,
         &["research"],
     );
+    add_commodity_sector_rules(&mut rules);
+    add_commodity_source_rules(&mut rules);
     EconomySectorRuleProviderFactV1 {
         provider_id: "vanilla".to_owned(),
         rules,
+    }
+}
+
+fn add_commodity_sector_rules(rules: &mut Vec<EconomySectorRuleFactV1>) {
+    for (sector_id, role) in [
+        ("food_production", EconomySectorRoleV1::Productive),
+        ("mining", EconomySectorRoleV1::Productive),
+        ("refining", EconomySectorRoleV1::Processing),
+        ("energy_processing", EconomySectorRoleV1::Processing),
+        ("heavy_industry", EconomySectorRoleV1::Manufacturing),
+        ("consumer_goods", EconomySectorRoleV1::Manufacturing),
+        ("fleet_services", EconomySectorRoleV1::Services),
+        ("medical_sciences", EconomySectorRoleV1::Research),
+        ("advanced_materials", EconomySectorRoleV1::Manufacturing),
+    ] {
+        rules.push(EconomySectorRuleFactV1 {
+            rule_id: format!("commodity-anchor-{sector_id}"),
+            priority: 260,
+            criteria: EconomyRuleCriteriaV1 {
+                commodity_categories: vec![format!("commodity_sector_{sector_id}")],
+                ..EconomyRuleCriteriaV1::default()
+            },
+            target: EconomySectorDefinitionV1 {
+                sector_id: sector_id.to_owned(),
+                role,
+            },
+        });
+    }
+}
+
+fn add_commodity_source_rules(rules: &mut Vec<EconomySectorRuleFactV1>) {
+    for (sector_id, role) in [
+        ("food_production", EconomySectorRoleV1::Productive),
+        ("mining", EconomySectorRoleV1::Productive),
+        ("refining", EconomySectorRoleV1::Processing),
+        ("energy_processing", EconomySectorRoleV1::Processing),
+        ("heavy_industry", EconomySectorRoleV1::Manufacturing),
+        ("consumer_goods", EconomySectorRoleV1::Manufacturing),
+        ("fleet_services", EconomySectorRoleV1::Services),
+        ("medical_sciences", EconomySectorRoleV1::Research),
+        ("advanced_materials", EconomySectorRoleV1::Manufacturing),
+    ] {
+        rules.push(EconomySectorRuleFactV1 {
+            rule_id: format!("commodity-source-{sector_id}"),
+            priority: 320,
+            criteria: EconomyRuleCriteriaV1 {
+                industry_ids: vec![format!("commodity_source_{sector_id}")],
+                ..EconomyRuleCriteriaV1::default()
+            },
+            target: EconomySectorDefinitionV1 {
+                sector_id: sector_id.to_owned(),
+                role,
+            },
+        });
     }
 }
 
@@ -697,7 +760,7 @@ mod tests {
         let decisions = classify_economy_sectors(true, &[], &observations).expect("classification");
         assert_eq!(
             decisions[0].sector.as_ref().expect("farming").sector_id,
-            "agriculture"
+            "food_production"
         );
         assert_eq!(
             decisions[1].sector.as_ref().expect("refining").role,

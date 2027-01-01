@@ -20,8 +20,13 @@ import java.nio.ByteOrder;
 
 public class SxbEconomyObservationAssemblyCommodityRequestV1T {
   private String id;
+  private String sourceModId;
+  private String demandClass;
   private String displayName;
   private String[] tags;
+  private boolean illegal;
+  private boolean supplyLegal;
+  private boolean demandLegal;
   private int availableUnits;
   private int maxSupplyUnits;
   private int maxDemandUnits;
@@ -35,6 +40,14 @@ public class SxbEconomyObservationAssemblyCommodityRequestV1T {
 
   public void setId(String id) { this.id = id; }
 
+  public String getSourceModId() { return sourceModId; }
+
+  public void setSourceModId(String sourceModId) { this.sourceModId = sourceModId; }
+
+  public String getDemandClass() { return demandClass; }
+
+  public void setDemandClass(String demandClass) { this.demandClass = demandClass; }
+
   public String getDisplayName() { return displayName; }
 
   public void setDisplayName(String displayName) { this.displayName = displayName; }
@@ -42,6 +55,18 @@ public class SxbEconomyObservationAssemblyCommodityRequestV1T {
   public String[] getTags() { return tags; }
 
   public void setTags(String[] tags) { this.tags = tags; }
+
+  public boolean getIllegal() { return illegal; }
+
+  public void setIllegal(boolean illegal) { this.illegal = illegal; }
+
+  public boolean getSupplyLegal() { return supplyLegal; }
+
+  public void setSupplyLegal(boolean supplyLegal) { this.supplyLegal = supplyLegal; }
+
+  public boolean getDemandLegal() { return demandLegal; }
+
+  public void setDemandLegal(boolean demandLegal) { this.demandLegal = demandLegal; }
 
   public int getAvailableUnits() { return availableUnits; }
 
@@ -78,8 +103,13 @@ public class SxbEconomyObservationAssemblyCommodityRequestV1T {
 
   public SxbEconomyObservationAssemblyCommodityRequestV1T() {
     this.id = null;
+    this.sourceModId = null;
+    this.demandClass = null;
     this.displayName = null;
     this.tags = null;
+    this.illegal = false;
+    this.supplyLegal = false;
+    this.demandLegal = false;
     this.availableUnits = 0;
     this.maxSupplyUnits = 0;
     this.maxDemandUnits = 0;

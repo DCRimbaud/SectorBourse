@@ -17,7 +17,7 @@
     "productionFiles": 650,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 202355,
+    "totalLines": 202618,
     "categories": {
       "delete-legacy": 2,
       "host-required": 374,
@@ -525,7 +525,7 @@
       "path": "src/main/java/org/sectorbourse/contracts/company/CompanyCatalogV1.java",
       "package": "org.sectorbourse.contracts.company",
       "className": "CompanyCatalogV1",
-      "lineCount": 175,
+      "lineCount": 226,
       "category": "host-required",
       "owner": "WP1",
       "reason": "ABI154-156 contract boundary retains only immutable DTOs, pure enum metadata, narrow host ports, or generated typed mapping; all validation, ordering, formulas, hashes, and state transitions are single-sourced in Rust."
@@ -3252,7 +3252,7 @@
       "path": "src/main/java/org/sectorbourse/ui/TradingWorkstationHeaderLayoutV1.java",
       "package": "org.sectorbourse.ui",
       "className": "TradingWorkstationHeaderLayoutV1",
-      "lineCount": 301,
+      "lineCount": 300,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Pure UI layout, palette, geometry, transient navigation/input state, command descriptor, or resource key may remain Java only when it does not compute business results."
@@ -3855,7 +3855,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/GameCommodityObservation.java",
       "package": "org.sectorbourse.adapters.starsector.observation",
       "className": "GameCommodityObservation",
-      "lineCount": 415,
+      "lineCount": 481,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Starsector host observation capture container or encoding helper only; canonical source hashes, event identity, aggregation, classification, and business rules live in Rust."
@@ -3981,7 +3981,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/StarsectorCommodityObservationAdapterV1.java",
       "package": "org.sectorbourse.adapters.starsector.observation",
       "className": "StarsectorCommodityObservationAdapterV1",
-      "lineCount": 207,
+      "lineCount": 210,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Campaign/Economy/Market/Industry API observation or event listener is host-forced Java; signal, valuation, and aggregation logic must stay out of it."
@@ -4017,7 +4017,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/StarsectorEconomyCompanyProjectionAdapterV1.java",
       "package": "org.sectorbourse.adapters.starsector.observation",
       "className": "StarsectorEconomyCompanyProjectionAdapterV1",
-      "lineCount": 951,
+      "lineCount": 960,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Strict ABI102 request serialization, native binding, response validation and DTO reconstruction only; policy canonicalization, projection grouping, catalog selection, instrument links and hashes live in Rust."
@@ -4035,7 +4035,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/StarsectorEconomyTypedWireV1.java",
       "package": "org.sectorbourse.adapters.starsector.observation",
       "className": "StarsectorEconomyTypedWireV1",
-      "lineCount": 1256,
+      "lineCount": 1261,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Campaign/Economy/Market/Industry API observation or event listener is host-forced Java; signal, valuation, and aggregation logic must stay out of it."
@@ -4260,7 +4260,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/StarsectorCompanyCatalogNamingV1.java",
       "package": "org.sectorbourse.adapters.starsector.settings",
       "className": "StarsectorCompanyCatalogNamingV1",
-      "lineCount": 356,
+      "lineCount": 380,
       "category": "migrate-rust",
       "owner": "WP1",
       "reason": "Configuration parsing, display-name policy, company policy, or stock-only scope decision moves to Rust runtime-policy/campaign-start validation."
@@ -4854,7 +4854,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/MarketScreenerContentV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "MarketScreenerContentV1",
-      "lineCount": 695,
+      "lineCount": 714,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -4863,7 +4863,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/MarketScreenerFixtureContentV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "MarketScreenerFixtureContentV1",
-      "lineCount": 544,
+      "lineCount": 546,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -4872,7 +4872,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/MarketScreenerViewV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "MarketScreenerViewV1",
-      "lineCount": 965,
+      "lineCount": 987,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -5106,7 +5106,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/ScrollView.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "ScrollView",
-      "lineCount": 333,
+      "lineCount": 379,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -6204,7 +6204,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalSessionPresenterV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui",
       "className": "TradingTerminalSessionPresenterV1",
-      "lineCount": 4255,
+      "lineCount": 4268,
       "category": "ui-host-required",
       "owner": "WP1/WP6",
       "reason": "Thin UI composition, retained view assembly, protocol calls, caches, and localized display formatting only; all trading, risk, dividend, ranking, aggregation, and projection rules live in Rust."
@@ -6249,7 +6249,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalWorkstationPresenterV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui",
       "className": "TradingTerminalWorkstationPresenterV1",
-      "lineCount": 12016,
+      "lineCount": 12020,
       "category": "ui-host-required",
       "owner": "WP1/WP6",
       "reason": "Thin UI composition, retained view assembly, protocol calls, caches, and localized display formatting only; all trading, risk, dividend, ranking, aggregation, and projection rules live in Rust."

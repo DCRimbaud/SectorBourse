@@ -1932,6 +1932,10 @@
       "text": "Avail. margin",
       "maxLength": 18
     },
+    "sxb.ui.sector.food_production": {
+      "text": "Food Production",
+      "maxLength": 28
+    },
     "sxb.ui.sector.agriculture": {
       "text": "Agriculture",
       "maxLength": 24
@@ -1959,6 +1963,18 @@
     "sxb.ui.sector.consumer_goods": {
       "text": "Consumer Goods",
       "maxLength": 28
+    },
+    "sxb.ui.sector.fleet_services": {
+      "text": "Fleet Services",
+      "maxLength": 32
+    },
+    "sxb.ui.sector.medical_sciences": {
+      "text": "Medical Sciences",
+      "maxLength": 32
+    },
+    "sxb.ui.sector.advanced_materials": {
+      "text": "Advanced Materials",
+      "maxLength": 32
     },
     "sxb.ui.sector.commercial_services": {
       "text": "Commercial Services",

@@ -1932,6 +1932,10 @@
       "text": "可用保证金",
       "maxLength": 18
     },
+    "sxb.ui.sector.food_production": {
+      "text": "食品生产",
+      "maxLength": 28
+    },
     "sxb.ui.sector.agriculture": {
       "text": "农业",
       "maxLength": 24
@@ -1959,6 +1963,18 @@
     "sxb.ui.sector.consumer_goods": {
       "text": "消费品",
       "maxLength": 28
+    },
+    "sxb.ui.sector.fleet_services": {
+      "text": "舰队勤务",
+      "maxLength": 32
+    },
+    "sxb.ui.sector.medical_sciences": {
+      "text": "医药生科",
+      "maxLength": 32
+    },
+    "sxb.ui.sector.advanced_materials": {
+      "text": "先进材料",
+      "maxLength": 32
     },
     "sxb.ui.sector.commercial_services": {
       "text": "商业服务",

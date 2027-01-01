@@ -1979,6 +1979,13 @@ mod _wire_generated_bindings {
         let field_kind = field_kind_wire.clone();
         let field_role_wire = source.role.as_ref().ok_or_else(|| "missing required field role".to_owned())?;
         let field_role = field_role_wire.clone();
+        let field_sector_id;
+        if let Some(field_sector_id_wire) = source.sector_id.as_ref() {
+            let field_sector_id_decoded = field_sector_id_wire.clone();
+            field_sector_id = field_sector_id_decoded;
+        } else {
+            field_sector_id = Default::default();
+        }
         let field_player_owned = source.player_owned;
         let field_functional = source.functional;
         let field_building = source.building;
@@ -1994,14 +2001,27 @@ mod _wire_generated_bindings {
         } else {
             field_tags = Default::default();
         }
+        let field_commodity_tags;
+        if let Some(field_commodity_tags_wire) = source.commodity_tags.as_ref() {
+            let mut field_commodity_tags_decoded = Vec::with_capacity(field_commodity_tags_wire.len());
+            for field_commodity_tags_decoded_item in field_commodity_tags_wire {
+                let field_commodity_tags_decoded_value = field_commodity_tags_decoded_item.clone();
+                field_commodity_tags_decoded.push(field_commodity_tags_decoded_value);
+            }
+            field_commodity_tags = field_commodity_tags_decoded;
+        } else {
+            field_commodity_tags = Default::default();
+        }
         Ok(ContractFactionIndustryEvidence {
             kind: field_kind,
             role: field_role,
+            sector_id: field_sector_id,
             player_owned: field_player_owned,
             functional: field_functional,
             building: field_building,
             upgrading: field_upgrading,
             tags: field_tags,
+            commodity_tags: field_commodity_tags,
         })
     }
 

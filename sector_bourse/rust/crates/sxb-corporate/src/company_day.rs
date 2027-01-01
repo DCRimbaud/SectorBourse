@@ -2272,9 +2272,10 @@ fn target_group_key(
     observation: &CompanyMarketObservationV1,
 ) -> String {
     let faction = observation.owner_faction_id().unwrap_or("unknown");
-    if let Some(entry) = catalog.find_by_faction_category(
+    if let Some(entry) = catalog.find_for_faction_sector(
         faction,
         category_for_sector(observation.normalized_sector()),
+        observation.normalized_sector(),
     ) {
         return format!("catalog:{}", entry.company_id());
     }

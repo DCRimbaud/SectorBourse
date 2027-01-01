@@ -27,6 +27,7 @@ import org.sectorbourse.adapters.starsector.observation.GameMarketObservation;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyEconomyEquityContractProtocolV1;
+import org.sectorbourse.contracts.economy.EconomyCommodityObservationV1;
 import org.sectorbourse.contracts.economy.EconomyIndustryObservationV1;
 import org.sectorbourse.contracts.economy.EconomySectorClassificationBatchV1;
 import org.sectorbourse.contracts.economy.EconomySectorClassificationV1;
@@ -277,21 +278,44 @@ public final class StarsectorCompanyCatalogNamingV1 {
             observation.industries.size());
     for (EconomySectorClassificationV1 classification : observation.industries) {
       EconomyIndustryObservationV1 industry = classification.observation();
+      if (!classification.sectorId().isPresent() || !hasCommodityAnchor(industry)) {
+        continue;
+      }
       SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1T evidence =
           new SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1T();
       evidence.setKind(industry.kind().name());
       evidence.setRole(classification.role().name());
+      evidence.setSectorId(classification.sectorId().get());
       evidence.setPlayerOwned(industry.operationalEvidence().playerOwned());
       evidence.setFunctional(industry.operationalEvidence().functional());
       evidence.setBuilding(industry.operationalEvidence().building());
       evidence.setUpgrading(industry.operationalEvidence().upgrading());
       evidence.setTags(industry.tags().toArray(new String[0]));
+      LinkedHashSet<String> commodityTags = new LinkedHashSet<String>();
+      for (EconomyCommodityObservationV1 commodity : industry.commodities()) {
+        commodityTags.addAll(commodity.tags());
+        for (String category : commodity.categories()) {
+          if (!"commodity_anchor".equals(category) && !category.startsWith("commodity_sector_")) {
+            commodityTags.add(category);
+          }
+        }
+      }
+      evidence.setCommodityTags(commodityTags.toArray(new String[0]));
       industries.add(evidence);
     }
     target.setIndustries(
         industries.toArray(
             new SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1T[0]));
     return target;
+  }
+
+  private static boolean hasCommodityAnchor(EconomyIndustryObservationV1 industry) {
+    for (EconomyCommodityObservationV1 commodity : industry.commodities()) {
+      if (commodity.categories().contains("commodity_anchor")) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static void logResult(

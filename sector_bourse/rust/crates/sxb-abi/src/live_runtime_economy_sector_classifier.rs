@@ -342,7 +342,7 @@ mod tests {
         assert_eq!(response["decisions"][0]["status"], "CLASSIFIED");
         assert_eq!(
             response["decisions"][0]["sector"]["sectorId"],
-            "agriculture"
+            "food_production"
         );
         assert_eq!(response["decisions"][0]["sector"]["role"], "PRODUCTIVE");
         assert_eq!(

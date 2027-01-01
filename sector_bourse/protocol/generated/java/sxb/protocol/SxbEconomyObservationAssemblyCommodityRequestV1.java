@@ -29,26 +29,40 @@ public final class SxbEconomyObservationAssemblyCommodityRequestV1 extends com.g
   public String id() { int o = __offset(4); return o != 0 ? __string(o + bb_pos) : null; }
   public ByteBuffer idAsByteBuffer() { return __vector_as_bytebuffer(4, 1); }
   public ByteBuffer idInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 4, 1); }
-  public String displayName() { int o = __offset(6); return o != 0 ? __string(o + bb_pos) : null; }
-  public ByteBuffer displayNameAsByteBuffer() { return __vector_as_bytebuffer(6, 1); }
-  public ByteBuffer displayNameInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 6, 1); }
-  public String tags(int j) { int o = __offset(8); return o != 0 ? __string(__vector(o) + j * 4) : null; }
-  public int tagsLength() { int o = __offset(8); return o != 0 ? __vector_len(o) : 0; }
+  public String sourceModId() { int o = __offset(6); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer sourceModIdAsByteBuffer() { return __vector_as_bytebuffer(6, 1); }
+  public ByteBuffer sourceModIdInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 6, 1); }
+  public String demandClass() { int o = __offset(8); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer demandClassAsByteBuffer() { return __vector_as_bytebuffer(8, 1); }
+  public ByteBuffer demandClassInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 8, 1); }
+  public String displayName() { int o = __offset(10); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer displayNameAsByteBuffer() { return __vector_as_bytebuffer(10, 1); }
+  public ByteBuffer displayNameInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 10, 1); }
+  public String tags(int j) { int o = __offset(12); return o != 0 ? __string(__vector(o) + j * 4) : null; }
+  public int tagsLength() { int o = __offset(12); return o != 0 ? __vector_len(o) : 0; }
   public StringVector tagsVector() { return tagsVector(new StringVector()); }
-  public StringVector tagsVector(StringVector obj) { int o = __offset(8); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
-  public int availableUnits() { int o = __offset(10); return o != 0 ? bb.getInt(o + bb_pos) : 0; }
-  public int maxSupplyUnits() { int o = __offset(12); return o != 0 ? bb.getInt(o + bb_pos) : 0; }
-  public int maxDemandUnits() { int o = __offset(14); return o != 0 ? bb.getInt(o + bb_pos) : 0; }
-  public long basePriceRaw() { int o = __offset(16); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
-  public long supplyPriceRaw() { int o = __offset(18); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
-  public long demandPriceRaw() { int o = __offset(20); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
-  public int exportIncome() { int o = __offset(22); return o != 0 ? bb.getInt(o + bb_pos) : 0; }
-  public int demandValue() { int o = __offset(24); return o != 0 ? bb.getInt(o + bb_pos) : 0; }
+  public StringVector tagsVector(StringVector obj) { int o = __offset(12); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public boolean illegal() { int o = __offset(14); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public boolean supplyLegal() { int o = __offset(16); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public boolean demandLegal() { int o = __offset(18); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public int availableUnits() { int o = __offset(20); return o != 0 ? bb.getInt(o + bb_pos) : 0; }
+  public int maxSupplyUnits() { int o = __offset(22); return o != 0 ? bb.getInt(o + bb_pos) : 0; }
+  public int maxDemandUnits() { int o = __offset(24); return o != 0 ? bb.getInt(o + bb_pos) : 0; }
+  public long basePriceRaw() { int o = __offset(26); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long supplyPriceRaw() { int o = __offset(28); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long demandPriceRaw() { int o = __offset(30); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public int exportIncome() { int o = __offset(32); return o != 0 ? bb.getInt(o + bb_pos) : 0; }
+  public int demandValue() { int o = __offset(34); return o != 0 ? bb.getInt(o + bb_pos) : 0; }
 
   public static int createSxbEconomyObservationAssemblyCommodityRequestV1(FlatBufferBuilder builder,
       int idOffset,
+      int sourceModIdOffset,
+      int demandClassOffset,
       int displayNameOffset,
       int tagsOffset,
+      boolean illegal,
+      boolean supplyLegal,
+      boolean demandLegal,
       int availableUnits,
       int maxSupplyUnits,
       int maxDemandUnits,
@@ -57,7 +71,7 @@ public final class SxbEconomyObservationAssemblyCommodityRequestV1 extends com.g
       long demandPriceRaw,
       int exportIncome,
       int demandValue) {
-    builder.startTable(11);
+    builder.startTable(16);
     SxbEconomyObservationAssemblyCommodityRequestV1.addDemandPriceRaw(builder, demandPriceRaw);
     SxbEconomyObservationAssemblyCommodityRequestV1.addSupplyPriceRaw(builder, supplyPriceRaw);
     SxbEconomyObservationAssemblyCommodityRequestV1.addBasePriceRaw(builder, basePriceRaw);
@@ -68,24 +82,34 @@ public final class SxbEconomyObservationAssemblyCommodityRequestV1 extends com.g
     SxbEconomyObservationAssemblyCommodityRequestV1.addAvailableUnits(builder, availableUnits);
     SxbEconomyObservationAssemblyCommodityRequestV1.addTags(builder, tagsOffset);
     SxbEconomyObservationAssemblyCommodityRequestV1.addDisplayName(builder, displayNameOffset);
+    SxbEconomyObservationAssemblyCommodityRequestV1.addDemandClass(builder, demandClassOffset);
+    SxbEconomyObservationAssemblyCommodityRequestV1.addSourceModId(builder, sourceModIdOffset);
     SxbEconomyObservationAssemblyCommodityRequestV1.addId(builder, idOffset);
+    SxbEconomyObservationAssemblyCommodityRequestV1.addDemandLegal(builder, demandLegal);
+    SxbEconomyObservationAssemblyCommodityRequestV1.addSupplyLegal(builder, supplyLegal);
+    SxbEconomyObservationAssemblyCommodityRequestV1.addIllegal(builder, illegal);
     return SxbEconomyObservationAssemblyCommodityRequestV1.endSxbEconomyObservationAssemblyCommodityRequestV1(builder);
   }
 
-  public static void startSxbEconomyObservationAssemblyCommodityRequestV1(FlatBufferBuilder builder) { builder.startTable(11); }
+  public static void startSxbEconomyObservationAssemblyCommodityRequestV1(FlatBufferBuilder builder) { builder.startTable(16); }
   public static void addId(FlatBufferBuilder builder, int idOffset) { builder.addOffset(0, idOffset, 0); }
-  public static void addDisplayName(FlatBufferBuilder builder, int displayNameOffset) { builder.addOffset(1, displayNameOffset, 0); }
-  public static void addTags(FlatBufferBuilder builder, int tagsOffset) { builder.addOffset(2, tagsOffset, 0); }
+  public static void addSourceModId(FlatBufferBuilder builder, int sourceModIdOffset) { builder.addOffset(1, sourceModIdOffset, 0); }
+  public static void addDemandClass(FlatBufferBuilder builder, int demandClassOffset) { builder.addOffset(2, demandClassOffset, 0); }
+  public static void addDisplayName(FlatBufferBuilder builder, int displayNameOffset) { builder.addOffset(3, displayNameOffset, 0); }
+  public static void addTags(FlatBufferBuilder builder, int tagsOffset) { builder.addOffset(4, tagsOffset, 0); }
   public static int createTagsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startTagsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
-  public static void addAvailableUnits(FlatBufferBuilder builder, int availableUnits) { builder.addInt(3, availableUnits, 0); }
-  public static void addMaxSupplyUnits(FlatBufferBuilder builder, int maxSupplyUnits) { builder.addInt(4, maxSupplyUnits, 0); }
-  public static void addMaxDemandUnits(FlatBufferBuilder builder, int maxDemandUnits) { builder.addInt(5, maxDemandUnits, 0); }
-  public static void addBasePriceRaw(FlatBufferBuilder builder, long basePriceRaw) { builder.addLong(6, basePriceRaw, 0L); }
-  public static void addSupplyPriceRaw(FlatBufferBuilder builder, long supplyPriceRaw) { builder.addLong(7, supplyPriceRaw, 0L); }
-  public static void addDemandPriceRaw(FlatBufferBuilder builder, long demandPriceRaw) { builder.addLong(8, demandPriceRaw, 0L); }
-  public static void addExportIncome(FlatBufferBuilder builder, int exportIncome) { builder.addInt(9, exportIncome, 0); }
-  public static void addDemandValue(FlatBufferBuilder builder, int demandValue) { builder.addInt(10, demandValue, 0); }
+  public static void addIllegal(FlatBufferBuilder builder, boolean illegal) { builder.addBoolean(5, illegal, false); }
+  public static void addSupplyLegal(FlatBufferBuilder builder, boolean supplyLegal) { builder.addBoolean(6, supplyLegal, false); }
+  public static void addDemandLegal(FlatBufferBuilder builder, boolean demandLegal) { builder.addBoolean(7, demandLegal, false); }
+  public static void addAvailableUnits(FlatBufferBuilder builder, int availableUnits) { builder.addInt(8, availableUnits, 0); }
+  public static void addMaxSupplyUnits(FlatBufferBuilder builder, int maxSupplyUnits) { builder.addInt(9, maxSupplyUnits, 0); }
+  public static void addMaxDemandUnits(FlatBufferBuilder builder, int maxDemandUnits) { builder.addInt(10, maxDemandUnits, 0); }
+  public static void addBasePriceRaw(FlatBufferBuilder builder, long basePriceRaw) { builder.addLong(11, basePriceRaw, 0L); }
+  public static void addSupplyPriceRaw(FlatBufferBuilder builder, long supplyPriceRaw) { builder.addLong(12, supplyPriceRaw, 0L); }
+  public static void addDemandPriceRaw(FlatBufferBuilder builder, long demandPriceRaw) { builder.addLong(13, demandPriceRaw, 0L); }
+  public static void addExportIncome(FlatBufferBuilder builder, int exportIncome) { builder.addInt(14, exportIncome, 0); }
+  public static void addDemandValue(FlatBufferBuilder builder, int demandValue) { builder.addInt(15, demandValue, 0); }
   public static int endSxbEconomyObservationAssemblyCommodityRequestV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -105,11 +129,21 @@ public final class SxbEconomyObservationAssemblyCommodityRequestV1 extends com.g
   public void unpackTo(SxbEconomyObservationAssemblyCommodityRequestV1T _o) {
     String _oId = id();
     _o.setId(_oId);
+    String _oSourceModId = sourceModId();
+    _o.setSourceModId(_oSourceModId);
+    String _oDemandClass = demandClass();
+    _o.setDemandClass(_oDemandClass);
     String _oDisplayName = displayName();
     _o.setDisplayName(_oDisplayName);
     String[] _oTags = new String[tagsLength()];
     for (int _j = 0; _j < tagsLength(); ++_j) {_oTags[_j] = tags(_j);}
     _o.setTags(_oTags);
+    boolean _oIllegal = illegal();
+    _o.setIllegal(_oIllegal);
+    boolean _oSupplyLegal = supplyLegal();
+    _o.setSupplyLegal(_oSupplyLegal);
+    boolean _oDemandLegal = demandLegal();
+    _o.setDemandLegal(_oDemandLegal);
     int _oAvailableUnits = availableUnits();
     _o.setAvailableUnits(_oAvailableUnits);
     int _oMaxSupplyUnits = maxSupplyUnits();
@@ -130,6 +164,8 @@ public final class SxbEconomyObservationAssemblyCommodityRequestV1 extends com.g
   public static int pack(FlatBufferBuilder builder, SxbEconomyObservationAssemblyCommodityRequestV1T _o) {
     if (_o == null) return 0;
     int _id = _o.getId() == null ? 0 : builder.createString(_o.getId());
+    int _sourceModId = _o.getSourceModId() == null ? 0 : builder.createString(_o.getSourceModId());
+    int _demandClass = _o.getDemandClass() == null ? 0 : builder.createString(_o.getDemandClass());
     int _displayName = _o.getDisplayName() == null ? 0 : builder.createString(_o.getDisplayName());
     int _tags = 0;
     if (_o.getTags() != null) {
@@ -141,8 +177,13 @@ public final class SxbEconomyObservationAssemblyCommodityRequestV1 extends com.g
     return createSxbEconomyObservationAssemblyCommodityRequestV1(
       builder,
       _id,
+      _sourceModId,
+      _demandClass,
       _displayName,
       _tags,
+      _o.getIllegal(),
+      _o.getSupplyLegal(),
+      _o.getDemandLegal(),
       _o.getAvailableUnits(),
       _o.getMaxSupplyUnits(),
       _o.getMaxDemandUnits(),

@@ -61,6 +61,7 @@ mod director_training_label_projector;
 mod dividend_ledger;
 mod dividend_ui_projection;
 mod dividend_ui_view_projection;
+mod economy_commodity_policy;
 mod economy_company_observation_factory;
 mod economy_company_projection;
 mod economy_metric_allocation;
@@ -270,6 +271,13 @@ pub use dividend_ui_view_projection::{
     project_dividend_ui_view, DividendUiProjectedActionV1, DividendUiSourceActionV1,
     DividendUiSourceClaimV1, DividendUiSourcePaymentItemV1, DividendUiSourceReceiptV1,
     DividendUiSourceViewV1, DividendUiViewProjectionErrorV1, DividendUiViewProjectionV1,
+};
+pub use economy_commodity_policy::{
+    classify_commodity_for_company, commodity_categories, has_commodity_supply_evidence,
+    is_approved_company_sector, is_eligible_company_commodity, is_excluded_company_commodity,
+    is_new_company_sector, CommodityPolicyInputV1, CommoditySectorAssignmentV1,
+    APPROVED_COMPANY_SECTORS_V1, COMMODITY_ANCHOR_CATEGORY_V1, NEW_COMPANY_SECTORS_V1,
+    ORIGINAL_COMPANY_SECTORS_V1,
 };
 pub use economy_company_observation_factory::{
     create_economy_company_observation_batch, create_fallback_company_observation_batch,

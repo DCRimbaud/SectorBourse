@@ -1,0 +1,613 @@
+SourceModId	FactionId	SectorId	ChineseName	EnglishName
+adversary	adversary	food_production	垒垣食品	Bastion Foods
+adversary	adversary	consumer_goods	余温生活科技	Afterglow Living
+adversary	adversary	mining	寒垒矿业集团	Coldrampart Mining
+adversary	adversary	refining	灰垒材料实验室	Grayhold Materials
+adversary	adversary	energy_processing	极夜能源	Polar Night Energy
+adversary	adversary	heavy_industry	逆刃重工装备集团	Counterblade Heavy Industries
+adversary	adversary	advanced_materials	静默系统	Silent Systems
+adversary	adversary	fleet_services	远垒舰队勤务	Farhold Fleet Services
+adversary	adversary	medical_sciences	净区生命科学	Cleanzone Medical
+FSF_MilitaryCorporation	aEP_FSF	food_production	安契食品科技	Orderpact Foods
+FSF_MilitaryCorporation	aEP_FSF	consumer_goods	宿营生活服务	Bivouac Living
+FSF_MilitaryCorporation	aEP_FSF	mining	岩盾矿业集团	Rockguard Mining
+FSF_MilitaryCorporation	aEP_FSF	refining	锻链材料实验室	Forgechain Materials
+FSF_MilitaryCorporation	aEP_FSF	energy_processing	前哨能源	Outpost Energy
+FSF_MilitaryCorporation	aEP_FSF	heavy_industry	锋线重工集团	Frontedge Heavy Industries
+FSF_MilitaryCorporation	aEP_FSF	advanced_materials	战备科技系统	Readiness Technologies
+FSF_MilitaryCorporation	aEP_FSF	fleet_services	护航勤务	Convoy Fleet Services
+FSF_MilitaryCorporation	aEP_FSF	medical_sciences	战地医疗	Fieldmed Health
+apex_design	apex_design	food_production	沃合食品	Agroform Foods
+apex_design	apex_design	consumer_goods	匠居生活科技	Makerhab Living
+apex_design	apex_design	mining	岩匠矿业集团	Rockform Mining
+apex_design	apex_design	refining	铸流材料科技	Foundryline Materials
+apex_design	apex_design	energy_processing	聚能动力	Flux Energy
+apex_design	apex_design	heavy_industry	穹顶重工装备集团	Dome Works Heavy Industries
+apex_design	apex_design	advanced_materials	棱镜科技	Prism Technologies
+apex_design	apex_design	fleet_services	共航舰队勤务	Fleetline Services
+apex_design	apex_design	medical_sciences	善工医疗科技	Careform Medical
+Avali_Mod_Core	avali_explorer	food_production	绒穗食品科技	Plumespire Foods
+Avali_Mod_Core	avali_explorer	consumer_goods	暖灯生活系统	Lampnest Living
+Avali_Mod_Core	avali_explorer	mining	巢岩矿业集团	Neststone Mining
+Avali_Mod_Core	avali_explorer	refining	暖晶材料实验室	Warmcrystal Materials
+Avali_Mod_Core	avali_explorer	energy_processing	星绒能源	Starplume Energy
+Avali_Mod_Core	avali_explorer	heavy_industry	翼铸重工装备	Wingforge Heavy Industries
+Avali_Mod_Core	avali_explorer	advanced_materials	羽阵科技	Plume Array Technologies
+Avali_Mod_Core	avali_explorer	fleet_services	迁航舰队勤务集团	Wayflock Fleet Services
+Avali_Mod_Core	avali_explorer	medical_sciences	栖息生命科学	Roost Health
+blackrock_driveyards	blackrock_driveyards	food_production	苔原食品	Mossfield Foods
+blackrock_driveyards	blackrock_driveyards	consumer_goods	炉居生活科技	Hearthrock Living
+blackrock_driveyards	blackrock_driveyards	mining	砾脉矿业集团	Shalegrid Mining
+blackrock_driveyards	blackrock_driveyards	refining	碳岩材料实验室	Carborock Materials
+blackrock_driveyards	blackrock_driveyards	energy_processing	熔核能源系统	Forgecore Energy
+blackrock_driveyards	blackrock_driveyards	heavy_industry	乌钢重工装备集团	Ebonyard Heavy Industries
+blackrock_driveyards	blackrock_driveyards	advanced_materials	暗道系统	Darkrun Systems
+blackrock_driveyards	blackrock_driveyards	fleet_services	坞链舰队勤务	Dockchain Fleet Services
+blackrock_driveyards	blackrock_driveyards	medical_sciences	白房医疗科技	Whitebay Medical
+BlueSeaFisher	BlueSeaFisher	food_production	潮获食品科技	Tidecatch Foods
+BlueSeaFisher	BlueSeaFisher	consumer_goods	盐风生活服务	Saltwind Living
+BlueSeaFisher	BlueSeaFisher	mining	海床矿业集团	Seabed Mining
+BlueSeaFisher	BlueSeaFisher	refining	礁构材料科技	Reefworks Materials
+BlueSeaFisher	BlueSeaFisher	energy_processing	汐流能源	Tideturn Energy
+BlueSeaFisher	BlueSeaFisher	heavy_industry	深坞重工装备集团	Deepharbor Heavy Industries
+BlueSeaFisher	BlueSeaFisher	advanced_materials	蓝鳍科技	Bluefin Technologies
+BlueSeaFisher	BlueSeaFisher	fleet_services	舟巡舰队勤务	Skiffwatch Fleet Services
+BlueSeaFisher	BlueSeaFisher	medical_sciences	蓝藻生命科学	Algacare Biosciences
+HMI_brighton	brighton	food_production	归仓食品	Homegranary Foods
+HMI_brighton	brighton	consumer_goods	安舍生活科技	Hearthrest Living
+HMI_brighton	brighton	mining	岸岩矿业集团	Shorestone Mining
+HMI_brighton	brighton	refining	港冶材料实验室	Harborforge Materials
+HMI_brighton	brighton	energy_processing	塔灯能源	Lanternspire Energy
+HMI_brighton	brighton	heavy_industry	门枢重工装备	Gateforge Heavy Industries
+HMI_brighton	brighton	advanced_materials	岸防科技	Shoreguard Technologies
+HMI_brighton	brighton	fleet_services	援航舰队勤务集团	Aidway Fleet Services
+HMI_brighton	brighton	medical_sciences	安护医疗中心	Safeharbor Medical
+CFT	CFT	food_production	灶港食品科技	Hearthport Foods
+CFT	CFT	consumer_goods	灯市生活服务	Lantern Market Living
+CFT	CFT	mining	潮桅矿业集团	Tidemast Mining
+CFT	CFT	refining	烬炉材料实验室	Cinderhold Materials
+CFT	CFT	energy_processing	蓝焰能源	Blueflame Energy
+CFT	CFT	heavy_industry	铁坞重工集团	Ironwharf Heavy Industries
+CFT	CFT	advanced_materials	舵机科技	Helmworks Technologies
+CFT	CFT	fleet_services	远泊舰队勤务	Freepass Fleet Services
+CFT	CFT	medical_sciences	渡口医疗科技	Ferryside Medical
+kk	CFU	food_production	谷匠食品科技	Grainforge Foods
+kk	CFU	consumer_goods	灯织生活系统	Glowloom Living
+kk	CFU	mining	晶脉矿业集团	Latticevein Mining
+kk	CFU	refining	棱晶材料实验室	Prismattice Materials
+kk	CFU	energy_processing	绕组能源	Coilspire Energy
+kk	CFU	heavy_industry	天炉重工装备集团	Skyforge Heavy Industries
+kk	CFU	advanced_materials	穹工科技系统	Aetherworks Technologies
+kk	CFU	fleet_services	流光舰队勤务	Lumenfleet Services
+kk	CFU	medical_sciences	织命生命科学	Lifeweave Biosciences
+CjyToyBox	ctb_trader	food_production	芽序食品	Sproutorder Foods
+CjyToyBox	ctb_trader	consumer_goods	余烬生活服务	Emberly Living
+CjyToyBox	ctb_trader	mining	灰迹矿业集团	Cindertrace Mining
+CjyToyBox	ctb_trader	refining	循生材料科技	Renewloop Materials
+CjyToyBox	ctb_trader	energy_processing	再燃能源	Rekindle Energy
+CjyToyBox	ctb_trader	heavy_industry	续铸重工集团	Evercast Heavy Industries
+CjyToyBox	ctb_trader	advanced_materials	生械科技	Biomaker Technologies
+CjyToyBox	ctb_trader	fleet_services	余航舰队勤务	Emberwake Fleet Services
+CjyToyBox	ctb_trader	medical_sciences	微光医疗健康集团	Glimmera Medical
+diableavionics	diableavionics	food_production	赤禾食品科技	Redsheaf Foods
+diableavionics	diableavionics	consumer_goods	绯庭生活系统	Scarlet Court Living
+diableavionics	diableavionics	mining	赤脉矿业集团	Redvein Mining
+diableavionics	diableavionics	refining	绯钢材料实验室	Crimsonsteel Materials
+diableavionics	diableavionics	energy_processing	炽流能源	Blazeflux Energy
+diableavionics	diableavionics	heavy_industry	翼刃重工装备集团	Wingblade Heavy Industries
+diableavionics	diableavionics	advanced_materials	绯星科技	Crimsonstar Technologies
+diableavionics	diableavionics	fleet_services	翔翼舰队勤务	Soarwing Fleet Services
+diableavionics	diableavionics	medical_sciences	隼卫医疗科技	Kestrelguard Medical
+domhist	domhist	food_production	史穗食品科技	Annalsheaf Foods
+domhist	domhist	consumer_goods	故庭生活服务	Eldercourt Living
+domhist	domhist	mining	库岩矿业集团	Vaultrock Mining
+domhist	domhist	refining	藏晶材料实验室	Vaultcrystal Materials
+domhist	domhist	energy_processing	纪光能源	Annalume Energy
+domhist	domhist	heavy_industry	铭工重工集团	Inscribe Heavy Industries
+domhist	domhist	advanced_materials	思库智能系统	Mindvault Technologies
+domhist	domhist	fleet_services	史航舰队勤务	Chronicle Fleet Services
+domhist	domhist	medical_sciences	静忆生命科学	Quietmem Medical
+domainReformed	DR	food_production	旧穗食品	Oldsheaf Foods
+domainReformed	DR	consumer_goods	安庭生活科技	Courtrest Living
+domainReformed	DR	mining	复岩矿业集团	Reclaimrock Mining
+domainReformed	DR	refining	重铸材料实验室	Recast Materials
+domainReformed	DR	energy_processing	新序能源	Neworder Energy
+domainReformed	DR	heavy_industry	复轨重工装备	Reline Heavy Industries
+domainReformed	DR	advanced_materials	序网科技	Orderweb Technologies
+domainReformed	DR	fleet_services	归航舰队勤务集团	Returnline Fleet Services
+domainReformed	DR	medical_sciences	重愈医疗中心	Renewdomain Medical
+Eridani_Combine	EridaniCombine	food_production	晨壤食品科技	Dawnsoil Foods
+Eridani_Combine	EridaniCombine	consumer_goods	新居生活系统	Newfield Living
+Eridani_Combine	EridaniCombine	mining	岩织矿业集团	Veinweave Mining
+Eridani_Combine	EridaniCombine	refining	螺旋材料实验室	Helix Materials
+Eridani_Combine	EridaniCombine	energy_processing	穹轨能源	Orbitweave Energy
+Eridani_Combine	EridaniCombine	heavy_industry	盾构重工装备集团	Shieldworks Heavy Industries
+Eridani_Combine	EridaniCombine	advanced_materials	穹芯科技系统	Orbitcore Technologies
+Eridani_Combine	EridaniCombine	fleet_services	联航舰队勤务	Combifleet Services
+Eridani_Combine	EridaniCombine	medical_sciences	原新生命科学	Protofield Biosciences
+FarsightDrive	Farsight_Drive	food_production	视田食品	Vistafield Foods
+FarsightDrive	Farsight_Drive	consumer_goods	远望生活科技	Farview Living
+FarsightDrive	Farsight_Drive	mining	矢脉矿业集团	Vectorline Mining
+FarsightDrive	Farsight_Drive	refining	深析材料实验室	Deepscan Materials
+FarsightDrive	Farsight_Drive	energy_processing	聚像能源系统	Focusline Energy
+FarsightDrive	Farsight_Drive	heavy_industry	远目重工装备集团	Longsight Heavy Industries
+FarsightDrive	Farsight_Drive	advanced_materials	镜域科技	Scope Technologies
+FarsightDrive	Farsight_Drive	fleet_services	航视舰队勤务	Pilotview Fleet Services
+FarsightDrive	Farsight_Drive	medical_sciences	生物镜生命科学	Biolens Medical
+fob	fob	food_production	丰库食品	Hoardvault Foods
+fob	fob	consumer_goods	静居生活科技	Hushhabitat Living
+fob	fob	mining	寂岩矿业集团	Stillrock Mining
+fob	fob	refining	封晶材料实验室	Sealcrystal Materials
+fob	fob	energy_processing	渊流能源	Deepflow Energy
+fob	fob	heavy_industry	秘铸重工装备	Vaultforge Heavy Industries
+fob	fob	advanced_materials	深维科技	Deepdimension Technologies
+fob	fob	fleet_services	封航舰队勤务集团	Sealedpath Fleet Services
+fob	fob	medical_sciences	玄库医疗科技	Cryptvault Medical
+Goat_Aviation_Bureau	Goat_Aviation_Bureau	food_production	角港食品科技	Hornport Foods
+Goat_Aviation_Bureau	Goat_Aviation_Bureau	consumer_goods	航栈生活服务	Dockrest Living
+Goat_Aviation_Bureau	Goat_Aviation_Bureau	mining	锚岩矿业集团	Anchorrock Mining
+Goat_Aviation_Bureau	Goat_Aviation_Bureau	refining	港炉材料实验室	Harborcell Materials
+Goat_Aviation_Bureau	Goat_Aviation_Bureau	energy_processing	塔台能源	Towerwatch Energy
+Goat_Aviation_Bureau	Goat_Aviation_Bureau	heavy_industry	坞铸重工集团	Yardforge Heavy Industries
+Goat_Aviation_Bureau	Goat_Aviation_Bureau	advanced_materials	航标科技	Beaconray Technologies
+Goat_Aviation_Bureau	Goat_Aviation_Bureau	fleet_services	引航舰队勤务	Pilotage Services
+Goat_Aviation_Bureau	Goat_Aviation_Bureau	medical_sciences	泊安医疗中心	Portsafe Medical
+vanilla	hegemony	food_production	丰廷食品	Harvestcourt Foods
+vanilla	hegemony	consumer_goods	堡居生活系统	Citadel Living
+vanilla	hegemony	mining	铁律矿业集团	Ironrule Mining
+vanilla	hegemony	refining	铜冠材料实验室	Coppercrest Materials
+vanilla	hegemony	energy_processing	炉心能源系统	Hearthcore Energy
+vanilla	hegemony	heavy_industry	军械重工装备集团	Armsmith Heavy Industries
+vanilla	hegemony	advanced_materials	参议科技	Senatech Technologies
+vanilla	hegemony	fleet_services	军团舰队勤务	Legion Fleet Services
+vanilla	hegemony	medical_sciences	凯旋医疗科技	Triumph Medical
+HMI	HMI	food_production	荒穗食品科技	Wildgrain Foods
+HMI	HMI	consumer_goods	矿町生活服务	Campstead Living
+HMI	HMI	mining	鸦岩矿业集团	Ravenrock Mining
+HMI	HMI	refining	赤矿材料科技	Redore Materials
+HMI	HMI	energy_processing	险峰能源	Ridgefire Energy
+HMI	HMI	heavy_industry	探钻重工装备集团	Drillward Heavy Industries
+HMI	HMI	advanced_materials	矿芯科技	Orecore Technologies
+HMI	HMI	fleet_services	野航舰队勤务	Wildroute Services
+HMI	HMI	medical_sciences	红水医疗中心	Redwater Medical
+HaloDynamicsShipIndustry	HSI	food_production	霓穗食品	Prismgrain Foods
+HaloDynamicsShipIndustry	HSI	consumer_goods	暮居生活科技	Duskward Living
+HaloDynamicsShipIndustry	HSI	mining	蜃岩矿业集团	Shimmerrock Mining
+HaloDynamicsShipIndustry	HSI	refining	镜砂材料实验室	Mirrorglass Materials
+HaloDynamicsShipIndustry	HSI	energy_processing	光弧能源	Halolume Energy
+HaloDynamicsShipIndustry	HSI	heavy_industry	环翼重工装备集团	Ringwing Heavy Industries
+HaloDynamicsShipIndustry	HSI	advanced_materials	零域科技	Nullfield Technologies
+HaloDynamicsShipIndustry	HSI	fleet_services	瞬航舰队勤务	Flashwake Fleet Services
+HaloDynamicsShipIndustry	HSI	medical_sciences	帷光生命科学	Veillight Medical
+Silence_K1eer4y	Imperium_of_Man	food_production	诺仓食品	Novgranary Foods
+Silence_K1eer4y	Imperium_of_Man	consumer_goods	帝舍生活服务	Regia Living
+Silence_K1eer4y	Imperium_of_Man	mining	赤钯矿业集团	Redpall Mining
+Silence_K1eer4y	Imperium_of_Man	refining	圣钢材料实验室	Sanctsteel Materials
+Silence_K1eer4y	Imperium_of_Man	energy_processing	神烛能源	Votive Energy
+Silence_K1eer4y	Imperium_of_Man	heavy_industry	铁权重工装备集团	Ironsee Heavy Industries
+Silence_K1eer4y	Imperium_of_Man	advanced_materials	机魂科技	Machinspirit Technologies
+Silence_K1eer4y	Imperium_of_Man	fleet_services	星诏舰队勤务	Starwrit Fleet Services
+Silence_K1eer4y	Imperium_of_Man	medical_sciences	圣愈医疗科技	Sanctcare Medical
+vanilla	independent	food_production	自由圃食品	Freeplot Foods
+vanilla	independent	consumer_goods	乡集生活服务	Townmarket Living
+vanilla	independent	mining	边矿资源集团	Bordermine Resources
+vanilla	independent	refining	炉栈材料实验室	Forgestack Materials
+vanilla	independent	energy_processing	明火能源	Openflame Energy
+vanilla	independent	heavy_industry	轨道重工装备集团	Railforge Heavy Industries
+vanilla	independent	advanced_materials	星网科技	Starweb Technologies
+vanilla	independent	fleet_services	路航舰队勤务	Routehand Services
+vanilla	independent	medical_sciences	巡诊医疗中心	Circuitmed Health
+Imperium	interstellarimperium	food_production	御麦食品	Regalis Foods
+Imperium	interstellarimperium	consumer_goods	邸居生活科技	Palatine Living
+Imperium	interstellarimperium	mining	紫曜矿业集团	Regalite Mining
+Imperium	interstellarimperium	refining	元老材料实验室	Senator Materials
+Imperium	interstellarimperium	energy_processing	金杖能源	Scepter Energy
+Imperium	interstellarimperium	heavy_industry	鹰旗重工装备集团	Aquiline Heavy Industries
+Imperium	interstellarimperium	advanced_materials	法治科技	Codex Technologies
+Imperium	interstellarimperium	fleet_services	御旨舰队勤务	Edict Fleet Services
+Imperium	interstellarimperium	medical_sciences	圣契医疗科技	Sancta Medical
+EmergentThreats_IX_Revival	ix_battlegroup	food_production	泊星食品	Anchorstar Foods
+EmergentThreats_IX_Revival	ix_battlegroup	consumer_goods	舰舍生活系统	Hullrest Living
+EmergentThreats_IX_Revival	ix_battlegroup	mining	九锚矿业集团	Novanchor Mining
+EmergentThreats_IX_Revival	ix_battlegroup	refining	相位材料实验室	Phase Materials
+EmergentThreats_IX_Revival	ix_battlegroup	energy_processing	曲率能源	Warpcurve Energy
+EmergentThreats_IX_Revival	ix_battlegroup	heavy_industry	弦刃重工装备集团	Stringblade Heavy Industries
+EmergentThreats_IX_Revival	ix_battlegroup	advanced_materials	九维科技	Novex Technologies
+EmergentThreats_IX_Revival	ix_battlegroup	fleet_services	编队舰队勤务	Flotilla Services
+EmergentThreats_IX_Revival	ix_battlegroup	medical_sciences	冷眠生命科学	Cryosleep Medical
+EmergentThreats_IX_Revival	ix_trinity	food_production	三麦食品	Trigrain Foods
+EmergentThreats_IX_Revival	ix_trinity	consumer_goods	合庭生活系统	Pacthall Living
+EmergentThreats_IX_Revival	ix_trinity	mining	棱序矿业集团	Triorder Mining
+EmergentThreats_IX_Revival	ix_trinity	refining	三联材料实验室	Trialloy Materials
+EmergentThreats_IX_Revival	ix_trinity	energy_processing	三元能源	Triad Energy
+EmergentThreats_IX_Revival	ix_trinity	heavy_industry	环轨重工装备集团	Orbitloop Heavy Industries
+EmergentThreats_IX_Revival	ix_trinity	advanced_materials	三位科技	Trinex Technologies
+EmergentThreats_IX_Revival	ix_trinity	fleet_services	同契舰队勤务	Conpact Fleet Services
+EmergentThreats_IX_Revival	ix_trinity	medical_sciences	愿景医疗科技	Wishfield Medical
+Jadeite_design	Jadeite_design	food_production	石芽食品	Lithosprout Foods
+Jadeite_design	Jadeite_design	consumer_goods	晶庭生活系统	Jadeharbor Living
+Jadeite_design	Jadeite_design	mining	硅原矿业集团	Siliconfield Mining
+Jadeite_design	Jadeite_design	refining	棱面材料实验室	Facet Materials
+Jadeite_design	Jadeite_design	energy_processing	折射能源	Refract Energy
+Jadeite_design	Jadeite_design	heavy_industry	切晶重工装备集团	Cutcrystal Heavy Industries
+Jadeite_design	Jadeite_design	advanced_materials	晶阵科技	Latticearray Technologies
+Jadeite_design	Jadeite_design	fleet_services	游晶舰队勤务	Driftgem Services
+Jadeite_design	Jadeite_design	medical_sciences	晶生生命科学	Crystalgen Medical
+JKF	jkf	food_production	码田食品	Bytefield Foods
+JKF	jkf	consumer_goods	模块生活系统	Blocknest Living
+JKF	jkf	mining	晶核矿业集团	Corecrystal Mining
+JKF	jkf	refining	量子材料实验室	Quantar Materials
+JKF	jkf	energy_processing	光栈能源	Photostack Energy
+JKF	jkf	heavy_industry	锻码重工装备集团	Forgecode Heavy Industries
+JKF	jkf	advanced_materials	极核科技	Geekcore Technologies
+JKF	jkf	fleet_services	联机舰队勤务	Linkfleet Services
+JKF	jkf	medical_sciences	比特医疗科技	Bitcare Medical
+JKF	jkf_PJ	food_production	逆浪食品	Ripwave Foods
+JKF	jkf_PJ	consumer_goods	反序生活系统	Counterliving
+JKF	jkf_PJ	mining	末序矿业集团	Lastorder Mining
+JKF	jkf_PJ	refining	阶晶材料实验室	Ordertier Materials
+JKF	jkf_PJ	energy_processing	终律能源	Finalrule Energy
+JKF	jkf_PJ	heavy_industry	逆序重工装备集团	Inverseorder Heavy Industries
+JKF	jkf_PJ	advanced_materials	终穹科技	Endvault Technologies
+JKF	jkf_PJ	fleet_services	阶轨舰队勤务	Tierrail Services
+JKF	jkf_PJ	medical_sciences	反证医疗科技	Counterproof Medical
+JYD	JYD	food_production	碎麦食品	Scrapwheat Foods
+JYD	JYD	consumer_goods	边铺生活服务	Rimshop Living
+JYD	JYD	mining	砾星矿业集团	Junkstar Mining
+JYD	JYD	refining	炼旧材料实验室	Reloop Materials
+JYD	JYD	energy_processing	野火能源	Wildspark Energy
+JYD	JYD	heavy_industry	铁犬重工装备集团	Irondog Heavy Industries
+JYD	JYD	advanced_materials	拾光科技	Scrapglow Technologies
+JYD	JYD	fleet_services	尘带舰队勤务	Dustbelt Fleet Services
+JYD	JYD	medical_sciences	坑道医疗中心	Tunnelmed Health
+kadur_remnant	kadur_remnant	food_production	归粮食品	Homegrain Foods
+kadur_remnant	kadur_remnant	consumer_goods	遗庭生活科技	Remnant Court Living
+kadur_remnant	kadur_remnant	mining	灰誓矿业集团	Ashvow Mining
+kadur_remnant	kadur_remnant	refining	圣炉材料实验室	Sacrforge Materials
+kadur_remnant	kadur_remnant	energy_processing	殉光能源系统公司	Martyrlight Energy
+kadur_remnant	kadur_remnant	heavy_industry	苦行重工装备	Penitent Heavy Industries
+kadur_remnant	kadur_remnant	advanced_materials	遗火智能系统	Relicflame Technologies
+kadur_remnant	kadur_remnant	fleet_services	行旅舰队勤务	Waypilgrim Fleet Services
+kadur_remnant	kadur_remnant	medical_sciences	痕愈生命科学	Scarheal Medical
+knights_of_ludd	knights_of_selkie	food_production	穗誓农产	Grainvow Foods
+knights_of_ludd	knights_of_selkie	consumer_goods	和庭生活服务	Hearthpact Living
+knights_of_ludd	knights_of_selkie	mining	圣岩矿业集团	Sanctstone Mining
+knights_of_ludd	knights_of_selkie	refining	誓钢材料研究所	Vowsteel Materials
+knights_of_ludd	knights_of_selkie	energy_processing	明烛能源系统	Vigilflame Energy
+knights_of_ludd	knights_of_selkie	heavy_industry	盾骑重工集团	Shieldknight Heavy Industries
+knights_of_ludd	knights_of_selkie	advanced_materials	祷刃先进材料	Prayerblade Technologies
+knights_of_ludd	knights_of_selkie	fleet_services	巡誓舰队勤务	Vowwatch Fleet Services
+knights_of_ludd	knights_of_selkie	medical_sciences	慈护医疗科技	Mercare Medical
+kyeltziv	kyeltziv	food_production	巢穗食品科技	Hivespire Foods
+kyeltziv	kyeltziv	consumer_goods	机居生活系统	Dronehome Living
+kyeltziv	kyeltziv	mining	稀岩矿业集团	Phaserock Mining
+kyeltziv	kyeltziv	refining	同晶材料实验室	Synthcrystal Materials
+kyeltziv	kyeltziv	energy_processing	相变能源公司	Phasechange Energy
+kyeltziv	kyeltziv	heavy_industry	群控重工装备	Swarmcontrol Heavy Industries
+kyeltziv	kyeltziv	advanced_materials	律动智能系统	Rhythmtech Technologies
+kyeltziv	kyeltziv	fleet_services	新巢舰队勤务	Neohive Fleet Services
+kyeltziv	kyeltziv	medical_sciences	域芯生命科学	Fieldcore Medical
+LLI	LLI	food_production	沙禾食品	Duneoats Foods
+LLI	LLI	consumer_goods	戍居生活集团	Garrison Living
+LLI	LLI	mining	岩誓矿业开发	Rockvow Mining
+LLI	LLI	refining	铸誓冶金工业	Forgevow Materials
+LLI	LLI	energy_processing	朔火能源系统	Northflame Energy
+LLI	LLI	heavy_industry	关城重工集团	Gatewall Heavy Industries
+LLI	LLI	advanced_materials	星铠材料科技	Starkit Technologies
+LLI	LLI	fleet_services	戍途舰队勤务	Guardroute Fleet Services
+LLI	LLI	medical_sciences	护军医疗中心	Legioncare Medical
+looted_sector_cn	ls_ba	food_production	牙麦食品	Tuskwheat Foods
+looted_sector_cn	ls_ba	consumer_goods	骨棚生活科技	Boneshed Living
+looted_sector_cn	ls_ba	mining	血牙矿业集团	Bloodfang Mining
+looted_sector_cn	ls_ba	refining	赤炉冶金工业	Redfurnace Materials
+looted_sector_cn	ls_ba	energy_processing	爆燃能源系统	Blastburn Energy
+looted_sector_cn	ls_ba	heavy_industry	斧工重工集团	Axework Heavy Industries
+looted_sector_cn	ls_ba	advanced_materials	碎骨科技系统	Bonecrack Technologies
+looted_sector_cn	ls_ba	fleet_services	掠影舰队勤务	Raidshadow Fleet Services
+looted_sector_cn	ls_ba	medical_sciences	血缝野战医疗	Bloodstitch Medical
+looted_sector_cn	ls_bm	food_production	金牙食品集团	Goldtusk Foods
+looted_sector_cn	ls_bm	consumer_goods	阔铺消费系统	Luxmarket Living
+looted_sector_cn	ls_bm	mining	银月矿业开发	Silvermoon Mining
+looted_sector_cn	ls_bm	refining	铸牙材料科技	Toothforge Materials
+looted_sector_cn	ls_bm	energy_processing	霓光能源公司	Neoglow Energy
+looted_sector_cn	ls_bm	heavy_industry	阔斧重工制造	Richcleaver Heavy Industries
+looted_sector_cn	ls_bm	advanced_materials	闪光科技集团	Glittertech Technologies
+looted_sector_cn	ls_bm	fleet_services	夜贸舰队勤务	Nighttrade Fleet Services
+looted_sector_cn	ls_bm	medical_sciences	月护医疗中心	Moonmed Medical
+looted_sector_cn	ls_ds	food_production	蓝菇食品	Bluecap Foods
+looted_sector_cn	ls_ds	consumer_goods	幸铺生活科技	Luckmart Living
+looted_sector_cn	ls_ds	mining	颅岩矿业集团	Skullrock Mining
+looted_sector_cn	ls_ds	refining	拾钢材料再生	Scrapsteel Materials
+looted_sector_cn	ls_ds	energy_processing	鬼火能源系统	Ghostfire Energy
+looted_sector_cn	ls_ds	heavy_industry	拆舰重工集团	Breakwake Heavy Industries
+looted_sector_cn	ls_ds	advanced_materials	蓝芯科技系统	Bluecore Technologies
+looted_sector_cn	ls_ds	fleet_services	拾海打捞勤务	Wrecktide Fleet Services
+looted_sector_cn	ls_ds	medical_sciences	骨缝医疗器械	Boneweld Medical
+looted_sector_cn	ls_es	food_production	速穗食品	Fastgrain Foods
+looted_sector_cn	ls_es	consumer_goods	喧市生活科技	Loudmarket Living
+looted_sector_cn	ls_es	mining	灰轨矿业集团	Ashtrail Mining
+looted_sector_cn	ls_es	refining	铬红材料工业	Chromered Materials
+looted_sector_cn	ls_es	energy_processing	竞燃能源系统	Raceburn Energy
+looted_sector_cn	ls_es	heavy_industry	疾铸重工集团	Rapidforge Heavy Industries
+looted_sector_cn	ls_es	advanced_materials	疾星科技系统	Rushstar Technologies
+looted_sector_cn	ls_es	fleet_services	飙航舰队勤务	Dashfleet Fleet Services
+looted_sector_cn	ls_es	medical_sciences	急护医疗中心	Rushcare Health
+looted_sector_cn	ls_go	food_production	战粮食品	Wargrain Foods
+looted_sector_cn	ls_go	consumer_goods	铁棚生活系统	Ironhut Living
+looted_sector_cn	ls_go	mining	颚矿矿业集团	Jawmine Mining
+looted_sector_cn	ls_go	refining	蛮钢材料工业	Brutesteel Materials
+looted_sector_cn	ls_go	energy_processing	烈日能源公司	Hellsun Energy
+looted_sector_cn	ls_go	heavy_industry	碎颚重工装备	Jawbreak Heavy Industries
+looted_sector_cn	ls_go	advanced_materials	战核科技系统	Warcore Technologies
+looted_sector_cn	ls_go	fleet_services	冲锋舰队勤务	Ramfleet Fleet Services
+looted_sector_cn	ls_go	medical_sciences	骨钉战地医疗	Bonenail Medical
+vanilla	luddic_church	food_production	天佑农产	Providence Agrifoods
+vanilla	luddic_church	consumer_goods	济民生活合作社	Mercy Living Cooperative
+vanilla	luddic_church	mining	尘誓矿业集团	Dustvow Mining
+vanilla	luddic_church	refining	戒律材料实验室	Precept Materials
+vanilla	luddic_church	energy_processing	烛火能源	Candleflame Energy
+vanilla	luddic_church	heavy_industry	圣工机械制造	Sanctworks Manufacturing
+vanilla	luddic_church	advanced_materials	静修工业系统	Cloister Systems
+vanilla	luddic_church	fleet_services	朝圣航务	Pilgrimage Marine
+vanilla	luddic_church	medical_sciences	慈爱医疗院	Merciful Medical Mission
+Mayasuran Navy	mayasura	food_production	海禾食品	Tidegrain Foods
+Mayasuran Navy	mayasura	consumer_goods	港居生活集团	Harborline Living
+Mayasuran Navy	mayasura	mining	澜脊矿业集团	Wavecrest Mining
+Mayasuran Navy	mayasura	refining	湾炉材料实验室	Bayforge Materials
+Mayasuran Navy	mayasura	energy_processing	潮汐动力	Tidal Power
+Mayasuran Navy	mayasura	heavy_industry	海舰重工装备	Seabound Heavy Industries
+Mayasuran Navy	mayasura	advanced_materials	蓝盾智能系统	Blueshield Systems
+Mayasuran Navy	mayasura	fleet_services	澜航舰队勤务	Wavefleet Operations
+Mayasuran Navy	mayasura	medical_sciences	澄湾生命科学	Clear Bay Medical
+mayorate	mayorate	food_production	安城食品	Metrograin Foods
+mayorate	mayorate	consumer_goods	城居生活服务	Urbana Living Services
+mayorate	mayorate	mining	井城矿业集团	Wellcity Mining
+mayorate	mayorate	refining	机造材料研究所	Machinformed Materials
+mayorate	mayorate	energy_processing	枢机动力	Civicore Power
+mayorate	mayorate	heavy_industry	都会重工集团	Metroforge Heavy Industries
+mayorate	mayorate	advanced_materials	自治系统科技	Autonomic Systems
+mayorate	mayorate	fleet_services	外域航务	Outland Marine
+mayorate	mayorate	medical_sciences	公卫医疗中心	Publicare Health
+mik	mik	food_production	橘田食品	Orangefield Foods
+mik	mik	consumer_goods	甘居生活科技	Mellow Living
+mik	mik	mining	橙岩矿业集团	Orangerock Mining
+mik	mik	refining	蜜晶材料实验室	Nectarcrystal Materials
+mik	mik	energy_processing	光合能源	Photosyn Energy
+mik	mik	heavy_industry	智园重工集团	Cognition Heavy Industries
+mik	mik	advanced_materials	神经科技系统	Neurofield Technologies
+mik	mik	fleet_services	果航舰队勤务	Orbitgrove Fleet Services
+mik	mik	medical_sciences	甘泉生命科学	Nectarwell Biosciences
+MPS	MirfakParcelService	food_production	驿路农食	Routelane Agrifoods
+MPS	MirfakParcelService	consumer_goods	包裹生活科技	Parcel Living
+MPS	MirfakParcelService	mining	星舱矿业	Starhold Mining
+MPS	MirfakParcelService	refining	蓝钢材料科技	Blueforged Materials
+MPS	MirfakParcelService	energy_processing	航标能源系统	Waymark Energy
+MPS	MirfakParcelService	heavy_industry	舱运重工装备	Freightworks Heavy Industries
+MPS	MirfakParcelService	advanced_materials	路由系统	Routemesh Systems
+MPS	MirfakParcelService	fleet_services	航途舰队勤务	Wayline Fleet Services
+MPS	MirfakParcelService	medical_sciences	随船医疗中心	Shipcare Medical
+misaier	misaier	food_production	幻田食品	Miragefield Foods
+misaier	misaier	consumer_goods	谜居生活科技	Vapor Living
+misaier	misaier	mining	模组矿业集团	Modulith Mining
+misaier	misaier	refining	格配材料实验室	Assemblix Materials
+misaier	misaier	energy_processing	幻能动力	Phantasm Energy
+misaier	misaier	heavy_industry	幻理重工装备	Logicforge Heavy Industries
+misaier	misaier	advanced_materials	迷赛尔系统科技	Misaier Systems
+misaier	misaier	fleet_services	隐航舰队勤务	Veilroute Services
+misaier	misaier	medical_sciences	幻合生命科学	Mirage Health Sciences
+Nightcross	nightcross	food_production	夜麦食品	Nightgrain Foods
+Nightcross	nightcross	consumer_goods	暮居生活集团	Duskrest Living
+Nightcross	nightcross	mining	夜鸦矿业集团	Nightraven Mining
+Nightcross	nightcross	refining	星痕材料实验室	Starscar Materials
+Nightcross	nightcross	energy_processing	夜核能源系统	Nightcore Energy
+Nightcross	nightcross	heavy_industry	鸦锻重工集团	Ravenforge Heavy Industries
+Nightcross	nightcross	advanced_materials	夜巡智能系统	Nightwatch Systems
+Nightcross	nightcross	fleet_services	星哨舰队勤务	Starwatch Fleet Services
+Nightcross	nightcross	medical_sciences	暗羽医疗中心	Darkwing Medical
+nomads	nomads	food_production	篷车食品	Wagonwheat Foods
+nomads	nomads	consumer_goods	迁徙生活集团	Drift Living
+nomads	nomads	mining	浮牧矿业	Driftgrazing Mining
+nomads	nomads	refining	舱壁材料实验室	Hullwall Materials
+nomads	nomads	energy_processing	长路动力	Longroad Power
+nomads	nomads	heavy_industry	舷焊重工装备	Hullweld Heavy Industries
+nomads	nomads	advanced_materials	星舟科技系统	Starbarge Technologies
+nomads	nomads	fleet_services	无岸舰队勤务	Shoreless Fleet Operations
+nomads	nomads	medical_sciences	旅途医疗站	Waycare Clinic
+ORK	orks	food_production	岩灶食品	Rockhearth Foods
+ORK	orks	consumer_goods	粗麦生活系统	Roughgrain Living
+ORK	orks	mining	岩垒矿业集团	Rokworks Mining
+ORK	orks	refining	熔岩材料工业	Lavacast Materials
+ORK	orks	energy_processing	地火能源	Underfire Energy
+ORK	orks	heavy_industry	岩脊重工集团	Rokridge Heavy Industries
+ORK	orks	advanced_materials	布塔科技	Bultach Technologies
+ORK	orks	fleet_services	岩群舰队勤务	Rockflotilla Services
+ORK	orks	medical_sciences	碎石医疗所	Rubble Medical
+vanilla	persean_league	food_production	德墨农产	Demeter Agrifoods
+vanilla	persean_league	consumer_goods	港盟生活服务	Leagueport Living
+vanilla	persean_league	mining	经纬矿业集团	Meridian Mining
+vanilla	persean_league	refining	星衡材料	Stellbalance Materials
+vanilla	persean_league	energy_processing	日衡能源系统	Solbalance Energy
+vanilla	persean_league	heavy_industry	盟舰重工集团	Leagueyard Heavy Industries
+vanilla	persean_league	advanced_materials	议盟科技系统	Counciltech Systems
+vanilla	persean_league	fleet_services	群港舰队勤务	Portleague Fleet Services
+vanilla	persean_league	medical_sciences	盟医生命科学	Leaguemed Biosciences
+sector_bourse	player	food_production	晨穗农产	Daybreak Agrifoods
+sector_bourse	player	consumer_goods	栖光生活科技	Lumenrest Living
+sector_bourse	player	mining	织岩矿业集团	Weftrock Mining
+sector_bourse	player	refining	构元材料实验室	Framecore Materials
+sector_bourse	player	energy_processing	弧界动力	Arcbound Power
+sector_bourse	player	heavy_industry	构境重工装备	Worldframe Industrial
+sector_bourse	player	advanced_materials	织星系统科技	Weftstar Systems
+sector_bourse	player	fleet_services	映界舰队勤务	Parallax Fleet Operations
+sector_bourse	player	medical_sciences	知微医药研究院	Acumen Therapeutics
+Polaris_Prime	plsp	food_production	静雪食品	Hushsnow Foods
+Polaris_Prime	plsp	consumer_goods	寒居生活科技	Frosthome Living
+Polaris_Prime	plsp	mining	极星矿业集团	Guiding Star Mining
+Polaris_Prime	plsp	refining	冷锻材料	Coldforge Materials
+Polaris_Prime	plsp	energy_processing	冰核能源系统	Cryocore Energy
+Polaris_Prime	plsp	heavy_industry	寒矢重工装备	Cryovector Heavy Industries
+Polaris_Prime	plsp	advanced_materials	霜轨智能系统	Frostrail Technologies
+Polaris_Prime	plsp	fleet_services	北境舰队勤务	Norward Fleet Services
+Polaris_Prime	plsp	medical_sciences	冻土医疗中心	Permafield Medical
+Red_stripe	red_stripe	food_production	穗信食品	Grainfaith Foods
+Red_stripe	red_stripe	consumer_goods	诚居生活服务	Creedhome Living
+Red_stripe	red_stripe	mining	誓岩矿业集团	Vowrock Mining
+Red_stripe	red_stripe	refining	圣卷材料	Scrollsteel Materials
+Red_stripe	red_stripe	energy_processing	誓焰能源	Vowflame Energy
+Red_stripe	red_stripe	heavy_industry	约盾重工装备	Pactshield Heavy Industries
+Red_stripe	red_stripe	advanced_materials	真理科技系统	Veritas Technologies
+Red_stripe	red_stripe	fleet_services	红誓舰队勤务	Redvow Fleet Services
+Red_stripe	red_stripe	medical_sciences	怜悯医疗中心	Mercyside Medical
+Red_stripe	red_stripe_vower	food_production	归曙农产	Dawnreturn Agrifoods
+Red_stripe	red_stripe_vower	consumer_goods	归庭生活科技	Reclaim Living
+Red_stripe	red_stripe_vower	mining	砾誓矿业集团	Gravelvow Mining
+Red_stripe	red_stripe_vower	refining	断梁材料实验室	Brokenbeam Materials
+Red_stripe	red_stripe_vower	energy_processing	余烬动力	Ashen Power
+Red_stripe	red_stripe_vower	heavy_industry	折桅重工装备	Brokenkeel Heavy Industries
+Red_stripe	red_stripe_vower	advanced_materials	苦修科技系统	Ascetic Technologies
+Red_stripe	red_stripe_vower	fleet_services	誓砧舰队勤务	Oathforge Fleet Services
+Red_stripe	red_stripe_vower	medical_sciences	赎罪医疗院	Penance Medical
+roider	roider	food_production	岩笛食品	Rockpiper Foods
+roider	roider	consumer_goods	矿棚生活服务	Pitrest Living
+roider	roider	mining	碎星矿业集团	Orebreaker Mining
+roider	roider	refining	熔砾材料研究所	Meltgravel Materials
+roider	roider	energy_processing	深井动力	Deepwell Power
+roider	roider	heavy_industry	拆甲重工	Platebreak Heavy Industries
+roider	roider	advanced_materials	岩芯科技系统	Corestone Technologies
+roider	roider	fleet_services	小行星舰队勤务	Beltrock Fleet Services
+roider	roider	medical_sciences	矿灯医疗站	Minerlight Clinic
+SCY	SCY	food_production	根穗食品	Rootgrain Foods
+SCY	SCY	consumer_goods	树居生活科技	Treehome Living
+SCY	SCY	mining	根脉矿业集团	Rootvein Mining
+SCY	SCY	refining	年轮材料实验室	Ringwood Materials
+SCY	SCY	energy_processing	根能动力	Rootcore Energy
+SCY	SCY	heavy_industry	枝构重工集团	Branchworks Heavy Industries
+SCY	SCY	advanced_materials	根网智能系统	Rootgrid Systems
+SCY	SCY	fleet_services	枝航舰队勤务	Branchfleet Services
+SCY	SCY	medical_sciences	森芯生命科学	Forestcore Biosciences
+SGB	SGB	food_production	锁穗食品	Chainsheaf Foods
+SGB	SGB	consumer_goods	戍堡生活服务	Bastionline Living
+SGB	SGB	mining	链轨矿业集团	Chainrail Mining
+SGB	SGB	refining	锁钢材料实验室	Locksteel Materials
+SGB	SGB	energy_processing	栅能动力	Gridlock Power
+SGB	SGB	heavy_industry	枷铸重工装备	Shackleforge Heavy Industries
+SGB	SGB	advanced_materials	链网科技系统	Chainmesh Technologies
+SGB	SGB	fleet_services	监航舰队勤务	Watchchain Fleet Services
+SGB	SGB	medical_sciences	链甲医疗所	Chainmed Clinic
+shadow_ships	shadow_industry	food_production	影禾食品	Shadegrain Foods
+shadow_ships	shadow_industry	consumer_goods	暮市生活服务	Gloammarket Living
+shadow_ships	shadow_industry	mining	暗井矿业集团	Darkwell Mining
+shadow_ships	shadow_industry	refining	幽钢材料	Umbrasteel Materials
+shadow_ships	shadow_industry	energy_processing	影核能源	Shadowcore Energy
+shadow_ships	shadow_industry	heavy_industry	帷锻重工装备	Veilforge Heavy Industries
+shadow_ships	shadow_industry	advanced_materials	暗网科技系统	Umbraweb Technologies
+shadow_ships	shadow_industry	fleet_services	隐梭舰队勤务	Shadowdart Fleet Services
+shadow_ships	shadow_industry	medical_sciences	帷护医疗中心	Veilcare Medical
+sikr	sikr_saniris	food_production	双潮食品	Twinwave Foods
+sikr	sikr_saniris	consumer_goods	海居生活集团	Seacrest Living
+sikr	sikr_saniris	mining	渊脉矿业集团	Abyssalvein Mining
+sikr	sikr_saniris	refining	渊钢材料实验室	Deepsteel Materials
+sikr	sikr_saniris	energy_processing	潮核动力	Tidecore Power
+sikr	sikr_saniris	heavy_industry	澜城重工装备	Tideforge Heavy Industries
+sikr	sikr_saniris	advanced_materials	深澜科技系统	Deepwave Technologies
+sikr	sikr_saniris	fleet_services	港潮舰队勤务	Harbortide Fleet Services
+sikr	sikr_saniris	medical_sciences	澜愈生命科学	Tideheal Biosciences
+vanilla	sindrian_diktat	food_production	粮律食品	Rationrule Foods
+vanilla	sindrian_diktat	consumer_goods	领民生活科技	Citizen Living
+vanilla	sindrian_diktat	mining	红漠矿业集团	Reddune Mining
+vanilla	sindrian_diktat	refining	国策材料	Statecraft Materials
+vanilla	sindrian_diktat	energy_processing	烈令能源系统	Flameorder Energy
+vanilla	sindrian_diktat	heavy_industry	龙辕重工集团	Drakemarch Heavy Industries
+vanilla	sindrian_diktat	advanced_materials	统制科技系统	Dirigent Technologies
+vanilla	sindrian_diktat	fleet_services	征调舰队勤务	Levyfleet Services
+vanilla	sindrian_diktat	medical_sciences	军政医疗院	Stateforce Medical
+stardustventures	stardust_ventures	food_production	彗穗食品	Cometsheaf Foods
+stardustventures	stardust_ventures	consumer_goods	航梦生活科技	Dreamwake Living
+stardustventures	stardust_ventures	mining	星屑矿业集团	Starduster Mining
+stardustventures	stardust_ventures	refining	流星材料研究所	Meteoric Materials
+stardustventures	stardust_ventures	energy_processing	风眼动力	Stormeye Power
+stardustventures	stardust_ventures	heavy_industry	远航重工集团	Longvoyage Heavy Industries
+stardustventures	stardust_ventures	advanced_materials	星图科技系统	Starchart Systems
+stardustventures	stardust_ventures	fleet_services	深空舰队勤务	Deepspace Fleet Services
+stardustventures	stardust_ventures	medical_sciences	彗医生命科学	Cometmed Biosciences
+Sylphon_RnD	sylphon	food_production	风麦食品	Windgrain Foods
+Sylphon_RnD	sylphon	consumer_goods	铃居生活科技	Bellhome Living
+Sylphon_RnD	sylphon	mining	气流矿业集团	Aircurrent Mining
+Sylphon_RnD	sylphon	refining	风晶材料实验室	Galecrystal Materials
+Sylphon_RnD	sylphon	energy_processing	风轨动力	Windrail Power
+Sylphon_RnD	sylphon	heavy_industry	气动重工装备	Aeroforge Heavy Industries
+Sylphon_RnD	sylphon	advanced_materials	风铃科技系统	Windbell Technologies
+Sylphon_RnD	sylphon	fleet_services	轻风舰队勤务	Zephyrfleet Services
+Sylphon_RnD	sylphon	medical_sciences	清息医疗中心	Calmbreath Medical
+ArcLightBureau	TDB	food_production	光穗食品	Lumesheaf Foods
+ArcLightBureau	TDB	consumer_goods	弧居生活服务	Bentarc Living
+ArcLightBureau	TDB	mining	棱镜矿业集团	Prismarc Mining
+ArcLightBureau	TDB	refining	焊弧材料实验室	Weldarc Materials
+ArcLightBureau	TDB	energy_processing	辉核动力	Radiantcore Energy
+ArcLightBureau	TDB	heavy_industry	炬环重工装备	Torchring Heavy Industries
+ArcLightBureau	TDB	advanced_materials	光路科技系统	Lumepath Technologies
+ArcLightBureau	TDB	fleet_services	弧港舰队勤务	Archarbor Fleet Services
+ArcLightBureau	TDB	medical_sciences	光疗生命科学	Lumecare Biosciences
+Dia_TheBlueGlacier	TheBlueGlacier	food_production	霜穗食品	Frostgrain Foods
+Dia_TheBlueGlacier	TheBlueGlacier	consumer_goods	雪居生活服务	Snowrest Living
+Dia_TheBlueGlacier	TheBlueGlacier	mining	霜库矿业集团	Rimevault Mining
+Dia_TheBlueGlacier	TheBlueGlacier	refining	冰晶材料实验室	Glacrystal Materials
+Dia_TheBlueGlacier	TheBlueGlacier	energy_processing	寒芯动力	Coldcore Power
+Dia_TheBlueGlacier	TheBlueGlacier	heavy_industry	蓝冰重工装备	Blue Glacier Heavy Industries
+Dia_TheBlueGlacier	TheBlueGlacier	advanced_materials	冷光科技系统	Cryolume Technologies
+Dia_TheBlueGlacier	TheBlueGlacier	fleet_services	雪原舰队勤务	Snowfield Fleet Services
+Dia_TheBlueGlacier	TheBlueGlacier	medical_sciences	极寒医疗中心	Permacore Medical
+Hdbyunm	threat_qr	food_production	净域食品	Cleanzone Foods
+Hdbyunm	threat_qr	consumer_goods	隔居生活系统	Contain Living
+Hdbyunm	threat_qr	mining	炉群矿业集团	Forgeswarm Mining
+Hdbyunm	threat_qr	refining	纳晶材料实验室	Nanocryst Materials
+Hdbyunm	threat_qr	energy_processing	封炉能源	Sealforge Energy
+Hdbyunm	threat_qr	heavy_industry	红线重工装备	Redline Heavy Industries
+Hdbyunm	threat_qr	advanced_materials	控维科技系统	Hazegrid Technologies
+Hdbyunm	threat_qr	fleet_services	检疫舰队勤务	Quarantine Fleet Services
+Hdbyunm	threat_qr	medical_sciences	净界医疗院	Clearbound Medical
+vanilla	tritachyon	food_production	公理农食	Axiom Agrifoods
+vanilla	tritachyon	consumer_goods	夜曲生活科技	Nocturne Living
+vanilla	tritachyon	mining	速子矿业集团	Tachyon Mining
+vanilla	tritachyon	refining	矢量材料	Vector Materials
+vanilla	tritachyon	energy_processing	隧穿能源系统	Tunnel Energy
+vanilla	tritachyon	heavy_industry	远洋重工装备	Pelagic Heavy Industries
+vanilla	tritachyon	advanced_materials	量子系统科技	Quantis Systems
+vanilla	tritachyon	fleet_services	三态舰队勤务	Tristate Fleet Services
+vanilla	tritachyon	medical_sciences	双螺旋生命科学	Genespire Biosciences
+TTSC	TTSC	food_production	密穗食品	Ciphersheaf Foods
+TTSC	TTSC	consumer_goods	隐市生活服务	Cryptomarket Living
+TTSC	TTSC	mining	暗流矿业集团	Underflow Mining
+TTSC	TTSC	refining	密钢材料	Ciphersteel Materials
+TTSC	TTSC	energy_processing	默能动力	Silentflow Power
+TTSC	TTSC	heavy_industry	特勤重工装备	Specialworks Heavy Industries
+TTSC	TTSC	advanced_materials	无声科技系统	Traceless Technologies
+TTSC	TTSC	fleet_services	潜航舰队勤务	Silentrun Fleet Services
+TTSC	TTSC	medical_sciences	缄默医疗中心	Silentwatch Medical
+XhanEmpire	unitedpamed	food_production	收获农产	Harvest Accord Agrifoods
+XhanEmpire	unitedpamed	consumer_goods	协居生活服务	Accord Living
+XhanEmpire	unitedpamed	mining	协和矿业集团	Concord Mining
+XhanEmpire	unitedpamed	refining	协晶材料实验室	Concordia Materials
+XhanEmpire	unitedpamed	energy_processing	共荣能源系统	Sharedglory Energy
+XhanEmpire	unitedpamed	heavy_industry	高塔重工装备	Towerworks Heavy Industries
+XhanEmpire	unitedpamed	advanced_materials	联研智能系统	United Research Systems
+XhanEmpire	unitedpamed	fleet_services	帕梅舰队勤务	Pamed Fleet Operations
+XhanEmpire	unitedpamed	medical_sciences	共同生命科学	Commons Health Sciences
+TouchOfVanilla_vri	vri	food_production	复疆食品	Revoldia Foods
+TouchOfVanilla_vri	vri	consumer_goods	返居生活服务	Reclaimhome Living
+TouchOfVanilla_vri	vri	mining	返土矿业集团	Reclaimsoil Mining
+TouchOfVanilla_vri	vri	refining	复铸材料实验室	Refound Materials
+TouchOfVanilla_vri	vri	energy_processing	旧壤动力	Oldsoil Power
+TouchOfVanilla_vri	vri	heavy_industry	重铸重工装备	Reforge Heavy Industries
+TouchOfVanilla_vri	vri	advanced_materials	回春科技	Renewal Technologies
+TouchOfVanilla_vri	vri	fleet_services	旧疆舰队勤务	Oldreach Fleet Operations
+TouchOfVanilla_vri	vri	medical_sciences	新生医疗院	Newbirth Medical
+XhanEmpire	xhanempire	food_production	教义农产	Doctrine Agrifoods
+XhanEmpire	xhanempire	consumer_goods	教居生活服务	Dogma Living
+XhanEmpire	xhanempire	mining	锡罕矿业集团	Xhan Mining
+XhanEmpire	xhanempire	refining	主权材料	Sovereign Materials
+XhanEmpire	xhanempire	energy_processing	锡能动力	Xhangrid Energy
+XhanEmpire	xhanempire	heavy_industry	钧权重工装备	Glaive Heavy Industries
+XhanEmpire	xhanempire	advanced_materials	国教科技系统	Doctrinal Systems
+XhanEmpire	xhanempire	fleet_services	律令舰队勤务	Statutefleet Services
+XhanEmpire	xhanempire	medical_sciences	教廷医疗院	Ecclesia Medical

@@ -136,6 +136,8 @@ struct ObservationRequest {
     disrupted: bool,
     building: bool,
     upgrading: bool,
+    #[serde(default = "legacy_json_anchor_default")]
+    has_commodity_anchor: bool,
     income_minor_units: Option<i64>,
     upkeep_minor_units: Option<i64>,
     disrupted_days_milli: Option<i64>,
@@ -848,6 +850,7 @@ fn prepare_classification(
                     building: observation.building,
                     upgrading: observation.upgrading,
                 },
+                has_commodity_anchor: observation.has_commodity_anchor,
                 income_minor_units: observation.income_minor_units,
                 upkeep_minor_units: observation.upkeep_minor_units,
                 disrupted_days_milli: observation.disrupted_days_milli,
@@ -859,6 +862,11 @@ fn prepare_classification(
             observation: disruption_observation,
         },
     ))
+}
+
+fn legacy_json_anchor_default() -> bool {
+    // 旧 JSON 入口只服务历史测试夹具；生产 typed wire 总是显式携带该字段且缺省为 false。
+    true
 }
 
 pub(crate) fn prepare_catalog(

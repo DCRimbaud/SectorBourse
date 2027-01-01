@@ -27,6 +27,7 @@ import org.sectorbourse.contracts.company.CompanyIdentityV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.economy.EconomyAggregationKeyV1;
 import org.sectorbourse.contracts.economy.EconomyAggregationKindV1;
+import org.sectorbourse.contracts.economy.EconomyCommodityObservationV1;
 import org.sectorbourse.contracts.economy.EconomyIndustryKindV1;
 import org.sectorbourse.contracts.economy.EconomyIndustryObservationV1;
 import org.sectorbourse.contracts.economy.EconomyIndustryOperationalEvidenceV1;
@@ -513,6 +514,14 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
     target.setDisrupted(operational.disrupted());
     target.setBuilding(operational.building());
     target.setUpgrading(operational.upgrading());
+    boolean hasCommodityAnchor = false;
+    for (EconomyCommodityObservationV1 commodity : observation.commodities()) {
+      if (commodity.categories().contains("commodity_anchor")) {
+        hasCommodityAnchor = true;
+        break;
+      }
+    }
+    target.setHasCommodityAnchor(hasCommodityAnchor);
     setOptional(
         target::setHasIncomeMinorUnits,
         observation.incomeMinorUnits(),

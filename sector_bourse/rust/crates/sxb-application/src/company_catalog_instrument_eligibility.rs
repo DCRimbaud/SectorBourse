@@ -4,6 +4,7 @@
 //! 边界：只读取不可变目录条目与公司身份，不修改公司、市场、持仓或价格。
 
 use crate::company_category::resolve_company_category;
+use sxb_corporate::company_catalog_sector_profile_id;
 
 /// 用于公开主体资格投影的最小目录条目。
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -12,6 +13,8 @@ pub struct CompanyCatalogEligibilityEntryV1 {
     pub faction_id: String,
     /// 目录宽口径商品类别。
     pub category_id: String,
+    /// 目录画像身份；用于区分同一势力/宽类别下的具体语义行业公司。
+    pub profile_id: String,
     /// 目录稳定公司编号。
     pub company_id: String,
 }
@@ -65,6 +68,7 @@ pub fn company_catalog_public_group_key(
     for entry in catalog {
         if !valid_identity_field(&entry.faction_id)
             || !valid_identity_field(&entry.category_id)
+            || !valid_identity_field(&entry.profile_id)
             || !valid_identity_field(&entry.company_id)
         {
             return Err(CompanyCatalogInstrumentEligibilityErrorV1::InvalidCatalogEntry);
@@ -76,16 +80,32 @@ pub fn company_catalog_public_group_key(
     let category = resolve_company_category(&identity.normalized_sector)
         .map_err(|_| CompanyCatalogInstrumentEligibilityErrorV1::InvalidSector)?;
     let faction = identity.faction_id.trim().to_lowercase();
-    let mut matches = catalog.iter().filter(|entry| {
+    let expected_profile =
+        company_catalog_sector_profile_id(&identity.faction_id, &identity.normalized_sector);
+    let exact = catalog.iter().find(|entry| {
         entry.faction_id.trim().to_lowercase() == faction
             && entry.category_id.trim().to_lowercase() == category
+            && entry
+                .profile_id
+                .trim()
+                .eq_ignore_ascii_case(&expected_profile)
     });
-    let Some(entry) = matches.next() else {
-        return Ok(None);
+    let entry = if let Some(entry) = exact {
+        entry
+    } else {
+        let mut fallback = catalog.iter().filter(|entry| {
+            entry.faction_id.trim().to_lowercase() == faction
+                && entry.category_id.trim().to_lowercase() == category
+                && !entry.profile_id.starts_with("company.sector.")
+        });
+        let Some(entry) = fallback.next() else {
+            return Ok(None);
+        };
+        if fallback.next().is_some() {
+            return Err(CompanyCatalogInstrumentEligibilityErrorV1::InvalidCatalogEntry);
+        }
+        entry
     };
-    if matches.next().is_some() {
-        return Err(CompanyCatalogInstrumentEligibilityErrorV1::InvalidCatalogEntry);
-    }
     Ok(Some(format!(
         "catalog:{}|{}|{}",
         faction, category, entry.company_id
@@ -115,17 +135,28 @@ mod tests {
         }
     }
 
-    fn entry(faction: &str, category: &str, company_id: &str) -> CompanyCatalogEligibilityEntryV1 {
+    fn entry(
+        faction: &str,
+        category: &str,
+        profile_id: &str,
+        company_id: &str,
+    ) -> CompanyCatalogEligibilityEntryV1 {
         CompanyCatalogEligibilityEntryV1 {
             faction_id: faction.to_owned(),
             category_id: category.to_owned(),
+            profile_id: profile_id.to_owned(),
             company_id: company_id.to_owned(),
         }
     }
 
     #[test]
     fn semantic_industries_share_one_catalog_group_and_missing_faction_is_absent() {
-        let catalog = vec![entry("CFU", "industry", "company.v1.abc")];
+        let catalog = vec![entry(
+            "CFU",
+            "industry",
+            "company.sector.cfu.heavy_industry",
+            "company.v1.abc",
+        )];
         let manufacturing = company_catalog_public_group_key(
             &catalog,
             &identity("CFU", "heavy_industry", "legacy-a"),
@@ -138,7 +169,7 @@ mod tests {
             company_catalog_public_group_key(&catalog, &identity("pirates", "defense", "legacy-c"))
                 .expect("outsider");
 
-        assert_eq!(manufacturing, defense);
+        assert_ne!(manufacturing, defense);
         assert_eq!(
             manufacturing.as_deref(),
             Some("catalog:cfu|industry|company.v1.abc")
@@ -171,8 +202,8 @@ mod tests {
             Err(CompanyCatalogInstrumentEligibilityErrorV1::InvalidIdentity)
         );
         let duplicate = vec![
-            entry("CFU", "industry", "company.v1.a"),
-            entry("cfu", "industry", "company.v1.b"),
+            entry("CFU", "industry", "company.legacy.a", "company.v1.a"),
+            entry("cfu", "industry", "company.legacy.b", "company.v1.b"),
         ];
         assert_eq!(
             company_catalog_public_group_key(

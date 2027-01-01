@@ -42,11 +42,12 @@ pub use company_day::{
     ShutdownBaselineDispositionV1, ShutdownBaselineObservationV1,
 };
 pub use company_lifecycle_engine::{
-    company_lifecycle_event_id, company_lifecycle_event_key, company_market_fingerprint_set_hash,
-    company_ownership_evidence_hash, decode_company_catalog, decode_company_catalog_binary,
-    encode_company_catalog, encode_company_catalog_binary, CompanyCatalogEntryV1, CompanyCatalogV1,
-    CompanyLifecycleEngineV1, CompanyLifecycleMutationResultV1, CompanyLifecycleMutationStatusV1,
-    CompanyLifecyclePolicyV1, CompanySettlementCandidateV1,
+    company_catalog_sector_profile_id, company_lifecycle_event_id, company_lifecycle_event_key,
+    company_market_fingerprint_set_hash, company_ownership_evidence_hash, decode_company_catalog,
+    decode_company_catalog_binary, encode_company_catalog, encode_company_catalog_binary,
+    CompanyCatalogEntryV1, CompanyCatalogV1, CompanyLifecycleEngineV1,
+    CompanyLifecycleMutationResultV1, CompanyLifecycleMutationStatusV1, CompanyLifecyclePolicyV1,
+    CompanySettlementCandidateV1,
 };
 pub use dividend::{
     DividendActionStatusV1, DividendActionV1, DividendClaimStatusV1, DividendClaimV1,
@@ -3797,14 +3798,24 @@ fn category_for_sector(sector: &str) -> &'static str {
     match sector.to_ascii_lowercase().as_str() {
         "agriculture"
         | "aquaculture"
+        | "food_production"
         | "consumer_goods"
+        | "fleet_services"
+        | "crew_services"
         | "commercial_services"
         | "logistics"
         | "population"
         | "civil" => "civil",
         "mining" | "refining" | "energy_processing" | "resources" => "resources",
-        "heavy_industry" | "defense" | "planetary_infrastructure" | "industry" => "industry",
-        "life_sciences" | "research_services" | "medical_research" => "medical_research",
+        "heavy_industry"
+        | "defense"
+        | "defense_industry"
+        | "advanced_materials"
+        | "planetary_infrastructure"
+        | "industry" => "industry",
+        "life_sciences" | "medical_sciences" | "research_services" | "medical_research" => {
+            "medical_research"
+        }
         _ => "frontier",
     }
 }

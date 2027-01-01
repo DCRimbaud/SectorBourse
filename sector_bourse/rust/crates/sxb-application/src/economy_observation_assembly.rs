@@ -13,6 +13,10 @@ use sxb_corporate::{
     CompanyScanStatus, IndustryDisruptionFacilityEvidenceV1, MobileOperatingObservationV1,
 };
 
+use crate::economy_commodity_policy::{
+    classify_commodity_for_company, commodity_categories, has_commodity_supply_evidence,
+    is_eligible_company_commodity, CommodityPolicyInputV1, COMMODITY_ANCHOR_CATEGORY_V1,
+};
 use crate::economy_company_observation_factory::EconomyCompanyObservationErrorV1;
 use crate::economy_company_observation_factory::{
     create_economy_company_observation_batch,
@@ -97,10 +101,20 @@ impl std::error::Error for EconomyObservationAssemblyErrorV1 {}
 pub struct EconomyHostCommodityObservationV1 {
     /// 稳定商品标识。
     pub id: String,
+    /// 来源 Mod 标识；原版商品使用 `vanilla`。
+    pub source_mod_id: String,
+    /// 原版商品需求类别或 Mod 自定义需求类别。
+    pub demand_class: String,
     /// 展示名称。
     pub display_name: String,
     /// 公开标签原始值。
     pub tags: Vec<String>,
+    /// 当前势力是否把该商品列为违禁品。
+    pub illegal: bool,
+    /// 当前市场是否允许合法供给。
+    pub supply_legal: bool,
+    /// 当前市场是否允许合法需求。
+    pub demand_legal: bool,
     /// 当前可用数量。
     pub available_units: i32,
     /// 最大供给数量。
@@ -331,9 +345,15 @@ pub struct EconomyCompanyBootstrapFallbackFactV1 {
     pub player_owned: bool,
 }
 
+#[derive(Clone)]
 struct PreparedCommoditySource {
+    source_mod_id: String,
+    demand_class: String,
     display_name: String,
     tags: Vec<String>,
+    illegal: bool,
+    supply_legal: bool,
+    demand_legal: bool,
     available_units: i32,
     max_supply_units: i32,
     max_demand_units: i32,
@@ -1391,6 +1411,16 @@ fn prepare_market_observations(
             .iter()
             .map(prepare_industry)
             .collect::<Result<Vec<_>, _>>()?;
+        let referenced_commodity_ids = industries
+            .iter()
+            .flat_map(|industry| {
+                industry
+                    .supply_commodity_ids
+                    .iter()
+                    .chain(industry.demand_commodity_ids.iter())
+            })
+            .cloned()
+            .collect::<BTreeSet<_>>();
         let market_income =
             preferred_market_income(market).or_else(|| commodity_market_total(&commodities, true));
         let market_upkeep = market
@@ -1490,6 +1520,115 @@ fn prepare_market_observations(
                 observation_hash,
             });
         }
+
+        // 没有建筑观察时，只有原版商品和地改商品可以作为纯商品市场来源。Mod 独特商品
+        // 必须由当前市场里真实运转的建筑供给，不能仅凭商品表或掉落表生成公司。
+        let mut commodity_only_groups = BTreeMap::<&'static str, Vec<String>>::new();
+        for (commodity_id, source) in &commodities {
+            if referenced_commodity_ids.contains(commodity_id) {
+                continue;
+            }
+            let input = commodity_policy_input(commodity_id, source);
+            let Some(assignment) = classify_commodity_for_company(&input) else {
+                continue;
+            };
+            if !assignment.allow_pure_market_source {
+                continue;
+            }
+            commodity_only_groups
+                .entry(assignment.sector_id)
+                .or_default()
+                .push(commodity_id.clone());
+        }
+        for (sector_id, mut commodity_ids) in commodity_only_groups {
+            commodity_ids.sort_by(|left, right| compare_java_text(left, right));
+            let projected_commodities = project_commodity_ids(
+                commodity_ids.iter().map(|value| (value.as_str(), true)),
+                &commodities,
+            )?;
+            let income = commodity_value_from_ids(
+                commodity_ids.iter().map(String::as_str),
+                &commodities,
+                true,
+            );
+            let upkeep = commodity_value_from_ids(
+                commodity_ids.iter().map(String::as_str),
+                &commodities,
+                false,
+            );
+            let synthetic_id = format!("commodity_source_{sector_id}");
+            let normalized_industry_id = synthetic_id.to_lowercase();
+            let tags = vec![
+                "commodity_source".to_owned(),
+                format!("commodity_sector_{sector_id}"),
+            ];
+            let categories = vec!["commodity_source".to_owned()];
+            let operational_evidence = EconomyCompanyProjectionOperationalEvidenceFactV1 {
+                player_owned: market.player_owned,
+                functional: true,
+                disrupted: false,
+                building: false,
+                upgrading: false,
+            };
+            let observation_hash = canonical_industry_observation_hash(
+                &market_id,
+                &faction_id,
+                &normalized_faction_id,
+                &synthetic_id,
+                &normalized_industry_id,
+                Some(
+                    i64::try_from(commodity_ids.len())
+                        .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?,
+                ),
+                EconomyIndustryKindV1::Industry,
+                operational_evidence,
+                income,
+                upkeep,
+                None,
+                None,
+                None,
+                &tags,
+                &categories,
+                &projected_commodities,
+            )?;
+            classifier_observations.push(EconomyIndustryObservationFactV1 {
+                normalized_faction_id: normalized_faction_id.clone(),
+                normalized_industry_id: normalized_industry_id.clone(),
+                tags: tags.clone(),
+                categories: Vec::new(),
+                commodities: projected_commodities
+                    .iter()
+                    .map(|commodity| EconomyCommodityObservationFactV1 {
+                        normalized_commodity_id: commodity.normalized_commodity_id.clone(),
+                        tags: commodity.tags.clone(),
+                        categories: commodity.categories.clone(),
+                    })
+                    .collect(),
+            });
+            observations.push(EconomyIndustryObservationProjectionV1 {
+                market_id: market_id.clone(),
+                faction_id: faction_id.clone(),
+                normalized_faction_id: normalized_faction_id.clone(),
+                industry_id: synthetic_id,
+                normalized_industry_id,
+                industry_name: None,
+                source_quantity: Some(
+                    i64::try_from(commodity_ids.len())
+                        .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?,
+                ),
+                kind: EconomyIndustryKindV1::Industry,
+                operational_evidence,
+                income_minor_units: income,
+                upkeep_minor_units: upkeep,
+                disrupted_days_milli: None,
+                permanent_damage_minor_units: None,
+                restart_cost_minor_units: None,
+                tags,
+                categories,
+                commodities: projected_commodities,
+                observation_hash,
+            });
+        }
     }
     Ok(PreparedObservationSet {
         observations,
@@ -1509,8 +1648,17 @@ fn prepare_commodities(
         prepared.insert(
             id,
             PreparedCommoditySource {
+                source_mod_id: require_identifier(&commodity.source_mod_id)?,
+                demand_class: if commodity.demand_class.trim().is_empty() {
+                    String::new()
+                } else {
+                    require_identifier(&commodity.demand_class)?.to_lowercase()
+                },
                 display_name: require_display_name(&commodity.display_name)?,
                 tags: normalize_tokens(&commodity.tags)?,
+                illegal: commodity.illegal,
+                supply_legal: commodity.supply_legal,
+                demand_legal: commodity.demand_legal,
                 available_units: commodity.available_units,
                 max_supply_units: commodity.max_supply_units,
                 max_demand_units: commodity.max_demand_units,
@@ -1615,6 +1763,16 @@ fn commodity_value_from_ids<'a>(
         let Some(commodity) = commodities.get(commodity_id) else {
             continue;
         };
+        // 违禁品或不允许该方向交易的市场不能进入公开公司基本面。
+        if (supply && (!commodity.supply_legal || commodity.illegal))
+            || (!supply && !commodity.demand_legal)
+        {
+            continue;
+        }
+        let policy_input = commodity_policy_input(commodity_id, commodity);
+        if !is_eligible_company_commodity(&policy_input) {
+            continue;
+        }
         let direct_value = i64::from(if supply {
             commodity.export_income
         } else {
@@ -1648,21 +1806,44 @@ fn project_industry_commodities(
     industry: &PreparedIndustrySource,
     commodities: &BTreeMap<String, PreparedCommoditySource>,
 ) -> Result<Vec<EconomyCommodityObservationProjectionV1>, EconomyObservationAssemblyErrorV1> {
+    project_commodity_ids(
+        industry
+            .supply_commodity_ids
+            .iter()
+            .map(|id| (id.as_str(), true))
+            .chain(
+                industry
+                    .demand_commodity_ids
+                    .iter()
+                    .map(|id| (id.as_str(), false)),
+            ),
+        commodities,
+    )
+}
+
+fn project_commodity_ids<'a>(
+    commodity_ids: impl Iterator<Item = (&'a str, bool)>,
+    commodities: &BTreeMap<String, PreparedCommoditySource>,
+) -> Result<Vec<EconomyCommodityObservationProjectionV1>, EconomyObservationAssemblyErrorV1> {
     let mut seen = BTreeSet::new();
     let mut projected = Vec::new();
-    for commodity_id in industry
-        .supply_commodity_ids
-        .iter()
-        .chain(industry.demand_commodity_ids.iter())
-    {
-        if !seen.insert(commodity_id.clone()) {
+    for (commodity_id, supplied) in commodity_ids {
+        if !seen.insert(commodity_id.to_owned()) {
             continue;
         }
         let source = commodities.get(commodity_id);
         let normalized_commodity_id = commodity_id.to_lowercase();
         let display_name = source.map(|value| value.display_name.clone());
         let tags = source.map_or_else(Vec::new, |value| value.tags.clone());
-        let categories = Vec::new();
+        let categories = source.map_or_else(Vec::new, |value| {
+            let input = commodity_policy_input(commodity_id, value);
+            commodity_categories(
+                &input,
+                supplied
+                    && has_commodity_supply_evidence(&input)
+                    && is_eligible_company_commodity(&input),
+            )
+        });
         let observation_hash = canonical_commodity_observation_hash(
             commodity_id,
             &normalized_commodity_id,
@@ -1671,7 +1852,7 @@ fn project_industry_commodities(
             &categories,
         )?;
         projected.push(EconomyCommodityObservationProjectionV1 {
-            commodity_id: commodity_id.clone(),
+            commodity_id: commodity_id.to_owned(),
             normalized_commodity_id,
             display_name,
             source_quantity: None,
@@ -1686,6 +1867,24 @@ fn project_industry_commodities(
             .then_with(|| compare_java_text(&left.observation_hash, &right.observation_hash))
     });
     Ok(projected)
+}
+
+fn commodity_policy_input<'a>(
+    commodity_id: &'a str,
+    source: &'a PreparedCommoditySource,
+) -> CommodityPolicyInputV1<'a> {
+    CommodityPolicyInputV1 {
+        id: commodity_id,
+        source_mod_id: &source.source_mod_id,
+        demand_class: &source.demand_class,
+        tags: &source.tags,
+        illegal: source.illegal,
+        supply_legal: source.supply_legal,
+        demand_legal: source.demand_legal,
+        available_units: source.available_units,
+        max_supply_units: source.max_supply_units,
+        export_income: source.export_income,
+    }
 }
 
 fn industry_kind(industry: &PreparedIndustrySource) -> EconomyIndustryKindV1 {
@@ -1930,6 +2129,12 @@ fn projection_input(
                     income_minor_units: result.observation.income_minor_units,
                     upkeep_minor_units: result.observation.upkeep_minor_units,
                     disrupted_days_milli: result.observation.disrupted_days_milli,
+                    has_commodity_anchor: result.observation.commodities.iter().any(|commodity| {
+                        commodity
+                            .categories
+                            .iter()
+                            .any(|category| category == COMMODITY_ANCHOR_CATEGORY_V1)
+                    }),
                     observation_hash: result.observation.observation_hash.clone(),
                 },
             })
@@ -2313,8 +2518,13 @@ mod tests {
     fn commodity(id: &str) -> EconomyHostCommodityObservationV1 {
         EconomyHostCommodityObservationV1 {
             id: id.to_owned(),
+            source_mod_id: "vanilla".to_owned(),
+            demand_class: id.to_ascii_lowercase(),
             display_name: id.to_owned(),
             tags: Vec::new(),
+            illegal: false,
+            supply_legal: true,
+            demand_legal: true,
             available_units: 0,
             max_supply_units: 0,
             max_demand_units: 0,
@@ -2327,6 +2537,13 @@ mod tests {
     }
 
     fn market(id: &str) -> EconomyHostMarketObservationV1 {
+        let mut default_industry = industry("heavyindustry", "industry");
+        default_industry
+            .supply_commodity_ids
+            .push("sxb_anchor".to_owned());
+        let mut anchor = commodity("sxb_anchor");
+        anchor.demand_class = "ore".to_owned();
+        anchor.max_supply_units = 1;
         EconomyHostMarketObservationV1 {
             market_id: id.to_owned(),
             faction_id: "Hegemony".to_owned(),
@@ -2336,8 +2553,8 @@ mod tests {
             net_income_minor_units: None,
             export_income_minor_units: None,
             industry_upkeep_minor_units: None,
-            industries: vec![industry("heavyindustry", "industry")],
-            commodities: Vec::new(),
+            industries: vec![default_industry],
+            commodities: vec![anchor],
         }
     }
 
@@ -3429,6 +3646,13 @@ mod tests {
         mobile.industry_income_minor_units = Some(50_000);
         mobile.industries = vec![industry("heavyindustry", "structure")];
         mobile.industries[0].income_minor_units = Some(50_000);
+        mobile.industries[0]
+            .supply_commodity_ids
+            .push("mobile_anchor".to_owned());
+        let mut mobile_anchor = commodity("mobile_anchor");
+        mobile_anchor.demand_class = "ore".to_owned();
+        mobile_anchor.max_supply_units = 1;
+        mobile.commodities = vec![mobile_anchor];
 
         let assembly = assemble_economy_company_day_observation_with_mobile_markets(
             complete_observation(2),

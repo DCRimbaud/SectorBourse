@@ -32,25 +32,31 @@ public final class SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1 e
   public String categoryId() { int o = __offset(6); return o != 0 ? __string(o + bb_pos) : null; }
   public ByteBuffer categoryIdAsByteBuffer() { return __vector_as_bytebuffer(6, 1); }
   public ByteBuffer categoryIdInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 6, 1); }
-  public String companyId() { int o = __offset(8); return o != 0 ? __string(o + bb_pos) : null; }
-  public ByteBuffer companyIdAsByteBuffer() { return __vector_as_bytebuffer(8, 1); }
-  public ByteBuffer companyIdInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 8, 1); }
+  public String profileId() { int o = __offset(8); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer profileIdAsByteBuffer() { return __vector_as_bytebuffer(8, 1); }
+  public ByteBuffer profileIdInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 8, 1); }
+  public String companyId() { int o = __offset(10); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer companyIdAsByteBuffer() { return __vector_as_bytebuffer(10, 1); }
+  public ByteBuffer companyIdInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 10, 1); }
 
   public static int createSxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1(FlatBufferBuilder builder,
       int factionIdOffset,
       int categoryIdOffset,
+      int profileIdOffset,
       int companyIdOffset) {
-    builder.startTable(3);
+    builder.startTable(4);
     SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1.addCompanyId(builder, companyIdOffset);
+    SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1.addProfileId(builder, profileIdOffset);
     SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1.addCategoryId(builder, categoryIdOffset);
     SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1.addFactionId(builder, factionIdOffset);
     return SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1.endSxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1(builder);
   }
 
-  public static void startSxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1(FlatBufferBuilder builder) { builder.startTable(3); }
+  public static void startSxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1(FlatBufferBuilder builder) { builder.startTable(4); }
   public static void addFactionId(FlatBufferBuilder builder, int factionIdOffset) { builder.addOffset(0, factionIdOffset, 0); }
   public static void addCategoryId(FlatBufferBuilder builder, int categoryIdOffset) { builder.addOffset(1, categoryIdOffset, 0); }
-  public static void addCompanyId(FlatBufferBuilder builder, int companyIdOffset) { builder.addOffset(2, companyIdOffset, 0); }
+  public static void addProfileId(FlatBufferBuilder builder, int profileIdOffset) { builder.addOffset(2, profileIdOffset, 0); }
+  public static void addCompanyId(FlatBufferBuilder builder, int companyIdOffset) { builder.addOffset(3, companyIdOffset, 0); }
   public static int endSxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -72,6 +78,8 @@ public final class SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1 e
     _o.setFactionId(_oFactionId);
     String _oCategoryId = categoryId();
     _o.setCategoryId(_oCategoryId);
+    String _oProfileId = profileId();
+    _o.setProfileId(_oProfileId);
     String _oCompanyId = companyId();
     _o.setCompanyId(_oCompanyId);
   }
@@ -79,11 +87,13 @@ public final class SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1 e
     if (_o == null) return 0;
     int _factionId = _o.getFactionId() == null ? 0 : builder.createString(_o.getFactionId());
     int _categoryId = _o.getCategoryId() == null ? 0 : builder.createString(_o.getCategoryId());
+    int _profileId = _o.getProfileId() == null ? 0 : builder.createString(_o.getProfileId());
     int _companyId = _o.getCompanyId() == null ? 0 : builder.createString(_o.getCompanyId());
     return createSxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1(
       builder,
       _factionId,
       _categoryId,
+      _profileId,
       _companyId);
   }
 }

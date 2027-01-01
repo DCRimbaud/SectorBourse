@@ -23,6 +23,8 @@ struct EligibilityRequest {
 struct CatalogEntryRequest {
     faction_id: String,
     category_id: String,
+    #[serde(default)]
+    profile_id: String,
     company_id: String,
 }
 
@@ -62,6 +64,7 @@ fn project_typed(request: EligibilityRequest) -> EligibilityResult {
         .map(|entry| CompanyCatalogEligibilityEntryV1 {
             faction_id: entry.faction_id,
             category_id: entry.category_id,
+            profile_id: entry.profile_id,
             company_id: entry.company_id,
         })
         .collect::<Vec<_>>();
@@ -108,6 +111,7 @@ pub(crate) fn project_json(source: &str) -> String {
         .map(|entry| CompanyCatalogEligibilityEntryV1 {
             faction_id: entry.faction_id,
             category_id: entry.category_id,
+            profile_id: entry.profile_id,
             company_id: entry.company_id,
         })
         .collect::<Vec<_>>();
@@ -159,13 +163,13 @@ mod tests {
     #[test]
     fn projects_public_absent_and_legacy_groups() {
         let public = parse(&project_json(
-            r#"{"catalogEntries":[{"factionId":"CFU","categoryId":"industry","companyId":"company.v1.abc"}],"identity":{"companyId":"legacy-a","factionId":"CFU","normalizedSector":"heavy_industry"}}"#,
+            r#"{"catalogEntries":[{"factionId":"CFU","categoryId":"industry","profileId":"company.sector.cfu.heavy_industry","companyId":"company.v1.abc"}],"identity":{"companyId":"legacy-a","factionId":"CFU","normalizedSector":"heavy_industry"}}"#,
         ));
         assert_eq!(public["status"], "PUBLIC");
         assert_eq!(public["groupKey"], "catalog:cfu|industry|company.v1.abc");
 
         let absent = parse(&project_json(
-            r#"{"catalogEntries":[{"factionId":"CFU","categoryId":"industry","companyId":"company.v1.abc"}],"identity":{"companyId":"legacy-b","factionId":"pirates","normalizedSector":"defense"}}"#,
+            r#"{"catalogEntries":[{"factionId":"CFU","categoryId":"industry","profileId":"company.sector.cfu.heavy_industry","companyId":"company.v1.abc"}],"identity":{"companyId":"legacy-b","factionId":"pirates","normalizedSector":"defense"}}"#,
         ));
         assert_eq!(absent["status"], "ABSENT");
         assert!(absent["groupKey"].is_null());

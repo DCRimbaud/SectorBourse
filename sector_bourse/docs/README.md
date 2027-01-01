@@ -24,6 +24,7 @@
 |---|---|
 | [三分钟上手](mechanics/getting-started.md) | 安装、快捷栏入口、工作区、第一笔交易、常见操作与注意事项 |
 | [经济如何变成市场](mechanics/economy-to-market.md) | 原版市场/行业/商品如何进入公司基本面、股票报价与公开资讯 |
+| [行业、商品与公司成立规则](mechanics/company-sectors-and-commodities.md) | 玩家与 Mod 作者都能读懂的行业划分、商品准入、势力违禁品、公司上市与命名规则 |
 | [市场与价格](mechanics/market-and-pricing.md) | 基本面基线、`market-wave-v2` 多周期日线模型、价差、流动性与参与者 |
 | [交易、订单与执行](mechanics/trading-and-execution.md) | 订单类型、预占、每日流动性池、冲击公式、自动分批与失败语义 |
 | [公司与公开信息](mechanics/companies-and-information.md) | 公司身份、行业目录映射、上市/停牌/退市、财务估值、压力与资讯 PK 条 |

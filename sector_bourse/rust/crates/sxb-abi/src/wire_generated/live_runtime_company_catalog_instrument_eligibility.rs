@@ -41,11 +41,19 @@ mod _wire_generated_bindings {
         let field_faction_id = field_faction_id_wire.clone();
         let field_category_id_wire = source.category_id.as_ref().ok_or_else(|| "missing required field category_id".to_owned())?;
         let field_category_id = field_category_id_wire.clone();
+        let field_profile_id;
+        if let Some(field_profile_id_wire) = source.profile_id.as_ref() {
+            let field_profile_id_decoded = field_profile_id_wire.clone();
+            field_profile_id = field_profile_id_decoded;
+        } else {
+            field_profile_id = Default::default();
+        }
         let field_company_id_wire = source.company_id.as_ref().ok_or_else(|| "missing required field company_id".to_owned())?;
         let field_company_id = field_company_id_wire.clone();
         Ok(CatalogEntryRequest {
             faction_id: field_faction_id,
             category_id: field_category_id,
+            profile_id: field_profile_id,
             company_id: field_company_id,
         })
     }

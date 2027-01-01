@@ -32,6 +32,7 @@ public class SxbEconomyCompanyProjectionObservationRequestV1T {
   private boolean disrupted;
   private boolean building;
   private boolean upgrading;
+  private boolean hasCommodityAnchor;
   private boolean hasIncomeMinorUnits;
   private long incomeMinorUnits;
   private boolean hasUpkeepMinorUnits;
@@ -96,6 +97,10 @@ public class SxbEconomyCompanyProjectionObservationRequestV1T {
 
   public void setUpgrading(boolean upgrading) { this.upgrading = upgrading; }
 
+  public boolean getHasCommodityAnchor() { return hasCommodityAnchor; }
+
+  public void setHasCommodityAnchor(boolean hasCommodityAnchor) { this.hasCommodityAnchor = hasCommodityAnchor; }
+
   public boolean getHasIncomeMinorUnits() { return hasIncomeMinorUnits; }
 
   public void setHasIncomeMinorUnits(boolean hasIncomeMinorUnits) { this.hasIncomeMinorUnits = hasIncomeMinorUnits; }
@@ -155,6 +160,7 @@ public class SxbEconomyCompanyProjectionObservationRequestV1T {
     this.disrupted = false;
     this.building = false;
     this.upgrading = false;
+    this.hasCommodityAnchor = false;
     this.hasIncomeMinorUnits = false;
     this.incomeMinorUnits = 0L;
     this.hasUpkeepMinorUnits = false;

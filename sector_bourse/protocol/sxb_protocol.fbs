@@ -792,6 +792,7 @@ table SxbCompanyCatalogCandidateIdentityRequestV1 {
 table SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1 {
   faction_id: string;
   category_id: string;
+  profile_id: string;
   company_id: string;
 }
 
@@ -2108,6 +2109,7 @@ table SxbEconomyCompanyProjectionObservationRequestV1 {
   disrupted: bool;
   building: bool;
   upgrading: bool;
+  has_commodity_anchor: bool;
   has_income_minor_units: bool;
   income_minor_units: long;
   has_upkeep_minor_units: bool;
@@ -2290,8 +2292,13 @@ table SxbEconomyObservationAssemblyCommodityObservationViewV1 {
 
 table SxbEconomyObservationAssemblyCommodityRequestV1 {
   id: string;
+  source_mod_id: string;
+  demand_class: string;
   display_name: string;
   tags: [string];
+  illegal: bool;
+  supply_legal: bool;
+  demand_legal: bool;
   available_units: int;
   max_supply_units: int;
   max_demand_units: int;
@@ -11708,11 +11715,13 @@ table SxbCompanyEconomyEquityClosureContractFactionCompanyPolicyEntryV1 {
 table SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1 {
   kind: string;
   role: string;
+  sector_id: string;
   player_owned: bool;
   functional: bool;
   building: bool;
   upgrading: bool;
   tags: [string];
+  commodity_tags: [string];
 }
 
 table SxbCompanyEconomyEquityClosureContractFactionNamingObservationV1 {

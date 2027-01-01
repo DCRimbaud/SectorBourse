@@ -1,5 +1,7 @@
 Tag	Alias
 mining	mining
+mining	harvesting
+mining	采集
 mining	miner
 mining	ore
 mining	quarry
@@ -759,6 +761,8 @@ academic	书院
 academic	学会
 medical	hospital
 medical	healthcare
+medical	analytics
+medical	医疗数据
 medical	医院
 medical	康复
 exploration	cartography
@@ -767,3 +771,263 @@ exploration	踏勘
 energy_grid	power distribution
 energy_grid	供电
 energy_grid	配电
+services	crew
+services	crewing
+services	crew services
+services	fleet services
+services	fleet_services
+services	船员
+services	船员服务
+services	舰队勤务
+services	crew management
+services	ship manning
+services	fleet support
+services	workforce services
+services	staffing
+services	personnel services
+services	manpower
+services	配员
+services	船员管理
+services	舰队保障
+services	舰务
+services	航务
+services	人员服务
+services	用工服务
+services	fleet staffing
+services	marines
+services	solution
+services	solutions
+services	勤务
+services	事务
+labor	human resources
+labor	manpower
+labor	人力
+logistics	supply
+logistics	network
+heavy_industry	industrial partners
+manufacturing	industrial partners
+high_tech	system
+high_tech	systems
+high_tech	aerospace
+high_tech	quantum
+logistics	port operations
+logistics	freight network
+logistics	fleet logistics
+logistics	harbor services
+logistics	shipping line
+logistics	cargo network
+logistics	港务
+logistics	航运网络
+logistics	货运网络
+logistics	船务
+logistics	补给线
+logistics	港区运营
+labor	skilled labor
+labor	technical staff
+labor	recruitment
+labor	guild labor
+labor	技术工
+labor	招募
+labor	员工
+labor	用工
+labor	职业培训
+labor	人力派遣
+agriculture	food agriculture
+agriculture	food
+agriculture	foods
+agriculture	foodworks
+agriculture	food_production
+agriculture	grain production
+agriculture	farm output
+agriculture	agri-food
+agriculture	fresh produce
+agriculture	粮食生产
+agriculture	农产
+agriculture	农产品
+agriculture	食品生产
+aquaculture	fisheries
+aquaculture	fish
+aquaculture	lobster
+aquaculture	fish farming
+aquaculture	marine farming
+aquaculture	seafood
+aquaculture	水产养殖
+aquaculture	海产
+consumer	household goods
+consumer	consumer_goods
+consumer	consumer goods
+consumer	light_industry
+consumer	lightindustry
+consumer	domestic_goods
+consumer	domestic goods
+consumer	luxury_goods
+consumer	luxury goods
+consumer	daily goods
+consumer	consumer products
+consumer	retail goods
+consumer	home goods
+consumer	lifestyle
+consumer	家居
+consumer	生活用品
+consumer	民生用品
+consumer	消费服务
+hospitality	lodging
+hospitality	dining
+hospitality	resident services
+hospitality	community services
+hospitality	餐饮
+hospitality	住宿
+hospitality	社区服务
+hospitality	园区服务
+mining	ore extraction
+mining	rare_ore
+mining	organics
+mining	volatiles
+mining	mineral resources
+mining	asteroid mining
+mining	resource extraction
+mining	矿产
+mining	矿业开发
+mining	矿石开采
+mining	矿藏
+mining	采矿作业
+refining	alloy processing
+refining	material processing
+refining	rare metals
+refining	冶金
+refining	材料加工
+refining	合金
+refining	稀金
+refining	材料提纯
+energy	energy production
+energy	fuel supply
+energy	dynamics
+energy	动力系统
+energy	energy systems
+energy	供能
+energy	燃料供应
+energy	能源系统
+energy	清洁能源
+fuel	fuel processing
+fuel	fuel distribution
+fuel	燃料加工
+fuel	燃料配送
+fuel	燃料精制
+heavy_industry	advanced manufacturing
+heavy_industry	industrial systems
+heavy_industry	machinery
+heavy_industry	shipbuilding
+heavy_industry	heavy equipment
+heavy_industry	industrial fabrication
+heavy_industry	重型装备
+heavy_industry	机械制造
+heavy_industry	工业制造
+heavy_industry	船体制造
+shipbuilding	hull fabrication
+shipbuilding	naval yard
+shipbuilding	vessel assembly
+shipbuilding	舰船建造
+shipbuilding	造船厂
+shipbuilding	船舶工程
+manufacturing	factory production
+manufacturing	precision manufacturing
+manufacturing	equipment production
+manufacturing	assembly line
+manufacturing	加工制造
+manufacturing	装备制造
+manufacturing	精密加工
+manufacturing	装配生产
+defense	military services
+defense	armed forces
+defense	troop support
+defense	defense services
+defense	防务服务
+defense	军事服务
+defense	兵员保障
+defense	部队保障
+defense	防务保障
+military	troops
+military	garrison
+military	部队
+military	驻军
+military	军务
+military	陆战队
+military	军事人员
+medical	clinics
+medical	patient care
+medical	health services
+medical	诊所
+medical	护理
+medical	医疗服务
+medical	临床服务
+medicine	clinical care
+medicine	medical services
+medicine	诊疗
+medicine	医疗机构
+medicine	临床
+medicine	康护
+pharmaceuticals	drug manufacturing
+pharmaceuticals	pharma production
+pharmaceuticals	medicines
+pharmaceuticals	药品生产
+biotech	bioscience
+biotech	生物制造
+research	research institute
+research	研究机构
+research	创新实验室
+high_tech	smart systems
+high_tech	智能技术
+high_tech	先进系统
+high_tech	前沿科技
+electronics	microelectronics
+electronics	chips
+electronics	sensors
+electronics	微电子
+robotics	autonomous systems
+robotics	drones
+robotics	无人系统
+energy_grid	electricity network
+energy_grid	utilities
+energy_grid	供电网络
+energy_grid	配电系统
+trade	import export
+trade	wholesale
+trade	进出口
+trade	批发
+trade	贸易网络
+finance	asset management
+finance	资产管理
+finance	资本管理
+salvage	recycling
+salvage	拆解
+salvage	资源再生
+repair	船舶维修
+repair	维护保障
+orbital	orbital works
+orbital	轨道工业
+orbital	轨道设施
+domain	domain technology
+domain	precursor technology
+domain	人之领科技
+domain	先驱科技
+domain	失落科技
+ancient	relic
+ancient	precursor artifact
+ancient	遗物
+ancient	远古科技
+industrial	industrial park
+industrial	production base
+industrial	产业园区
+industrial	生产基地
+industrial	工业基地
+frontier	settlement
+frontier	colony
+frontier	定居点
+frontier	殖民地
+remote	outer rim
+remote	外环
+remote	远星域
+exploration	reconnaissance
+exploration	勘察
+cooperative	worker cooperative
+cooperative	互助合作

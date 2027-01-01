@@ -22,6 +22,9 @@ public final class GameCommodityObservation {
   /** 来源模组标识，无法归属时为 {@code unknown}。 */
   private final String sourceModId;
 
+  /** 原版或 Mod 声明的需求类别；空字符串表示旧兼容夹具未提供。 */
+  private final String demandClass;
+
   /** 去空白、去重并按字典序排列的公开标签。 */
   private final List<String> tags;
 
@@ -161,10 +164,66 @@ public final class GameCommodityObservation {
       OptionalLong maxExportForFaction,
       OptionalLong marketValueRaw,
       OptionalLong marketValueOutsideFactionRaw) {
+    this(
+        id,
+        displayName,
+        sourceModId,
+        tags,
+        "",
+        availableUnits,
+        maxSupplyUnits,
+        maxDemandUnits,
+        stockpileUnits,
+        basePriceRaw,
+        supplyPriceRaw,
+        demandPriceRaw,
+        exportIncome,
+        demandValue,
+        deficitUnits,
+        excessUnits,
+        illegal,
+        supplyLegal,
+        demandLegal,
+        exportMarketSharePpm,
+        marketValueSharePpm,
+        maxExportGlobal,
+        maxExportForFaction,
+        marketValueRaw,
+        marketValueOutsideFactionRaw);
+  }
+
+  /** 带需求类别的完整商品观察；其余字段语义与原重载一致。 */
+  public GameCommodityObservation(
+      String id,
+      String displayName,
+      String sourceModId,
+      List<String> tags,
+      String demandClass,
+      int availableUnits,
+      int maxSupplyUnits,
+      int maxDemandUnits,
+      long stockpileUnits,
+      long basePriceRaw,
+      long supplyPriceRaw,
+      long demandPriceRaw,
+      int exportIncome,
+      int demandValue,
+      int deficitUnits,
+      int excessUnits,
+      boolean illegal,
+      boolean supplyLegal,
+      boolean demandLegal,
+      OptionalLong exportMarketSharePpm,
+      OptionalLong marketValueSharePpm,
+      OptionalLong maxExportGlobal,
+      OptionalLong maxExportForFaction,
+      OptionalLong marketValueRaw,
+      OptionalLong marketValueOutsideFactionRaw) {
     this.id = Objects.requireNonNull(id, "id");
     this.displayName = Objects.requireNonNull(displayName, "displayName");
     this.sourceModId = Objects.requireNonNull(sourceModId, "sourceModId");
     this.tags = immutableSorted(tags);
+    this.demandClass = demandClass == null ? "" : demandClass.trim();
     this.availableUnits = availableUnits;
     this.maxSupplyUnits = maxSupplyUnits;
     this.maxDemandUnits = maxDemandUnits;
@@ -197,6 +256,7 @@ public final class GameCommodityObservation {
       String displayName,
       String sourceModId,
       List<String> tags,
+      String demandClass,
       int availableUnits,
       int maxSupplyUnits,
       int maxDemandUnits,
@@ -222,6 +282,7 @@ public final class GameCommodityObservation {
     this.displayName = displayName;
     this.sourceModId = sourceModId;
     this.tags = tags;
+    this.demandClass = demandClass;
     this.availableUnits = availableUnits;
     this.maxSupplyUnits = maxSupplyUnits;
     this.maxDemandUnits = maxDemandUnits;
@@ -252,6 +313,7 @@ public final class GameCommodityObservation {
         displayName,
         sourceModId,
         tags,
+        demandClass,
         availableUnits,
         maxSupplyUnits,
         maxDemandUnits,
@@ -285,6 +347,10 @@ public final class GameCommodityObservation {
 
   public String sourceModId() {
     return sourceModId;
+  }
+
+  public String demandClass() {
+    return demandClass;
   }
 
   public List<String> tags() {

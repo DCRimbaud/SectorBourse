@@ -60,6 +60,8 @@ public final class StarsectorCommodityObservationAdapterV1 {
         sourceMod == null
             ? StarsectorStableIdentityV1.CORE_SOURCE_MOD_ID
             : stableIdentity(sourceMod.getId(), "unknown", true);
+    String demandClass =
+        spec == null || spec.getDemandClass() == null ? "" : spec.getDemandClass().trim();
     List<String> tags =
         spec == null || spec.getTags() == null
             ? Collections.<String>emptyList()
@@ -92,6 +94,7 @@ public final class StarsectorCommodityObservationAdapterV1 {
         commodityName,
         sourceModId,
         tags,
+        demandClass,
         commodity.getAvailable(),
         commodity.getMaxSupply(),
         commodity.getMaxDemand(),

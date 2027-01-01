@@ -359,6 +359,20 @@ mod _wire_generated_bindings {
     ) -> Result<CommodityRequest, String> {
         let field_id_wire = source.id.as_ref().ok_or_else(|| "missing required field id".to_owned())?;
         let field_id = field_id_wire.clone();
+        let field_source_mod_id;
+        if let Some(field_source_mod_id_wire) = source.source_mod_id.as_ref() {
+            let field_source_mod_id_decoded = field_source_mod_id_wire.clone();
+            field_source_mod_id = field_source_mod_id_decoded;
+        } else {
+            field_source_mod_id = Default::default();
+        }
+        let field_demand_class;
+        if let Some(field_demand_class_wire) = source.demand_class.as_ref() {
+            let field_demand_class_decoded = field_demand_class_wire.clone();
+            field_demand_class = field_demand_class_decoded;
+        } else {
+            field_demand_class = Default::default();
+        }
         let field_display_name_wire = source.display_name.as_ref().ok_or_else(|| "missing required field display_name".to_owned())?;
         let field_display_name = field_display_name_wire.clone();
         let field_tags_wire = source.tags.as_ref().ok_or_else(|| "missing required field tags".to_owned())?;
@@ -367,6 +381,9 @@ mod _wire_generated_bindings {
             let field_tags_value = field_tags_item.clone();
             field_tags.push(field_tags_value);
         }
+        let field_illegal = source.illegal;
+        let field_supply_legal = source.supply_legal;
+        let field_demand_legal = source.demand_legal;
         let field_available_units = source.available_units;
         let field_max_supply_units = source.max_supply_units;
         let field_max_demand_units = source.max_demand_units;
@@ -377,8 +394,13 @@ mod _wire_generated_bindings {
         let field_demand_value = source.demand_value;
         Ok(CommodityRequest {
             id: field_id,
+            source_mod_id: field_source_mod_id,
+            demand_class: field_demand_class,
             display_name: field_display_name,
             tags: field_tags,
+            illegal: field_illegal,
+            supply_legal: field_supply_legal,
+            demand_legal: field_demand_legal,
             available_units: field_available_units,
             max_supply_units: field_max_supply_units,
             max_demand_units: field_max_demand_units,

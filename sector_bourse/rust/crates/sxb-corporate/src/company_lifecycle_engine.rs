@@ -202,6 +202,8 @@ pub struct CompanyCatalogV1 {
     entries: Vec<CompanyCatalogEntryV1>,
     by_company_id: BTreeMap<String, usize>,
     by_faction_category: BTreeMap<String, usize>,
+    by_faction_category_static: BTreeMap<String, usize>,
+    by_faction_profile: BTreeMap<String, usize>,
 }
 
 impl CompanyCatalogV1 {
@@ -209,6 +211,8 @@ impl CompanyCatalogV1 {
     pub fn of(entries: Vec<CompanyCatalogEntryV1>) -> Result<Self, CompanyError> {
         let mut by_company_id = BTreeMap::new();
         let mut by_faction_category = BTreeMap::new();
+        let mut by_faction_category_static = BTreeMap::new();
+        let mut by_faction_profile = BTreeMap::new();
         for (index, entry) in entries.iter().enumerate() {
             if by_company_id
                 .insert(entry.company_id.clone(), index)
@@ -224,9 +228,23 @@ impl CompanyCatalogV1 {
                 entry.faction_id.trim().to_lowercase(),
                 entry.category_id.trim().to_lowercase()
             );
-            if by_faction_category.insert(key.clone(), index).is_some() {
+            // 同一宽口径类别下允许存在多个语义行业公司；旧查询仍返回首个静态/手工条目作为
+            // 兼容回退，新身份解析则按稳定的 sector profile 精确匹配。
+            by_faction_category.entry(key.clone()).or_insert(index);
+            if !entry.profile_id().starts_with("company.sector.") {
+                by_faction_category_static.entry(key).or_insert(index);
+            }
+            let profile_key = format!(
+                "{}|{}",
+                entry.faction_id.trim().to_lowercase(),
+                entry.profile_id().trim().to_lowercase()
+            );
+            if by_faction_profile
+                .insert(profile_key.clone(), index)
+                .is_some()
+            {
                 return Err(CompanyError::new(format!(
-                    "duplicate company catalog faction/category: {key}"
+                    "duplicate company catalog faction/profile: {profile_key}"
                 )));
             }
         }
@@ -234,6 +252,8 @@ impl CompanyCatalogV1 {
             entries,
             by_company_id,
             by_faction_category,
+            by_faction_category_static,
+            by_faction_profile,
         })
     }
 
@@ -244,6 +264,8 @@ impl CompanyCatalogV1 {
             entries: Vec::new(),
             by_company_id: BTreeMap::new(),
             by_faction_category: BTreeMap::new(),
+            by_faction_category_static: BTreeMap::new(),
+            by_faction_profile: BTreeMap::new(),
         }
     }
 
@@ -273,7 +295,40 @@ impl CompanyCatalogV1 {
             faction_id.trim().to_lowercase(),
             category_id.trim().to_lowercase()
         );
-        self.by_faction_category
+        self.by_faction_category_static
+            .get(&key)
+            .or_else(|| self.by_faction_category.get(&key))
+            .and_then(|index| self.entries.get(*index))
+    }
+
+    /// 按势力和语义行业优先返回 sector 专属目录条目，缺失时回退到该宽类别的静态条目。
+    #[must_use]
+    pub fn find_for_faction_sector(
+        &self,
+        faction_id: &str,
+        category_id: &str,
+        sector_id: &str,
+    ) -> Option<&CompanyCatalogEntryV1> {
+        let profile_id = company_catalog_sector_profile_id(faction_id, sector_id);
+        let key = format!(
+            "{}|{}",
+            faction_id.trim().to_lowercase(),
+            profile_id.trim().to_lowercase()
+        );
+        if let Some(entry) = self
+            .by_faction_profile
+            .get(&key)
+            .and_then(|index| self.entries.get(*index))
+            .filter(|entry| entry.category_id().eq_ignore_ascii_case(category_id.trim()))
+        {
+            return Some(entry);
+        }
+        let key = format!(
+            "{}|{}",
+            faction_id.trim().to_lowercase(),
+            category_id.trim().to_lowercase()
+        );
+        self.by_faction_category_static
             .get(&key)
             .and_then(|index| self.entries.get(*index))
     }
@@ -289,6 +344,37 @@ impl CompanyCatalogV1 {
     ) -> String {
         self.find_by_faction_category(faction_id, category_id)
             .map_or_else(|| fallback.to_owned(), |entry| entry.display_name(locale))
+    }
+}
+
+/// 生成按语义行业区分目录条目的稳定 profile 身份。
+///
+/// 目录仍保留五个宽口径类别，但同一势力在同一宽类别下可以存在多个具体行业公司；
+/// profile 只由规范化势力标识和稳定行业标识组成，不包含每日变化的经营数据。
+#[must_use]
+pub fn company_catalog_sector_profile_id(faction_id: &str, sector_id: &str) -> String {
+    format!(
+        "company.sector.{}.{}",
+        sanitize_profile_component(faction_id),
+        sanitize_profile_component(sector_id)
+    )
+}
+
+fn sanitize_profile_component(value: &str) -> String {
+    let mut output = String::new();
+    for ch in value.trim().chars() {
+        if ch.is_ascii_alphanumeric() {
+            output.push(ch.to_ascii_lowercase());
+        } else if matches!(ch, '_' | '-' | ':' | '.') {
+            output.push(ch);
+        } else {
+            output.push('_');
+        }
+    }
+    if output.is_empty() {
+        "unknown".to_owned()
+    } else {
+        output
     }
 }
 
@@ -1033,7 +1119,11 @@ fn portable_identity(
         return Ok(None);
     }
     let category = category_for_sector(identity.normalized_sector());
-    let entry = match catalog.find_by_faction_category(identity.faction_id(), category) {
+    let entry = match catalog.find_for_faction_sector(
+        identity.faction_id(),
+        category,
+        identity.normalized_sector(),
+    ) {
         Some(entry) => entry,
         None => return Ok(None),
     };

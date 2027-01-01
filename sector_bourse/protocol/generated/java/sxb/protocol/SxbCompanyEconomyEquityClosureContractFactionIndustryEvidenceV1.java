@@ -32,25 +32,36 @@ public final class SxbCompanyEconomyEquityClosureContractFactionIndustryEvidence
   public String role() { int o = __offset(6); return o != 0 ? __string(o + bb_pos) : null; }
   public ByteBuffer roleAsByteBuffer() { return __vector_as_bytebuffer(6, 1); }
   public ByteBuffer roleInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 6, 1); }
-  public boolean playerOwned() { int o = __offset(8); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
-  public boolean functional() { int o = __offset(10); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
-  public boolean building() { int o = __offset(12); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
-  public boolean upgrading() { int o = __offset(14); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
-  public String tags(int j) { int o = __offset(16); return o != 0 ? __string(__vector(o) + j * 4) : null; }
-  public int tagsLength() { int o = __offset(16); return o != 0 ? __vector_len(o) : 0; }
+  public String sectorId() { int o = __offset(8); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer sectorIdAsByteBuffer() { return __vector_as_bytebuffer(8, 1); }
+  public ByteBuffer sectorIdInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 8, 1); }
+  public boolean playerOwned() { int o = __offset(10); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public boolean functional() { int o = __offset(12); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public boolean building() { int o = __offset(14); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public boolean upgrading() { int o = __offset(16); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public String tags(int j) { int o = __offset(18); return o != 0 ? __string(__vector(o) + j * 4) : null; }
+  public int tagsLength() { int o = __offset(18); return o != 0 ? __vector_len(o) : 0; }
   public StringVector tagsVector() { return tagsVector(new StringVector()); }
-  public StringVector tagsVector(StringVector obj) { int o = __offset(16); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public StringVector tagsVector(StringVector obj) { int o = __offset(18); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public String commodityTags(int j) { int o = __offset(20); return o != 0 ? __string(__vector(o) + j * 4) : null; }
+  public int commodityTagsLength() { int o = __offset(20); return o != 0 ? __vector_len(o) : 0; }
+  public StringVector commodityTagsVector() { return commodityTagsVector(new StringVector()); }
+  public StringVector commodityTagsVector(StringVector obj) { int o = __offset(20); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
 
   public static int createSxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1(FlatBufferBuilder builder,
       int kindOffset,
       int roleOffset,
+      int sectorIdOffset,
       boolean playerOwned,
       boolean functional,
       boolean building,
       boolean upgrading,
-      int tagsOffset) {
-    builder.startTable(7);
+      int tagsOffset,
+      int commodityTagsOffset) {
+    builder.startTable(9);
+    SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1.addCommodityTags(builder, commodityTagsOffset);
     SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1.addTags(builder, tagsOffset);
+    SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1.addSectorId(builder, sectorIdOffset);
     SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1.addRole(builder, roleOffset);
     SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1.addKind(builder, kindOffset);
     SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1.addUpgrading(builder, upgrading);
@@ -60,16 +71,20 @@ public final class SxbCompanyEconomyEquityClosureContractFactionIndustryEvidence
     return SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1.endSxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1(builder);
   }
 
-  public static void startSxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1(FlatBufferBuilder builder) { builder.startTable(7); }
+  public static void startSxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1(FlatBufferBuilder builder) { builder.startTable(9); }
   public static void addKind(FlatBufferBuilder builder, int kindOffset) { builder.addOffset(0, kindOffset, 0); }
   public static void addRole(FlatBufferBuilder builder, int roleOffset) { builder.addOffset(1, roleOffset, 0); }
-  public static void addPlayerOwned(FlatBufferBuilder builder, boolean playerOwned) { builder.addBoolean(2, playerOwned, false); }
-  public static void addFunctional(FlatBufferBuilder builder, boolean functional) { builder.addBoolean(3, functional, false); }
-  public static void addBuilding(FlatBufferBuilder builder, boolean building) { builder.addBoolean(4, building, false); }
-  public static void addUpgrading(FlatBufferBuilder builder, boolean upgrading) { builder.addBoolean(5, upgrading, false); }
-  public static void addTags(FlatBufferBuilder builder, int tagsOffset) { builder.addOffset(6, tagsOffset, 0); }
+  public static void addSectorId(FlatBufferBuilder builder, int sectorIdOffset) { builder.addOffset(2, sectorIdOffset, 0); }
+  public static void addPlayerOwned(FlatBufferBuilder builder, boolean playerOwned) { builder.addBoolean(3, playerOwned, false); }
+  public static void addFunctional(FlatBufferBuilder builder, boolean functional) { builder.addBoolean(4, functional, false); }
+  public static void addBuilding(FlatBufferBuilder builder, boolean building) { builder.addBoolean(5, building, false); }
+  public static void addUpgrading(FlatBufferBuilder builder, boolean upgrading) { builder.addBoolean(6, upgrading, false); }
+  public static void addTags(FlatBufferBuilder builder, int tagsOffset) { builder.addOffset(7, tagsOffset, 0); }
   public static int createTagsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startTagsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
+  public static void addCommodityTags(FlatBufferBuilder builder, int commodityTagsOffset) { builder.addOffset(8, commodityTagsOffset, 0); }
+  public static int createCommodityTagsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
+  public static void startCommodityTagsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
   public static int endSxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -91,6 +106,8 @@ public final class SxbCompanyEconomyEquityClosureContractFactionIndustryEvidence
     _o.setKind(_oKind);
     String _oRole = role();
     _o.setRole(_oRole);
+    String _oSectorId = sectorId();
+    _o.setSectorId(_oSectorId);
     boolean _oPlayerOwned = playerOwned();
     _o.setPlayerOwned(_oPlayerOwned);
     boolean _oFunctional = functional();
@@ -102,26 +119,39 @@ public final class SxbCompanyEconomyEquityClosureContractFactionIndustryEvidence
     String[] _oTags = new String[tagsLength()];
     for (int _j = 0; _j < tagsLength(); ++_j) {_oTags[_j] = tags(_j);}
     _o.setTags(_oTags);
+    String[] _oCommodityTags = new String[commodityTagsLength()];
+    for (int _j = 0; _j < commodityTagsLength(); ++_j) {_oCommodityTags[_j] = commodityTags(_j);}
+    _o.setCommodityTags(_oCommodityTags);
   }
   public static int pack(FlatBufferBuilder builder, SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1T _o) {
     if (_o == null) return 0;
     int _kind = _o.getKind() == null ? 0 : builder.createString(_o.getKind());
     int _role = _o.getRole() == null ? 0 : builder.createString(_o.getRole());
+    int _sectorId = _o.getSectorId() == null ? 0 : builder.createString(_o.getSectorId());
     int _tags = 0;
     if (_o.getTags() != null) {
       int[] __tags = new int[_o.getTags().length];
-      int _j = 0;
-      for (String _e : _o.getTags()) { __tags[_j] = builder.createString(_e); _j++;}
+      int _j_loop1 = 0;
+      for (String _e : _o.getTags()) { __tags[_j_loop1] = builder.createString(_e); _j_loop1++;}
       _tags = createTagsVector(builder, __tags);
+    }
+    int _commodityTags = 0;
+    if (_o.getCommodityTags() != null) {
+      int[] __commodityTags = new int[_o.getCommodityTags().length];
+      int _j_loop2 = 0;
+      for (String _e : _o.getCommodityTags()) { __commodityTags[_j_loop2] = builder.createString(_e); _j_loop2++;}
+      _commodityTags = createCommodityTagsVector(builder, __commodityTags);
     }
     return createSxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1(
       builder,
       _kind,
       _role,
+      _sectorId,
       _o.getPlayerOwned(),
       _o.getFunctional(),
       _o.getBuilding(),
       _o.getUpgrading(),
-      _tags);
+      _tags,
+      _commodityTags);
   }
 }

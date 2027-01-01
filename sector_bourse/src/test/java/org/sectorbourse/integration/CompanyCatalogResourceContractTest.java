@@ -39,12 +39,12 @@ class CompanyCatalogResourceContractTest {
   @Test
   void everyRuntimeRowHasThePortableIdAndUniqueCategoryOwnership() throws IOException {
     List<CompanyCatalogEntryV1> vanilla = readCatalogFile(CATALOG);
-    assertEquals(30, vanilla.size());
+    assertEquals(84, vanilla.size());
     assertEquals(6, factions(vanilla).size());
     for (CompanyCatalogEntryV1 entry : vanilla) {
       assertEquals("vanilla", entry.sourceModId(), "base catalog must contain only vanilla");
     }
-    assertFiveCategoriesPerFaction(vanilla);
+    assertCuratedSectorCoverage(vanilla);
 
     List<Path> fragmentFiles = catalogFiles();
     assertEquals(54, fragmentFiles.size());
@@ -71,10 +71,10 @@ class CompanyCatalogResourceContractTest {
     for (List<CompanyCatalogEntryV1> sourceEntries : bySource.values()) {
       entries.addAll(sourceEntries);
     }
-    assertEquals(340, entries.size());
+    assertEquals(952, entries.size());
     assertEquals(68, factions(entries).size());
-    assertEquals(5, entries.size() / factions(entries).size());
-    assertFiveCategoriesPerFaction(entries);
+    assertEquals(14, entries.size() / factions(entries).size());
+    assertCuratedSectorCoverage(entries);
 
     Set<String> companyIds = new HashSet<String>();
     Set<String> profileIds = new HashSet<String>();
@@ -92,7 +92,9 @@ class CompanyCatalogResourceContractTest {
       assertTrue(
           entry.chineseName().codePointCount(0, entry.chineseName().length()) <= 10,
           "ChineseName exceeds 10 code points: " + entry.profileId());
-      if ("sector_bourse".equals(entry.sourceModId()) && "player".equals(entry.factionId())) {
+      if ("sector_bourse".equals(entry.sourceModId())
+          && "player".equals(entry.factionId())
+          && !entry.profileId().startsWith("company.sector.")) {
         int chineseNameCodePoints =
             entry.chineseName().codePointCount(0, entry.chineseName().length());
         assertTrue(
@@ -175,16 +177,41 @@ class CompanyCatalogResourceContractTest {
     return categories;
   }
 
-  private static void assertFiveCategoriesPerFaction(List<CompanyCatalogEntryV1> entries) {
-    Map<String, Set<String>> categoriesByFaction = new HashMap<String, Set<String>>();
+  private static void assertCuratedSectorCoverage(List<CompanyCatalogEntryV1> entries) {
+    Set<String> expectedSectors =
+        new HashSet<String>(
+            Arrays.asList(
+                "food_production",
+                "mining",
+                "refining",
+                "energy_processing",
+                "heavy_industry",
+                "consumer_goods",
+                "fleet_services",
+                "medical_sciences",
+                "advanced_materials"));
+    Map<String, List<CompanyCatalogEntryV1>> byFaction =
+        new LinkedHashMap<String, List<CompanyCatalogEntryV1>>();
     for (CompanyCatalogEntryV1 entry : entries) {
-      Set<String> categories =
-          categoriesByFaction.computeIfAbsent(entry.factionId(), ignored -> new HashSet<String>());
-      assertTrue(
-          categories.add(entry.categoryId()), "duplicate faction/category: " + entry.factionId());
+      String key = entry.sourceModId() + "|" + entry.factionId();
+      byFaction.computeIfAbsent(key, ignored -> new ArrayList<CompanyCatalogEntryV1>()).add(entry);
     }
-    for (Map.Entry<String, Set<String>> entry : categoriesByFaction.entrySet()) {
-      assertEquals(5, entry.getValue().size(), "faction category count: " + entry.getKey());
+    for (Map.Entry<String, List<CompanyCatalogEntryV1>> entry : byFaction.entrySet()) {
+      assertEquals(14, entry.getValue().size(), "faction entry count: " + entry.getKey());
+      Set<String> legacyCategories = new HashSet<String>();
+      Set<String> sectorIds = new HashSet<String>();
+      for (CompanyCatalogEntryV1 item : entry.getValue()) {
+        if (item.profileId().startsWith("company.sector.")) {
+          String suffix = item.profileId().substring(item.profileId().lastIndexOf('.') + 1);
+          assertTrue(sectorIds.add(suffix), "duplicate sector profile: " + item.profileId());
+        } else {
+          assertTrue(
+              legacyCategories.add(item.categoryId()),
+              "duplicate legacy category: " + item.profileId());
+        }
+      }
+      assertEquals(5, legacyCategories.size(), "legacy categories: " + entry.getKey());
+      assertEquals(expectedSectors, sectorIds, "semantic sectors: " + entry.getKey());
     }
   }
 

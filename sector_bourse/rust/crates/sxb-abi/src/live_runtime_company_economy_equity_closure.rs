@@ -568,12 +568,16 @@ struct ContractFactionCompanyPolicyEntry {
 struct ContractFactionIndustryEvidence {
     kind: String,
     role: String,
+    #[serde(default)]
+    sector_id: String,
     player_owned: bool,
     functional: bool,
     building: bool,
     upgrading: bool,
     #[serde(default)]
     tags: Vec<String>,
+    #[serde(default)]
+    commodity_tags: Vec<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -906,11 +910,13 @@ fn evaluate_company_catalog_generation(
             industries.push(FactionIndustryEvidenceV1 {
                 kind: parse_industry_kind(&industry.kind)?,
                 role: parse_economy_role(&industry.role)?,
+                sector_id: industry.sector_id,
                 player_owned: industry.player_owned,
                 functional: industry.functional,
                 building: industry.building,
                 upgrading: industry.upgrading,
                 tags: industry.tags,
+                commodity_tags: industry.commodity_tags,
             });
         }
         factions.push(FactionNamingObservationV1 {
@@ -2297,11 +2303,13 @@ mod tests {
                 industries: vec![ContractFactionIndustryEvidence {
                     kind: "INDUSTRY".to_owned(),
                     role: "PRODUCTIVE".to_owned(),
+                    sector_id: "mining".to_owned(),
                     player_owned: false,
                     functional: true,
                     building: false,
                     upgrading: false,
                     tags: vec!["mining".to_owned(), "heavy_industry".to_owned()],
+                    commodity_tags: vec!["ore".to_owned()],
                 }],
             }],
         });
@@ -2310,8 +2318,8 @@ mod tests {
         let result = response
             .company_catalog_generation
             .expect("generation result");
-        assert_eq!(result.generated_count, 5);
-        assert_eq!(result.catalog_entries.len(), 5);
+        assert_eq!(result.generated_count, 1);
+        assert_eq!(result.catalog_entries.len(), 1);
         assert!(result
             .catalog_entries
             .iter()
@@ -2323,8 +2331,13 @@ mod tests {
                 .map(|entry| entry.category_id.as_str())
                 .collect::<BTreeSet<_>>()
                 .len(),
-            5
+            1
         );
+        assert_eq!(
+            result.catalog_entries[0].profile_id,
+            "company.sector.test_faction.mining"
+        );
+        assert_eq!(result.catalog_entries[0].category_id, "resources");
     }
 
     #[test]

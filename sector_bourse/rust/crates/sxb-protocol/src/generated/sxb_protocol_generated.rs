@@ -55370,7 +55370,8 @@ pub mod sxb {
         impl<'a> SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1<'a> {
             pub const VT_FACTION_ID: ::flatbuffers::VOffsetT = 4;
             pub const VT_CATEGORY_ID: ::flatbuffers::VOffsetT = 6;
-            pub const VT_COMPANY_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_PROFILE_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_COMPANY_ID: ::flatbuffers::VOffsetT = 10;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -55384,6 +55385,7 @@ pub mod sxb {
             ) -> ::flatbuffers::WIPOffset<SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1<'bldr>> {
                 let mut builder = SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1Builder::new(_fbb);
                 if let Some(x) = args.company_id { builder.add_company_id(x); }
+                if let Some(x) = args.profile_id { builder.add_profile_id(x); }
                 if let Some(x) = args.category_id { builder.add_category_id(x); }
                 if let Some(x) = args.faction_id { builder.add_faction_id(x); }
                 builder.finish()
@@ -55396,12 +55398,16 @@ pub mod sxb {
                 let category_id = self.category_id().map(|x| {
                     alloc::string::ToString::to_string(x)
                 });
+                let profile_id = self.profile_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
                 let company_id = self.company_id().map(|x| {
                     alloc::string::ToString::to_string(x)
                 });
                 SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1T {
                     faction_id,
                     category_id,
+                    profile_id,
                     company_id,
                 }
             }
@@ -55423,6 +55429,14 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn profile_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1::VT_PROFILE_ID, None)}
+            }
+
+            #[inline]
             pub fn company_id(&self) -> Option<&'a str> {
                 // Safety:
                 // Created from valid Table for this object
@@ -55439,6 +55453,7 @@ pub mod sxb {
                 v.visit_table(pos)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("faction_id", Self::VT_FACTION_ID, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("category_id", Self::VT_CATEGORY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("profile_id", Self::VT_PROFILE_ID, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("company_id", Self::VT_COMPANY_ID, false)?
                     .finish();
                 Ok(())
@@ -55448,6 +55463,7 @@ pub mod sxb {
         pub struct SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1Args<'a> {
             pub faction_id: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub category_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub profile_id: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub company_id: Option<::flatbuffers::WIPOffset<&'a str>>,
         }
 
@@ -55457,6 +55473,7 @@ pub mod sxb {
                 SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1Args {
                     faction_id: None,
                     category_id: None,
+                    profile_id: None,
                     company_id: None,
                 }
             }
@@ -55476,6 +55493,11 @@ pub mod sxb {
             #[inline]
             pub fn add_category_id(&mut self, category_id: ::flatbuffers::WIPOffset<&'b  str>) {
                 self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1::VT_CATEGORY_ID, category_id);
+            }
+
+            #[inline]
+            pub fn add_profile_id(&mut self, profile_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1::VT_PROFILE_ID, profile_id);
             }
 
             #[inline]
@@ -55504,6 +55526,7 @@ pub mod sxb {
                 let mut ds = f.debug_struct("SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1");
                 ds.field("faction_id", &self.faction_id());
                 ds.field("category_id", &self.category_id());
+                ds.field("profile_id", &self.profile_id());
                 ds.field("company_id", &self.company_id());
                 ds.finish()
             }
@@ -55514,6 +55537,7 @@ pub mod sxb {
         pub struct SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1T {
             pub faction_id: Option<alloc::string::String>,
             pub category_id: Option<alloc::string::String>,
+            pub profile_id: Option<alloc::string::String>,
             pub company_id: Option<alloc::string::String>,
         }
 
@@ -55522,6 +55546,7 @@ pub mod sxb {
                 Self {
                     faction_id: None,
                     category_id: None,
+                    profile_id: None,
                     company_id: None,
                 }
             }
@@ -55538,12 +55563,16 @@ pub mod sxb {
                 let category_id = self.category_id.as_ref().map(|x|{
                     _fbb.create_string(x)
                 });
+                let profile_id = self.profile_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
                 let company_id = self.company_id.as_ref().map(|x|{
                     _fbb.create_string(x)
                 });
                 SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1::create(_fbb, &SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1Args{
                     faction_id,
                     category_id,
+                    profile_id,
                     company_id,
                 })
             }
@@ -94363,17 +94392,18 @@ pub mod sxb {
             pub const VT_DISRUPTED: ::flatbuffers::VOffsetT = 24;
             pub const VT_BUILDING: ::flatbuffers::VOffsetT = 26;
             pub const VT_UPGRADING: ::flatbuffers::VOffsetT = 28;
-            pub const VT_HAS_INCOME_MINOR_UNITS: ::flatbuffers::VOffsetT = 30;
-            pub const VT_INCOME_MINOR_UNITS: ::flatbuffers::VOffsetT = 32;
-            pub const VT_HAS_UPKEEP_MINOR_UNITS: ::flatbuffers::VOffsetT = 34;
-            pub const VT_UPKEEP_MINOR_UNITS: ::flatbuffers::VOffsetT = 36;
-            pub const VT_HAS_DISRUPTED_DAYS_MILLI: ::flatbuffers::VOffsetT = 38;
-            pub const VT_DISRUPTED_DAYS_MILLI: ::flatbuffers::VOffsetT = 40;
-            pub const VT_HAS_PERMANENT_DAMAGE_MINOR_UNITS: ::flatbuffers::VOffsetT = 42;
-            pub const VT_PERMANENT_DAMAGE_MINOR_UNITS: ::flatbuffers::VOffsetT = 44;
-            pub const VT_HAS_RESTART_COST_MINOR_UNITS: ::flatbuffers::VOffsetT = 46;
-            pub const VT_RESTART_COST_MINOR_UNITS: ::flatbuffers::VOffsetT = 48;
-            pub const VT_OBSERVATION_HASH: ::flatbuffers::VOffsetT = 50;
+            pub const VT_HAS_COMMODITY_ANCHOR: ::flatbuffers::VOffsetT = 30;
+            pub const VT_HAS_INCOME_MINOR_UNITS: ::flatbuffers::VOffsetT = 32;
+            pub const VT_INCOME_MINOR_UNITS: ::flatbuffers::VOffsetT = 34;
+            pub const VT_HAS_UPKEEP_MINOR_UNITS: ::flatbuffers::VOffsetT = 36;
+            pub const VT_UPKEEP_MINOR_UNITS: ::flatbuffers::VOffsetT = 38;
+            pub const VT_HAS_DISRUPTED_DAYS_MILLI: ::flatbuffers::VOffsetT = 40;
+            pub const VT_DISRUPTED_DAYS_MILLI: ::flatbuffers::VOffsetT = 42;
+            pub const VT_HAS_PERMANENT_DAMAGE_MINOR_UNITS: ::flatbuffers::VOffsetT = 44;
+            pub const VT_PERMANENT_DAMAGE_MINOR_UNITS: ::flatbuffers::VOffsetT = 46;
+            pub const VT_HAS_RESTART_COST_MINOR_UNITS: ::flatbuffers::VOffsetT = 48;
+            pub const VT_RESTART_COST_MINOR_UNITS: ::flatbuffers::VOffsetT = 50;
+            pub const VT_OBSERVATION_HASH: ::flatbuffers::VOffsetT = 52;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -94404,6 +94434,7 @@ pub mod sxb {
                 builder.add_has_disrupted_days_milli(args.has_disrupted_days_milli);
                 builder.add_has_upkeep_minor_units(args.has_upkeep_minor_units);
                 builder.add_has_income_minor_units(args.has_income_minor_units);
+                builder.add_has_commodity_anchor(args.has_commodity_anchor);
                 builder.add_upgrading(args.upgrading);
                 builder.add_building(args.building);
                 builder.add_disrupted(args.disrupted);
@@ -94439,6 +94470,7 @@ pub mod sxb {
                 let disrupted = self.disrupted();
                 let building = self.building();
                 let upgrading = self.upgrading();
+                let has_commodity_anchor = self.has_commodity_anchor();
                 let has_income_minor_units = self.has_income_minor_units();
                 let income_minor_units = self.income_minor_units();
                 let has_upkeep_minor_units = self.has_upkeep_minor_units();
@@ -94466,6 +94498,7 @@ pub mod sxb {
                     disrupted,
                     building,
                     upgrading,
+                    has_commodity_anchor,
                     has_income_minor_units,
                     income_minor_units,
                     has_upkeep_minor_units,
@@ -94585,6 +94618,14 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn has_commodity_anchor(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbEconomyCompanyProjectionObservationRequestV1::VT_HAS_COMMODITY_ANCHOR, Some(false)).unwrap()}
+            }
+
+            #[inline]
             pub fn has_income_minor_units(&self) -> bool {
                 // Safety:
                 // Created from valid Table for this object
@@ -94692,6 +94733,7 @@ pub mod sxb {
                     .visit_field::<bool>("disrupted", Self::VT_DISRUPTED, false)?
                     .visit_field::<bool>("building", Self::VT_BUILDING, false)?
                     .visit_field::<bool>("upgrading", Self::VT_UPGRADING, false)?
+                    .visit_field::<bool>("has_commodity_anchor", Self::VT_HAS_COMMODITY_ANCHOR, false)?
                     .visit_field::<bool>("has_income_minor_units", Self::VT_HAS_INCOME_MINOR_UNITS, false)?
                     .visit_field::<i64>("income_minor_units", Self::VT_INCOME_MINOR_UNITS, false)?
                     .visit_field::<bool>("has_upkeep_minor_units", Self::VT_HAS_UPKEEP_MINOR_UNITS, false)?
@@ -94722,6 +94764,7 @@ pub mod sxb {
             pub disrupted: bool,
             pub building: bool,
             pub upgrading: bool,
+            pub has_commodity_anchor: bool,
             pub has_income_minor_units: bool,
             pub income_minor_units: i64,
             pub has_upkeep_minor_units: bool,
@@ -94752,6 +94795,7 @@ pub mod sxb {
                     disrupted: false,
                     building: false,
                     upgrading: false,
+                    has_commodity_anchor: false,
                     has_income_minor_units: false,
                     income_minor_units: 0,
                     has_upkeep_minor_units: false,
@@ -94836,6 +94880,11 @@ pub mod sxb {
             #[inline]
             pub fn add_upgrading(&mut self, upgrading: bool) {
                 self.fbb_.push_slot::<bool>(SxbEconomyCompanyProjectionObservationRequestV1::VT_UPGRADING, upgrading, false);
+            }
+
+            #[inline]
+            pub fn add_has_commodity_anchor(&mut self, has_commodity_anchor: bool) {
+                self.fbb_.push_slot::<bool>(SxbEconomyCompanyProjectionObservationRequestV1::VT_HAS_COMMODITY_ANCHOR, has_commodity_anchor, false);
             }
 
             #[inline]
@@ -94925,6 +94974,7 @@ pub mod sxb {
                 ds.field("disrupted", &self.disrupted());
                 ds.field("building", &self.building());
                 ds.field("upgrading", &self.upgrading());
+                ds.field("has_commodity_anchor", &self.has_commodity_anchor());
                 ds.field("has_income_minor_units", &self.has_income_minor_units());
                 ds.field("income_minor_units", &self.income_minor_units());
                 ds.field("has_upkeep_minor_units", &self.has_upkeep_minor_units());
@@ -94956,6 +95006,7 @@ pub mod sxb {
             pub disrupted: bool,
             pub building: bool,
             pub upgrading: bool,
+            pub has_commodity_anchor: bool,
             pub has_income_minor_units: bool,
             pub income_minor_units: i64,
             pub has_upkeep_minor_units: bool,
@@ -94985,6 +95036,7 @@ pub mod sxb {
                     disrupted: false,
                     building: false,
                     upgrading: false,
+                    has_commodity_anchor: false,
                     has_income_minor_units: false,
                     income_minor_units: 0,
                     has_upkeep_minor_units: false,
@@ -95030,6 +95082,7 @@ pub mod sxb {
                 let disrupted = self.disrupted;
                 let building = self.building;
                 let upgrading = self.upgrading;
+                let has_commodity_anchor = self.has_commodity_anchor;
                 let has_income_minor_units = self.has_income_minor_units;
                 let income_minor_units = self.income_minor_units;
                 let has_upkeep_minor_units = self.has_upkeep_minor_units;
@@ -95057,6 +95110,7 @@ pub mod sxb {
                     disrupted,
                     building,
                     upgrading,
+                    has_commodity_anchor,
                     has_income_minor_units,
                     income_minor_units,
                     has_upkeep_minor_units,
@@ -100216,16 +100270,21 @@ pub mod sxb {
 
         impl<'a> SxbEconomyObservationAssemblyCommodityRequestV1<'a> {
             pub const VT_ID: ::flatbuffers::VOffsetT = 4;
-            pub const VT_DISPLAY_NAME: ::flatbuffers::VOffsetT = 6;
-            pub const VT_TAGS: ::flatbuffers::VOffsetT = 8;
-            pub const VT_AVAILABLE_UNITS: ::flatbuffers::VOffsetT = 10;
-            pub const VT_MAX_SUPPLY_UNITS: ::flatbuffers::VOffsetT = 12;
-            pub const VT_MAX_DEMAND_UNITS: ::flatbuffers::VOffsetT = 14;
-            pub const VT_BASE_PRICE_RAW: ::flatbuffers::VOffsetT = 16;
-            pub const VT_SUPPLY_PRICE_RAW: ::flatbuffers::VOffsetT = 18;
-            pub const VT_DEMAND_PRICE_RAW: ::flatbuffers::VOffsetT = 20;
-            pub const VT_EXPORT_INCOME: ::flatbuffers::VOffsetT = 22;
-            pub const VT_DEMAND_VALUE: ::flatbuffers::VOffsetT = 24;
+            pub const VT_SOURCE_MOD_ID: ::flatbuffers::VOffsetT = 6;
+            pub const VT_DEMAND_CLASS: ::flatbuffers::VOffsetT = 8;
+            pub const VT_DISPLAY_NAME: ::flatbuffers::VOffsetT = 10;
+            pub const VT_TAGS: ::flatbuffers::VOffsetT = 12;
+            pub const VT_ILLEGAL: ::flatbuffers::VOffsetT = 14;
+            pub const VT_SUPPLY_LEGAL: ::flatbuffers::VOffsetT = 16;
+            pub const VT_DEMAND_LEGAL: ::flatbuffers::VOffsetT = 18;
+            pub const VT_AVAILABLE_UNITS: ::flatbuffers::VOffsetT = 20;
+            pub const VT_MAX_SUPPLY_UNITS: ::flatbuffers::VOffsetT = 22;
+            pub const VT_MAX_DEMAND_UNITS: ::flatbuffers::VOffsetT = 24;
+            pub const VT_BASE_PRICE_RAW: ::flatbuffers::VOffsetT = 26;
+            pub const VT_SUPPLY_PRICE_RAW: ::flatbuffers::VOffsetT = 28;
+            pub const VT_DEMAND_PRICE_RAW: ::flatbuffers::VOffsetT = 30;
+            pub const VT_EXPORT_INCOME: ::flatbuffers::VOffsetT = 32;
+            pub const VT_DEMAND_VALUE: ::flatbuffers::VOffsetT = 34;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -100248,12 +100307,23 @@ pub mod sxb {
                 builder.add_available_units(args.available_units);
                 if let Some(x) = args.tags { builder.add_tags(x); }
                 if let Some(x) = args.display_name { builder.add_display_name(x); }
+                if let Some(x) = args.demand_class { builder.add_demand_class(x); }
+                if let Some(x) = args.source_mod_id { builder.add_source_mod_id(x); }
                 if let Some(x) = args.id { builder.add_id(x); }
+                builder.add_demand_legal(args.demand_legal);
+                builder.add_supply_legal(args.supply_legal);
+                builder.add_illegal(args.illegal);
                 builder.finish()
             }
 
             pub fn unpack(&self) -> SxbEconomyObservationAssemblyCommodityRequestV1T {
                 let id = self.id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let source_mod_id = self.source_mod_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let demand_class = self.demand_class().map(|x| {
                     alloc::string::ToString::to_string(x)
                 });
                 let display_name = self.display_name().map(|x| {
@@ -100262,6 +100332,9 @@ pub mod sxb {
                 let tags = self.tags().map(|x| {
                     x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
                 });
+                let illegal = self.illegal();
+                let supply_legal = self.supply_legal();
+                let demand_legal = self.demand_legal();
                 let available_units = self.available_units();
                 let max_supply_units = self.max_supply_units();
                 let max_demand_units = self.max_demand_units();
@@ -100272,8 +100345,13 @@ pub mod sxb {
                 let demand_value = self.demand_value();
                 SxbEconomyObservationAssemblyCommodityRequestV1T {
                     id,
+                    source_mod_id,
+                    demand_class,
                     display_name,
                     tags,
+                    illegal,
+                    supply_legal,
+                    demand_legal,
                     available_units,
                     max_supply_units,
                     max_demand_units,
@@ -100294,6 +100372,22 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn source_mod_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbEconomyObservationAssemblyCommodityRequestV1::VT_SOURCE_MOD_ID, None)}
+            }
+
+            #[inline]
+            pub fn demand_class(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbEconomyObservationAssemblyCommodityRequestV1::VT_DEMAND_CLASS, None)}
+            }
+
+            #[inline]
             pub fn display_name(&self) -> Option<&'a str> {
                 // Safety:
                 // Created from valid Table for this object
@@ -100307,6 +100401,30 @@ pub mod sxb {
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbEconomyObservationAssemblyCommodityRequestV1::VT_TAGS, None)}
+            }
+
+            #[inline]
+            pub fn illegal(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbEconomyObservationAssemblyCommodityRequestV1::VT_ILLEGAL, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn supply_legal(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbEconomyObservationAssemblyCommodityRequestV1::VT_SUPPLY_LEGAL, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn demand_legal(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbEconomyObservationAssemblyCommodityRequestV1::VT_DEMAND_LEGAL, Some(false)).unwrap()}
             }
 
             #[inline]
@@ -100381,8 +100499,13 @@ pub mod sxb {
             ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
                 v.visit_table(pos)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("id", Self::VT_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_mod_id", Self::VT_SOURCE_MOD_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("demand_class", Self::VT_DEMAND_CLASS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("display_name", Self::VT_DISPLAY_NAME, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("tags", Self::VT_TAGS, false)?
+                    .visit_field::<bool>("illegal", Self::VT_ILLEGAL, false)?
+                    .visit_field::<bool>("supply_legal", Self::VT_SUPPLY_LEGAL, false)?
+                    .visit_field::<bool>("demand_legal", Self::VT_DEMAND_LEGAL, false)?
                     .visit_field::<i32>("available_units", Self::VT_AVAILABLE_UNITS, false)?
                     .visit_field::<i32>("max_supply_units", Self::VT_MAX_SUPPLY_UNITS, false)?
                     .visit_field::<i32>("max_demand_units", Self::VT_MAX_DEMAND_UNITS, false)?
@@ -100398,8 +100521,13 @@ pub mod sxb {
 
         pub struct SxbEconomyObservationAssemblyCommodityRequestV1Args<'a> {
             pub id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub source_mod_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub demand_class: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub display_name: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub tags: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub illegal: bool,
+            pub supply_legal: bool,
+            pub demand_legal: bool,
             pub available_units: i32,
             pub max_supply_units: i32,
             pub max_demand_units: i32,
@@ -100415,8 +100543,13 @@ pub mod sxb {
             fn default() -> Self {
                 SxbEconomyObservationAssemblyCommodityRequestV1Args {
                     id: None,
+                    source_mod_id: None,
+                    demand_class: None,
                     display_name: None,
                     tags: None,
+                    illegal: false,
+                    supply_legal: false,
+                    demand_legal: false,
                     available_units: 0,
                     max_supply_units: 0,
                     max_demand_units: 0,
@@ -100441,6 +100574,16 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_source_mod_id(&mut self, source_mod_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblyCommodityRequestV1::VT_SOURCE_MOD_ID, source_mod_id);
+            }
+
+            #[inline]
+            pub fn add_demand_class(&mut self, demand_class: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblyCommodityRequestV1::VT_DEMAND_CLASS, demand_class);
+            }
+
+            #[inline]
             pub fn add_display_name(&mut self, display_name: ::flatbuffers::WIPOffset<&'b  str>) {
                 self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblyCommodityRequestV1::VT_DISPLAY_NAME, display_name);
             }
@@ -100448,6 +100591,21 @@ pub mod sxb {
             #[inline]
             pub fn add_tags(&mut self, tags: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
                 self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbEconomyObservationAssemblyCommodityRequestV1::VT_TAGS, tags);
+            }
+
+            #[inline]
+            pub fn add_illegal(&mut self, illegal: bool) {
+                self.fbb_.push_slot::<bool>(SxbEconomyObservationAssemblyCommodityRequestV1::VT_ILLEGAL, illegal, false);
+            }
+
+            #[inline]
+            pub fn add_supply_legal(&mut self, supply_legal: bool) {
+                self.fbb_.push_slot::<bool>(SxbEconomyObservationAssemblyCommodityRequestV1::VT_SUPPLY_LEGAL, supply_legal, false);
+            }
+
+            #[inline]
+            pub fn add_demand_legal(&mut self, demand_legal: bool) {
+                self.fbb_.push_slot::<bool>(SxbEconomyObservationAssemblyCommodityRequestV1::VT_DEMAND_LEGAL, demand_legal, false);
             }
 
             #[inline]
@@ -100510,8 +100668,13 @@ pub mod sxb {
             fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
                 let mut ds = f.debug_struct("SxbEconomyObservationAssemblyCommodityRequestV1");
                 ds.field("id", &self.id());
+                ds.field("source_mod_id", &self.source_mod_id());
+                ds.field("demand_class", &self.demand_class());
                 ds.field("display_name", &self.display_name());
                 ds.field("tags", &self.tags());
+                ds.field("illegal", &self.illegal());
+                ds.field("supply_legal", &self.supply_legal());
+                ds.field("demand_legal", &self.demand_legal());
                 ds.field("available_units", &self.available_units());
                 ds.field("max_supply_units", &self.max_supply_units());
                 ds.field("max_demand_units", &self.max_demand_units());
@@ -100528,8 +100691,13 @@ pub mod sxb {
         #[derive(Debug, Clone, PartialEq)]
         pub struct SxbEconomyObservationAssemblyCommodityRequestV1T {
             pub id: Option<alloc::string::String>,
+            pub source_mod_id: Option<alloc::string::String>,
+            pub demand_class: Option<alloc::string::String>,
             pub display_name: Option<alloc::string::String>,
             pub tags: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub illegal: bool,
+            pub supply_legal: bool,
+            pub demand_legal: bool,
             pub available_units: i32,
             pub max_supply_units: i32,
             pub max_demand_units: i32,
@@ -100544,8 +100712,13 @@ pub mod sxb {
             fn default() -> Self {
                 Self {
                     id: None,
+                    source_mod_id: None,
+                    demand_class: None,
                     display_name: None,
                     tags: None,
+                    illegal: false,
+                    supply_legal: false,
+                    demand_legal: false,
                     available_units: 0,
                     max_supply_units: 0,
                     max_demand_units: 0,
@@ -100566,12 +100739,21 @@ pub mod sxb {
                 let id = self.id.as_ref().map(|x|{
                     _fbb.create_string(x)
                 });
+                let source_mod_id = self.source_mod_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let demand_class = self.demand_class.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
                 let display_name = self.display_name.as_ref().map(|x|{
                     _fbb.create_string(x)
                 });
                 let tags = self.tags.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
                 });
+                let illegal = self.illegal;
+                let supply_legal = self.supply_legal;
+                let demand_legal = self.demand_legal;
                 let available_units = self.available_units;
                 let max_supply_units = self.max_supply_units;
                 let max_demand_units = self.max_demand_units;
@@ -100582,8 +100764,13 @@ pub mod sxb {
                 let demand_value = self.demand_value;
                 SxbEconomyObservationAssemblyCommodityRequestV1::create(_fbb, &SxbEconomyObservationAssemblyCommodityRequestV1Args{
                     id,
+                    source_mod_id,
+                    demand_class,
                     display_name,
                     tags,
+                    illegal,
+                    supply_legal,
+                    demand_legal,
                     available_units,
                     max_supply_units,
                     max_demand_units,
@@ -383502,11 +383689,13 @@ pub mod sxb {
         impl<'a> SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1<'a> {
             pub const VT_KIND: ::flatbuffers::VOffsetT = 4;
             pub const VT_ROLE: ::flatbuffers::VOffsetT = 6;
-            pub const VT_PLAYER_OWNED: ::flatbuffers::VOffsetT = 8;
-            pub const VT_FUNCTIONAL: ::flatbuffers::VOffsetT = 10;
-            pub const VT_BUILDING: ::flatbuffers::VOffsetT = 12;
-            pub const VT_UPGRADING: ::flatbuffers::VOffsetT = 14;
-            pub const VT_TAGS: ::flatbuffers::VOffsetT = 16;
+            pub const VT_SECTOR_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_PLAYER_OWNED: ::flatbuffers::VOffsetT = 10;
+            pub const VT_FUNCTIONAL: ::flatbuffers::VOffsetT = 12;
+            pub const VT_BUILDING: ::flatbuffers::VOffsetT = 14;
+            pub const VT_UPGRADING: ::flatbuffers::VOffsetT = 16;
+            pub const VT_TAGS: ::flatbuffers::VOffsetT = 18;
+            pub const VT_COMMODITY_TAGS: ::flatbuffers::VOffsetT = 20;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -383519,7 +383708,9 @@ pub mod sxb {
                 args: &'args SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1<'bldr>> {
                 let mut builder = SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Builder::new(_fbb);
+                if let Some(x) = args.commodity_tags { builder.add_commodity_tags(x); }
                 if let Some(x) = args.tags { builder.add_tags(x); }
+                if let Some(x) = args.sector_id { builder.add_sector_id(x); }
                 if let Some(x) = args.role { builder.add_role(x); }
                 if let Some(x) = args.kind { builder.add_kind(x); }
                 builder.add_upgrading(args.upgrading);
@@ -383536,6 +383727,9 @@ pub mod sxb {
                 let role = self.role().map(|x| {
                     alloc::string::ToString::to_string(x)
                 });
+                let sector_id = self.sector_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
                 let player_owned = self.player_owned();
                 let functional = self.functional();
                 let building = self.building();
@@ -383543,14 +383737,19 @@ pub mod sxb {
                 let tags = self.tags().map(|x| {
                     x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
                 });
+                let commodity_tags = self.commodity_tags().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
                 SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1T {
                     kind,
                     role,
+                    sector_id,
                     player_owned,
                     functional,
                     building,
                     upgrading,
                     tags,
+                    commodity_tags,
                 }
             }
 
@@ -383568,6 +383767,14 @@ pub mod sxb {
                 // Created from valid Table for this object
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_ROLE, None)}
+            }
+
+            #[inline]
+            pub fn sector_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_SECTOR_ID, None)}
             }
 
             #[inline]
@@ -383609,6 +383816,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_TAGS, None)}
             }
+
+            #[inline]
+            pub fn commodity_tags(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_COMMODITY_TAGS, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1<'_> {
@@ -383619,11 +383834,13 @@ pub mod sxb {
                 v.visit_table(pos)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("kind", Self::VT_KIND, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("role", Self::VT_ROLE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("sector_id", Self::VT_SECTOR_ID, false)?
                     .visit_field::<bool>("player_owned", Self::VT_PLAYER_OWNED, false)?
                     .visit_field::<bool>("functional", Self::VT_FUNCTIONAL, false)?
                     .visit_field::<bool>("building", Self::VT_BUILDING, false)?
                     .visit_field::<bool>("upgrading", Self::VT_UPGRADING, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("tags", Self::VT_TAGS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("commodity_tags", Self::VT_COMMODITY_TAGS, false)?
                     .finish();
                 Ok(())
             }
@@ -383632,11 +383849,13 @@ pub mod sxb {
         pub struct SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Args<'a> {
             pub kind: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub role: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub sector_id: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub player_owned: bool,
             pub functional: bool,
             pub building: bool,
             pub upgrading: bool,
             pub tags: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub commodity_tags: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
         }
 
         impl<'a> Default for SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Args<'a> {
@@ -383645,11 +383864,13 @@ pub mod sxb {
                 SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Args {
                     kind: None,
                     role: None,
+                    sector_id: None,
                     player_owned: false,
                     functional: false,
                     building: false,
                     upgrading: false,
                     tags: None,
+                    commodity_tags: None,
                 }
             }
         }
@@ -383668,6 +383889,11 @@ pub mod sxb {
             #[inline]
             pub fn add_role(&mut self, role: ::flatbuffers::WIPOffset<&'b  str>) {
                 self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_ROLE, role);
+            }
+
+            #[inline]
+            pub fn add_sector_id(&mut self, sector_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_SECTOR_ID, sector_id);
             }
 
             #[inline]
@@ -383696,6 +383922,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_commodity_tags(&mut self, commodity_tags: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::VT_COMMODITY_TAGS, commodity_tags);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Builder {
@@ -383716,11 +383947,13 @@ pub mod sxb {
                 let mut ds = f.debug_struct("SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1");
                 ds.field("kind", &self.kind());
                 ds.field("role", &self.role());
+                ds.field("sector_id", &self.sector_id());
                 ds.field("player_owned", &self.player_owned());
                 ds.field("functional", &self.functional());
                 ds.field("building", &self.building());
                 ds.field("upgrading", &self.upgrading());
                 ds.field("tags", &self.tags());
+                ds.field("commodity_tags", &self.commodity_tags());
                 ds.finish()
             }
         }
@@ -383730,11 +383963,13 @@ pub mod sxb {
         pub struct SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1T {
             pub kind: Option<alloc::string::String>,
             pub role: Option<alloc::string::String>,
+            pub sector_id: Option<alloc::string::String>,
             pub player_owned: bool,
             pub functional: bool,
             pub building: bool,
             pub upgrading: bool,
             pub tags: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub commodity_tags: Option<alloc::vec::Vec<alloc::string::String>>,
         }
 
         impl Default for SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1T {
@@ -383742,11 +383977,13 @@ pub mod sxb {
                 Self {
                     kind: None,
                     role: None,
+                    sector_id: None,
                     player_owned: false,
                     functional: false,
                     building: false,
                     upgrading: false,
                     tags: None,
+                    commodity_tags: None,
                 }
             }
         }
@@ -383762,6 +383999,9 @@ pub mod sxb {
                 let role = self.role.as_ref().map(|x|{
                     _fbb.create_string(x)
                 });
+                let sector_id = self.sector_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
                 let player_owned = self.player_owned;
                 let functional = self.functional;
                 let building = self.building;
@@ -383769,14 +384009,19 @@ pub mod sxb {
                 let tags = self.tags.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
                 });
+                let commodity_tags = self.commodity_tags.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
                 SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1::create(_fbb, &SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1Args{
                     kind,
                     role,
+                    sector_id,
                     player_owned,
                     functional,
                     building,
                     upgrading,
                     tags,
+                    commodity_tags,
                 })
             }
         }

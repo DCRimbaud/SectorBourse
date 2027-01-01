@@ -224,6 +224,7 @@ mod _wire_generated_bindings {
         let field_disrupted = source.disrupted;
         let field_building = source.building;
         let field_upgrading = source.upgrading;
+        let field_has_commodity_anchor = source.has_commodity_anchor;
         let field_income_minor_units = if source.has_income_minor_units {
             let field_income_minor_units_value = source.income_minor_units;
             Some(field_income_minor_units_value)
@@ -259,6 +260,7 @@ mod _wire_generated_bindings {
             disrupted: field_disrupted,
             building: field_building,
             upgrading: field_upgrading,
+            has_commodity_anchor: field_has_commodity_anchor,
             income_minor_units: field_income_minor_units,
             upkeep_minor_units: field_upkeep_minor_units,
             disrupted_days_milli: field_disrupted_days_milli,

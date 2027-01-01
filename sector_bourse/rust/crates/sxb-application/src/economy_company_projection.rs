@@ -6,6 +6,7 @@
 //! 失败语义：非法输入、目录冲突、聚合键哈希碰撞或定点总和溢出均拒绝整批结果。
 
 use crate::company_category::resolve_company_category;
+use crate::economy_commodity_policy::is_approved_company_sector;
 use crate::economy_sector_classifier::{
     EconomyAggregationKindV1, EconomyClassificationStatusV1, EconomySectorRoleV1,
 };
@@ -112,6 +113,10 @@ pub enum EconomyCompanyExclusionReasonV1 {
     CatalogEntryMissing,
     /// 同一目录公司已有更合适的代表。
     DuplicateCatalogCompany,
+    /// 来源没有当前合法商品供给锚。
+    NoCommodityAnchor,
+    /// 语义行业不在当前允许形成公司的九个行业内。
+    UnsupportedSector,
 }
 
 impl EconomyCompanyExclusionReasonV1 {
@@ -130,6 +135,8 @@ impl EconomyCompanyExclusionReasonV1 {
             Self::InconsistentSectorRole => "INCONSISTENT_SECTOR_ROLE",
             Self::CatalogEntryMissing => "CATALOG_ENTRY_MISSING",
             Self::DuplicateCatalogCompany => "DUPLICATE_CATALOG_COMPANY",
+            Self::NoCommodityAnchor => "NO_COMMODITY_ANCHOR",
+            Self::UnsupportedSector => "UNSUPPORTED_SECTOR",
         }
     }
 }
@@ -271,6 +278,8 @@ pub struct EconomyCompanyProjectionObservationFactV1 {
     pub upkeep_minor_units: Option<i64>,
     /// 可选中断剩余时间。
     pub disrupted_days_milli: Option<i64>,
+    /// 当前观察是否包含合法且实际供给的经济商品锚。
+    pub has_commodity_anchor: bool,
     /// 观察规范哈希。
     pub observation_hash: String,
 }
@@ -1020,6 +1029,12 @@ fn exclusion_reason(
     if result.status == EconomyClassificationStatusV1::Conflict {
         return Some(EconomyCompanyExclusionReasonV1::ClassificationConflict);
     }
+    if !is_approved_company_sector(&result.aggregation_key.aggregation_identity) {
+        return Some(EconomyCompanyExclusionReasonV1::UnsupportedSector);
+    }
+    if !result.observation.has_commodity_anchor {
+        return Some(EconomyCompanyExclusionReasonV1::NoCommodityAnchor);
+    }
     if !policy.eligible_roles.contains(&result.role) {
         return Some(EconomyCompanyExclusionReasonV1::RoleNotAdmissible);
     }
@@ -1177,7 +1192,11 @@ fn portable_identity(
     }
     let category = resolve_company_category(identity.normalized_sector())
         .map_err(|_| EconomyCompanyProjectionErrorV1::InvalidInput)?;
-    let Some(entry) = catalog.find_by_faction_category(identity.faction_id(), &category) else {
+    let Some(entry) = catalog.find_for_faction_sector(
+        identity.faction_id(),
+        &category,
+        identity.normalized_sector(),
+    ) else {
         return Ok(None);
     };
     if !identity
@@ -1785,6 +1804,7 @@ mod tests {
                 income_minor_units: income,
                 upkeep_minor_units: upkeep,
                 disrupted_days_milli: disruption,
+                has_commodity_anchor: true,
                 observation_hash: observation_hash.to_owned(),
             },
         }

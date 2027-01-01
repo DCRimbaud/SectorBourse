@@ -414,6 +414,7 @@ fn project(
         .map(|entry| sxb_application::CompanyCatalogEligibilityEntryV1 {
             faction_id: entry.faction_id().to_owned(),
             category_id: entry.category_id().to_owned(),
+            profile_id: entry.profile_id().to_owned(),
             company_id: entry.company_id().to_owned(),
         })
         .collect::<Vec<_>>();

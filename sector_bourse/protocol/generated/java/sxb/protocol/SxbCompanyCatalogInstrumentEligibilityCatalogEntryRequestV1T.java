@@ -21,6 +21,7 @@ import java.nio.ByteOrder;
 public class SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1T {
   private String factionId;
   private String categoryId;
+  private String profileId;
   private String companyId;
 
   public String getFactionId() { return factionId; }
@@ -31,6 +32,10 @@ public class SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1T {
 
   public void setCategoryId(String categoryId) { this.categoryId = categoryId; }
 
+  public String getProfileId() { return profileId; }
+
+  public void setProfileId(String profileId) { this.profileId = profileId; }
+
   public String getCompanyId() { return companyId; }
 
   public void setCompanyId(String companyId) { this.companyId = companyId; }
@@ -39,6 +44,7 @@ public class SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1T {
   public SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1T() {
     this.factionId = null;
     this.categoryId = null;
+    this.profileId = null;
     this.companyId = null;
   }
 }

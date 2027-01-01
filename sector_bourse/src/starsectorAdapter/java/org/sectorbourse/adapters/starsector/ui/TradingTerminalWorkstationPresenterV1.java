@@ -1620,7 +1620,10 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         session().companyCatalog.findByCompanyId(company.identity().companyId());
     if (!entry.isPresent()) {
       String categoryId = CompanyCategoryResolverV1.resolve(company.identity().normalizedSector());
-      entry = session().companyCatalog.findByFactionCategory(factionId, categoryId);
+      entry =
+          session()
+              .companyCatalog
+              .findForSector(factionId, categoryId, company.identity().normalizedSector());
     }
     if (entry.isPresent()) {
       ticker = entry.get().ticker();

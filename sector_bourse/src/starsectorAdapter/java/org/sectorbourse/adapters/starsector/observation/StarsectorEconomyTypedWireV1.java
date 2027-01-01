@@ -749,8 +749,13 @@ final class StarsectorEconomyTypedWireV1 {
     SxbEconomyObservationAssemblyCommodityRequestV1T output =
         new SxbEconomyObservationAssemblyCommodityRequestV1T();
     output.setId(commodity.id());
+    output.setSourceModId(commodity.sourceModId());
+    output.setDemandClass(commodity.demandClass());
     output.setDisplayName(commodity.displayName());
     output.setTags(commodity.tags().toArray(new String[0]));
+    output.setIllegal(commodity.illegal());
+    output.setSupplyLegal(commodity.supplyLegal());
+    output.setDemandLegal(commodity.demandLegal());
     output.setAvailableUnits(commodity.availableUnits());
     output.setMaxSupplyUnits(commodity.maxSupplyUnits());
     output.setMaxDemandUnits(commodity.maxDemandUnits());

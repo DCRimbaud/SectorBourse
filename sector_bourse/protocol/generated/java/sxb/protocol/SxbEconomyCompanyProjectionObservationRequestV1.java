@@ -51,19 +51,20 @@ public final class SxbEconomyCompanyProjectionObservationRequestV1 extends com.g
   public boolean disrupted() { int o = __offset(24); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
   public boolean building() { int o = __offset(26); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
   public boolean upgrading() { int o = __offset(28); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
-  public boolean hasIncomeMinorUnits() { int o = __offset(30); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
-  public long incomeMinorUnits() { int o = __offset(32); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
-  public boolean hasUpkeepMinorUnits() { int o = __offset(34); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
-  public long upkeepMinorUnits() { int o = __offset(36); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
-  public boolean hasDisruptedDaysMilli() { int o = __offset(38); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
-  public long disruptedDaysMilli() { int o = __offset(40); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
-  public boolean hasPermanentDamageMinorUnits() { int o = __offset(42); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
-  public long permanentDamageMinorUnits() { int o = __offset(44); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
-  public boolean hasRestartCostMinorUnits() { int o = __offset(46); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
-  public long restartCostMinorUnits() { int o = __offset(48); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
-  public String observationHash() { int o = __offset(50); return o != 0 ? __string(o + bb_pos) : null; }
-  public ByteBuffer observationHashAsByteBuffer() { return __vector_as_bytebuffer(50, 1); }
-  public ByteBuffer observationHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 50, 1); }
+  public boolean hasCommodityAnchor() { int o = __offset(30); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public boolean hasIncomeMinorUnits() { int o = __offset(32); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long incomeMinorUnits() { int o = __offset(34); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasUpkeepMinorUnits() { int o = __offset(36); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long upkeepMinorUnits() { int o = __offset(38); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasDisruptedDaysMilli() { int o = __offset(40); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long disruptedDaysMilli() { int o = __offset(42); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasPermanentDamageMinorUnits() { int o = __offset(44); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long permanentDamageMinorUnits() { int o = __offset(46); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasRestartCostMinorUnits() { int o = __offset(48); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long restartCostMinorUnits() { int o = __offset(50); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public String observationHash() { int o = __offset(52); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer observationHashAsByteBuffer() { return __vector_as_bytebuffer(52, 1); }
+  public ByteBuffer observationHashInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 52, 1); }
 
   public static int createSxbEconomyCompanyProjectionObservationRequestV1(FlatBufferBuilder builder,
       int marketIdOffset,
@@ -79,6 +80,7 @@ public final class SxbEconomyCompanyProjectionObservationRequestV1 extends com.g
       boolean disrupted,
       boolean building,
       boolean upgrading,
+      boolean hasCommodityAnchor,
       boolean hasIncomeMinorUnits,
       long incomeMinorUnits,
       boolean hasUpkeepMinorUnits,
@@ -90,7 +92,7 @@ public final class SxbEconomyCompanyProjectionObservationRequestV1 extends com.g
       boolean hasRestartCostMinorUnits,
       long restartCostMinorUnits,
       int observationHashOffset) {
-    builder.startTable(24);
+    builder.startTable(25);
     SxbEconomyCompanyProjectionObservationRequestV1.addRestartCostMinorUnits(builder, restartCostMinorUnits);
     SxbEconomyCompanyProjectionObservationRequestV1.addPermanentDamageMinorUnits(builder, permanentDamageMinorUnits);
     SxbEconomyCompanyProjectionObservationRequestV1.addDisruptedDaysMilli(builder, disruptedDaysMilli);
@@ -109,6 +111,7 @@ public final class SxbEconomyCompanyProjectionObservationRequestV1 extends com.g
     SxbEconomyCompanyProjectionObservationRequestV1.addHasDisruptedDaysMilli(builder, hasDisruptedDaysMilli);
     SxbEconomyCompanyProjectionObservationRequestV1.addHasUpkeepMinorUnits(builder, hasUpkeepMinorUnits);
     SxbEconomyCompanyProjectionObservationRequestV1.addHasIncomeMinorUnits(builder, hasIncomeMinorUnits);
+    SxbEconomyCompanyProjectionObservationRequestV1.addHasCommodityAnchor(builder, hasCommodityAnchor);
     SxbEconomyCompanyProjectionObservationRequestV1.addUpgrading(builder, upgrading);
     SxbEconomyCompanyProjectionObservationRequestV1.addBuilding(builder, building);
     SxbEconomyCompanyProjectionObservationRequestV1.addDisrupted(builder, disrupted);
@@ -118,7 +121,7 @@ public final class SxbEconomyCompanyProjectionObservationRequestV1 extends com.g
     return SxbEconomyCompanyProjectionObservationRequestV1.endSxbEconomyCompanyProjectionObservationRequestV1(builder);
   }
 
-  public static void startSxbEconomyCompanyProjectionObservationRequestV1(FlatBufferBuilder builder) { builder.startTable(24); }
+  public static void startSxbEconomyCompanyProjectionObservationRequestV1(FlatBufferBuilder builder) { builder.startTable(25); }
   public static void addMarketId(FlatBufferBuilder builder, int marketIdOffset) { builder.addOffset(0, marketIdOffset, 0); }
   public static void addFactionId(FlatBufferBuilder builder, int factionIdOffset) { builder.addOffset(1, factionIdOffset, 0); }
   public static void addNormalizedFactionId(FlatBufferBuilder builder, int normalizedFactionIdOffset) { builder.addOffset(2, normalizedFactionIdOffset, 0); }
@@ -132,17 +135,18 @@ public final class SxbEconomyCompanyProjectionObservationRequestV1 extends com.g
   public static void addDisrupted(FlatBufferBuilder builder, boolean disrupted) { builder.addBoolean(10, disrupted, false); }
   public static void addBuilding(FlatBufferBuilder builder, boolean building) { builder.addBoolean(11, building, false); }
   public static void addUpgrading(FlatBufferBuilder builder, boolean upgrading) { builder.addBoolean(12, upgrading, false); }
-  public static void addHasIncomeMinorUnits(FlatBufferBuilder builder, boolean hasIncomeMinorUnits) { builder.addBoolean(13, hasIncomeMinorUnits, false); }
-  public static void addIncomeMinorUnits(FlatBufferBuilder builder, long incomeMinorUnits) { builder.addLong(14, incomeMinorUnits, 0L); }
-  public static void addHasUpkeepMinorUnits(FlatBufferBuilder builder, boolean hasUpkeepMinorUnits) { builder.addBoolean(15, hasUpkeepMinorUnits, false); }
-  public static void addUpkeepMinorUnits(FlatBufferBuilder builder, long upkeepMinorUnits) { builder.addLong(16, upkeepMinorUnits, 0L); }
-  public static void addHasDisruptedDaysMilli(FlatBufferBuilder builder, boolean hasDisruptedDaysMilli) { builder.addBoolean(17, hasDisruptedDaysMilli, false); }
-  public static void addDisruptedDaysMilli(FlatBufferBuilder builder, long disruptedDaysMilli) { builder.addLong(18, disruptedDaysMilli, 0L); }
-  public static void addHasPermanentDamageMinorUnits(FlatBufferBuilder builder, boolean hasPermanentDamageMinorUnits) { builder.addBoolean(19, hasPermanentDamageMinorUnits, false); }
-  public static void addPermanentDamageMinorUnits(FlatBufferBuilder builder, long permanentDamageMinorUnits) { builder.addLong(20, permanentDamageMinorUnits, 0L); }
-  public static void addHasRestartCostMinorUnits(FlatBufferBuilder builder, boolean hasRestartCostMinorUnits) { builder.addBoolean(21, hasRestartCostMinorUnits, false); }
-  public static void addRestartCostMinorUnits(FlatBufferBuilder builder, long restartCostMinorUnits) { builder.addLong(22, restartCostMinorUnits, 0L); }
-  public static void addObservationHash(FlatBufferBuilder builder, int observationHashOffset) { builder.addOffset(23, observationHashOffset, 0); }
+  public static void addHasCommodityAnchor(FlatBufferBuilder builder, boolean hasCommodityAnchor) { builder.addBoolean(13, hasCommodityAnchor, false); }
+  public static void addHasIncomeMinorUnits(FlatBufferBuilder builder, boolean hasIncomeMinorUnits) { builder.addBoolean(14, hasIncomeMinorUnits, false); }
+  public static void addIncomeMinorUnits(FlatBufferBuilder builder, long incomeMinorUnits) { builder.addLong(15, incomeMinorUnits, 0L); }
+  public static void addHasUpkeepMinorUnits(FlatBufferBuilder builder, boolean hasUpkeepMinorUnits) { builder.addBoolean(16, hasUpkeepMinorUnits, false); }
+  public static void addUpkeepMinorUnits(FlatBufferBuilder builder, long upkeepMinorUnits) { builder.addLong(17, upkeepMinorUnits, 0L); }
+  public static void addHasDisruptedDaysMilli(FlatBufferBuilder builder, boolean hasDisruptedDaysMilli) { builder.addBoolean(18, hasDisruptedDaysMilli, false); }
+  public static void addDisruptedDaysMilli(FlatBufferBuilder builder, long disruptedDaysMilli) { builder.addLong(19, disruptedDaysMilli, 0L); }
+  public static void addHasPermanentDamageMinorUnits(FlatBufferBuilder builder, boolean hasPermanentDamageMinorUnits) { builder.addBoolean(20, hasPermanentDamageMinorUnits, false); }
+  public static void addPermanentDamageMinorUnits(FlatBufferBuilder builder, long permanentDamageMinorUnits) { builder.addLong(21, permanentDamageMinorUnits, 0L); }
+  public static void addHasRestartCostMinorUnits(FlatBufferBuilder builder, boolean hasRestartCostMinorUnits) { builder.addBoolean(22, hasRestartCostMinorUnits, false); }
+  public static void addRestartCostMinorUnits(FlatBufferBuilder builder, long restartCostMinorUnits) { builder.addLong(23, restartCostMinorUnits, 0L); }
+  public static void addObservationHash(FlatBufferBuilder builder, int observationHashOffset) { builder.addOffset(24, observationHashOffset, 0); }
   public static int endSxbEconomyCompanyProjectionObservationRequestV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -186,6 +190,8 @@ public final class SxbEconomyCompanyProjectionObservationRequestV1 extends com.g
     _o.setBuilding(_oBuilding);
     boolean _oUpgrading = upgrading();
     _o.setUpgrading(_oUpgrading);
+    boolean _oHasCommodityAnchor = hasCommodityAnchor();
+    _o.setHasCommodityAnchor(_oHasCommodityAnchor);
     boolean _oHasIncomeMinorUnits = hasIncomeMinorUnits();
     _o.setHasIncomeMinorUnits(_oHasIncomeMinorUnits);
     long _oIncomeMinorUnits = incomeMinorUnits();
@@ -233,6 +239,7 @@ public final class SxbEconomyCompanyProjectionObservationRequestV1 extends com.g
       _o.getDisrupted(),
       _o.getBuilding(),
       _o.getUpgrading(),
+      _o.getHasCommodityAnchor(),
       _o.getHasIncomeMinorUnits(),
       _o.getIncomeMinorUnits(),
       _o.getHasUpkeepMinorUnits(),

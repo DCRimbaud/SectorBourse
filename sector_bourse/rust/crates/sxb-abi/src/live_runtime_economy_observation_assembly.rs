@@ -174,8 +174,18 @@ struct IndustryRequest {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct CommodityRequest {
     id: String,
+    #[serde(default)]
+    source_mod_id: String,
+    #[serde(default)]
+    demand_class: String,
     display_name: String,
     tags: Vec<String>,
+    #[serde(default)]
+    illegal: bool,
+    #[serde(default)]
+    supply_legal: bool,
+    #[serde(default)]
+    demand_legal: bool,
     available_units: i32,
     max_supply_units: i32,
     max_demand_units: i32,
@@ -1372,8 +1382,13 @@ fn prepare_industry(
 fn prepare_commodity(request: CommodityRequest) -> EconomyHostCommodityObservationV1 {
     EconomyHostCommodityObservationV1 {
         id: request.id,
+        source_mod_id: request.source_mod_id,
+        demand_class: request.demand_class,
         display_name: request.display_name,
         tags: request.tags,
+        illegal: request.illegal,
+        supply_legal: request.supply_legal,
+        demand_legal: request.demand_legal,
         available_units: request.available_units,
         max_supply_units: request.max_supply_units,
         max_demand_units: request.max_demand_units,
@@ -1536,8 +1551,13 @@ mod tests {
             }],
             "commodities": [{
                 "id": "ore",
+                "sourceModId": "vanilla",
+                "demandClass": "ore",
                 "displayName": "Ore",
                 "tags": ["Industrial"],
+                "illegal": false,
+                "supplyLegal": true,
+                "demandLegal": true,
                 "availableUnits": 10,
                 "maxSupplyUnits": 20,
                 "maxDemandUnits": 5,
@@ -1688,16 +1708,16 @@ mod tests {
         assert!(response["companyDayObservation"].is_null());
         assert_eq!(
             response["classification"]["classificationHash"].as_str(),
-            Some("28397374100efed0ea8b2108af3bd2b54f573bcc7659d0cb55d193d80741465d")
+            Some("566beb31b3aa2f6e763967d842f6c2ea19cacc7e8a31365dfd2ee32013d9d760")
         );
         assert_eq!(
             response["classification"]["observationSetHash"].as_str(),
-            Some("de864a90062dce79d82c78d3c30de122e3e2dae42f7a2f9dee2830595c8ee207")
+            Some("912cd3989c7699bfd6400514dafbf2751b661822cc8172d7023d34aaa1029aa5")
         );
         let result = &response["classification"]["results"][0];
         assert_eq!(
             result["classificationHash"],
-            "5c3c5d76b7cb4274e354e8c5dc4fe95a86daacb1ffa2568c5c4b188e09209119"
+            "61953fadff4819fe9fc84aee8e5095656ba01932f118efbecd8ce6c54cfc452e"
         );
         assert_eq!(result["status"], "CLASSIFIED");
         assert_eq!(result["sector"]["sectorId"], "heavy_industry");
@@ -1713,7 +1733,7 @@ mod tests {
         assert_eq!(result["observation"]["incomeMinorUnits"], 30000);
         assert_eq!(
             result["observation"]["observationHash"],
-            "8e94809ea950cf7d7d6866eef6e2e77bd08ebf94f07fa82c3f09ca745ef472ae"
+            "f2e23b33a25e65151c2a3532a33d07360aff5f90e36fd4c126e2d4de088cb59b"
         );
     }
 

@@ -25,6 +25,8 @@ public final class CompanyCatalogV1 {
   private final List<CompanyCatalogEntryV1> entries;
   private final Map<String, CompanyCatalogEntryV1> byCompanyId;
   private final Map<String, CompanyCatalogEntryV1> byFactionCategory;
+  private final Map<String, CompanyCatalogEntryV1> byFactionCategoryStatic;
+  private final Map<String, CompanyCatalogEntryV1> byFactionProfile;
 
   private CompanyCatalogV1(Collection<CompanyCatalogEntryV1> source) {
     List<CompanyCatalogEntryV1> copied = new ArrayList<CompanyCatalogEntryV1>(source);
@@ -32,14 +34,25 @@ public final class CompanyCatalogV1 {
         new LinkedHashMap<String, CompanyCatalogEntryV1>();
     Map<String, CompanyCatalogEntryV1> categories =
         new LinkedHashMap<String, CompanyCatalogEntryV1>();
+    Map<String, CompanyCatalogEntryV1> staticCategories =
+        new LinkedHashMap<String, CompanyCatalogEntryV1>();
+    Map<String, CompanyCatalogEntryV1> profiles =
+        new LinkedHashMap<String, CompanyCatalogEntryV1>();
     for (CompanyCatalogEntryV1 entry : copied) {
       Objects.requireNonNull(entry, "entry");
       companies.put(entry.companyId(), entry);
-      categories.put(categoryKey(entry.factionId(), entry.categoryId()), entry);
+      String category = categoryKey(entry.factionId(), entry.categoryId());
+      categories.putIfAbsent(category, entry);
+      if (!entry.profileId().startsWith("company.sector.")) {
+        staticCategories.putIfAbsent(category, entry);
+      }
+      profiles.put(profileKey(entry.factionId(), entry.profileId()), entry);
     }
     this.entries = Collections.unmodifiableList(copied);
     this.byCompanyId = Collections.unmodifiableMap(companies);
     this.byFactionCategory = Collections.unmodifiableMap(categories);
+    this.byFactionCategoryStatic = Collections.unmodifiableMap(staticCategories);
+    this.byFactionProfile = Collections.unmodifiableMap(profiles);
   }
 
   /** 通过 Rust ABI155 校验目录唯一性并映射规范化条目。 */
@@ -155,7 +168,20 @@ public final class CompanyCatalogV1 {
 
   public Optional<CompanyCatalogEntryV1> findByFactionCategory(
       String factionId, String categoryId) {
-    return Optional.ofNullable(byFactionCategory.get(categoryKey(factionId, categoryId)));
+    String key = categoryKey(factionId, categoryId);
+    CompanyCatalogEntryV1 entry = byFactionCategoryStatic.get(key);
+    return Optional.ofNullable(entry == null ? byFactionCategory.get(key) : entry);
+  }
+
+  /** 优先返回语义行业专属条目，缺失时才回退到静态宽类别条目。 */
+  public Optional<CompanyCatalogEntryV1> findForSector(
+      String factionId, String categoryId, String sectorId) {
+    String profile = sectorProfileId(factionId, sectorId);
+    CompanyCatalogEntryV1 exact = byFactionProfile.get(profileKey(factionId, profile));
+    if (exact != null && exact.categoryId().equalsIgnoreCase(categoryId.trim())) {
+      return Optional.of(exact);
+    }
+    return Optional.ofNullable(byFactionCategoryStatic.get(categoryKey(factionId, categoryId)));
   }
 
   /** 返回当前语言目录名称；未命中时返回调用方默认名。 */
@@ -166,6 +192,31 @@ public final class CompanyCatalogV1 {
 
   private static String categoryKey(String factionId, String categoryId) {
     return normalizeLookupKey(factionId) + "|" + normalizeLookupKey(categoryId);
+  }
+
+  private static String profileKey(String factionId, String profileId) {
+    return normalizeLookupKey(factionId) + "|" + normalizeLookupKey(profileId);
+  }
+
+  /** 与 Rust 目录身份规则保持一致的语义行业 profile。 */
+  public static String sectorProfileId(String factionId, String sectorId) {
+    return "company.sector." + sanitizeProfile(factionId) + "." + sanitizeProfile(sectorId);
+  }
+
+  private static String sanitizeProfile(String value) {
+    String trimmed = Objects.requireNonNull(value, "profile component").trim();
+    StringBuilder output = new StringBuilder();
+    for (int index = 0; index < trimmed.length(); index++) {
+      char ch = trimmed.charAt(index);
+      if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')) {
+        output.append(Character.toLowerCase(ch));
+      } else if (ch == '_' || ch == '-' || ch == ':' || ch == '.') {
+        output.append(ch);
+      } else {
+        output.append('_');
+      }
+    }
+    return output.length() == 0 ? "unknown" : output.toString();
   }
 
   // 仅构造宿主查询索引键；目录唯一性、字段校验与持久化规则由 Rust ABI155 负责。

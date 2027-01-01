@@ -143,14 +143,19 @@ import sxb.protocol.SxbOp150ProjectSessionPresenterResultV1T;
 abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionStateV1 {
   // 顶部只固定排序有实际上市来源的行业；无上市公司来源的行业不再显示空占位。
   private static final String[] CORE_LISTED_SECTOR_IDS = {
-    "agriculture",
-    "aquaculture",
+    "food_production",
     "mining",
     "refining",
     "energy_processing",
     "heavy_industry",
-    "consumer_goods"
+    "consumer_goods",
+    "fleet_services",
+    "medical_sciences",
+    "advanced_materials"
   };
+
+  /** 顶栏行业项硬上限，避免 Mod 商品或历史公司把导航挤爆。 */
+  static final int MAX_VISIBLE_SECTOR_ENTRIES_V1 = 10;
 
   private final Map<String, String> displayPercentTextCache =
       new LinkedHashMap<String, String>(64, 0.75f, true) {
@@ -1012,6 +1017,9 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
       }
     }
     for (SectorBreadthAccumulator row : remaining.values()) {
+      if (entries.size() >= MAX_VISIBLE_SECTOR_ENTRIES_V1) {
+        break;
+      }
       entries.add(
           new SectorBreadthTableViewV1.EntryV1(
               row.name, sectorBreadthValue(row), sectorBreadthTone(row)));
@@ -1983,12 +1991,17 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
       String defaultDisplayName =
           displayNameKey.startsWith("sxb.") ? label(displayNameKey, fallback) : fallback;
       String categoryId = CompanyCategoryResolverV1.resolve(normalizedSector);
+      Optional<CompanyCatalogEntryV1> catalogEntry =
+          companyCatalog.findByCompanyId(company.identity().companyId());
+      if (!catalogEntry.isPresent()) {
+        catalogEntry =
+            companyCatalog.findForSector(
+                company.identity().factionId(), categoryId, normalizedSector);
+      }
       String catalogDisplayName =
-          companyCatalog.displayName(
-              company.identity().factionId(),
-              categoryId,
-              localization.requestedLocale(),
-              defaultDisplayName);
+          catalogEntry.isPresent()
+              ? catalogEntry.get().displayName(localization.requestedLocale())
+              : defaultDisplayName;
       return companyDisplayNames.resolve(
           company.identity().companyId(), localization.requestedLocale(), catalogDisplayName);
     }

@@ -21,11 +21,13 @@ import java.nio.ByteOrder;
 public class SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1T {
   private String kind;
   private String role;
+  private String sectorId;
   private boolean playerOwned;
   private boolean functional;
   private boolean building;
   private boolean upgrading;
   private String[] tags;
+  private String[] commodityTags;
 
   public String getKind() { return kind; }
 
@@ -34,6 +36,10 @@ public class SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1T {
   public String getRole() { return role; }
 
   public void setRole(String role) { this.role = role; }
+
+  public String getSectorId() { return sectorId; }
+
+  public void setSectorId(String sectorId) { this.sectorId = sectorId; }
 
   public boolean getPlayerOwned() { return playerOwned; }
 
@@ -55,14 +61,20 @@ public class SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1T {
 
   public void setTags(String[] tags) { this.tags = tags; }
 
+  public String[] getCommodityTags() { return commodityTags; }
+
+  public void setCommodityTags(String[] commodityTags) { this.commodityTags = commodityTags; }
+
 
   public SxbCompanyEconomyEquityClosureContractFactionIndustryEvidenceV1T() {
     this.kind = null;
     this.role = null;
+    this.sectorId = null;
     this.playerOwned = false;
     this.functional = false;
     this.building = false;
     this.upgrading = false;
     this.tags = null;
+    this.commodityTags = null;
   }
 }

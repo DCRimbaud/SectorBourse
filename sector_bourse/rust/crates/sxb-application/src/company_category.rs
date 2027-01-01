@@ -25,7 +25,9 @@ pub(crate) fn resolve_company_category(sector_id: &str) -> Result<String, Compan
         value.as_str(),
         "agriculture"
             | "aquaculture"
+            | "food_production"
             | "consumer_goods"
+            | "fleet_services"
             | "commercial_services"
             | "logistics"
             | "population"
@@ -37,11 +39,18 @@ pub(crate) fn resolve_company_category(sector_id: &str) -> Result<String, Compan
     }
     if matches!(
         value.as_str(),
-        "heavy_industry" | "defense" | "planetary_infrastructure"
+        "heavy_industry"
+            | "defense"
+            | "defense_industry"
+            | "advanced_materials"
+            | "planetary_infrastructure"
     ) {
         return Ok("industry".to_owned());
     }
-    if matches!(value.as_str(), "life_sciences" | "research_services") {
+    if matches!(
+        value.as_str(),
+        "life_sciences" | "medical_sciences" | "research_services"
+    ) {
         return Ok("medical_research".to_owned());
     }
     Ok("frontier".to_owned())
@@ -64,6 +73,10 @@ mod tests {
         assert_eq!(
             resolve_company_category("energy_processing").as_deref(),
             Ok("resources")
+        );
+        assert_eq!(
+            resolve_company_category("fleet_services").as_deref(),
+            Ok("civil")
         );
         assert_eq!(
             resolve_company_category("life_sciences").as_deref(),

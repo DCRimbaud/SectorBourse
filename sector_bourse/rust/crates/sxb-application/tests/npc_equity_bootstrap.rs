@@ -134,6 +134,7 @@ fn classified_with_hashes(
             income_minor_units: income,
             upkeep_minor_units: upkeep,
             disrupted_days_milli: disrupted_days,
+            has_commodity_anchor: true,
             observation_hash: classification_hash,
         },
     }
@@ -162,8 +163,8 @@ fn eligible_companies_plan_in_fundamental_first_deterministic_order() {
         classified(
             "market-a",
             "persean",
-            "logistics",
-            EconomySectorRoleV1::Logistics,
+            "fleet_services",
+            EconomySectorRoleV1::Services,
             None,
             None,
             None,
@@ -173,7 +174,7 @@ fn eligible_companies_plan_in_fundamental_first_deterministic_order() {
         classified(
             "market-b",
             "hegemony",
-            "manufacturing",
+            "heavy_industry",
             EconomySectorRoleV1::Manufacturing,
             Some(3_600_000_000),
             Some(1_200_000_000),
@@ -228,8 +229,8 @@ fn host_bootstrap_selection_uses_plan_priority_and_host_instrument_order() {
         classified(
             "market-a",
             "persean",
-            "logistics",
-            EconomySectorRoleV1::Logistics,
+            "fleet_services",
+            EconomySectorRoleV1::Services,
             None,
             None,
             None,
@@ -239,7 +240,7 @@ fn host_bootstrap_selection_uses_plan_priority_and_host_instrument_order() {
         classified(
             "market-b",
             "hegemony",
-            "manufacturing",
+            "heavy_industry",
             EconomySectorRoleV1::Manufacturing,
             Some(3_600_000_000),
             Some(1_200_000_000),
@@ -325,7 +326,7 @@ fn host_bootstrap_selection_has_no_256_company_cap_and_zero_returns_all() {
             classified_with_hashes(
                 &format!("market-{index:03}"),
                 &format!("faction-{index:03}"),
-                &format!("sector-{index:03}"),
+                "heavy_industry",
                 EconomySectorRoleV1::Manufacturing,
                 Some(1_000_000 + index as i64),
                 Some(250_000 + index as i64),

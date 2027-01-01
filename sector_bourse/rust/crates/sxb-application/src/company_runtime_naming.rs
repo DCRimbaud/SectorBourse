@@ -8,6 +8,8 @@
 
 #![allow(clippy::arithmetic_side_effects)]
 
+use crate::company_category::resolve_company_category;
+use crate::economy_commodity_policy::{is_approved_company_sector, APPROVED_COMPANY_SECTORS_V1};
 use crate::economy_company_projection::{
     canonicalize_economy_company_projection_policy,
     default_economy_company_projection_policy_fact_v1, EconomyIndustryKindV1,
@@ -18,7 +20,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Display, Formatter};
 use std::sync::OnceLock;
 use sxb_corporate::{
-    derive_company_portable_id_v1, CompanyCatalogEntryV1, CompanyCatalogOriginV1, CompanyCatalogV1,
+    company_catalog_sector_profile_id, derive_company_portable_id_v1, CompanyCatalogEntryV1,
+    CompanyCatalogOriginV1, CompanyCatalogV1,
 };
 
 /// 当前运行时命名与准入策略版本。
@@ -184,6 +187,8 @@ pub struct FactionIndustryEvidenceV1 {
     pub kind: EconomyIndustryKindV1,
     /// 分类后的语义角色。
     pub role: EconomySectorRoleV1,
+    /// 分类后的稳定语义行业标识；空值来自旧测试或无商品锚证据。
+    pub sector_id: String,
     /// 市场是否由玩家拥有。
     pub player_owned: bool,
     /// 行业当前是否运转。
@@ -194,6 +199,8 @@ pub struct FactionIndustryEvidenceV1 {
     pub upgrading: bool,
     /// 行业公开标签，用于主题匹配。
     pub tags: Vec<String>,
+    /// 当前商品锚的标签，用于把真实商品语义带入命名证据。
+    pub commodity_tags: Vec<String>,
 }
 
 /// 宿主观察到的单个势力命名输入。
@@ -360,6 +367,8 @@ struct CompanyFormV1 {
     en: String,
     category_mask: u8,
     accepted_brand_classes: u8,
+    /// 表单文字通过主题别名命中的标签；零表示“公司/集团”等中性通用形态。
+    theme_mask: u128,
     pinyin: Vec<PinyinSyllableV1>,
 }
 
@@ -378,6 +387,8 @@ struct ThemeAliasV1 {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct ThemeEvidenceV1 {
     mask: u128,
+    /// 仅来自当前语义行业标签与商品的命中位，不含势力名和背景描述。
+    industry_mask: u128,
     weights: [u16; THEME_TAG_COUNT_V1],
 }
 
@@ -385,6 +396,7 @@ impl Default for ThemeEvidenceV1 {
     fn default() -> Self {
         Self {
             mask: 0,
+            industry_mask: 0,
             weights: [0; THEME_TAG_COUNT_V1],
         }
     }
@@ -424,6 +436,8 @@ struct CandidatePropertiesV1 {
     scoring_masks: [u128; 2],
     compound: bool,
     neutral: bool,
+    first_neutral: bool,
+    second_neutral: bool,
     rhythm_score: i32,
 }
 
@@ -760,6 +774,7 @@ fn build_lexicon(
             en,
             category_mask,
             accepted_brand_classes,
+            theme_mask: 0,
             pinyin,
         });
     }
@@ -794,6 +809,23 @@ fn build_lexicon(
             alias,
         });
     }
+    for form in &mut forms {
+        let zh = normalize_lookup(&form.zh);
+        let en = normalize_lookup(&form.en);
+        let en_singular = en
+            .strip_suffix('s')
+            .filter(|value| value.len() >= 3 && !value.ends_with('s'));
+        let mut theme_mask = 0_u128;
+        for alias in &aliases {
+            if matches_alias(&zh, &alias.alias)
+                || matches_alias(&en, &alias.alias)
+                || en_singular.is_some_and(|value| matches_alias(value, &alias.alias))
+            {
+                theme_mask |= alias.tag_bit;
+            }
+        }
+        form.theme_mask = theme_mask;
+    }
     if roots.is_empty()
         || modifiers.is_empty()
         || heads.is_empty()
@@ -826,6 +858,8 @@ fn build_lexicon(
             scoring_masks: [root.tag_mask, 0],
             compound: false,
             neutral: root.tag_mask & neutral_bit != 0,
+            first_neutral: root.tag_mask & neutral_bit != 0,
+            second_neutral: false,
             rhythm_score: candidate_rhythm_score(&root.pinyin, &root.en, words.len(), syllables),
         };
         for category in 0..COMPANY_CATEGORIES_V1.len() {
@@ -888,6 +922,8 @@ fn build_lexicon(
                 scoring_masks: [modifier.tag_mask, head.tag_mask],
                 compound: true,
                 neutral: modifier.tag_mask & neutral_bit != 0 && head.tag_mask & neutral_bit != 0,
+                first_neutral: modifier.tag_mask & neutral_bit != 0,
+                second_neutral: head.tag_mask & neutral_bit != 0,
                 rhythm_score: candidate_rhythm_score(
                     &combined_pinyin,
                     &combined_en,
@@ -960,12 +996,32 @@ fn matches_alias(text: &str, alias: &str) -> bool {
 /// 按证据来源汇总一个势力的主题权重。
 ///
 /// 显示名每个主题只记一次最高来源权重；背景描述按同一主题的全部别名总出现次数计分并封顶；
-/// 产业标签先按原始标签去重，再按每个主题命中的不同原始标签数计分并封顶，避免多个市场
-/// 重复报告同一座基础产业时人为放大权重。该函数只读输入，不写持久化状态，也不改变诊断里
-/// 对外暴露的 `matched_tags` 集合定义。
+/// 产业标签和当前商品锚标签合并后按原始标签去重，再按每个主题命中的不同标签数计分并封顶，
+/// 避免多个市场重复报告同一座基础产业时人为放大权重，也避免完全忽略真实商品语义。
 fn collect_theme_evidence(
     lexicon: &CompiledLexiconV1,
     observation: &FactionNamingObservationV1,
+) -> ThemeEvidenceV1 {
+    collect_theme_evidence_scoped(lexicon, observation, None)
+}
+
+/// 汇总单个语义行业的归因证据。
+///
+/// 同一势力可能同时经营多个行业；若把全部行业标签合并后给每家公司共用，会出现矿业标签
+/// 选出的品牌被拿去命名医药公司。这里只加入 `sector_id` 匹配的行业与商品标签，势力名称和
+/// 背景仍作为所有公司的共同身份基础。
+fn collect_theme_evidence_for_sector(
+    lexicon: &CompiledLexiconV1,
+    observation: &FactionNamingObservationV1,
+    sector_id: &str,
+) -> ThemeEvidenceV1 {
+    collect_theme_evidence_scoped(lexicon, observation, Some(sector_id))
+}
+
+fn collect_theme_evidence_scoped(
+    lexicon: &CompiledLexiconV1,
+    observation: &FactionNamingObservationV1,
+    sector_filter: Option<&str>,
 ) -> ThemeEvidenceV1 {
     let mut evidence = ThemeEvidenceV1::default();
     let display_name = normalize_lookup(&observation.display_name);
@@ -1004,7 +1060,16 @@ fn collect_theme_evidence(
 
     let mut unique_industry_tags = BTreeSet::new();
     for industry in &observation.industries {
-        for raw_tag in &industry.tags {
+        if let Some(sector) = sector_filter {
+            if !industry
+                .sector_id
+                .trim()
+                .eq_ignore_ascii_case(sector.trim())
+            {
+                continue;
+            }
+        }
+        for raw_tag in industry.tags.iter().chain(industry.commodity_tags.iter()) {
             let normalized = normalize_lookup(raw_tag);
             if !normalized.is_empty() {
                 unique_industry_tags.insert(normalized);
@@ -1012,6 +1077,11 @@ fn collect_theme_evidence(
         }
     }
     let mut industry_counts = [0_u16; THEME_TAG_COUNT_V1];
+    let industry_hit_weight = if sector_filter.is_some() {
+        30_u16
+    } else {
+        INDUSTRY_TAG_HIT_WEIGHT_V1
+    };
     for raw_tag in unique_industry_tags {
         let mut matched_in_tag = [false; THEME_TAG_COUNT_V1];
         for alias in &lexicon.aliases {
@@ -1028,10 +1098,11 @@ fn collect_theme_evidence(
             continue;
         }
         let tag_bit = 1_u128 << tag_index;
+        evidence.industry_mask |= tag_bit;
         evidence.record(
             tag_index,
             tag_bit,
-            capped.saturating_mul(INDUSTRY_TAG_HIT_WEIGHT_V1),
+            capped.saturating_mul(industry_hit_weight),
         );
     }
     evidence
@@ -1217,6 +1288,27 @@ fn candidate_theme_score(
     }
 }
 
+/// 判断组合词的两个非中性部件是否都命中当前行业的专属证据。
+///
+/// 只按合并权重排序时，势力背景里的“矿业”主题会把“钻机采掘”推成重工业公司的首选；
+/// 这里把两个部件分别对照 `industry_mask`，优先选择两侧都属于当前行业的组合。
+fn candidate_parts_match_sector(
+    evidence: &ThemeEvidenceV1,
+    properties: &CandidatePropertiesV1,
+) -> bool {
+    if !properties.compound {
+        return true;
+    }
+    let sector_mask = if evidence.industry_mask != 0 {
+        evidence.industry_mask
+    } else {
+        evidence.mask
+    };
+    let first = properties.first_neutral || properties.scoring_masks[0] & sector_mask != 0;
+    let second = properties.second_neutral || properties.scoring_masks[1] & sector_mask != 0;
+    first && second
+}
+
 fn english_words(value: &str) -> Vec<String> {
     value
         .split(|ch: char| !ch.is_ascii_alphanumeric())
@@ -1290,6 +1382,7 @@ fn full_name_rhythm_score(
         return None;
     }
     let brand_characters: Vec<char> = brand_zh.chars().collect();
+    let form_characters: Vec<char> = form.zh.chars().collect();
     for (index, left) in brand_characters.iter().enumerate() {
         if brand_characters
             .iter()
@@ -1307,6 +1400,15 @@ fn full_name_rhythm_score(
     {
         return None;
     }
+    // 品牌词与组织形态若共享连续双字（例如“采掘”+“采掘工会”或“科技”+“源域科技”），
+    // 拼出的全名会出现语义重复；此时继续检索下一候选，而不是产出拗口名称。
+    if brand_characters.windows(2).any(|left| {
+        form_characters
+            .windows(2)
+            .any(|right| left[0] == right[0] && left[1] == right[1])
+    }) {
+        return None;
+    }
     let mut pinyin = Vec::with_capacity(brand_pinyin.len() + form.pinyin.len());
     pinyin.extend_from_slice(brand_pinyin);
     pinyin.extend_from_slice(&form.pinyin);
@@ -1316,6 +1418,12 @@ fn full_name_rhythm_score(
     }
     let brand_words = english_words(brand_en);
     let form_words = english_words(&form.en);
+    if brand_words
+        .iter()
+        .any(|word| word.len() >= 3 && form_words.contains(word))
+    {
+        return None;
+    }
     let all_words: Vec<String> = brand_words.into_iter().chain(form_words).collect();
     if all_words.len() > 6 || all_words.windows(2).any(|pair| pair[0] == pair[1]) {
         return None;
@@ -1355,6 +1463,7 @@ struct MaterializedCandidateV1 {
     pinyin: Vec<PinyinSyllableV1>,
     neutral: bool,
     brand_class: u8,
+    theme_mask: u128,
 }
 
 fn materialize_candidate(
@@ -1371,6 +1480,7 @@ fn materialize_candidate(
                 pinyin: root.pinyin.clone(),
                 neutral: root.tag_mask & neutral_bit != 0,
                 brand_class: root.brand_class,
+                theme_mask: root.tag_mask & !neutral_bit,
             })
         }
         CandidateKeyV1::Combo(modifier_index, head_index) => {
@@ -1388,6 +1498,7 @@ fn materialize_candidate(
                     .head_class
                     .map(HeadClassV1::brand_class_bit)
                     .unwrap_or(BRAND_CLASS_ROOT_V1),
+                theme_mask: (modifier.tag_mask | head.tag_mask) & !neutral_bit,
             })
         }
     }
@@ -1407,11 +1518,6 @@ fn stable_u64(parts: &[&str]) -> u64 {
         }
     }
     value
-}
-
-fn base36_digit(value: u8) -> char {
-    const DIGITS: &[u8; 36] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    char::from(DIGITS[(value as usize) % 36])
 }
 
 fn assign_ticker(
@@ -1436,8 +1542,8 @@ fn assign_ticker(
     for offset in 0_u32..512 {
         let round = offset.wrapping_add((seed % 17) as u32);
         let mut candidates = Vec::new();
-        if round == 0 && brand_letters.len() >= 2 {
-            candidates.push(brand_letters[..brand_letters.len().min(4)].to_owned());
+        if round == 0 && brand_letters.len() >= 3 {
+            candidates.push(brand_letters[..3].to_owned());
         }
         let digest = {
             let mut hasher = Sha256::new();
@@ -1448,48 +1554,18 @@ fn assign_ticker(
             hasher.update(round.to_be_bytes());
             hasher.finalize()
         };
-        let prefix3 = if brand_letters.len() >= 3 {
-            brand_letters[..3].to_owned()
-        } else {
-            let mut prefix = brand_letters.clone();
-            while prefix.len() < 3 {
-                prefix.push('X');
-            }
-            prefix
-        };
-        candidates.push(format!("{prefix3}{}", base36_digit(digest[0])));
-        candidates.push(format!(
-            "{}{}{}{}",
-            all_letters[..2].to_owned(),
-            base36_digit(digest[0]),
-            base36_digit(digest[1]),
-            base36_digit(digest[2])
-        ));
+        let mut letters = [b'A'; 3];
+        for (index, value) in letters.iter_mut().enumerate() {
+            *value = b'A' + digest[index] % 26;
+        }
+        candidates.push(String::from_utf8_lossy(&letters).into_owned());
         for candidate in candidates {
-            if (2..=5).contains(&candidate.len()) && !used_tickers.contains(&candidate) {
+            if candidate.len() == 3 && !used_tickers.contains(&candidate) {
                 return Some(candidate);
             }
         }
     }
     None
-}
-
-fn sanitize_profile_component(value: &str) -> String {
-    let mut output = String::new();
-    for ch in value.chars() {
-        if ch.is_ascii_alphanumeric() {
-            output.push(ch.to_ascii_lowercase());
-        } else if ch == '_' || ch == '-' || ch == ':' || ch == '.' {
-            output.push(ch);
-        } else {
-            output.push('_');
-        }
-    }
-    if output.is_empty() {
-        "faction".to_owned()
-    } else {
-        output
-    }
 }
 
 fn generate_with_lexicon(
@@ -1500,15 +1576,15 @@ fn generate_with_lexicon(
         .map_err(|_| CompanyRuntimeNamingErrorV1::InvalidInput)?;
     let mut entries: Vec<CompanyCatalogEntryV1> = existing_catalog.entries().to_vec();
     let mut by_company_id: BTreeSet<String> = BTreeSet::new();
-    let mut by_faction_category: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut by_faction_profile: BTreeSet<(String, String)> = BTreeSet::new();
     let mut used_zh: BTreeSet<String> = BTreeSet::new();
     let mut used_en: BTreeSet<String> = BTreeSet::new();
     let mut used_tickers: BTreeSet<String> = BTreeSet::new();
     for entry in &entries {
         by_company_id.insert(entry.company_id().to_owned());
-        by_faction_category.insert((
+        by_faction_profile.insert((
             normalize_lookup(entry.faction_id()),
-            normalize_lookup(entry.category_id()),
+            normalize_lookup(entry.profile_id()),
         ));
         used_zh.insert(entry.chinese_name().to_owned());
         used_en.insert(normalize_lookup(entry.english_name()));
@@ -1517,10 +1593,10 @@ fn generate_with_lexicon(
 
     let mut diagnostics = Vec::new();
     let mut manual_added_count = 0_u32;
+    let mut curated_factions: BTreeSet<(String, String)> = BTreeSet::new();
     for manual in request.manual_entries {
-        let category = normalize_lookup(manual.category_id());
         let faction = normalize_lookup(manual.faction_id());
-        let key = (faction, category);
+        let key = (faction.clone(), normalize_lookup(manual.profile_id()));
         let origin = CompanyCatalogOriginV1::new(
             manual.source_mod_id().to_owned(),
             manual.faction_id().to_owned(),
@@ -1535,11 +1611,16 @@ fn generate_with_lexicon(
             origin.profile_id().to_owned(),
         )
         .map_err(|_| CompanyRuntimeNamingErrorV1::InvalidInput)?;
-        if expected_id != manual.company_id() || category_index(&key.1).is_none() {
+        if expected_id != manual.company_id()
+            || category_index(&normalize_lookup(manual.category_id())).is_none()
+        {
             diagnostics.push(manual_diagnostic(&manual, "MANUAL_ENTRY_INVALID"));
             continue;
         }
-        if by_faction_category.contains(&key) {
+        // 只要人工目录为该势力提供过任意有效条目，该势力就视为已适配；后续缺少的语义
+        // 行业必须继续补进 CSV，禁止同一势力在运行时混入随机名称。
+        curated_factions.insert((normalize_lookup(manual.source_mod_id()), faction.clone()));
+        if by_faction_profile.contains(&key) {
             let same = entries.iter().any(|entry| entry == &manual);
             if !same {
                 diagnostics.push(manual_diagnostic(&manual, "MANUAL_ENTRY_IGNORED_EXISTING"));
@@ -1555,7 +1636,7 @@ fn generate_with_lexicon(
             continue;
         }
         by_company_id.insert(manual.company_id().to_owned());
-        by_faction_category.insert(key);
+        by_faction_profile.insert(key);
         used_zh.insert(manual.chinese_name().to_owned());
         used_en.insert(normalize_lookup(manual.english_name()));
         used_tickers.insert(manual.ticker().to_owned());
@@ -1689,7 +1770,7 @@ fn generate_with_lexicon(
             }
             _ => {}
         }
-        let has_industry = faction.industries.iter().any(|industry| {
+        let has_operating_industry = faction.industries.iter().any(|industry| {
             operating_evidence_passes(
                 industry,
                 eligible_roles,
@@ -1700,7 +1781,7 @@ fn generate_with_lexicon(
                 default_policy.allow_upgrading(),
             )
         });
-        if !has_industry {
+        if !has_operating_industry {
             diagnostics.push(faction_diagnostic(
                 &source_mod_id,
                 &faction_id,
@@ -1714,12 +1795,74 @@ fn generate_with_lexicon(
             continue;
         }
 
-        let mut missing = Vec::new();
-        for category in COMPANY_CATEGORIES_V1 {
-            if !by_faction_category.contains(&(normalize_lookup(&faction_id), category.to_owned()))
-            {
-                missing.push(category);
+        let mut anchored_sectors = BTreeSet::new();
+        for industry in &faction.industries {
+            if !operating_evidence_passes(
+                industry,
+                eligible_roles,
+                eligible_kinds,
+                default_policy.allow_player_owned(),
+                default_policy.allow_non_functional(),
+                default_policy.allow_building(),
+                default_policy.allow_upgrading(),
+            ) {
+                continue;
             }
+            let sector = industry.sector_id.trim().to_ascii_lowercase();
+            if is_approved_company_sector(&sector) {
+                anchored_sectors.insert(sector);
+            }
+        }
+        if anchored_sectors.is_empty() {
+            diagnostics.push(faction_diagnostic(
+                &source_mod_id,
+                &faction_id,
+                "REJECTED",
+                "NO_COMMODITY_ANCHORED_SECTOR",
+                &[],
+                false,
+                &[],
+                &APPROVED_COMPANY_SECTORS_V1,
+            ));
+            continue;
+        }
+
+        let mut missing = Vec::new();
+        for sector in anchored_sectors {
+            let Ok(category) = resolve_company_category(&sector) else {
+                continue;
+            };
+            let profile_id = company_catalog_sector_profile_id(&faction_id, &sector);
+            let key = (normalize_lookup(&faction_id), normalize_lookup(&profile_id));
+            if !by_faction_profile.contains(&key) {
+                missing.push((sector, category, profile_id));
+            }
+        }
+        if !missing.is_empty()
+            && curated_factions.contains(&(
+                normalize_lookup(&source_mod_id),
+                normalize_lookup(&faction_id),
+            ))
+        {
+            let missing_sectors = missing
+                .iter()
+                .map(|(sector, _, _)| sector.clone())
+                .collect::<Vec<_>>();
+            let missing_refs = missing_sectors
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>();
+            diagnostics.push(faction_diagnostic(
+                &source_mod_id,
+                &faction_id,
+                "FROZEN",
+                "CURATED_CATALOG_INCOMPLETE",
+                &[],
+                false,
+                &[],
+                &missing_refs,
+            ));
+            continue;
         }
         if missing.is_empty() {
             diagnostics.push(faction_diagnostic(
@@ -1739,26 +1882,39 @@ fn generate_with_lexicon(
         let matched_tags = matched_theme_tags(&theme_evidence);
         let mut generated_categories = Vec::new();
         let mut still_missing = Vec::new();
-        let mut neutral_fallback = theme_evidence.mask == 0;
+        let mut neutral_fallback = false;
         let mut used_brand_keys: BTreeSet<CandidateKeyV1> = BTreeSet::new();
-        for category in missing {
-            let Some(category_index_value) = category_index(category) else {
+        for (sector, category, profile_id) in missing {
+            let sector_theme_evidence =
+                collect_theme_evidence_for_sector(lexicon, &faction, &sector);
+            if sector_theme_evidence.mask == 0 {
+                neutral_fallback = true;
+            }
+            let Some(category_index_value) = category_index(&category) else {
                 continue;
             };
             let category_mask = 1_u8 << category_index_value;
-            let category_affinity = category_affinity_mask(category);
-            let mut themed_candidates: Vec<(CandidateKeyV1, u16, i32)> = Vec::new();
-            let mut neutral_candidates: Vec<(CandidateKeyV1, u16, i32)> = Vec::new();
+            let category_affinity = category_affinity_mask(&category);
+            let mut themed_candidates: Vec<(CandidateKeyV1, u16, i32, bool)> = Vec::new();
+            let mut neutral_candidates: Vec<(CandidateKeyV1, u16, i32, bool)> = Vec::new();
             // 候选排序只使用“候选自身标签 ∩ 当前类别可接受主题”的加权证据。产业标签只能
             // 在对应类别中加分，不能用矿业或农业分数替所有类别选同一个品牌词。
             if let Some(candidates) = lexicon.candidates_by_category.get(&category_index_value) {
                 for (key, properties) in candidates {
-                    let score =
-                        candidate_theme_score(&theme_evidence, properties, category_affinity);
+                    let score = candidate_theme_score(
+                        &sector_theme_evidence,
+                        properties,
+                        category_affinity,
+                    );
                     if score > 0 {
-                        themed_candidates.push((*key, score, properties.rhythm_score));
+                        themed_candidates.push((
+                            *key,
+                            score,
+                            properties.rhythm_score,
+                            candidate_parts_match_sector(&sector_theme_evidence, properties),
+                        ));
                     } else if properties.neutral {
-                        neutral_candidates.push((*key, 0, properties.rhythm_score));
+                        neutral_candidates.push((*key, 0, properties.rhythm_score, false));
                     }
                 }
             }
@@ -1769,14 +1925,15 @@ fn generate_with_lexicon(
                 if candidate_pool.is_empty() {
                     continue;
                 }
-                let mut ranked: Vec<(u16, i32, u64, CandidateKeyV1)> = candidate_pool
+                let mut ranked: Vec<(bool, u16, i32, u64, CandidateKeyV1)> = candidate_pool
                     .into_iter()
-                    .filter(|(key, _, _)| !used_brand_keys.contains(key))
-                    .map(|(key, score, rhythm)| {
+                    .filter(|(key, _, _, _)| !used_brand_keys.contains(key))
+                    .map(|(key, score, rhythm, both_match)| {
                         (
+                            both_match,
                             score,
                             rhythm,
-                            stable_u64(&[&faction_id, category, &format!("{key:?}")]),
+                            stable_u64(&[&faction_id, &sector, &format!("{key:?}")]),
                             key,
                         )
                     })
@@ -1786,10 +1943,11 @@ fn generate_with_lexicon(
                         .0
                         .cmp(&left.0)
                         .then_with(|| right.1.cmp(&left.1))
-                        .then_with(|| left.2.cmp(&right.2))
+                        .then_with(|| right.2.cmp(&left.2))
                         .then_with(|| left.3.cmp(&right.3))
+                        .then_with(|| left.4.cmp(&right.4))
                 });
-                'candidate_loop: for (_, _, _, key) in ranked {
+                'candidate_loop: for (_, _, _, _, key) in ranked {
                     if used_brand_keys.contains(&key) {
                         continue;
                     }
@@ -1800,7 +1958,7 @@ fn generate_with_lexicon(
                     else {
                         continue;
                     };
-                    let mut ordered_forms: Vec<(i32, u64, usize)> = form_indices
+                    let mut ordered_forms: Vec<(u8, i32, u64, usize)> = form_indices
                         .iter()
                         .filter_map(|form_index| {
                             let form = lexicon.forms.get(*form_index)?;
@@ -1812,6 +1970,32 @@ fn generate_with_lexicon(
                             if is_fallback && !is_generic_fallback_form_id(&form.id) {
                                 return None;
                             }
+                            let form_theme_filter = if sector_theme_evidence.industry_mask != 0 {
+                                sector_theme_evidence.industry_mask
+                            } else {
+                                sector_theme_evidence.mask
+                            };
+                            let generic_form = is_generic_fallback_form_id(&form.id);
+                            if !generic_form
+                                && form.theme_mask != 0
+                                && form_theme_filter != 0
+                                && form.theme_mask & form_theme_filter == 0
+                            {
+                                return None;
+                            }
+                            // 品牌已经带有明确行业主题时，再叠同类行业形态会生成“矿业集团采掘工会”
+                            // 这类语义重复名称；此时优先使用中性公司形态或另一主题形态。
+                            if !generic_form
+                                && form.theme_mask != 0
+                                && view.theme_mask & form.theme_mask != 0
+                            {
+                                return None;
+                            }
+                            let theme_specificity = u8::from(
+                                form.theme_mask == 0
+                                    || form_theme_filter == 0
+                                    || form.theme_mask & form_theme_filter == 0,
+                            );
                             if form.accepted_brand_classes & view.brand_class == 0 {
                                 return None;
                             }
@@ -1826,14 +2010,17 @@ fn generate_with_lexicon(
                                 &english_name,
                             )?;
                             Some((
+                                theme_specificity,
                                 rhythm.saturating_neg(),
-                                stable_u64(&[&faction_id, category, &format!("{key:?}"), &form.id]),
+                                stable_u64(&[&faction_id, &sector, &format!("{key:?}"), &form.id]),
                                 *form_index,
                             ))
                         })
                         .collect();
-                    ordered_forms.sort_by_key(|(penalty, hash, index)| (*penalty, *hash, *index));
-                    for (_, _, form_index) in ordered_forms {
+                    ordered_forms.sort_by_key(|(specificity, penalty, hash, index)| {
+                        (*specificity, *penalty, *hash, *index)
+                    });
+                    for (_, _, _, form_index) in ordered_forms {
                         let form = &lexicon.forms[form_index];
                         let chinese_name = format!("{}{}", view.zh, form.zh);
                         let english_name = format!("{} {}", view.en, form.en);
@@ -1842,16 +2029,11 @@ fn generate_with_lexicon(
                         {
                             continue;
                         }
-                        let seed = stable_u64(&[&faction_id, category, &english_name]);
+                        let seed = stable_u64(&[&faction_id, &sector, &english_name]);
                         let Some(ticker) = assign_ticker(&view.en, &form.en, seed, &used_tickers)
                         else {
                             continue;
                         };
-                        let profile_id = format!(
-                            "company.{}.{}.primary",
-                            sanitize_profile_component(&faction_id),
-                            category
-                        );
                         let company_id = derive_company_portable_id_v1(
                             source_mod_id.clone(),
                             faction_id.clone(),
@@ -1864,7 +2046,7 @@ fn generate_with_lexicon(
                         }
                         let entry = CompanyCatalogEntryV1::new(
                             company_id.clone(),
-                            profile_id,
+                            profile_id.clone(),
                             source_mod_id.clone(),
                             faction_id.clone(),
                             category.to_owned(),
@@ -1876,8 +2058,8 @@ fn generate_with_lexicon(
                         )
                         .map_err(|_| CompanyRuntimeNamingErrorV1::InvalidInput)?;
                         by_company_id.insert(company_id);
-                        by_faction_category
-                            .insert((normalize_lookup(&faction_id), category.to_owned()));
+                        by_faction_profile
+                            .insert((normalize_lookup(&faction_id), normalize_lookup(&profile_id)));
                         used_zh.insert(chinese_name);
                         used_en.insert(english_name.to_lowercase());
                         used_tickers.insert(ticker);
@@ -1886,7 +2068,7 @@ fn generate_with_lexicon(
                         generated_count = generated_count
                             .checked_add(1)
                             .ok_or(CompanyRuntimeNamingErrorV1::InvalidInput)?;
-                        generated_categories.push(category.to_owned());
+                        generated_categories.push(sector.clone());
                         neutral_fallback |= view.neutral || is_fallback;
                         selected_entry = Some(entry);
                         break 'candidate_loop;
@@ -1897,7 +2079,7 @@ fn generate_with_lexicon(
                 }
             }
             if selected_entry.is_none() {
-                still_missing.push(category.to_owned());
+                still_missing.push(sector);
             }
         }
         let outcome = if generated_categories.is_empty() {
@@ -2024,11 +2206,13 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
         FactionIndustryEvidenceV1 {
             kind: EconomyIndustryKindV1::Industry,
             role: EconomySectorRoleV1::Productive,
+            sector_id: tags.first().copied().unwrap_or("mining").to_owned(),
             player_owned: false,
             functional: true,
             building: false,
             upgrading: false,
             tags: tags.iter().map(|value| (*value).to_owned()).collect(),
+            commodity_tags: Vec::new(),
         }
     }
 
@@ -2053,7 +2237,7 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
     }
 
     #[test]
-    fn generates_five_bilingual_categories_with_unique_names_and_tickers() {
+    fn generates_one_company_per_anchored_sector_with_unique_names_and_tickers() {
         let lexicon = test_lexicon();
         let result = generate_with_lexicon(
             request(vec![faction("mod-a", "miners", "A frontier mining polity")]),
@@ -2062,16 +2246,53 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
         .expect("generation");
         assert_eq!(
             result.catalog.entries().len(),
-            5,
+            1,
             "diagnostics={:?}",
             result.diagnostics
         );
-        assert_eq!(result.generated_count, 5);
+        assert_eq!(result.generated_count, 1);
         let mut tickers = BTreeSet::new();
         for entry in result.catalog.entries() {
             assert!(tickers.insert(entry.ticker().to_owned()));
             assert!(entry.catalog_source() == COMPANY_RUNTIME_GENERATED_CATALOG_SOURCE_V1);
+            assert_eq!(entry.profile_id(), "company.sector.miners.mining");
         }
+    }
+
+    #[test]
+    fn one_sector_does_not_leak_theme_into_another_sector_name() {
+        let lexicon = production_lexicon().expect("production lexicon");
+        let mut mining_only = faction(
+            "mod-a",
+            "mine-corp",
+            "A frontier mining company extracting ore from remote asteroids.",
+        );
+        mining_only.industries = vec![qualifying_industry(&["mining", "mineral resources"])];
+        let mining_only_result = generate_with_lexicon(request(vec![mining_only.clone()]), lexicon)
+            .expect("mining-only generation");
+        let mining_only_name = mining_only_result
+            .catalog
+            .find_for_faction_sector("mine-corp", "resources", "mining")
+            .expect("mining company")
+            .english_name()
+            .to_owned();
+
+        mining_only.industries.push(qualifying_industry(&[
+            "medical_sciences",
+            "medicine",
+            "biotech",
+            "research",
+        ]));
+        let mixed_result = generate_with_lexicon(request(vec![mining_only]), lexicon)
+            .expect("mixed-sector generation");
+        let mixed_mining_name = mixed_result
+            .catalog
+            .find_for_faction_sector("mine-corp", "resources", "mining")
+            .expect("mining company with medical sibling")
+            .english_name()
+            .to_owned();
+
+        assert_eq!(mining_only_name, mixed_mining_name);
     }
 
     #[test]
@@ -2137,6 +2358,7 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
         );
         observation.display_name = "中微子".to_owned();
         observation.industries = vec![qualifying_industry(&[
+            "consumer_goods",
             "farming",
             "mining",
             "refining",
@@ -2159,25 +2381,26 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
             .expect("production generation");
         let civil = result
             .catalog
-            .find_by_faction_category("neutrinocorp", "civil")
+            .find_for_faction_sector("neutrinocorp", "civil", "consumer_goods")
             .expect("civil company");
         assert!(!civil.chinese_name().contains("酒香"), "{civil:?}");
         assert!(!civil.english_name().contains("Brewmist"), "{civil:?}");
     }
 
     #[test]
-    fn unsupported_category_uses_only_a_generic_company_form() {
+    fn anchor_without_matching_theme_uses_only_a_generic_company_form() {
         let lexicon = production_lexicon().expect("production lexicon");
-        let observation = faction(
+        let mut observation = faction(
             "mod-a",
             "mining_only",
             "A mining and refining company focused only on ore extraction and furnaces.",
         );
+        observation.industries = vec![qualifying_industry(&["medical_sciences"])];
         let result = generate_with_lexicon(request(vec![observation]), lexicon)
             .expect("production generation");
         let medical = result
             .catalog
-            .find_by_faction_category("mining_only", "medical_research")
+            .find_for_faction_sector("mining_only", "medical_research", "medical_sciences")
             .expect("medical_research fallback company");
         let english = medical.english_name();
         let allowed_suffixes = [" Company", " Capital Holdings", " Group", " Enterprises"];
@@ -2318,7 +2541,7 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
             "mod-a",
             "miners",
             "civil",
-            "company.miners.civil.other",
+            "company.miners.civil.legacy",
             "新民社",
             "New Civic",
             "NEW",
@@ -2339,16 +2562,93 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
         assert_eq!(
             result
                 .catalog
-                .find_by_faction_category("miners", "resources")
-                .expect("resources"),
+                .find_by_company_id(manual.company_id())
+                .expect("manual"),
             &manual
         );
+        assert_eq!(
+            result
+                .catalog
+                .find_for_faction_sector("miners", "resources", "mining")
+                .expect("manual sector fallback")
+                .profile_id(),
+            "company.miners.resources.manual"
+        );
         assert_eq!(result.manual_added_count, 1);
-        assert_eq!(result.generated_count, 3);
+        assert_eq!(result.generated_count, 0);
         assert!(result
             .diagnostics
             .iter()
             .any(|diagnostic| diagnostic.reason_code == "MANUAL_ENTRY_IGNORED_EXISTING"));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.reason_code == "CURATED_CATALOG_INCOMPLETE"));
+    }
+
+    #[test]
+    fn curated_five_category_catalog_freezes_missing_semantic_sectors() {
+        let lexicon = production_lexicon().expect("production lexicon");
+        let legacy_categories = [
+            ("civil", "旧民生社", "Old Civic", "OCV"),
+            ("resources", "旧资源社", "Old Resources", "ORS"),
+            ("industry", "旧工业社", "Old Industry", "OIN"),
+            ("medical_research", "旧生医社", "Old Medical", "OMD"),
+            ("frontier", "旧前沿社", "Old Frontier", "OFR"),
+        ];
+        let manual_entries = legacy_categories
+            .iter()
+            .map(|(category, zh, en, ticker)| {
+                catalog_entry(
+                    "mod-a",
+                    "frontier-major",
+                    category,
+                    &format!("company.legacy.frontier_major.{category}"),
+                    zh,
+                    en,
+                    ticker,
+                    "CURATED_DEFAULT",
+                    "DORMANT",
+                )
+            })
+            .collect::<Vec<_>>();
+        let mut observation = faction(
+            "mod-a",
+            "frontier-major",
+            "A broad industrial polity with food, extraction and fleet operations.",
+        );
+        observation.industries = vec![
+            qualifying_industry(&["food_production"]),
+            qualifying_industry(&["mining"]),
+            qualifying_industry(&["refining"]),
+            qualifying_industry(&["heavy_industry"]),
+            qualifying_industry(&["fleet_services"]),
+            qualifying_industry(&["medical_sciences"]),
+        ];
+        let mut input = request(vec![observation]);
+        input.manual_entries = manual_entries;
+        let result = generate_with_lexicon(input, lexicon).expect("generation");
+
+        // 人工目录势力缺少新语义行业条目时必须暴露缺口，禁止用随机名称偷偷补齐。
+        assert_eq!(
+            result.generated_count, 0,
+            "diagnostics={:?}",
+            result.diagnostics
+        );
+        assert_eq!(result.catalog.entries().len(), 5);
+        assert_eq!(
+            result
+                .catalog
+                .entries()
+                .iter()
+                .filter(|entry| entry.profile_id().starts_with("company.sector."))
+                .count(),
+            0
+        );
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.reason_code == "CURATED_CATALOG_INCOMPLETE"));
     }
 
     #[test]
@@ -2366,6 +2666,8 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
         override_hidden.show_in_intel_tab = Some(false);
         let mut private_only = faction("mod-a", "private", "mining");
         private_only.show_in_intel_tab = Some(true);
+        let mut commercial = faction("mod-a", "commercial", "mining");
+        commercial.industries[0].sector_id = "commercial_services".to_owned();
         let mut input = request(vec![
             no_industry,
             structure_only,
@@ -2373,6 +2675,7 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
             hidden,
             override_hidden,
             private_only,
+            commercial,
         ]);
         input.policies = vec![
             FactionCompanyPolicyEntryV1 {
@@ -2397,6 +2700,10 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
         assert_eq!(by_faction["builder"].reason_code, "NO_OPERATING_INDUSTRY");
         assert_eq!(by_faction["hidden"].reason_code, "HIDDEN_FACTION");
         assert_eq!(by_faction["private"].reason_code, "PRIVATE_ONLY_POLICY");
+        assert_eq!(
+            by_faction["commercial"].reason_code,
+            "NO_COMMODITY_ANCHORED_SECTOR"
+        );
         assert_eq!(by_faction["declared"].outcome, "GENERATED");
         assert_eq!(
             result
@@ -2405,7 +2712,7 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
                 .iter()
                 .filter(|entry| entry.faction_id() == "declared")
                 .count(),
-            5
+            1
         );
     }
 
@@ -2414,14 +2721,25 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
         let lexicon = production_lexicon().expect("production lexicon");
         let mut factions = Vec::new();
         for index in 0..24 {
-            factions.push(faction(
+            let mut observation = faction(
                 "mod-a",
                 &format!("miners_{index}"),
                 "frontier mining and heavy industry polity",
-            ));
+            );
+            observation.industries = vec![
+                qualifying_industry(&["mining"]),
+                qualifying_industry(&["medical_sciences"]),
+                qualifying_industry(&["fleet_services"]),
+            ];
+            factions.push(observation);
         }
         let result = generate_with_lexicon(request(factions), lexicon).expect("generation");
-        assert_eq!(result.catalog.entries().len(), 120);
+        assert_eq!(
+            result.catalog.entries().len(),
+            72,
+            "diagnostics={:?}",
+            result.diagnostics
+        );
         let mut company_ids = BTreeSet::new();
         let mut zh = BTreeSet::new();
         let mut en = BTreeSet::new();
@@ -2445,14 +2763,21 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
             include_str!("../data/company_naming/theme_aliases.tsv"),
         )
         .expect("production lexicon");
-        assert!(lexicon.roots.len() >= 210, "roots={}", lexicon.roots.len());
+        // 词库是运行时公司名称的唯一素材来源；用最低容量门禁防止后续整理时无意删薄，
+        // 同时保留随业务继续扩张的空间，不把当前精确数量写死。
+        assert!(lexicon.roots.len() >= 430, "roots={}", lexicon.roots.len());
         assert!(
-            lexicon.modifiers.len() >= 360,
+            lexicon.modifiers.len() >= 450,
             "modifiers={}",
             lexicon.modifiers.len()
         );
-        assert!(lexicon.heads.len() >= 140, "heads={}", lexicon.heads.len());
-        assert!(lexicon.forms.len() >= 60, "forms={}", lexicon.forms.len());
+        assert!(lexicon.heads.len() >= 185, "heads={}", lexicon.heads.len());
+        assert!(lexicon.forms.len() >= 80, "forms={}", lexicon.forms.len());
+        assert!(
+            lexicon.aliases.len() >= 950,
+            "aliases={}",
+            lexicon.aliases.len()
+        );
         let combo_count: usize = lexicon
             .candidates_by_category
             .values()
@@ -2463,7 +2788,7 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
                     .count()
             })
             .sum();
-        assert!(combo_count >= 30_000, "comboCount={combo_count}");
+        assert!(combo_count >= 45_000, "comboCount={combo_count}");
         for form_id in GENERIC_FALLBACK_FORM_IDS_V1 {
             assert!(
                 lexicon.forms.iter().any(|form| form.id == form_id),
@@ -2513,7 +2838,12 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
         ];
         let result =
             generate_with_lexicon(request(vec![observation]), lex).expect("production generation");
-        assert_eq!(result.catalog.entries().len(), 5);
+        assert_eq!(
+            result.catalog.entries().len(),
+            2,
+            "diagnostics={:?}",
+            result.diagnostics
+        );
         for entry in result.catalog.entries() {
             assert!(entry.chinese_name().chars().count() <= MAX_GENERATED_CHINESE_CHARS);
             assert!(entry.english_name().chars().count() <= MAX_GENERATED_ENGLISH_CHARS);
