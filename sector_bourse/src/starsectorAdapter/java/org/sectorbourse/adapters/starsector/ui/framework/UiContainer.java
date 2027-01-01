@@ -82,6 +82,14 @@ public abstract class UiContainer extends UiNode {
   }
 
   @Override
+  void clearPointerHoverTree() {
+    super.clearPointerHoverTree();
+    for (int index = 0; index < children.size(); index++) {
+      children.get(index).clearPointerHoverTree();
+    }
+  }
+
+  @Override
   boolean hasTransientAnimation(long nowNanos) {
     if (super.hasTransientAnimation(nowNanos)) {
       return true;

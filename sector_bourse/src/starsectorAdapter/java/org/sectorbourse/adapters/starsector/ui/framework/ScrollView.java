@@ -61,6 +61,8 @@ public final class ScrollView extends UiContainer {
     int delta = next - scrollY;
     scrollY = next;
     child().translateTree(0f, -delta);
+    // 视口内容相对静止指针移动后，旧 hover/pressed 已不对应鼠标下的对象；只清子内容，不影响正在悬停的滚动条。
+    child().clearPointerHoverTree();
     invalidate(contentViewport());
   }
 

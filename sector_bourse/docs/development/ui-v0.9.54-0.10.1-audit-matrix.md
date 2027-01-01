@@ -24,7 +24,7 @@
 | 公司资讯、新闻详情、候选公司 | `CompanyResearchViewV1`、`CompanyNewsBoardViewV1`、`CompanyNewsDetailOverlayV1`、`CompanyInspectorViewV1` | `company-news`、`company-news-detail`、`company-candidate`、`CompanyResearchFixtureContentV1` | 已接入 / 共用 | 预览与生产证据场景共用同一公司研究夹具；查看全部、分类筛选、新闻卡详情和关闭动作生产侧经 `buttonPressed → SessionInput`，夹具经调用方出口，统一使用 `company.research.tab`、`sxb.company.news.filter:*`、`sxb.company.news.open:*` 与 `sxb.company.news.close`；新闻列表摘要来自正文首段，详情为唯一 Modal，关闭/ESC 恢复原卡片焦点，候选公司走同一空/禁用契约 |
 | 公司迁移（状态、阻断、失败） | `TradingFormViewV1` / 公司迁移 Presenter 状态链 | `company-migration`、`company-migration-blocked`、`company-migration-failed` | 已接入 / 共用 | 状态与失败文案来自同一状态机，不提供假确认动作 |
 | 观景台大舷窗与观测控制 | `PortholeDeckViewV1`、`PortholeVisualSettingsV1`、`TradingTerminalWorkstationPaintV1` | `porthole`、`PreviewPortholeDeckV1`、`PreviewPortholeEnvironmentV1`、`PortholeDeckFixtureContentV1` | 已接入 / 共用 | 只保留边框高光滑杆、十字准线、方位刻度与强化装甲框；假流光与玻璃色调已删除，离线星空只在开口内做环境适配 |
-| 共享滚动、焦点、输入与矢量抗锯齿 | `ScrollView`、`UiScrollbarV1`、`UiRoot`、`UiInputEventV1`、`UiProductionDataChainV1`、`UiRingArcGeometryV1`、`UiRoundedGlassPaintV1` | 各场景实际 retained 树 | 已接入 | 单一滚动 owner；拖动取消、命中边界、Modal 焦点恢复由共享节点处理；Tab/程序化聚焦和浮层关闭恢复焦点会逐层滚入所有祖先 ScrollView，鼠标点击只聚焦不强行滚动，避免部分可见行跳动；滚轮、上下方向键或焦点自动滚动真正驱动视口后会清除旧指针悬停链，下一次指针移动按新位置重新命中，避免卡片提示和列表高亮停在已滚走的对象上；滚动条稳定悬停时继续拦截事件但不再每次指针移动都使整块视口失效，只在悬停变化、拖动开始/结束或实际滚动时重绘；一级容器/模态使用 5.6px 四段实心装甲带，二级卡片和按钮使用三层实心凸八边形（外圈、亮倒角、面层，底边厚于顶边），输入框与分组凹槽使用两层下沉外圈；普通按钮不再靠单条细描边，父级滑动选中接管底板时按钮自身跳过重复 chrome；热力图、日历格、进度条和图表继续只画数据面；只有图表圆点和图例色块保留圆角，并由 `UiArmorGeometryContractTest` 阻止组件源码回退到圆角胶囊 |
+| 共享滚动、焦点、输入与矢量抗锯齿 | `ScrollView`、`UiScrollbarV1`、`UiRoot`、`UiInputEventV1`、`UiProductionDataChainV1`、`UiRingArcGeometryV1`、`UiRoundedGlassPaintV1` | 各场景实际 retained 树 | 已接入 | 单一滚动 owner；拖动取消、命中边界、Modal 焦点恢复由共享节点处理；Tab/程序化聚焦和浮层关闭恢复焦点会逐层滚入所有祖先 ScrollView，鼠标点击只聚焦不强行滚动，避免部分可见行跳动；只有 ScrollView 或虚拟化轨道真实移动内容时才递归清除其内容子树悬停，下一次指针移动按新位置重新命中；图表滚轮缩放等非滚动消费者不清除 hover 读数；滚动条稳定悬停时继续拦截事件但不再每次指针移动都使整块视口失效，只在悬停变化、拖动开始/结束或实际滚动时重绘；一级容器/模态使用 5.6px 四段实心装甲带，二级卡片和按钮使用三层实心凸八边形（外圈、亮倒角、面层，底边厚于顶边），输入框与分组凹槽使用两层下沉外圈；普通按钮不再靠单条细描边，父级滑动选中接管底板时按钮自身跳过重复 chrome；热力图、日历格、进度条和图表继续只画数据面；只有图表圆点和图例色块保留圆角，并由 `UiArmorGeometryContractTest` 阻止组件源码回退到圆角胶囊 |
 | 主题与语义色 | `UiTheme`、`UiSemanticToneV1`、`TradingWorkstationPaletteV1`、`CompanyNameColorV1` | 全部中英文浅色 + 深色预览 | 已接入 | 涨跌方向色与成功/危急状态色分离；文字按所在表面计算对比度，公司名按当前主题全部主要面板达到 7:1；深浅主题使用同一装甲几何，卡片外圈/倒角由主题结构色与面层色派生，选中和悬停只调整外圈混色，不新增裸 ARGB 或装饰强调色 |
 
 ## 问题分类结论
@@ -60,7 +60,7 @@
 ## 当前验证证据
 
 - `compileStarsectorAdapterJava -PstarsectorApiJar=...`：通过。
-- 完整 `gradlew check -PstarsectorApiJar=...`：通过，覆盖 563 项 Java 测试、237 项 UI 框架测试、1629 条源码注释审计、Java 边界清单、Checkstyle、PMD、SpotBugs、本地化与发布产物校验。
+- 完整 `gradlew check -PstarsectorApiJar=...`：通过，覆盖 563 项 Java 测试、238 项 UI 框架测试、1629 条源码注释审计、Java 边界清单、Checkstyle、PMD、SpotBugs、本地化与发布产物校验。
 - `uiFrameworkTest`：通过；`uiViewportEvidence` 在 1366×768、1920×1080、2560×1440 输出 `structure=PASS text=PASS hit=PASS`。
 - `GameEntryContractTest`、`PreviewRuntimeParityContractTest`、`UiPlayerCopyContractTest`、`PortholeVisualSettingsV1Test`、`TradingWorkstationPortholeV1Test`：通过。
 - `tools/render-redesign-preview.ps1 -Locale all -Theme all`：31 个场景 × 2 语言 × 浅色/深色，共 124 张，`PREVIEW_ARTIFACTS=PASS scenarios=31 locales=2 themes=2` 且诊断数 0。

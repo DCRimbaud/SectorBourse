@@ -971,6 +971,21 @@ class UiFrameworkContractTest {
   }
 
   @Test
+  void consumedWheelOutsideScrollDoesNotClearHover() {
+    HoverProbeNode probe = new HoverProbeNode(true);
+    UiRoot root = new UiRoot(probe);
+    root.layout(UiRect.viewport(100f, 60f));
+    root.flushInvalidation();
+
+    root.dispatchInput(UiInputEventV1.pointerMove(20f, 20f, 0, false));
+    assertTrue(root.dispatchInput(UiInputEventV1.wheel(20f, 20f, -1f)));
+    assertEquals(
+        0,
+        probe.pointerExits(),
+        "chart-style wheel zoom consumes wheel without scrolling and must keep hover readout");
+  }
+
+  @Test
   void backdropDrawsOnlyTwoLayersAndClipsToViewport() {
     UiBackdrop backdrop =
         UiBackdrop.parallax(
@@ -1117,9 +1132,16 @@ class UiFrameworkContractTest {
 
   private static final class HoverProbeNode extends UiNode {
     private int pointerExits;
+    private boolean hovered;
+    private final boolean consumesWheel;
 
     private HoverProbeNode() {
+      this(false);
+    }
+
+    private HoverProbeNode(boolean consumesWheel) {
       super(UiStyle.fixed(100, 40));
+      this.consumesWheel = consumesWheel;
     }
 
     @Override
@@ -1128,8 +1150,20 @@ class UiFrameworkContractTest {
     }
 
     @Override
+    public boolean handleInput(UiInputEventV1 event) {
+      if (event.kind() == UiInputEventV1.Kind.POINTER_MOVE) {
+        hovered = true;
+        return false;
+      }
+      return consumesWheel && event.kind() == UiInputEventV1.Kind.WHEEL;
+    }
+
+    @Override
     protected void onPointerExit() {
-      pointerExits++;
+      if (hovered) {
+        hovered = false;
+        pointerExits++;
+      }
     }
 
     private int pointerExits() {

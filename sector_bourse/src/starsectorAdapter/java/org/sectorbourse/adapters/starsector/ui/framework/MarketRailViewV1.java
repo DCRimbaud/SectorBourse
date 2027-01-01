@@ -504,16 +504,16 @@ public final class MarketRailViewV1 extends UiContainer {
     }
     if (event.kind() == UiInputEventV1.Kind.WHEEL && bounds().contains(event.x(), event.y())) {
       int rows = UiScrollbarV1.wheelRows(event.wheelDelta(), SCROLL_ROWS_PER_NOTCH);
-      scroll.scrollByRows(rows);
+      scrollRailByRows(scroll, rows);
       return true;
     }
     if (event.kind() == UiInputEventV1.Kind.KEY_DOWN) {
       if (event.keyCode() == UiInputEventV1.KEY_UP) {
-        scroll.scrollByRows(-1);
+        scrollRailByRows(scroll, -1);
         return true;
       }
       if (event.keyCode() == UiInputEventV1.KEY_DOWN) {
-        scroll.scrollByRows(1);
+        scrollRailByRows(scroll, 1);
         return true;
       }
     }
@@ -1145,6 +1145,21 @@ public final class MarketRailViewV1 extends UiContainer {
     int maximum = scroll.totalRowCount() - scroll.visibleRowCount();
     int target = Math.round(clamped * maximum);
     scroll.scrollByRows(target - scroll.firstVisibleRow());
+  }
+
+  /** 内容窗口真实移动后清除旧行悬停；已经位于顶部/底部边界的重复按键不会误清当前悬停。 */
+  private void scrollRailByRows(RailScrollV1 scroll, int deltaRows) {
+    if (scroll == null || deltaRows == 0 || !scroll.scrollable()) {
+      return;
+    }
+    boolean canMove =
+        deltaRows < 0
+            ? scroll.firstVisibleRow() > 0
+            : scroll.firstVisibleRow() + scroll.visibleRowCount() < scroll.totalRowCount();
+    scroll.scrollByRows(deltaRows);
+    if (canMove) {
+      setHoveredRowId("");
+    }
   }
 
   private static Button createActionButton(

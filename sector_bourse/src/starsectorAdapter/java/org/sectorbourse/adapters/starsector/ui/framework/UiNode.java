@@ -168,6 +168,15 @@ public abstract class UiNode {
   /** 根指针离开节点命中链时通知可交互叶节点清理 hover 或游标状态。 */
   protected void onPointerExit() {}
 
+  /**
+   * 清除节点子树中依赖指针位置的临时悬停/按压状态。
+   *
+   * <p>滚动只平移 retained 子树，不改变指针坐标；移动前命中的子控件在移动后已不在鼠标下。 默认只通知当前节点，容器覆写后递归子节点，调用方不必了解具体控件类型。
+   */
+  void clearPointerHoverTree() {
+    onPointerExit();
+  }
+
   final void notifyPointerExit() {
     onPointerExit();
   }

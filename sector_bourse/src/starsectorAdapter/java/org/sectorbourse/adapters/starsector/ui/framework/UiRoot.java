@@ -360,11 +360,9 @@ public final class UiRoot {
         observeInteractiveAction(target, "keyboard");
       }
       if (target != null && target.handleInput(event)) {
-        clearPointerHoverForScrollKey(event);
         return true;
       }
       if (target != null && target.bubbleInput(event)) {
-        clearPointerHoverForScrollKey(event);
         return true;
       }
       if (layers.hasModal()) {
@@ -411,10 +409,6 @@ public final class UiRoot {
       handled = target.bubbleInput(event);
     }
     if (handled) {
-      if (event.kind() == UiInputEventV1.Kind.WHEEL) {
-        // 滚轮可能由子节点冒泡给 ScrollView/轨道；内容一旦移动，旧悬停对象不再位于指针下。
-        clearPointerHoverAfterScroll();
-      }
       return true;
     }
     return layers.hasModal();
@@ -719,25 +713,20 @@ public final class UiRoot {
     if (node == null) {
       return;
     }
-    boolean scrolled = false;
     UiContainer parent = node.parentNode();
     while (parent != null) {
       if (parent instanceof ScrollView) {
-        scrolled |= revealInScrollView((ScrollView) parent, node);
+        revealInScrollView((ScrollView) parent, node);
       }
       parent = parent.parentNode();
     }
-    if (scrolled) {
-      // Tab 或程序化聚焦驱动视口后，内容已经相对指针移动，必须清掉旧悬停/提示直到下一次指针移动。
-      clearPointerHoverAfterScroll();
-    }
   }
 
-  private boolean revealInScrollView(ScrollView scroll, UiNode target) {
+  private static void revealInScrollView(ScrollView scroll, UiNode target) {
     UiRect viewport = scroll.contentViewport();
     UiRect bounds = target.bounds();
     if (!viewport.isPositive() || !bounds.isPositive()) {
-      return false;
+      return;
     }
     int delta = 0;
     if (bounds.height() > viewport.height()) {
@@ -753,31 +742,6 @@ public final class UiRoot {
     }
     if (delta != 0) {
       scroll.scrollBy(delta);
-      return true;
-    }
-    return false;
-  }
-
-  private void clearPointerHoverForScrollKey(UiInputEventV1 event) {
-    if (event.kind() == UiInputEventV1.Kind.KEY_DOWN
-        && (event.keyCode() == UiInputEventV1.KEY_UP
-            || event.keyCode() == UiInputEventV1.KEY_DOWN)) {
-      clearPointerHoverAfterScroll();
-    }
-  }
-
-  /**
-   * 清除当前指针悬停链上的临时 hover/pressed 状态，但不清除键盘焦点或 pointerCapture。
-   *
-   * <p>滚动使内容相对指针移动后，旧节点不再位于鼠标下方；下一次 POINTER_MOVE 会按新坐标重新建立完整悬停链。 沿父链逐一通知与正常鼠标离开一致，保证容器高亮、列表行 hover
-   * 和复合控件状态一起收尾。
-   */
-  private void clearPointerHoverAfterScroll() {
-    UiNode current = pointerHover;
-    pointerHover = null;
-    while (current != null) {
-      current.notifyPointerExit();
-      current = current.parentNode();
     }
   }
 }
