@@ -486,6 +486,32 @@ class GameEntryContractTest {
   }
 
   @Test
+  void closingWorkstationSuppressesChildRegionsAndDropsHeaderRefs() throws IOException {
+    String state =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationStateV1.java");
+    String paint =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationPaintV1.java");
+
+    String renderBelow = methodBody(state, "public void renderBelow(float alphaMult)");
+    String render = methodBody(state, "public void render(float alphaMult)");
+    // 对话框关闭过渡期间引擎仍会调度子区域 CustomPanel；根插件已停画并不够，子区域必须共享关闭门禁。
+    assertTrue(renderBelow.contains("workstationClosing"));
+    assertTrue(renderBelow.contains("!session().nativeWorkstation"));
+    assertTrue(render.contains("workstationClosing"));
+    assertTrue(render.contains("!session().nativeWorkstation"));
+
+    String release = methodBody(paint, "void releaseWorkstationReferences()");
+    // 过去所有其它 retained 根都清了，只有顶栏 root/view 仍被持有，导致关闭后顶栏单项残影。
+    assertTrue(release.contains("workstationHeaderUiRoot = null;"));
+    assertTrue(release.contains("workstationHeaderView = null;"));
+    assertTrue(release.contains("workstationHeaderLayoutDirty = false;"));
+  }
+
+  @Test
   void adapterRuntimeBridgeSeparatesCommittedReadsFromNarrowWrites() throws IOException {
     String plugin =
         read(

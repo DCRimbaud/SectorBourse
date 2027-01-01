@@ -2,7 +2,7 @@
  * 职责：持有交易工作台绘制常量、响应式布局缓存、retained 视图引用与纯 UI 状态。
  * 边界：不计算业务权威结果；通过抽象 session 端口读取 Rust committed 投影。
  * 线程/生命周期：只在战役主线程访问；retained 树随当前对话框关闭释放。
- * 最近修改：2026-12-24。
+ * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -1557,7 +1557,11 @@ abstract class TradingTerminalWorkstationStateV1
 
     @Override
     public void renderBelow(float alphaMult) {
-      if (position == null || position.getWidth() <= 0f || position.getHeight() <= 0f) {
+      if (workstationClosing
+          || !session().nativeWorkstation
+          || position == null
+          || position.getWidth() <= 0f
+          || position.getHeight() <= 0f) {
         return;
       }
       float alpha = TradingTerminalWorkstationPaintV1.clamp01(alphaMult);
@@ -1646,6 +1650,11 @@ abstract class TradingTerminalWorkstationStateV1
 
     @Override
     public void render(float alphaMult) {
+      // 根插件关闭后会停止绘制，但引擎在约一秒的对话框关闭过渡中仍会调度已挂载的子 CustomPanel。
+      // 子区域必须共享同一个关闭门禁，否则只有仍保留强引用的顶栏 root 会被继续重绘，形成关闭残影。
+      if (workstationClosing || !session().nativeWorkstation) {
+        return;
+      }
       float alpha = TradingTerminalWorkstationPaintV1.clamp01(alphaMult);
       renderRetainedHeader(alpha);
       renderRetainedContextHeader(alpha);

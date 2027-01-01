@@ -2,7 +2,7 @@
  * 职责：执行 Starsector CustomPanel/OpenGL 背景、边框、图表和 retained 渲染上下文绘制。
  * 边界：不解释交易规则；布局几何和内容均来自父层，失败只影响当前 UI 生命周期。
  * 线程/生命周期：只在战役主线程访问；retained 树与 GL 资源随当前对话框关闭释放。
- * 最近修改：2027-01-01。
+ * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -641,7 +641,12 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     hoverAccentBounds = null;
     hoverAccentSegments = Collections.emptyList();
     hoveredHeaderSlot = TradingWorkstationHeaderLayoutV1.SlotV1.NONE;
+    // 顶栏 root/view 过去漏清，而 WorkstationRegionPlugin 又会在关闭过渡期间继续被引擎调度，
+    // 会在其它区域已清空后单独残留约一秒；这里必须与所有 retained 根一起释放。
+    workstationHeaderUiRoot = null;
+    workstationHeaderView = null;
     workstationHeaderLayout = null;
+    workstationHeaderLayoutDirty = false;
     workstationHeaderNavigation = null;
     clearWorkstationNavigationView();
     clearContextHeaderView();
