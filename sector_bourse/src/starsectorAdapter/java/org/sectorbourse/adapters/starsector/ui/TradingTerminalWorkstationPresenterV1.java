@@ -8197,16 +8197,18 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 () -> buttonPressed(TradingTerminalSessionController.OPTION_INLINE_WITHDRAW)));
 
     long today = session().accountCalendarToday();
-    normalizeAccountCalendarWindow(today);
-    long cycle = Math.max(0L, session().accountCalendarCycle);
-    int month = Math.max(1, Math.min(12, session().accountCalendarMonth));
-    long monthStart = cycle * 360L + (month - 1L) * 30L;
-    long selectedDay = session().accountCalendarSelectedDay;
-    if (selectedDay == Long.MIN_VALUE
-        || selectedDay < monthStart
-        || selectedDay >= monthStart + 30L) {
-      selectedDay = monthStart;
-    }
+    // 账户页小日历始终跟随当前游戏月自动翻页，不复用全屏日历的历史浏览窗口；
+    // 全屏日历翻到旧月份时不能把右侧小日历一起钉在过去月份。
+    AccountCalendarWindowV1 compactWindow =
+        AccountCalendarWindowV1.normalize(
+            AccountCalendarWindowV1.UNINITIALIZED_DAY,
+            1,
+            AccountCalendarWindowV1.UNINITIALIZED_DAY,
+            today);
+    long cycle = compactWindow.cycle();
+    int month = compactWindow.month();
+    long monthStart = compactWindow.monthStartDay();
+    long selectedDay = compactWindow.selectedDay();
     SessionWorkstationContextV1 context = session().sessionWorkstationContext(current);
     long netAssetsMinor =
         context != null && context.hasNetAssets ? context.netAssetsMinorUnits : 0L;

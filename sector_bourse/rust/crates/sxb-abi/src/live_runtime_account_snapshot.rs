@@ -32,7 +32,7 @@ use sxb_application::{
     AccountPnlSummaryV1, CompanyLifecycleTerminalStatusErrorV1, CompanyLifecycleTerminalStatusV1,
     LiveMarketViewV1,
 };
-use sxb_ledger::{AccountCode, LedgerTransaction};
+use sxb_ledger::{AccountCode, LedgerTransaction, LedgerTransactionKind};
 use sxb_market::{InstrumentAvailability, InstrumentStatus};
 use sxb_types::Money;
 
@@ -280,7 +280,15 @@ fn build_result(
     open_reservations.sort_by(|left, right| left.reservation_id.cmp(&right.reservation_id));
     let recent_fills = fills_view(runtime, market, account_id, None, None, observation)?;
     let recent_ledger_events = ledger_events_view(runtime, market, account_id, observation)?;
-    let daily_history = daily_history_view(&recent_ledger_events, observation)?;
+    let daily_events = daily_history_view(&recent_ledger_events, observation)?;
+    let ledger_transactions = runtime
+        .recent_ledger_transactions(account_id, usize::MAX)
+        .map_err(|error| {
+            LiveFailure::with_observation("SXB-LIVE-ACCOUNT-LEDGER", observation.clone())
+                .diagnostic_with(error.to_string())
+        })?;
+    let daily_history =
+        daily_asset_history_view(market, &ledger_transactions, daily_events, observation)?;
     let realized_pnl = realized_pnl_view(runtime, account_id, observation)?;
     let clean_marks = market
         .quotes()
@@ -579,6 +587,256 @@ fn daily_history_view(
         entry.net_pnl_minor_delta = net;
     }
     Ok(result)
+}
+
+/// 在账本事件日汇总之上叠加日终总资产变化，供账户日历展示真实持仓盈亏。
+///
+/// <p>现金、负债与持仓数量都由完整已提交账本重放得到，持仓按当日官方收盘价估值；
+/// 外部转入/转出与期初建账不计入投资盈亏，避免充值或提现被误报成日历收益。
+fn daily_asset_history_view(
+    market: LiveMarketViewV1<'_>,
+    transactions: &[&LedgerTransaction],
+    base_entries: Vec<AccountDailyHistoryEntryView>,
+    observation: &Observation,
+) -> Result<Vec<AccountDailyHistoryEntryView>, LiveFailure> {
+    if transactions.is_empty() {
+        return Ok(base_entries);
+    }
+    let ledger_day_base = ledger_day_base(market, observation)?;
+    let current_tick = market.ledger_tick();
+    let ticks_per_day = market.ticks_per_day();
+    let end_day = checked_history_day(
+        event_game_day(
+            ledger_day_base,
+            current_tick,
+            current_tick,
+            ticks_per_day,
+            observation,
+        )?,
+        observation,
+    )?;
+    let mut ordered = Vec::with_capacity(transactions.len());
+    for transaction in transactions.iter().rev() {
+        let game_day = checked_history_day(
+            event_game_day(
+                ledger_day_base,
+                current_tick,
+                transaction.tick(),
+                ticks_per_day,
+                observation,
+            )?,
+            observation,
+        )?;
+        ordered.push((game_day, *transaction));
+    }
+    ordered
+        .sort_by_key(|(day, transaction)| (*day, transaction.tick(), transaction.transaction_id()));
+    let start_day = ordered
+        .first()
+        .map(|(day, _)| *day)
+        .unwrap_or(end_day)
+        .min(end_day);
+    let day_count = usize::try_from(
+        end_day
+            .checked_sub(start_day)
+            .and_then(|span| span.checked_add(1))
+            .ok_or_else(|| history_failure("daily history range overflow", observation))?,
+    )
+    .map_err(|_| {
+        history_failure(
+            "daily history range exceeds addressable memory",
+            observation,
+        )
+    })?;
+    let mut by_day = BTreeMap::<i64, AccountDailyHistoryEntryView>::new();
+    for entry in base_entries {
+        by_day.insert(entry.game_day, entry);
+    }
+    for day in start_day..=end_day {
+        by_day
+            .entry(day)
+            .or_insert_with(|| AccountDailyHistoryEntryView {
+                game_day: day,
+                realized_pnl_minor_delta: 0,
+                dividend_income_minor_delta: 0,
+                expense_minor_delta: 0,
+                net_pnl_minor_delta: 0,
+                event_count: 0,
+            });
+    }
+
+    let mut instruments = BTreeSet::<String>::new();
+    for (_, transaction) in &ordered {
+        for posting in transaction.postings() {
+            if matches!(
+                posting.account_code(),
+                AccountCode::LongPosition | AccountCode::ShortPosition
+            ) {
+                if let (Some(instrument), Some(_)) = (posting.instrument_id(), posting.quantity()) {
+                    instruments.insert(instrument.to_owned());
+                }
+            }
+        }
+    }
+    let mut closes = BTreeMap::<String, BTreeMap<i64, i64>>::new();
+    for instrument in &instruments {
+        let history = market
+            .official_close_history()
+            .history(instrument, u64::try_from(end_day).unwrap_or(0), day_count)
+            .map_err(|error| {
+                LiveFailure::with_observation("SXB-LIVE-MARKET", observation.clone())
+                    .diagnostic_with(error.to_string())
+            })?;
+        let mut series = BTreeMap::<i64, i64>::new();
+        for snapshot in history {
+            series.insert(
+                checked_history_day(snapshot.game_day(), observation)?,
+                snapshot.official_close_raw(),
+            );
+        }
+        if let Some(quote) = market.quote(instrument) {
+            series.entry(end_day).or_insert(quote.clean_mark().raw());
+        }
+        closes.insert(instrument.clone(), series);
+    }
+
+    let mut cash = 0_i64;
+    let mut liabilities = 0_i64;
+    let mut positions = BTreeMap::<String, i64>::new();
+    let mut previous_equity = None::<i64>;
+    let mut transaction_index = 0_usize;
+    let mut result = Vec::with_capacity(day_count);
+    for day in start_day..=end_day {
+        let mut external_flow = 0_i64;
+        while transaction_index < ordered.len() && ordered[transaction_index].0 == day {
+            let transaction = ordered[transaction_index].1;
+            let mut transaction_cash_delta = 0_i64;
+            for posting in transaction.postings() {
+                let debit = posting.debit_amount().minor_units();
+                let credit = posting.credit_amount().minor_units();
+                match posting.account_code() {
+                    account if account.is_cash_subaccount() => {
+                        let delta = debit.checked_sub(credit).ok_or_else(|| {
+                            history_failure("daily cash delta overflow", observation)
+                        })?;
+                        cash = cash
+                            .checked_add(delta)
+                            .ok_or_else(|| history_failure("daily cash overflow", observation))?;
+                        transaction_cash_delta =
+                            transaction_cash_delta.checked_add(delta).ok_or_else(|| {
+                                history_failure("daily cash flow overflow", observation)
+                            })?;
+                    }
+                    AccountCode::LongPosition | AccountCode::ShortPosition => {
+                        if let (Some(instrument), Some(quantity)) =
+                            (posting.instrument_id(), posting.quantity())
+                        {
+                            let signed_quantity = match posting.account_code() {
+                                AccountCode::LongPosition if debit > 0 => quantity,
+                                AccountCode::LongPosition => -quantity,
+                                AccountCode::ShortPosition if credit > 0 => -quantity,
+                                AccountCode::ShortPosition => quantity,
+                                _ => 0,
+                            };
+                            let position = positions.entry(instrument.to_owned()).or_insert(0);
+                            *position = position.checked_add(signed_quantity).ok_or_else(|| {
+                                history_failure("daily position overflow", observation)
+                            })?;
+                        }
+                    }
+                    account if is_equity_liability_account(account) => {
+                        let delta = credit.checked_sub(debit).ok_or_else(|| {
+                            history_failure("daily liability delta overflow", observation)
+                        })?;
+                        liabilities = liabilities.checked_add(delta).ok_or_else(|| {
+                            history_failure("daily liability overflow", observation)
+                        })?;
+                    }
+                    _ => {}
+                }
+            }
+            if matches!(
+                transaction.kind(),
+                LedgerTransactionKind::OpeningBalance
+                    | LedgerTransactionKind::Deposit
+                    | LedgerTransactionKind::Withdrawal
+            ) {
+                external_flow = external_flow
+                    .checked_add(transaction_cash_delta)
+                    .ok_or_else(|| history_failure("daily external flow overflow", observation))?;
+            }
+            transaction_index += 1;
+        }
+
+        let mut position_value = 0_i64;
+        for (instrument, quantity) in &positions {
+            if *quantity == 0 {
+                continue;
+            }
+            let price = closes
+                .get(instrument)
+                .and_then(|series| mark_price_for_day(series, day))
+                .unwrap_or(0);
+            let contribution = price
+                .checked_mul(*quantity)
+                .ok_or_else(|| history_failure("daily position valuation overflow", observation))?;
+            position_value = position_value
+                .checked_add(contribution)
+                .ok_or_else(|| history_failure("daily position valuation overflow", observation))?;
+        }
+        let equity = cash
+            .checked_add(position_value)
+            .and_then(|value| value.checked_sub(liabilities))
+            .ok_or_else(|| history_failure("daily total asset overflow", observation))?;
+        let daily_change = match previous_equity {
+            None => 0,
+            Some(previous) => equity
+                .checked_sub(previous)
+                .and_then(|change| change.checked_sub(external_flow))
+                .ok_or_else(|| history_failure("daily asset change overflow", observation))?,
+        };
+        previous_equity = Some(equity);
+        if let Some(mut entry) = by_day.remove(&day) {
+            entry.net_pnl_minor_delta = daily_change;
+            result.push(entry);
+        }
+    }
+    Ok(result)
+}
+
+fn checked_history_day(value: u64, observation: &Observation) -> Result<i64, LiveFailure> {
+    i64::try_from(value)
+        .map_err(|_| history_failure("daily history day exceeds signed long", observation))
+}
+
+fn mark_price_for_day(series: &BTreeMap<i64, i64>, day: i64) -> Option<i64> {
+    series
+        .get(&day)
+        .copied()
+        .or_else(|| series.range(..=day).next_back().map(|(_, value)| *value))
+        .or_else(|| series.iter().next().map(|(_, value)| *value))
+}
+
+fn is_equity_liability_account(account: AccountCode) -> bool {
+    matches!(
+        account,
+        AccountCode::MarginLoan
+            | AccountCode::Debt
+            | AccountCode::DividendPayable
+            | AccountCode::AuditPayable
+            | AccountCode::ForcedRefundPayable
+            | AccountCode::ExternalLossPayable
+            | AccountCode::InterestPayable
+            | AccountCode::BorrowFeePayable
+            | AccountCode::FinancingFeePayable
+            | AccountCode::SettlementPayable
+            | AccountCode::FeePayable
+            | AccountCode::FundRedemptionPayable
+    )
+}
+
+fn history_failure(message: &str, observation: &Observation) -> LiveFailure {
+    LiveFailure::with_observation("SXB-LIVE-OVERFLOW", observation.clone()).diagnostic_with(message)
 }
 
 fn ledger_event_view(

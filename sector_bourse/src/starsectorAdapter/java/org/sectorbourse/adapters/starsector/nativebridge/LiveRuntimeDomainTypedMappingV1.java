@@ -2331,19 +2331,8 @@ final class LiveRuntimeDomainTypedMappingV1 {
       if (previousHistoryDay >= 0L && gameDay <= previousHistoryDay) {
         throw envelopeFailure("account daily history is not strictly ascending by game day");
       }
-      long expectedNet;
-      try {
-        expectedNet =
-            Math.subtractExact(
-                Math.addExact(
-                    value.getRealizedPnlMinorDelta(), value.getDividendIncomeMinorDelta()),
-                value.getExpenseMinorDelta());
-      } catch (ArithmeticException overflow) {
-        throw envelopeFailure("account daily history net overflowed", overflow);
-      }
-      if (expectedNet != value.getNetPnlMinorDelta()) {
-        throw envelopeFailure("account daily history net does not match its components");
-      }
+      // netPnlMinorDelta 现为 Rust 按日终总资产（已剔除外部转入转出）计算的当日损益；
+      // realized/dividend/expense 只保留作当日明细，不能再把三者之差当作净额校验。
       previousHistoryDay = gameDay;
       dailyHistory.add(
           new AccountDailyHistoryEntryV1(

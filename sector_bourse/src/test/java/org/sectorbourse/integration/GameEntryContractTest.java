@@ -1925,6 +1925,13 @@ class GameEntryContractTest {
     assertTrue(accountView.contains("bindControl(rowsNode, \"@account-position-row\")"));
     assertTrue(accountCalendarView.contains("\"@account-calendar-month-grid\""));
     assertTrue(accountCalendarView.contains("\"@account-calendar-year-grid\""));
+    String accountInspector =
+        methodBody(dialog, "AccountInspectorContentV1 accountInspectorContent(");
+    assertTrue(accountInspector.contains("AccountCalendarWindowV1.UNINITIALIZED_DAY"));
+    assertTrue(accountInspector.contains("compactWindow.monthStartDay()"));
+    assertFalse(
+        accountInspector.contains("session().accountCalendarCycle"),
+        "compact account calendar must auto-follow the current game month");
     assertTrue(ordersDashboardView.contains("\"@orders-card-select\""));
     assertTrue(positionPresenter.contains("OPTION_ACCOUNT_POSITION_SELECT_PREFIX"));
     assertTrue(accountInput.contains("startsWith(OPTION_ACCOUNT_POSITION_SELECT_PREFIX)"));
@@ -2722,6 +2729,26 @@ class GameEntryContractTest {
     String previewRail =
         read("tools/ui_preview/org/sectorbourse/preview/PreviewCompanyRailV1.java");
     assertTrue(previewRail.contains(".portholeBounds()"));
+  }
+
+  @Test
+  void accountCalendarUsesDailyTotalAssetChangeAndAutoFollowingCompactMonth() throws IOException {
+    String snapshot = read("rust/crates/sxb-abi/src/live_runtime_account_snapshot.rs");
+    assertTrue(snapshot.contains("daily_asset_history_view("));
+    assertTrue(snapshot.contains("external_flow"));
+    assertTrue(snapshot.contains("official_close_history()"));
+    String mapping =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+                + "LiveRuntimeDomainTypedMappingV1.java");
+    assertFalse(mapping.contains("account daily history net does not match its components"));
+    String presenter =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationPresenterV1.java");
+    String compact = methodBody(presenter, "AccountInspectorContentV1 accountInspectorContent(");
+    assertTrue(compact.contains("compactWindow.monthStartDay()"));
+    assertFalse(compact.contains("session().accountCalendarMonth"));
   }
 
   @Test
