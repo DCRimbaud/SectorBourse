@@ -3841,6 +3841,7 @@ class GameEntryContractTest {
     assertTrue(marker.contains("Color.BLACK"));
     assertTrue(marker.contains("drawFilledRoundedRect("));
     assertTrue(rounded.contains("GL11.GL_TRIANGLE_FAN"));
+    assertTrue(rounded.contains("GL11.glVertex2f(x + safeWidth - safeRadius, y)"));
     assertTrue(glyph.contains("GL11.GL_LINES"));
     assertFalse(glyph.contains("SmallAsciiGlyphAtlasV1"));
   }
@@ -5013,8 +5014,15 @@ class GameEntryContractTest {
     assertTrue(roundedShape.contains("if (fill)"));
     assertTrue(roundedShape.contains("GL_TRIANGLE_FAN"));
     assertTrue(roundedShape.contains("emitRoundedContour("));
+    assertTrue(roundedShape.contains("emitRoundedContourStart("));
+    String scratchPolygonFill = methodBody(dialog, "private static void drawScratchPolygonFill(");
+    assertTrue(scratchPolygonFill.contains("GL11.glVertex2f(polygon[0], polygon[1])"));
+    String scratchGradientFill = methodBody(dialog, "private void drawScratchPolygonGradientFill(");
+    assertTrue(
+        scratchGradientFill.lastIndexOf("armorPolygonScratch[0]")
+            > scratchGradientFill.lastIndexOf("for (int index"));
     String roundedContour = methodBody(dialog, "private static void emitRoundedContour(");
-    assertTrue(roundedContour.contains("emitRoundedVertex(left, top, top, bottom,"));
+    assertTrue(roundedContour.contains("emitRoundedContourStart(left, top, bottom, radius,"));
     assertTrue(shell.contains("if (decorations && hoverChart)"));
     assertTrue(
         preview.contains(
@@ -5030,6 +5038,18 @@ class GameEntryContractTest {
     assertFalse(previewPorthole.contains("writeGlassReflectionGlints("));
     assertTrue(renderer.contains("disable2dRasterObstructions();"));
     assertTrue(renderer.contains("GL11.glDisable(GL11.GL_POLYGON_SMOOTH);"));
+    assertTrue(renderer.contains("emitChamferContourStart("));
+    assertTrue(renderer.contains("emitRoundedContourStart("));
+    String chamferFill = methodBody(renderer, "private void drawChamferedGeometry(");
+    assertTrue(
+        chamferFill.indexOf("emitChamferContourStart(")
+            > chamferFill.indexOf("emitChamferContour("),
+        "chamfer triangle fan must repeat its first contour vertex before glEnd");
+    String roundedFill = methodBody(renderer, "private void drawRoundedGeometry(");
+    assertTrue(
+        roundedFill.indexOf("emitRoundedContourStart(")
+            > roundedFill.indexOf("emitRoundedContour("),
+        "rounded triangle fan must repeat its first contour vertex before glEnd");
     assertTrue(renderer.contains("clips.peekLast()"));
     assertTrue(renderer.contains(".intersection(requested)"));
     String applyClip = methodBody(renderer, "private void applyClip(");

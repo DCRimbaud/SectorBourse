@@ -409,6 +409,9 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     for (int index = 0; index < polygon.length; index += 2) {
       GL11.glVertex2f(polygon[index], polygon[index + 1]);
     }
+    // 复用缓冲保存的是开放轮廓；三角扇不会自动把末点接回首点，
+    // 不重复首顶点就会在每块装甲面板上缺失一枚从左上角指向中心的三角面。
+    GL11.glVertex2f(polygon[0], polygon[1]);
     GL11.glEnd();
   }
 
@@ -1437,6 +1440,16 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
           topAlpha,
           bottomAlpha);
     }
+    // 渐变填充沿用同一凸八边形缓冲，末尾必须重新提交首顶点闭合三角扇，
+    // 否则主面板和卡片面层同样会沿左上角到中心漏出底图。
+    setPanelVertex(
+        armorPolygonScratch[0],
+        armorPolygonScratch[1],
+        screenTop,
+        screenBottom,
+        color,
+        topAlpha,
+        bottomAlpha);
     GL11.glEnd();
   }
 
@@ -1469,6 +1482,8 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
       setFillColor(color, (topAlpha + bottomAlpha) * 0.5f);
       GL11.glVertex2f((left + right) * 0.5f, (top + bottom) * 0.5f);
       emitRoundedContour(left, top, right, bottom, radius, color, topAlpha, bottomAlpha, true);
+      // 与共享切角面一致，填充后重复圆角轮廓首点，补齐最后一枚中心扇片。
+      emitRoundedContourStart(left, top, bottom, radius, color, topAlpha, bottomAlpha, true);
       GL11.glEnd();
       if (radius > 0.5f) {
         GL11.glEnable(GL11.GL_LINE_SMOOTH);
@@ -1500,8 +1515,8 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
       float topAlpha,
       float bottomAlpha,
       boolean fill) {
+    emitRoundedContourStart(left, top, bottom, radius, color, topAlpha, bottomAlpha, fill);
     if (radius <= 0.5f) {
-      emitRoundedVertex(left, top, top, bottom, color, topAlpha, bottomAlpha, fill);
       emitRoundedVertex(right, top, top, bottom, color, topAlpha, bottomAlpha, fill);
       emitRoundedVertex(right, bottom, top, bottom, color, topAlpha, bottomAlpha, fill);
       emitRoundedVertex(left, bottom, top, bottom, color, topAlpha, bottomAlpha, fill);
@@ -1538,6 +1553,20 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
       emitRoundedArc(
           left + radius, top - radius, radius, 3, top, bottom, color, topAlpha, bottomAlpha, fill);
     }
+  }
+
+  /** 提交圆角轮廓首点；填充三角扇在末尾再次调用，描边线环则自动闭合。 */
+  private static void emitRoundedContourStart(
+      float left,
+      float top,
+      float bottom,
+      float radius,
+      Color color,
+      float topAlpha,
+      float bottomAlpha,
+      boolean fill) {
+    float startX = radius <= 0.5f ? left : left + radius;
+    emitRoundedVertex(startX, top, top, bottom, color, topAlpha, bottomAlpha, fill);
   }
 
   static void emitRoundedArc(
@@ -2560,6 +2589,8 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
         x + safeWidth - safeRadius, y + safeHeight - safeRadius, safeRadius, 0f, 90f);
     drawRoundedCornerVertices(x + safeRadius, y + safeHeight - safeRadius, safeRadius, 90f, 180f);
     drawRoundedCornerVertices(x + safeRadius, y + safeRadius, safeRadius, 180f, 270f);
+    // 圆角交易标记同样使用开放轮廓；补回首顶点，避免最后一枚扇形缺失后在左上角留下斜裂。
+    GL11.glVertex2f(x + safeWidth - safeRadius, y);
     GL11.glEnd();
     GL11.glPopAttrib();
   }

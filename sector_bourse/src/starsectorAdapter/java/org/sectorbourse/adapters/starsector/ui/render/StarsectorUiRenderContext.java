@@ -898,6 +898,9 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
         GL11.glBegin(GL11.GL_TRIANGLE_FAN);
         GL11.glVertex2f(originX + (left + right) * 0.5f, originTop - (top + bottom) * 0.5f);
         emitChamferContour(originX, originTop, left, top, right, bottom, tl, tr, br, bl);
+        // GL_TRIANGLE_FAN 不会隐式闭合首尾顶点；必须再提交一次轮廓首点，
+        // 否则中心到左上切角会少一整枚三角面，实机表现为跨组件的白色斜向撕裂。
+        emitChamferContourStart(originX, originTop, left, top, tl);
         GL11.glEnd();
         if (Math.max(Math.max(tl, tr), Math.max(br, bl)) > 0.5f) {
           GL11.glEnable(GL11.GL_LINE_SMOOTH);
@@ -931,7 +934,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       float topRight,
       float bottomRight,
       float bottomLeft) {
-    chamferVertex(originX, originTop, left + topLeft, top);
+    emitChamferContourStart(originX, originTop, left, top, topLeft);
     chamferVertex(originX, originTop, right - topRight, top);
     chamferVertex(originX, originTop, right, top + topRight);
     chamferVertex(originX, originTop, right, bottom - bottomRight);
@@ -939,6 +942,12 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     chamferVertex(originX, originTop, left + bottomLeft, bottom);
     chamferVertex(originX, originTop, left, bottom - bottomLeft);
     chamferVertex(originX, originTop, left, top + topLeft);
+  }
+
+  /** 提交切角轮廓的首个顶点；三角扇填充需要再次调用它闭合，线框则依赖 GL_LINE_LOOP 自动闭合。 */
+  private static void emitChamferContourStart(
+      float originX, float originTop, float left, float top, float topLeft) {
+    chamferVertex(originX, originTop, left + topLeft, top);
   }
 
   private static void chamferVertex(float originX, float originTop, float localX, float localY) {
@@ -1064,6 +1073,9 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       GL11.glBegin(GL11.GL_TRIANGLE_FAN);
       GL11.glVertex2f(originX + (left + right) * 0.5f, originTop - (top + bottom) * 0.5f);
       emitRoundedContour(originX, originTop, left, top, right, bottom, radius);
+      // 与切角面相同：补齐首顶点才能覆盖最后一片中心到左上圆角之间的扇形，
+      // 不把背景从左上角一路漏到矩形中心。
+      emitRoundedContourStart(originX, originTop, left, top, radius);
       GL11.glEnd();
       if (radius > 0.5f) {
         // 三角扇填充本身没有边缘抗锯齿，追加同色细轮廓平滑像素边界。
@@ -1098,8 +1110,8 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       float right,
       float bottom,
       float radius) {
+    emitRoundedContourStart(originX, originTop, left, top, radius);
     if (radius <= 0.5f) {
-      GL11.glVertex2f(originX + left, originTop - top);
       GL11.glVertex2f(originX + right, originTop - top);
       GL11.glVertex2f(originX + right, originTop - bottom);
       GL11.glVertex2f(originX + left, originTop - bottom);
@@ -1115,6 +1127,13 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     emitRoundedArc(originX, originTop, left + radius, bottom - radius, radius, 2, steps);
     GL11.glVertex2f(originX + left, originTop - (top + radius));
     emitRoundedArc(originX, originTop, left + radius, top + radius, radius, 3, steps);
+  }
+
+  /** 提交圆角轮廓的起笔顶点；三角扇填充在末尾复用它闭合，避免留下白色斜向缺口。 */
+  private static void emitRoundedContourStart(
+      float originX, float originTop, float left, float top, float radius) {
+    float startX = radius <= 0.5f ? left : left + radius;
+    GL11.glVertex2f(originX + startX, originTop - top);
   }
 
   private static void emitRoundedArc(
