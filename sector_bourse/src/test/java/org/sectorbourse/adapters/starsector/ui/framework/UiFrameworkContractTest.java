@@ -844,6 +844,62 @@ class UiFrameworkContractTest {
   }
 
   @Test
+  void tabFocusRevealsOffscreenControlsAndReverseTabRestoresScroll() {
+    Button first =
+        new Button(
+            UiStyle.fixed(160, 40),
+            "first",
+            UiTextStyle.singleLine("test", 12),
+            UiTheme.defaults().colors().text(),
+            ignored -> true);
+    Button middle1 =
+        new Button(
+            UiStyle.fixed(160, 40),
+            "middle-1",
+            UiTextStyle.singleLine("test", 12),
+            UiTheme.defaults().colors().text(),
+            ignored -> true);
+    Button middle2 =
+        new Button(
+            UiStyle.fixed(160, 40),
+            "middle-2",
+            UiTextStyle.singleLine("test", 12),
+            UiTheme.defaults().colors().text(),
+            ignored -> true);
+    Button last =
+        new Button(
+            UiStyle.fixed(160, 40),
+            "last",
+            UiTextStyle.singleLine("test", 12),
+            UiTheme.defaults().colors().text(),
+            ignored -> true);
+    Column content = new Column(UiStyle.of(), first, middle1, middle2, last);
+    ScrollView scroll = new ScrollView(UiStyle.fixed(160, 90), content);
+    UiRoot root = new UiRoot(scroll);
+    root.registerFocusTarget(first);
+    root.registerFocusTarget(last);
+    root.layout(UiRect.viewport(160f, 90f));
+
+    root.requestFocus(first);
+    assertEquals(0, scroll.scrollY());
+    assertTrue(root.dispatchInput(UiInputEventV1.keyDown(UiInputEventV1.KEY_TAB, 0)));
+    assertSame(last, root.keyboardFocus());
+    assertTrue(scroll.scrollY() > 0, "Tab focus must reveal an offscreen control");
+    UiRect viewport = scroll.contentViewport();
+    UiRect focused = last.bounds();
+    assertTrue(focused.y() >= viewport.y() - 0.5f);
+    assertTrue(focused.bottom() <= viewport.bottom() + 0.5f);
+
+    assertTrue(
+        root.dispatchInput(
+            UiInputEventV1.keyDown(UiInputEventV1.KEY_TAB, UiInputEventV1.MODIFIER_SHIFT)));
+    assertSame(first, root.keyboardFocus());
+    assertEquals(
+        0, scroll.scrollY(), "reverse Tab must scroll the previous control back into view");
+    assertTrue(first.bounds().y() >= viewport.y() - 0.5f);
+  }
+
+  @Test
   void scrollViewScrollbarJumpsDragsAndKeepsCaptureOutsideViewport() {
     Space child = new Space(100, 400);
     ScrollView scroll = new ScrollView(UiStyle.fixed(100, 60), child);

@@ -279,12 +279,21 @@ public final class UiRoot {
       value = "EI_EXPOSE_REP2",
       justification = "The root intentionally owns retained nodes for input routing.")
   public void requestFocus(UiNode node) {
+    requestFocus(node, true);
+  }
+
+  /**
+   * 更新键盘焦点，并决定是否把新焦点滚入最近的可滚动祖先。
+   *
+   * <p>Tab、程序化聚焦和浮层关闭恢复焦点都需要显示目标；鼠标点击命中的节点本来就在视口内， 传 {@code false} 可避免部分可见行被强制滚到顶或底造成指针下方的列表跳动。
+   */
+  private void requestFocus(UiNode node, boolean reveal) {
     UiNode modal = topModalNode();
     UiNode requested = node == null ? content : node;
     if (modal != null && !requested.isDescendantOf(modal)) {
       requested = modal;
     }
-    setKeyboardFocus(requested, node != null || modal != null);
+    setKeyboardFocus(requested, node != null || modal != null, reveal);
     if (node == null && modal == null) {
       focusTraversal.clearCurrent();
     }
@@ -323,14 +332,14 @@ public final class UiRoot {
       UiNode modal = topModalNode();
       if (modal != null) {
         if (!focusTraversal.nextWithin(modal, reverse)) {
-          setKeyboardFocus(modal, true);
+          setKeyboardFocus(modal, true, true);
           return true;
         }
-        setKeyboardFocus(focusTraversal.current(), true);
+        setKeyboardFocus(focusTraversal.current(), true, true);
         return true;
       }
       if (focusTraversal.next(reverse)) {
-        setKeyboardFocus(focusTraversal.current(), true);
+        setKeyboardFocus(focusTraversal.current(), true, true);
         return true;
       }
     }
@@ -380,10 +389,10 @@ public final class UiRoot {
       pointerCapture = hit;
       UiNode focusOwner = focusTraversal.ownerFor(hit);
       if (focusOwner != null) {
-        requestFocus(focusOwner);
+        requestFocus(focusOwner, false);
       } else {
         // 点击非焦点控件或空白区域必须让已聚焦输入框失焦，避免后续键盘输入继续写入旧字段。
-        requestFocus(null);
+        requestFocus(null, false);
       }
     }
     UiNode target = hit;
@@ -667,13 +676,13 @@ public final class UiRoot {
   }
 
   private void restoreFocus(UiNode node) {
-    setKeyboardFocus(node, node != content);
+    setKeyboardFocus(node, node != content, true);
     if (node == content) {
       focusTraversal.clearCurrent();
     }
   }
 
-  private void setKeyboardFocus(UiNode next, boolean visible) {
+  private void setKeyboardFocus(UiNode next, boolean visible, boolean reveal) {
     UiNode previous = keyboardFocus;
     if (previous != null && previous != next) {
       previous.notifyFocusChanged(false);
@@ -687,6 +696,52 @@ public final class UiRoot {
     focusTraversal.focus(next);
     if (previous != next) {
       next.notifyFocusChanged(true);
+    }
+    if (reveal) {
+      ensureFocusVisible(next);
+    }
+  }
+
+  /**
+   * 将键盘焦点节点逐层滚入所有祖先 ScrollView 的可见视口。
+   *
+   * <p>滚动会让 ScrollView 整个子树同时平移，所以从内到外逐层处理时，内层滚动后的最新 node.bounds()
+   * 会直接参与外层视口差额计算。高度超过视口的节点（例如整张公司热力图）只要与视口有交集就不强行回顶或沉底， 避免 Tab
+   * 到容器本身时把用户正在看的区域整页滚走；完全位于视口之外时才对齐最近边缘。
+   */
+  private void ensureFocusVisible(UiNode node) {
+    if (node == null) {
+      return;
+    }
+    UiContainer parent = node.parentNode();
+    while (parent != null) {
+      if (parent instanceof ScrollView) {
+        revealInScrollView((ScrollView) parent, node);
+      }
+      parent = parent.parentNode();
+    }
+  }
+
+  private static void revealInScrollView(ScrollView scroll, UiNode target) {
+    UiRect viewport = scroll.contentViewport();
+    UiRect bounds = target.bounds();
+    if (!viewport.isPositive() || !bounds.isPositive()) {
+      return;
+    }
+    int delta = 0;
+    if (bounds.height() > viewport.height()) {
+      if (bounds.bottom() <= viewport.y()) {
+        delta = (int) Math.floor(bounds.bottom() - viewport.y());
+      } else if (bounds.y() >= viewport.bottom()) {
+        delta = (int) Math.ceil(bounds.y() - viewport.bottom());
+      }
+    } else if (bounds.y() < viewport.y()) {
+      delta = (int) Math.floor(bounds.y() - viewport.y());
+    } else if (bounds.bottom() > viewport.bottom()) {
+      delta = (int) Math.ceil(bounds.bottom() - viewport.bottom());
+    }
+    if (delta != 0) {
+      scroll.scrollBy(delta);
     }
   }
 }
