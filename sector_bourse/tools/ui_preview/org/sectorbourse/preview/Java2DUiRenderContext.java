@@ -706,6 +706,25 @@ final class Java2DUiRenderContext implements UiRenderContext {
     pushLogicalClip(clip, false);
   }
 
+  /**
+   * 让离线 Java2D 后端与实机 OpenGL 使用同一裁剪语义。
+   *
+   * <p>此前该后端只继承接口的“全部可见”默认实现，导致几百个公司热力块在预览与视口证据里也逐块测量文字，
+   * 既掩盖了实机裁剪优化也无法验证离屏块是否真的跳过绘制。这里按最近一次逻辑裁剪交集判断，不创建几何副本。
+   */
+  @Override
+  public boolean intersectsClip(UiRect bounds) {
+    if (bounds == null || !bounds.isPositive()) {
+      return false;
+    }
+    return logicalClip == null || logicalClip.intersects(bounds);
+  }
+
+  @Override
+  public UiRect currentClipBounds() {
+    return logicalClip;
+  }
+
   @Override
   public void pushScrollClip(UiRect clip) {
     pushLogicalClip(clip, true);

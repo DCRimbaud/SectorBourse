@@ -58,6 +58,7 @@ final class UiFrameworkTestSupport {
     private final List<String> texts = new ArrayList<String>();
     private final List<UiRect> textBounds = new ArrayList<UiRect>();
     private int popCount;
+    private int textWidthCalls;
 
     RecordingRenderContext(UiTheme theme) {
       this(theme, 0L, Collections.<String, String>emptyMap());
@@ -345,6 +346,7 @@ final class UiFrameworkTestSupport {
 
     @Override
     public float textWidth(String text, String fontKey) {
+      textWidthCalls++;
       float width = 0f;
       for (int offset = 0; offset < text.length(); ) {
         int codePoint = text.codePointAt(offset);
@@ -352,6 +354,10 @@ final class UiFrameworkTestSupport {
         offset += Character.charCount(codePoint);
       }
       return width;
+    }
+
+    int textWidthCalls() {
+      return textWidthCalls;
     }
 
     @Override

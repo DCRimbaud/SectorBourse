@@ -42,6 +42,11 @@ public final class SectorHeatmapV1 extends UiNode {
   // 记录最近一次树图几何的来源，用于同权重行情刷新时跳过重复 squarify；只比较布局身份与面积权重。
   private List<MarketScreenerContentV1.HeatmapTileV1> laidOutTiles = Collections.emptyList();
   private UiRect laidOutContent = UiRect.EMPTY;
+  // 外层 ScrollView 只累计平移量，不再为几百个公司每滚一格重建整份矩形列表；读取与绘制时再叠加该偏移。
+  private float treeOffsetX;
+  private float treeOffsetY;
+  // 每个 tile 按序号缓存最近一次完整文本排版；滚动、悬停和涨跌色变化只要文字与矩形尺寸未变就无需重新拆词测量。
+  private TileTextCacheV1[] tileTextCaches = new TileTextCacheV1[0];
   private int hoveredIndex = -1;
   private int pressedIndex = -1;
   private int focusIndex;
@@ -70,6 +75,7 @@ public final class SectorHeatmapV1 extends UiNode {
     super(style);
     List<MarketScreenerContentV1.HeatmapTileV1> copied = copyTiles(tiles);
     this.tiles = copied;
+    tileTextCaches = new TileTextCacheV1[copied.size()];
     this.listener = listener;
     focusIndex = initialFocusIndex(copied);
   }
@@ -95,6 +101,10 @@ public final class SectorHeatmapV1 extends UiNode {
       }
     }
     tiles = copied;
+    if (tileTextCaches.length != copied.size()) {
+      // 数量变化会触发重新布局；缓存数组仅按当前数量重建，同尺寸快照继续复用每项排版结果。
+      tileTextCaches = new TileTextCacheV1[copied.size()];
+    }
     focusIndex = selected;
     if (geometryChanged) {
       hoveredIndex = -1;
@@ -102,6 +112,8 @@ public final class SectorHeatmapV1 extends UiNode {
       tileBounds = Collections.emptyList();
       laidOutTiles = Collections.emptyList();
       laidOutContent = UiRect.EMPTY;
+      treeOffsetX = 0f;
+      treeOffsetY = 0f;
       invalidateLayout();
     } else {
       // 几何不变且数量相同，鼠标仍停在同一矩形上时可以保留悬停/按压态，避免行情刷新造成闪烁。
@@ -138,7 +150,12 @@ public final class SectorHeatmapV1 extends UiNode {
     if (index < 0 || index >= tileBounds.size()) {
       return UiRect.EMPTY;
     }
-    return tileBounds.get(index);
+    UiRect local = tileBounds.get(index);
+    if (treeOffsetX == 0f && treeOffsetY == 0f) {
+      // 未滚动时直接返回缓存对象，保持同权重行情刷新不换几何对象的既有契约，也不产生额外分配。
+      return local;
+    }
+    return translateRect(local, treeOffsetX, treeOffsetY);
   }
 
   public List<MarketScreenerContentV1.HeatmapTileV1> tiles() {
@@ -148,9 +165,8 @@ public final class SectorHeatmapV1 extends UiNode {
   /**
    * 外层 ScrollView 滚动时同步平移已经缓存的树图几何。
    *
-   * <p>{@link #tileBounds} 与 {@link #laidOutContent} 是上一次布局得到的绝对节点坐标， {@code UiNode} 基类只移动节点自身的
-   * {@code bounds}，不会感知这些派生矩形。若不在这里同步平移， 几百家公司热力图滚动后仍会把色块画在旧屏幕位置，鼠标命中也会与可见区域错位。这里只做等量平移， 不重新执行
-   * squarify，也不改变权重、排序或焦点索引，因此滚动热路径仍是常量级几何更新。
+   * <p>{@link #tileBounds} 保存上一次布局得到的基准坐标，{@code UiNode} 基类只移动节点自身的 {@code bounds}。
+   * 这里只累计整棵树相对基准几何的偏移，绘制、命中与对外查询时再叠加，不重建数百个矩形，也不重新执行 squarify、 不改变权重/排序/焦点索引；因此滚动热路径保持常量级、零集合分配。
    */
   @Override
   void translateTree(float deltaX, float deltaY) {
@@ -158,15 +174,8 @@ public final class SectorHeatmapV1 extends UiNode {
       return;
     }
     super.translateTree(deltaX, deltaY);
-    if (tileBounds.isEmpty()) {
-      return;
-    }
-    List<UiRect> translated = new ArrayList<UiRect>(tileBounds.size());
-    for (UiRect rect : tileBounds) {
-      translated.add(translateRect(rect, deltaX, deltaY));
-    }
-    tileBounds = Collections.unmodifiableList(translated);
-    laidOutContent = translateRect(laidOutContent, deltaX, deltaY);
+    treeOffsetX += deltaX;
+    treeOffsetY += deltaY;
   }
 
   @Override
@@ -189,6 +198,8 @@ public final class SectorHeatmapV1 extends UiNode {
       tileBounds = Collections.emptyList();
       laidOutTiles = Collections.emptyList();
       laidOutContent = UiRect.EMPTY;
+      treeOffsetX = 0f;
+      treeOffsetY = 0f;
       return;
     }
     UiRect contentBounds = UiRect.of(content.x(), content.y(), content.width(), content.height());
@@ -231,17 +242,48 @@ public final class SectorHeatmapV1 extends UiNode {
     tileBounds = Collections.unmodifiableList(laidOut);
     laidOutTiles = tiles;
     laidOutContent = contentBounds;
+    // ScrollView 每次布局都会把当前 scrollY 直接写进 assignedBounds；重新生成的基准几何已经落在当前位置。
+    treeOffsetX = 0f;
+    treeOffsetY = 0f;
   }
 
   @Override
   public void paint(UiRenderContext context) {
     Objects.requireNonNull(context, "context");
     UiTheme.Colors colors = context.theme().colors();
+    UiRect clip = context.currentClipBounds();
+    boolean hasClip = clip != null;
+    if (hasClip && !clip.isPositive()) {
+      return;
+    }
     for (int index = 0; index < tileBounds.size(); index++) {
-      UiRect rect = tileBounds.get(index);
+      UiRect local = tileBounds.get(index);
+      if (!local.isPositive()) {
+        continue;
+      }
+      UiRect rect;
+      if (hasClip) {
+        // 实机和 Java2D 都已暴露当前裁剪交集时，先用标量坐标判断可见性；只有真正进入视口的几十块才创建绘制矩形。
+        float x = local.x() + treeOffsetX;
+        float y = local.y() + treeOffsetY;
+        float right = x + local.width();
+        float bottom = y + local.height();
+        if (x >= clip.right() || right <= clip.x() || y >= clip.bottom() || bottom <= clip.y()) {
+          continue;
+        }
+        rect =
+            treeOffsetX == 0f && treeOffsetY == 0f
+                ? local
+                : UiRect.of(x, y, local.width(), local.height());
+      } else {
+        rect =
+            treeOffsetX == 0f && treeOffsetY == 0f
+                ? local
+                : translateRect(local, treeOffsetX, treeOffsetY);
+      }
       // 几百家公司时屏幕只覆盖少量色块；必须让裁剪判定先拦住离屏矩形，
       // 否则滚动每一档都会为整张树图触发 fill/stroke/文字布局，抵消滚动视口本身的性能收益。
-      if (!context.intersectsClip(rect)) {
+      if (!hasClip && !context.intersectsClip(rect)) {
         continue;
       }
       paintTile(context, colors, index, tiles.get(index), rect);
@@ -399,75 +441,34 @@ public final class SectorHeatmapV1 extends UiNode {
     context.pushClip(content);
     try {
       // 只保留对象名与周期涨跌幅；放不下完整名称时宁可整段不画，也不省略后伪装成完整名称。
-      int primaryText = directional ? directionalInk : colors.text();
-      int valueText = directional ? directionalInk : colors.focus();
       String displayName = context.displayText(tile.name());
       String displayReturn = context.displayText(tile.returnText());
-      if (content.width() >= 184f && content.height() >= 58f) {
-        float returnWidth = Math.min(112f, content.width() * 0.36f);
-        float nameWidth = Math.max(20f, content.width() - returnWidth - 10f);
-        if (fits(context, displayName, UI_FONT, nameWidth)
-            && fits(context, displayReturn, UI_FONT, returnWidth)) {
-          UiRect row =
-              UiRect.of(
-                  content.x(),
-                  content.y() + Math.max(0f, (content.height() - 28f) * 0.5f),
-                  content.width(),
-                  Math.min(28f, content.height()));
-          context.drawText(
-              displayName,
-              UiRect.of(row.x(), row.y(), nameWidth, row.height()),
-              UI_FONT,
-              primaryText,
-              1f,
-              UiTextAlignment.LEFT);
-          context.drawText(
-              displayReturn,
-              UiRect.of(row.x() + row.width() - returnWidth, row.y(), returnWidth, row.height()),
-              UI_FONT,
-              valueText,
-              1f,
-              UiTextAlignment.RIGHT);
-          return;
-        }
+      TileTextCacheV1 cache = tileTextCaches[index];
+      if (cache == null) {
+        cache = new TileTextCacheV1();
+        tileTextCaches[index] = cache;
       }
-
-      String font = content.width() < 190f || content.height() < 72f ? COMPACT_FONT : UI_FONT;
-      float lineHeight = Math.max(12f, context.lineHeight(font));
-      String returnText =
-          fits(context, displayReturn, font, content.width() - 4f) ? displayReturn : "";
-      float returnHeight = returnText.isEmpty() ? 0f : lineHeight;
-      float nameHeight = content.height() - returnHeight - (returnText.isEmpty() ? 0f : 2f);
-      int maxLines = Math.min(4, (int) Math.floor(Math.max(0f, nameHeight) / lineHeight));
-      List<String> nameLines =
-          maxLines > 0
-              ? wrapComplete(context, displayName, font, content.width() - 4f, maxLines)
-              : Collections.<String>emptyList();
-      if (nameLines.isEmpty() && returnText.isEmpty()) {
+      if (!cache.matches(context, displayName, displayReturn, content.width(), content.height())) {
+        // 只有文字、主题或块尺寸真实变化时才测量、拆词与分行；滚动和悬停重绘直接复用相对排版结果。
+        cache.rebuild(context, displayName, displayReturn, content.width(), content.height());
+      }
+      if (cache.placements.length == 0) {
         return;
       }
-      float gap = nameLines.isEmpty() || returnText.isEmpty() ? 0f : 2f;
-      float totalHeight = nameLines.size() * lineHeight + gap + returnHeight;
-      float cursorY = content.y() + Math.max(0f, (content.height() - totalHeight) * 0.5f);
-      for (String line : nameLines) {
+      int primaryText = directional ? directionalInk : colors.text();
+      int valueText = directional ? directionalInk : colors.focus();
+      for (TileTextPlacementV1 placement : cache.placements) {
         context.drawText(
-            line,
-            UiRect.of(content.x(), cursorY, content.width(), lineHeight),
-            font,
-            primaryText,
+            placement.text,
+            UiRect.of(
+                content.x() + placement.offsetX,
+                content.y() + placement.offsetY,
+                placement.width,
+                placement.height),
+            placement.font,
+            placement.valueText ? valueText : primaryText,
             1f,
-            UiTextAlignment.CENTER);
-        cursorY += lineHeight;
-      }
-      if (!returnText.isEmpty()) {
-        cursorY += gap;
-        context.drawText(
-            returnText,
-            UiRect.of(content.x(), cursorY, content.width(), lineHeight),
-            font,
-            valueText,
-            1f,
-            UiTextAlignment.CENTER);
+            placement.alignment);
       }
     } finally {
       context.popClip();
@@ -490,12 +491,15 @@ public final class SectorHeatmapV1 extends UiNode {
       return;
     }
     int origin = Math.max(0, Math.min(tiles.size() - 1, focusIndex));
-    UiRect current = tileBounds(origin);
+    if (origin >= tileBounds.size()) {
+      return;
+    }
+    UiRect current = tileBounds.get(origin);
     if (!current.isPositive()) {
       return;
     }
-    float currentX = current.x() + current.width() * 0.5f;
-    float currentY = current.y() + current.height() * 0.5f;
+    float currentX = current.x() + current.width() * 0.5f + treeOffsetX;
+    float currentY = current.y() + current.height() * 0.5f + treeOffsetY;
     int best = origin;
     double bestScore = Double.POSITIVE_INFINITY;
     for (int index = 0; index < tileBounds.size(); index++) {
@@ -506,8 +510,8 @@ public final class SectorHeatmapV1 extends UiNode {
       if (!candidate.isPositive()) {
         continue;
       }
-      float candidateX = candidate.x() + candidate.width() * 0.5f;
-      float candidateY = candidate.y() + candidate.height() * 0.5f;
+      float candidateX = candidate.x() + candidate.width() * 0.5f + treeOffsetX;
+      float candidateY = candidate.y() + candidate.height() * 0.5f + treeOffsetY;
       float deltaX = candidateX - currentX;
       float deltaY = candidateY - currentY;
       float forward = deltaX * directionX + deltaY * directionY;
@@ -528,8 +532,10 @@ public final class SectorHeatmapV1 extends UiNode {
   }
 
   private int indexAt(float x, float y) {
+    float localX = x - treeOffsetX;
+    float localY = y - treeOffsetY;
     for (int index = 0; index < tileBounds.size(); index++) {
-      if (tileBounds.get(index).contains(x, y)) {
+      if (tileBounds.get(index).contains(localX, localY)) {
         return index;
       }
     }
@@ -554,13 +560,30 @@ public final class SectorHeatmapV1 extends UiNode {
     if (text == null || text.trim().isEmpty() || maximumWidth <= 0f || maxLines <= 0) {
       return Collections.emptyList();
     }
-    String[] words = text.trim().split("\\s+");
     List<String> lines = new ArrayList<String>();
     StringBuilder current = new StringBuilder();
-    for (String word : words) {
-      if (word.isEmpty()) {
-        continue;
+    int cursor = 0;
+    while (cursor < text.length()) {
+      // 手写空白扫描替代每次绘制都编译/运行的 split 正则和中间数组；缓存失效时也只为真实词项创建子串。
+      while (cursor < text.length()) {
+        int codePoint = text.codePointAt(cursor);
+        if (!Character.isWhitespace(codePoint)) {
+          break;
+        }
+        cursor += Character.charCount(codePoint);
       }
+      if (cursor >= text.length()) {
+        break;
+      }
+      int wordStart = cursor;
+      while (cursor < text.length()) {
+        int codePoint = text.codePointAt(cursor);
+        if (Character.isWhitespace(codePoint)) {
+          break;
+        }
+        cursor += Character.charCount(codePoint);
+      }
+      String word = text.substring(wordStart, cursor);
       if (current.length() > 0) {
         String candidate = current + " " + word;
         if (fits(context, candidate, font, maximumWidth)) {
@@ -649,6 +672,133 @@ public final class SectorHeatmapV1 extends UiNode {
       chunks.set(index + 1, second);
     }
     return chunks;
+  }
+
+  /**
+   * 单个热力块的相对文本排版缓存。
+   *
+   * <p>缓存键只包含活动主题身份、显示后的名称/涨跌幅以及可用内容宽高，因为字体选择、换行和是否省略整段名称
+   * 都只由这些输入决定。滚动改变的是块在屏幕上的绝对位置，不改变内容宽高，因此可以直接复用相对坐标； 不允许用绝对坐标做键，否则每滚动 1px 都会整批失效，失去几百个公司时的优化意义。
+   */
+  private static final class TileTextCacheV1 {
+    private UiTheme theme;
+    private String displayName;
+    private String displayReturn;
+    private float contentWidth = Float.NaN;
+    private float contentHeight = Float.NaN;
+    private TileTextPlacementV1[] placements = new TileTextPlacementV1[0];
+
+    private boolean matches(
+        UiRenderContext context,
+        String nextName,
+        String nextReturn,
+        float nextWidth,
+        float nextHeight) {
+      return theme == context.theme()
+          && Float.floatToIntBits(contentWidth) == Float.floatToIntBits(nextWidth)
+          && Float.floatToIntBits(contentHeight) == Float.floatToIntBits(nextHeight)
+          && sameText(displayName, nextName)
+          && sameText(displayReturn, nextReturn);
+    }
+
+    private void rebuild(
+        UiRenderContext context, String nextName, String nextReturn, float width, float height) {
+      theme = context.theme();
+      displayName = nextName;
+      displayReturn = nextReturn;
+      contentWidth = width;
+      contentHeight = height;
+      List<TileTextPlacementV1> created = new ArrayList<TileTextPlacementV1>(5);
+      if (width >= 184f && height >= 58f) {
+        float returnWidth = Math.min(112f, width * 0.36f);
+        float nameWidth = Math.max(20f, width - returnWidth - 10f);
+        if (fits(context, nextName, UI_FONT, nameWidth)
+            && fits(context, nextReturn, UI_FONT, returnWidth)) {
+          float rowHeight = Math.min(28f, height);
+          float rowY = Math.max(0f, (height - 28f) * 0.5f);
+          created.add(
+              new TileTextPlacementV1(
+                  nextName, 0f, rowY, nameWidth, rowHeight, UI_FONT, false, UiTextAlignment.LEFT));
+          created.add(
+              new TileTextPlacementV1(
+                  nextReturn,
+                  width - returnWidth,
+                  rowY,
+                  returnWidth,
+                  rowHeight,
+                  UI_FONT,
+                  true,
+                  UiTextAlignment.RIGHT));
+          placements = created.toArray(new TileTextPlacementV1[0]);
+          return;
+        }
+      }
+      String font = width < 190f || height < 72f ? COMPACT_FONT : UI_FONT;
+      float lineHeight = Math.max(12f, context.lineHeight(font));
+      String returnText = fits(context, nextReturn, font, width - 4f) ? nextReturn : "";
+      float returnHeight = returnText.isEmpty() ? 0f : lineHeight;
+      float nameHeight = height - returnHeight - (returnText.isEmpty() ? 0f : 2f);
+      int maxLines = Math.min(4, (int) Math.floor(Math.max(0f, nameHeight) / lineHeight));
+      List<String> nameLines =
+          maxLines > 0
+              ? wrapComplete(context, nextName, font, width - 4f, maxLines)
+              : Collections.<String>emptyList();
+      if (nameLines.isEmpty() && returnText.isEmpty()) {
+        placements = new TileTextPlacementV1[0];
+        return;
+      }
+      float gap = nameLines.isEmpty() || returnText.isEmpty() ? 0f : 2f;
+      float totalHeight = nameLines.size() * lineHeight + gap + returnHeight;
+      float cursorY = Math.max(0f, (height - totalHeight) * 0.5f);
+      for (String line : nameLines) {
+        created.add(
+            new TileTextPlacementV1(
+                line, 0f, cursorY, width, lineHeight, font, false, UiTextAlignment.CENTER));
+        cursorY += lineHeight;
+      }
+      if (!returnText.isEmpty()) {
+        cursorY += gap;
+        created.add(
+            new TileTextPlacementV1(
+                returnText, 0f, cursorY, width, lineHeight, font, true, UiTextAlignment.CENTER));
+      }
+      placements = created.toArray(new TileTextPlacementV1[0]);
+    }
+
+    private static boolean sameText(String left, String right) {
+      return Objects.equals(left, right);
+    }
+  }
+
+  /** 单行或换行后的一段文本；坐标相对热力块内容框左上角，可由滚动统一平移。 */
+  private static final class TileTextPlacementV1 {
+    private final String text;
+    private final float offsetX;
+    private final float offsetY;
+    private final float width;
+    private final float height;
+    private final String font;
+    private final boolean valueText;
+    private final UiTextAlignment alignment;
+
+    private TileTextPlacementV1(
+        String text,
+        float offsetX,
+        float offsetY,
+        float width,
+        float height,
+        String font,
+        boolean valueText,
+        UiTextAlignment alignment) {
+      this.text = text;
+      this.offsetX = offsetX;
+      this.offsetY = offsetY;
+      this.width = width;
+      this.height = height;
+      this.font = font;
+      this.valueText = valueText;
+      this.alignment = alignment;
+    }
   }
 
   private static boolean containsLatinLetter(String text) {

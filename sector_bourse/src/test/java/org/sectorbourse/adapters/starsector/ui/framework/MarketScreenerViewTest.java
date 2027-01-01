@@ -622,6 +622,50 @@ class MarketScreenerViewTest {
   }
 
   @Test
+  void heatmapReusesWrappedTextLayoutAcrossHoverAndScrollRepaints() {
+    MarketScreenerContentV1.HeatmapTileV1 tile =
+        new MarketScreenerContentV1.HeatmapTileV1(
+            "company-cached",
+            "Research Services",
+            "+1.20%",
+            "",
+            "",
+            MarketScreenerContentV1.ToneV1.POSITIVE,
+            0.2f,
+            false,
+            "",
+            0,
+            4d);
+    SectorHeatmapV1 heatmap =
+        new SectorHeatmapV1(
+            UiStyle.fixed(150, 120),
+            Collections.singletonList(tile),
+            MarketScreenerViewTest::rejectUnexpectedHeatmapSelection);
+    UiRoot root = new UiRoot(heatmap);
+    UiFrameworkTestSupport.RecordingRenderContext first =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(150f, 120f), first);
+    root.paint(first);
+    assertTrue(first.textWidthCalls() > 0, "first paint must measure wrapped heatmap text");
+
+    // 悬停会触发局部重绘，但文字、主题和块尺寸都未变化，排版缓存不得再次执行 textWidth/拆词。
+    root.dispatchInput(UiInputEventV1.pointerMove(20f, 20f, 0, false));
+    UiFrameworkTestSupport.RecordingRenderContext hovered =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.paint(hovered);
+    assertEquals(
+        0, hovered.textWidthCalls(), "hover repaint must reuse cached heatmap text layout");
+
+    // 外层滚动只累计偏移并平移绘制矩形；内容宽高不变时仍应命中同一份相对排版缓存。
+    heatmap.translateTree(0f, -18f);
+    UiFrameworkTestSupport.RecordingRenderContext scrolled =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.paint(scrolled);
+    assertEquals(
+        0, scrolled.textWidthCalls(), "scroll repaint must reuse cached heatmap text layout");
+  }
+
+  @Test
   void directionalSurfaceColorsFollowLunaLibConventionInsteadOfLocale() {
     try {
       UiTheme.activateDirectionConvention(PriceDirectionColorConvention.CHINESE, "en-US");

@@ -1473,6 +1473,12 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   }
 
   @Override
+  public UiRect currentClipBounds() {
+    // clips 栈顶已经保存外层裁剪与每次 push 的交集；直接返回不可变快照，不在热绘制路径创建新矩形。
+    return clips.peekLast();
+  }
+
+  @Override
   public void pushOpacity(float opacity) {
     if (Float.isNaN(opacity) || Float.isInfinite(opacity) || opacity < 0f || opacity > 1f) {
       throw new IllegalArgumentException("opacity must be in [0, 1]");

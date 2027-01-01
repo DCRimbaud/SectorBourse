@@ -17,7 +17,7 @@
     "productionFiles": 649,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 200861,
+    "totalLines": 201027,
     "categories": {
       "delete-legacy": 2,
       "host-required": 374,
@@ -5124,7 +5124,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/SectorHeatmapV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "SectorHeatmapV1",
-      "lineCount": 814,
+      "lineCount": 964,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -5601,7 +5601,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/UiRenderContext.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "UiRenderContext",
-      "lineCount": 317,
+      "lineCount": 327,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -5871,7 +5871,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/render/StarsectorUiRenderContext.java",
       "package": "org.sectorbourse.adapters.starsector.ui.render",
       "className": "StarsectorUiRenderContext",
-      "lineCount": 1765,
+      "lineCount": 1771,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "OpenGL and bitmap-font rendering adapter is host-forced Java and must remain a thin renderer."

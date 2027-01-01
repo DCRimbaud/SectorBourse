@@ -314,4 +314,14 @@ public interface UiRenderContext extends UiTextMeasureContext {
   default boolean intersectsClip(UiRect bounds) {
     return true;
   }
+
+  /**
+   * 返回当前后端已知的逻辑裁剪矩形；没有活动裁剪或后端不暴露裁剪时返回 {@code null}。
+   *
+   * <p>返回的 {@link UiRect} 不可变，只读快照可直接用于屏外剔除，不要求调用方再构造临时的平移矩形。 不认识裁剪的后端保留默认 {@code null}，调用方仍需回退到
+   * {@link #intersectsClip(UiRect)}，不能假设整个视口都可见。
+   */
+  default UiRect currentClipBounds() {
+    return null;
+  }
 }
