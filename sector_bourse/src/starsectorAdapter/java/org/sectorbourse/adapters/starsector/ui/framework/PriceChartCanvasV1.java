@@ -1773,18 +1773,24 @@ public final class PriceChartCanvasV1 extends UiNode {
         1f,
         UiTextAlignment.RIGHT);
     if (header.hasChange) {
-      UiRoundedGlassPaintV1.fillArmor(
-          context, header.quoteChangeRect, header.directionColor, 0.14f, 6f);
+      int changeSurface =
+          TradingWorkstationPaletteV1.mixRgb(colors.surface(), header.directionColor, 0.14f);
+      // 涨跌幅小签先把 14% 方向色与卡片表面合成不透明面层，再用三层压缩装甲边包住；
+      // 文字也按同一 changeSurface 复算，避免浅色主题下细字落在半透明方向上对比不足。
+      UiRoundedGlassPaintV1.fillPanel(
+          context, header.quoteChangeRect, changeSurface, 1f, 6f, header.directionColor, 0.42f);
       context.drawText(
           header.changeText,
           header.quoteChangeTextRect,
           BODY_FONT,
-          header.directionColor,
+          colors.readableText(header.directionColor, changeSurface),
           1f,
           UiTextAlignment.CENTER);
     }
     if (header.hasPeriod) {
-      UiRoundedGlassPaintV1.fillArmor(context, header.periodPill, colors.rail(), 0.96f, 6f);
+      // 周期选择签是固定表头组件，Rail 面层外保留冷青结构边，与下方按钮的实体轮廓一致。
+      UiRoundedGlassPaintV1.fillPanel(
+          context, header.periodPill, colors.rail(), 1f, 6f, colors.border(), 0.10f);
       context.drawText(
           header.periodText,
           header.periodTextRect,
@@ -1815,10 +1821,11 @@ public final class PriceChartCanvasV1 extends UiNode {
     for (int index = 0; index < cells.size(); index++) {
       MetricCellLayoutV1 cellLayout = cells.get(index);
       UiRect cell = cellLayout.cell;
-      UiRoundedGlassPaintV1.fillArmor(context, cell, colors.surfaceAlternate(), 0.82f, 5f);
-      UiRoundedGlassPaintV1.outlineArmor(context, cell, colors.border(), 0.34f, 1f, 5f);
       int cellSurface =
           TradingWorkstationPaletteV1.mixRgb(colors.surface(), colors.surfaceAlternate(), 0.74f);
+      // 头部指标格既要读得清又不能像贴纸：先把原 82% 浅底预合成到 cellSurface，
+      // 三层实体边使用同一个不透明面层，下面的文字对比度无需猜测透明叠加结果。
+      UiRoundedGlassPaintV1.fillPanel(context, cell, cellSurface, 1f, 5f, colors.border(), 0.18f);
       context.pushClip(cell);
       try {
         if (cellLayout.compact) {
@@ -1881,10 +1888,16 @@ public final class PriceChartCanvasV1 extends UiNode {
       UiRenderContext context,
       PriceChartContentV1.PaletteV1 palette,
       StaticPaintLayoutV1 staticLayout) {
-    UiRoundedGlassPaintV1.fillArmor(
-        context, staticLayout.axisStrip, context.theme().colors().rail(), 0.96f, 6f);
-    UiRoundedGlassPaintV1.outlineArmor(
-        context, staticLayout.axisStrip, palette.grid(), 0.90f, 1f, 6f);
+    // 坐标轴承载刻度与最新价标记，是图表内部固定组件；Rail 面层用三层实体边收口，
+    // 内部网格与分隔线仍绘制在最上层，数据含义保持不变。
+    UiRoundedGlassPaintV1.fillPanel(
+        context,
+        staticLayout.axisStrip,
+        context.theme().colors().rail(),
+        1f,
+        6f,
+        palette.grid(),
+        0.22f);
     context.fill(staticLayout.separatorRect, palette.grid(), 0.24f);
     if (staticLayout.volumeDivider.isPositive()) {
       context.fill(staticLayout.volumeDivider, palette.grid(), 0.90f);
@@ -1950,8 +1963,10 @@ public final class PriceChartCanvasV1 extends UiNode {
             1f,
             0.8f);
       }
-      UiRoundedGlassPaintV1.fillArmor(context, label.rect, colors.surface(), 0.97f, 8f);
-      UiRoundedGlassPaintV1.outlineArmor(context, label.rect, label.argb, 0.72f, 1f, 8f);
+      // 指标浮签是叠在曲线上的小面板：不透明 surface 面层保证可读，线的语义色只混入
+      // 外圈；三层压缩装甲边替代“白底 + 细彩线”，同时不改 label.textRect 边界。
+      UiRoundedGlassPaintV1.fillPanel(
+          context, label.rect, colors.surface(), 1f, 8f, label.argb, 0.56f);
       context.drawText(
           label.text,
           label.textRect,
@@ -1971,7 +1986,22 @@ public final class PriceChartCanvasV1 extends UiNode {
       context.drawLine(marker.x, marker.y, layout.edgeX, layout.edgeY, marker.argb, 1f, 0.82f);
       context.fillRounded(layout.anchorOuter, 2.7f, background, 0.94f);
       context.fillRounded(layout.anchorInner, 1.6f, marker.argb, 0.98f);
-      context.fillRounded(layout.capsule, layout.capsule.height() * 0.5f, marker.argb, 0.94f);
+      // 买卖点圆点仍是数据图形，圆角保留；承载 B/S 代码的胶囊标签属于文字组件，
+      // 改用压缩装甲面，避免主图表里再出现与按钮同款的圆角胶囊。
+      float capsuleRadius = Math.min(4f, layout.capsule.height() * 0.35f);
+      float capsuleLarge = UiRoundedGlassPaintV1.armorLargeCut(layout.capsule, capsuleRadius);
+      float capsuleSmall = UiRoundedGlassPaintV1.armorSmallCut(capsuleLarge);
+      UiRoundedGlassPaintV1.fillArmorControl(
+          context,
+          layout.capsule,
+          capsuleLarge,
+          capsuleSmall,
+          capsuleLarge,
+          capsuleSmall,
+          marker.argb,
+          0.94f,
+          marker.argb,
+          0.28f);
       context.drawText(
           layout.fittedCode,
           layout.textRect,
@@ -2029,8 +2059,10 @@ public final class PriceChartCanvasV1 extends UiNode {
       return;
     }
     UiTheme.Colors colors = context.theme().colors();
-    UiRoundedGlassPaintV1.fillArmor(context, layout.veil, colors.surface(), 0.96f, 5f);
-    UiRoundedGlassPaintV1.outlineArmor(context, layout.veil, colors.border(), 0.48f, 1f, 5f);
+    // 成交量/指标图例底签覆盖在绘图区上方，必须遮住网格但不应呈现为细框便签；
+    // 使用不透明 surface 面层与压缩实体边，子文本仍按原布局叠在安全区内。
+    UiRoundedGlassPaintV1.fillPanel(
+        context, layout.veil, colors.surface(), 1f, 5f, colors.border(), 0.20f);
     paintTextParts(context, layout.paintedParts);
     if (!layout.paintedParts.drewAny && layout.hasFallback) {
       context.drawText(
@@ -2099,8 +2131,8 @@ public final class PriceChartCanvasV1 extends UiNode {
           0.92f);
       drawTagConnector(
           context, staticLayout.latestTag, staticLayout.latestLineY, current.latestColor);
-      UiRoundedGlassPaintV1.fillArmor(
-          context, staticLayout.latestTag, current.latestColor, 0.96f, 4f);
+      UiRoundedGlassPaintV1.fillPanel(
+          context, staticLayout.latestTag, current.latestColor, 1f, 4f, current.latestColor, 0.36f);
       context.drawText(
           staticLayout.latestPriceText,
           staticLayout.latestPriceTextRect,
@@ -2115,10 +2147,8 @@ public final class PriceChartCanvasV1 extends UiNode {
         drawTagConnector(
             context, hoverLayout.previousCloseTag, staticLayout.previousCloseY, palette.muted());
       }
-      UiRoundedGlassPaintV1.fillArmor(
-          context, hoverLayout.previousCloseTag, colors.surface(), 0.96f, 4f);
-      UiRoundedGlassPaintV1.outlineArmor(
-          context, hoverLayout.previousCloseTag, palette.muted(), 0.72f, 1f, 4f);
+      UiRoundedGlassPaintV1.fillPanel(
+          context, hoverLayout.previousCloseTag, colors.surface(), 1f, 4f, palette.muted(), 0.46f);
       context.drawText(
           staticLayout.previousCloseText,
           hoverLayout.previousCloseTextRect,
@@ -2138,8 +2168,8 @@ public final class PriceChartCanvasV1 extends UiNode {
           0.76f);
       drawTagConnector(
           context, hoverLayout.cursorPriceTag, hoverLayout.cursorLineY, palette.text());
-      UiRoundedGlassPaintV1.fillArmor(
-          context, hoverLayout.cursorPriceTag, palette.text(), 0.95f, 4f);
+      UiRoundedGlassPaintV1.fillPanel(
+          context, hoverLayout.cursorPriceTag, palette.text(), 1f, 4f, palette.text(), 0.34f);
       context.drawText(
           hoverLayout.cursorPriceText,
           hoverLayout.cursorPriceTextRect,
@@ -2232,9 +2262,10 @@ public final class PriceChartCanvasV1 extends UiNode {
         int fillColor =
             TradingWorkstationPaletteV1.mixRgb(
                 colors.warm(), colors.surface(), active ? 0.78f : 0.88f);
-        UiRoundedGlassPaintV1.fillArmor(context, rect, fillColor, 0.98f, 4f);
-        UiRoundedGlassPaintV1.outlineArmor(
-            context, rect, palette.warm(), active ? 0.96f : 0.72f, active ? 1.3f : 1f, 4f);
+        // 已实现盈亏小签沿用统一实体边；悬停项提高外圈暖色混入比例而非额外叠一道亮线，
+        // 因而矩形尺寸、文字基线和命中区域都保持不变。
+        UiRoundedGlassPaintV1.fillPanel(
+            context, rect, fillColor, 1f, 4f, palette.warm(), active ? 0.78f : 0.48f);
         UiRoundedGlassPaintV1.fillArmor(context, tag.accentRect, palette.warm(), 0.90f, 1f);
         int textColor;
         if (tag.summary == null) {
@@ -2346,8 +2377,10 @@ public final class PriceChartCanvasV1 extends UiNode {
     context.fillRounded(card.dotOuter, 3.5f, colors.surface(), 0.98f);
     context.strokeRounded(card.dotOuter, 3.5f, palette.warm(), 1.5f, 0.96f);
     context.fillRounded(card.dotInner, 1.6f, palette.warm(), 0.98f);
-    UiRoundedGlassPaintV1.fillArmor(context, card.card, colors.surface(), 0.98f, 10f);
-    UiRoundedGlassPaintV1.outlineArmor(context, card.card, palette.warm(), 0.78f, 1.2f, 10f);
+    // 交易结果卡覆盖在行情绘图区上，必须比普通浮签更高一档；不透明 surface 面层配合
+    // 三层实体边和暖色焦点外圈，取代平底加外侧描边的旧浮窗结构。
+    UiRoundedGlassPaintV1.fillPanel(
+        context, card.card, colors.surface(), 1f, 10f, palette.warm(), 0.54f);
     paintCardLabeledValue(context, card.pnlValue, palette);
     if (card.hasReturn) {
       context.drawText(
@@ -2590,7 +2623,8 @@ public final class PriceChartCanvasV1 extends UiNode {
           UiTextAlignment.LEFT);
     }
     // 常驻最新日期深色标签。
-    UiRoundedGlassPaintV1.fillArmor(context, staticLayout.latestDateTag, palette.text(), 0.95f, 4f);
+    UiRoundedGlassPaintV1.fillPanel(
+        context, staticLayout.latestDateTag, palette.text(), 1f, 4f, palette.text(), 0.30f);
     context.drawText(
         staticLayout.latestDateText,
         staticLayout.latestDateTextRect,
@@ -2599,8 +2633,8 @@ public final class PriceChartCanvasV1 extends UiNode {
         1f,
         UiTextAlignment.CENTER);
     if (hoverLayout.cursorDateTag.isPositive()) {
-      UiRoundedGlassPaintV1.fillArmor(
-          context, hoverLayout.cursorDateTag, palette.text(), 0.95f, 4f);
+      UiRoundedGlassPaintV1.fillPanel(
+          context, hoverLayout.cursorDateTag, palette.text(), 1f, 4f, palette.text(), 0.30f);
       context.drawText(
           frameLayout.cursorDateText,
           hoverLayout.cursorDateTextRect,

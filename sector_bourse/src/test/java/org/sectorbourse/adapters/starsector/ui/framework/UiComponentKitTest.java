@@ -24,6 +24,7 @@ import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TextInputStateV1;
 import org.sectorbourse.ui.TradingWorkstationHeaderLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 import org.sectorbourse.ui.WorkspaceId;
 import org.sectorbourse.uireadmodel.PriceDirectionColorConvention;
 
@@ -248,6 +249,26 @@ class UiComponentKitTest {
 
     assertEquals(3, context.chamferedFillBounds().size());
     assertTrue(context.chamferedStrokes().isEmpty());
+  }
+
+  @Test
+  void readOnlyPillUsesSolidArmorBandsAndContrastSafeInk() {
+    UiTheme.Colors colors = UiTheme.defaults().colors();
+    int tone = colors.positive();
+    UiPillV1 pill = new UiPillV1("多头", tone, false);
+    UiRoot root = new UiRoot(pill);
+    UiFrameworkTestSupport.RecordingRenderContext context = context();
+
+    root.layout(UiRect.viewport(72f, 22f), context);
+    root.paint(context);
+
+    int face = TradingWorkstationPaletteV1.mixRgb(colors.surface(), tone, 0.12f);
+    int expectedInk = colors.readableText(tone, face);
+    assertEquals(3, context.chamferedFillBounds().size());
+    assertTrue(context.chamferedStrokes().isEmpty());
+    assertTrue(
+        context.texts().get(0).contains(":" + Integer.toHexString(expectedInk) + ":"),
+        context.texts().get(0));
   }
 
   @Test

@@ -684,11 +684,10 @@ public final class CompanyRailViewV1 extends UiContainer {
       CompanyRailContentV1.SelectionV1 selection = content.selections().get(index);
       int stripSurface =
           TradingWorkstationPaletteV1.mixRgb(colors.surface(), selection.tone().argb(), 0.08f);
-      // 筛选摘要条是独立小组件，使用与卡片相同的实体倒角厚度；不再在填色外叠 1px 细框。
-      float large = UiRoundedGlassPaintV1.armorLargeCut(strip, 5f);
-      float small = UiRoundedGlassPaintV1.armorSmallCut(large);
-      UiRoundedGlassPaintV1.fillArmorControl(
-          context, strip, large, small, large, small, stripSurface, 0.98f, colors.border(), 0.18f);
+      // 筛选摘要条与列表行共用静态装甲板而非按钮面：固定面层、冷青外沿与银蓝倒角，
+      // 语义色只以低比例混入外圈，既保留可辨认的组件边界，也不让筛选状态染色大面积正文。
+      UiRoundedGlassPaintV1.fillPanel(
+          context, strip, stripSurface, 1f, 5f, selection.tone().argb(), 0.24f);
       float labelWidth =
           Math.min(
               strip.width() * 0.44f,
@@ -787,27 +786,27 @@ public final class CompanyRailViewV1 extends UiContainer {
                       colors.surface(),
                       colors.surfaceAlternate(),
                       (index & 1) == 0 ? 0.66f : 0.48f);
-      if (row.selected()) {
-        float large = UiRoundedGlassPaintV1.armorLargeCut(rowRect, 7f);
-        float small = UiRoundedGlassPaintV1.armorSmallCut(large);
-        UiRoundedGlassPaintV1.fillArmorControl(
-            context, rowRect, large, small, large, small, rowSurface, 1f, colors.focus(), 0.62f);
-      } else if (hovered) {
-        float large = UiRoundedGlassPaintV1.armorLargeCut(rowRect, 7f);
-        float small = UiRoundedGlassPaintV1.armorSmallCut(large);
-        UiRoundedGlassPaintV1.fillArmorControl(
-            context, rowRect, large, small, large, small, rowSurface, 1f, colors.focus(), 0.26f);
-      } else {
-        UiRoundedGlassPaintV1.fillArmor(context, rowRect, rowSurface, 1f, 7f);
-      }
+      // 行卡片无论是否选中都是独立组件：统一三层实体边，选中/悬停只改变外圈混色，
+      // 普通行回到结构边色阶。调用方仍在 rowSurface 上计算名称与副标题对比度。
+      UiRoundedGlassPaintV1.fillPanel(
+          context,
+          rowRect,
+          rowSurface,
+          1f,
+          7f,
+          row.selected() || hovered ? colors.focus() : colors.border(),
+          row.selected() ? 0.62f : hovered ? 0.26f : 0.04f);
       int statusWidth =
           Math.min(
               74, Math.max(46, Math.round(context.textWidth(row.statusText(), BODY_FONT) + 14f)));
       int statusLeft = Math.round(rowRect.right() - 8f - statusWidth);
       UiRect statusRect = UiRect.of(statusLeft, rowRect.y() + 9f, statusWidth, 20f);
-      UiRoundedGlassPaintV1.fillArmor(context, statusRect, row.statusTone().argb(), 0.16f, 7f);
-      UiRoundedGlassPaintV1.outlineArmor(
-          context, statusRect, row.statusTone().argb(), 0.38f, 1f, 7f);
+      int rawStatusTone = row.statusTone().argb();
+      int statusSurface = TradingWorkstationPaletteV1.mixRgb(rowSurface, rawStatusTone, 0.16f);
+      // 状态签先把 16% 语义色预合成到当前行面层，再用同一个不透明结果绘制面层和文字；
+      // 这消除旧代码“绘制按 16%、文字按 13%”的底色偏差，也避免状态签在悬停行上发脏。
+      UiRoundedGlassPaintV1.fillPanel(
+          context, statusRect, statusSurface, 1f, 7f, rawStatusTone, 0.42f);
       int nameLeft = Math.round(rowRect.x() + 9f);
       int nameWidth = Math.max(1, statusLeft - 7 - nameLeft);
       int preferredName =
@@ -834,14 +833,12 @@ public final class CompanyRailViewV1 extends UiContainer {
             colors.readableText(colors.mutedText(), rowSurface),
             UiTextAlignment.LEFT);
       }
-      int statusSurface =
-          TradingWorkstationPaletteV1.mixRgb(colors.surface(), row.statusTone().argb(), 0.13f);
       drawText(
           context,
           row.statusText(),
           statusRect,
           BODY_FONT,
-          colors.readableText(row.statusTone().argb(), statusSurface),
+          colors.readableText(rawStatusTone, statusSurface),
           UiTextAlignment.CENTER);
     }
   }

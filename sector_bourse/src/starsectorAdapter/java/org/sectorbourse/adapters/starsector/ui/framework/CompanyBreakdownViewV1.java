@@ -625,8 +625,10 @@ final class CompanyBreakdownViewV1 extends UiContainer {
       UiTheme.Colors colors = context.theme().colors();
       UiRect surface =
           UiRect.of(bounds().x(), bounds().y() + 1, bounds().width(), bounds().height() - 2);
-      UiRoundedGlassPaintV1.fillArmor(context, surface, colors.surface(), 0.96f, 6f);
-      UiRoundedGlassPaintV1.outlineArmor(context, surface, colors.border(), 0.28f, 1f, 6f);
+      // 明细行是完整信息组件而非裸文本：面层固定为 surface，尾值语义色只混入外圈，
+      // 三层实体边取代“填色 + 1px 轮廓”，同时保持三列文字原有底色与对比度。
+      UiRoundedGlassPaintV1.fillPanel(
+          context, surface, colors.surface(), 1f, 6f, row.tone().argb(colors), 0.20f);
       super.paint(context);
     }
   }
@@ -754,7 +756,9 @@ final class CompanyBreakdownViewV1 extends UiContainer {
       UiTheme.Colors colors = context.theme().colors();
       UiRect surface =
           UiRect.of(bounds().x(), bounds().y() + 1, bounds().width(), bounds().height() - 2);
-      UiRoundedGlassPaintV1.fillArmor(context, surface, colors.surface(), 0.96f, 6f);
+      // 摘要行与明细行共用同一压缩装甲几何；数值语义只轻染外圈，不把整块行背景染成方向色。
+      UiRoundedGlassPaintV1.fillPanel(
+          context, surface, colors.surface(), 1f, 6f, value.tone().argb(colors), 0.20f);
       super.paint(context);
     }
   }

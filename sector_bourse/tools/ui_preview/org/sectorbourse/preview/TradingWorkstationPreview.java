@@ -1031,7 +1031,12 @@ public final class TradingWorkstationPreview {
       switch (workspace) {
         case MARKETS:
           PreviewMarketScreenerV1.drawMain(
-              clipped, area.x(), area.y(), Math.max(1f, contentRight - area.x()), area.height());
+              clipped,
+              area.x(),
+              area.y(),
+              Math.max(1f, contentRight - area.x()),
+              area.height(),
+              frameTimeNanos);
           return;
         case ORDERS:
           drawOrdersDashboard(

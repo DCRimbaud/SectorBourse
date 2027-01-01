@@ -225,6 +225,10 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
       workstationScale =
           TradingWorkstationLayoutV1.uniformScaleFor(workstationWidth, workstationHeight);
       dialog.hideTextPanel();
+      // 原版 InteractionDialog 会保留独立的提示标签，clearOptions() 只删除选项而不清这段文本；
+      // 透明舷窗和自定义壳层会把它以“你决定”等本地化句子透出来。显式置空后，该标签自动收为 0 宽，
+      // 不影响后续文本回退路径；若初始化失败，deactivateWorkstationToTextFallback() 会恢复文本面板。
+      dialog.setPromptText("");
       OptionPanelAPI initialOptions = dialog.getOptionPanel();
       if (initialOptions != null) {
         // 自定义可视层覆盖原生交互壳；清掉底层选项，避免透明舷窗把“你决定”等原版文字选项透出来。
@@ -1387,7 +1391,9 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     OptionPanelAPI options = dialog.getOptionPanel();
     options.clearOptions();
     if (session().nativeWorkstation) {
-      // 原生版工作台自绘关闭按钮与全局 Esc；不再向底层 OptionPanel 写任何可见选项。
+      // 原生版工作台自绘关闭按钮与全局 Esc；每次重建/关闭嵌套数值框后都重新置空
+      // 原版独立提示标签，避免游戏把默认“你决定”写回后再次从透明舷窗透出。
+      dialog.setPromptText("");
       return;
     }
     String close = session().localization.text(TerminalLocalization.KEY_CLOSE, "Close");

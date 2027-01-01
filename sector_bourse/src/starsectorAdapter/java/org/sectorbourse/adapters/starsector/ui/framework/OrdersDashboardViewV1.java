@@ -13,6 +13,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import org.sectorbourse.ui.TextInputStateV1;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 import org.sectorbourse.ui.TradingWorkstationPortholeV1;
 
 /** 订单主工作区的生产 retained 仪表盘。 */
@@ -679,7 +680,10 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
       float titleWidth = Math.max(1f, title.measuredWidth() + 1f);
       title.draw(context, panel.x() + 16f, panel.y() + 9f, titleWidth, 24f, colors.text(), 1f);
       UiRect countChip = UiRect.of(panel.x() + 16f + titleWidth + 6f, panel.y() + 10f, 30f, 23f);
-      UiRoundedGlassPaintV1.fillArmor(context, countChip, colors.rail(), 0.86f, 6f);
+      // 卡片数徽章与面板标题处于同一视线，使用压缩三层装甲边；Rail 面层保持不透明，
+      // 数字仍以 mutedText 在真实面层上检查对比度，不靠细框把徽章和背景区分开。
+      UiRoundedGlassPaintV1.fillPanel(
+          context, countChip, colors.rail(), 1f, 6f, colors.border(), 0.10f);
       count.draw(
           context,
           countChip.x() + 3f,
@@ -729,8 +733,9 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
               bounds().right() - width - 18f, bounds().y() + 44f + rowHeight + 12f, width, 112f);
       int background = colors.text();
       int foreground = colors.background();
-      UiRoundedGlassPaintV1.fillArmor(context, box, background, 0.96f, 8f);
-      UiRoundedGlassPaintV1.outlineArmor(context, box, colors.border(), 0.72f, 1f, 8f);
+      // 悬停详情是临时浮窗，仍使用完整不透明反色面层；高优先级由三层实体装甲和反色
+      // 直接建立，不再用平底外挂第二条细边。foreground 始终按 background 计算对比度。
+      UiRoundedGlassPaintV1.fillPanel(context, box, background, 1f, 8f, colors.border(), 0.34f);
       context.pushClip(box);
       try {
         context.drawText(
@@ -932,7 +937,10 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
           1f,
           UiTextAlignment.LEFT);
       UiRect typeChip = UiRect.of(rect.x() + 12f, rect.y() + 42f, 54f, 22f);
-      UiRoundedGlassPaintV1.fillArmor(context, typeChip, colors.rail(), 0.86f, 6f);
+      // 委托类型签位于卡片内部第二行，必须比父卡低一档；压缩装甲边仍保留冷青外沿与
+      // 银蓝倒角，但面层只有 Rail 本身，视觉不会与父卡争夺主层级。
+      UiRoundedGlassPaintV1.fillPanel(
+          context, typeChip, colors.rail(), 1f, 6f, colors.border(), 0.08f);
       context.drawText(
           card.typeLabel(),
           UiRect.of(typeChip.x() + 4f, typeChip.y() + 4f, typeChip.width() - 8f, 14f),
@@ -1156,8 +1164,12 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
         UiRect timelineBand =
             UiRect.of(
                 panel.x() + 12f, panel.y() + 45f, Math.max(1f, contentRect.width() - 24f), 56f);
-        UiRoundedGlassPaintV1.fillArmor(context, timelineBand, colors.surface(), 0.78f, 8f);
-        UiRoundedGlassPaintV1.outlineArmor(context, timelineBand, colors.border(), 0.24f, 1f, 8f);
+        int timelineSurface =
+            TradingWorkstationPaletteV1.mixRgb(colors.surfaceAlternate(), colors.surface(), 0.78f);
+        // 时间轴底板属于执行信息容器：先把 78% 白色叠在面板本色上得到真实最终面层，
+        // 再用共享装甲板锁定边界；进度线、刻度与节点仍在最上层独立绘制，颜色语义不被边框改变。
+        UiRoundedGlassPaintV1.fillPanel(
+            context, timelineBand, timelineSurface, 1f, 8f, colors.border(), 0.18f);
         float step = innerW / count;
         float timelineY = panel.y() + 66f;
         AccountDashboardUiSupportV1.paintTicks(

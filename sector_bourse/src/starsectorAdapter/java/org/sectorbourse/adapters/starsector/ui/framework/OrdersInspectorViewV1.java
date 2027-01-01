@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 订单工作区右侧的生产 retained 检查器。 */
 public final class OrdersInspectorViewV1 extends UiContainer implements RetainedPageViewV1 {
@@ -600,8 +601,12 @@ public final class OrdersInspectorViewV1 extends UiContainer implements Retained
       if (index == constraints.highlightedRow()) {
         UiRect highlight =
             UiRect.of(row.x() - 6f, row.y() - 2f, row.width() + 12f, row.height() + 2f);
-        UiRoundedGlassPaintV1.fillArmor(context, highlight, colors.focus(), 0.12f, 8f);
-        UiRoundedGlassPaintV1.outlineArmor(context, highlight, colors.focus(), 0.36f, 1f, 8f);
+        int highlightSurface =
+            TradingWorkstationPaletteV1.mixRgb(colors.surface(), colors.focus(), 0.12f);
+        // 高亮行先按原来的 12% 焦点色预合成不透明面层，再交给共享装甲板；
+        // 这样选中提示仍有清楚的实体边界，而不是在半透明底外再挂一条细蓝线。
+        UiRoundedGlassPaintV1.fillPanel(
+            context, highlight, highlightSurface, 1f, 8f, colors.focus(), 0.28f);
       }
       constraintLabels
           .get(index)

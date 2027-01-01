@@ -170,15 +170,28 @@ public final class Tabs extends UiNode {
     }
     int tabWidth = tabWidth(content.width());
     float radius = UiRoundedGlassPaintV1.controlRadius(context);
-    // 浅灰圆角凹槽承载整组页签；未选中项 hover 时抬成白色小胶囊。
+    // 下沉凹槽承载整组页签；未选中项 hover 时抬成三层压缩装甲片，不再用半透明平底
+    // 冒充按钮，所有未选/悬停/选中高度共享同一切角公式。
     UiRoundedGlassPaintV1.groove(context, content.toRect(), radius);
     context.pushClip(content.toRect());
     try {
       UiRect selectedSurface = tabSurface(content, selectedIndex, tabWidth);
       if (hoveredIndex >= 0 && hoveredIndex != selectedIndex) {
         UiRect hoveredSurface = tabSurface(content, hoveredIndex, tabWidth);
-        UiRoundedGlassPaintV1.fillArmor(
-            context, hoveredSurface, theme.colors().surface(), 0.94f, Math.max(1f, radius - 1f));
+        float hoverRadius = Math.max(1f, radius - 1f);
+        float large = UiRoundedGlassPaintV1.armorLargeCut(hoveredSurface, hoverRadius);
+        float small = UiRoundedGlassPaintV1.armorSmallCut(large);
+        UiRoundedGlassPaintV1.fillArmorControl(
+            context,
+            hoveredSurface,
+            large,
+            small,
+            large,
+            small,
+            theme.colors().surface(),
+            1f,
+            theme.colors().focus(),
+            0.18f);
       }
       boolean animating;
       if (pendingFromIndex >= 0

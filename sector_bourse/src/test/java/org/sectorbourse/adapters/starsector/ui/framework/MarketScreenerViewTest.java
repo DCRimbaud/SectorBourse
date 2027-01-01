@@ -18,6 +18,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.ui.TradingWorkstationPortholeV1;
 import org.sectorbourse.uireadmodel.PriceDirectionColorConvention;
 
 class MarketScreenerViewTest {
@@ -78,6 +79,8 @@ class MarketScreenerViewTest {
     root.paint(context);
 
     assertEquals(0, view.tabs().selectedIndex());
+    assertFalse(
+        view.portholeBounds().isPositive(), "list mode must not reserve a heatmap porthole");
     assertTrue(view.tabs().bounds().isPositive());
     assertEquals(2, view.toolbarButtons().size());
     assertNotNull(view.table());
@@ -432,6 +435,58 @@ class MarketScreenerViewTest {
   }
 
   @Test
+  void sparseIndustryHeatmapPlacesCenteredPortholeBelowMeasuredTiles() {
+    List<MarketScreenerContentV1.HeatmapTileV1> tiles =
+        Arrays.asList(
+            tile("sector-a", "采矿", "+0.70%", true),
+            tile("sector-b", "农业", "+0.06%", false),
+            tile("sector-c", "能源", "-0.60%", false),
+            tile("sector-d", "物流", "-0.80%", false),
+            tile("sector-e", "科研", "+0.90%", false),
+            tile("sector-f", "服务", "-0.20%", false));
+    MarketScreenerContentV1 content =
+        MarketScreenerContentV1.builder("列表", "板块热度")
+            .selectedView(MarketScreenerContentV1.ViewV1.HEATMAP, index -> {})
+            .summary("82 家上市公司", "观察周期 周涨跌")
+            .heatmap("行业热力图", tiles, sectorId -> {})
+            .build();
+    MarketScreenerViewV1 view = new MarketScreenerViewV1(1100, 760, content);
+    UiRoot root = new UiRoot(view);
+    for (UiNode target : view.focusTargets()) {
+      root.registerFocusTarget(target);
+    }
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(1100f, 760f), context);
+    root.paint(context);
+
+    UiRect hole = view.portholeBounds();
+    UiRect viewport = view.scrollView().contentViewport();
+    assertTrue(
+        hole.isPositive(),
+        "sparse industry heatmap should expose the remaining observation window");
+    assertTrue(
+        hole.width() > TradingWorkstationPortholeV1.MAX_INLINE_WIDTH,
+        "main heatmap porthole must use the full safe width instead of the sidebar inline cap");
+    assertTrue(
+        hole.height() > TradingWorkstationPortholeV1.MAX_INLINE_HEIGHT,
+        "main heatmap porthole must use the available blank height below sparse tiles");
+    assertTrue(
+        hole.y() > view.heatmap().bounds().bottom(), "porthole must stay below measured heatmap");
+    assertTrue(hole.bottom() <= viewport.bottom() - 30f);
+    assertEquals(viewport.x() + (viewport.width() - hole.width()) * 0.5f, hole.x(), 0.01f);
+    for (int index = 0; index < view.heatmap().tileCount(); index++) {
+      assertFalse(
+          overlaps(view.heatmap().tileBounds(index), hole),
+          "porthole must never cover a heatmap tile when the content is sparse");
+    }
+    assertEquals(
+        6,
+        context.chamferedRoundedHoleFills().size(),
+        "outer panel and scroll-frame band must each cut the same porthole through three armor layers");
+  }
+
+  @Test
   void treemapAreaFollowsMarketWeightAndKeepsSmallTileVisible() {
     List<MarketScreenerContentV1.HeatmapTileV1> tiles =
         Arrays.asList(
@@ -572,6 +627,9 @@ class MarketScreenerViewTest {
     assertNotNull(heatmap);
     assertEquals(320, heatmap.tileCount());
     ScrollView scroll = view.scrollView();
+    assertFalse(
+        view.portholeBounds().isPositive(),
+        "hundreds of company tiles must consume the remaining height and hide the porthole");
     assertTrue(
         scroll.contentHeight() > scroll.contentViewport().height() * 5f,
         "320 companies must create a genuinely scrollable treemap");

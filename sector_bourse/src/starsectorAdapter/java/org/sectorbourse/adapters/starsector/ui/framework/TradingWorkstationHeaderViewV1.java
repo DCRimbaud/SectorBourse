@@ -432,8 +432,10 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
       UiRenderContext context, TradingWorkstationLayoutV1.Bounds bounds, UiTheme.Colors colors) {
     UiRect rect = UiRect.hostBounds(bounds.x(), bounds.y(), bounds.width(), bounds.height());
     float radius = TradingWorkstationChromeV1.HEADER_CARD_RADIUS;
-    UiRoundedGlassPaintV1.fillArmor(context, rect, colors.surfaceAlternate(), 0.98f, radius);
-    UiRoundedGlassPaintV1.outlineArmor(context, rect, colors.border(), 0.32f, 1f, radius);
+    // 命令栏资金、时间与行业卡都属于实体组件：预合成面层后使用同一三层装甲板，
+    // 让浅色边缘保持冷青外沿和银蓝倒角，而不是白底外挂一条 1px 灰蓝线。
+    UiRoundedGlassPaintV1.fillPanel(
+        context, rect, colors.surfaceAlternate(), 1f, radius, colors.border(), 0.08f);
   }
 
   private void paintHeaderAccents(UiRenderContext context) {
@@ -475,8 +477,6 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
         context,
         bounds,
         colors.focus(),
-        colors.info(),
-        colors.warning(),
         0.92f,
         hoveredSlot == TradingWorkstationHeaderLayoutV1.SlotV1.PORTHOLE
             || hoveredSlot == TradingWorkstationHeaderLayoutV1.SlotV1.CLOSE);
@@ -486,8 +486,6 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
       UiRenderContext context,
       TradingWorkstationLayoutV1.Bounds bounds,
       int primary,
-      int secondary,
-      int warm,
       float opacity,
       boolean spacecraft) {
     if (bounds.width() < 40f || bounds.height() < 24f) {
@@ -496,12 +494,10 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
     float strength = Math.max(0f, Math.min(1f, opacity));
     UiRect glass = UiRect.hostBounds(bounds.x(), bounds.y(), bounds.width(), bounds.height());
     if (spacecraft) {
-      float large = Math.max(2f, Math.min(7f, glass.height() * 0.22f));
-      float small = Math.max(1f, Math.min(3f, large * 0.45f));
-      UiRoundedGlassPaintV1.fillChamfered(
-          context, glass, large, small, large, small, primary, 0.05f * strength);
-      UiRoundedGlassPaintV1.outlineChamfered(
-          context, glass, large, small, large, small, primary, 0.58f * strength, 1.15f);
+      // 舷窗/关闭按钮已自行绘制完整按钮装甲，外层悬停不再铺半透明面覆盖字形；
+      // 只补一圈 2–3px 的透明中心实心环带强调命中槽位。
+      UiRoundedGlassPaintV1.highlightArmorRim(
+          context, glass, TradingWorkstationChromeV1.HEADER_CARD_RADIUS, primary, 0.72f * strength);
       return;
     }
     float radius =
@@ -510,10 +506,9 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
             Math.min(
                 TradingWorkstationChromeV1.HEADER_CARD_RADIUS,
                 Math.min(glass.width(), glass.height()) * 0.5f));
-    UiRoundedGlassPaintV1.fillPanel(context, glass, primary, 0.05f * strength, radius);
-    UiRoundedGlassPaintV1.outlinePanel(context, glass, primary, 0.58f * strength, 1.15f, radius);
-    UiRoundedGlassPaintV1.paintGlassSheen(
-        context, glass, primary, secondary, warm, strength * 0.72f, radius);
+    // 非按钮槽位沿用同一厚环带，不再铺半透明平底或调用 outlinePanel；
+    // 悬停注意力只由完整实体环带承担，不追加会压住正文的短高光条。
+    UiRoundedGlassPaintV1.highlightArmorRim(context, glass, radius, primary, 0.64f * strength);
   }
 
   @Override

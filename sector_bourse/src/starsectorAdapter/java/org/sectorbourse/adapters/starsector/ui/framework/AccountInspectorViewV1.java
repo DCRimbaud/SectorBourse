@@ -365,7 +365,10 @@ public final class AccountInspectorViewV1 extends UiContainer implements Retaine
             transferRect.y() + 8f,
             availableWidth,
             24f);
-    UiRoundedGlassPaintV1.fillArmor(context, chip, colors.surfaceAlternate(), 1f, 8f);
+    // “可用资金”是独立信息徽章，使用与卡片一致的三层实体边；面层不变，
+    // 因而右侧文本仍按 surfaceAlternate 进行对比度计算，不改变原有信息层级。
+    UiRoundedGlassPaintV1.fillPanel(
+        context, chip, colors.surfaceAlternate(), 1f, 8f, colors.border(), 0.10f);
     transferAvailable.draw(
         context, chip.x() + 4f, chip.y(), chip.width() - 8f, chip.height(), colors.focus(), 1f);
   }
@@ -397,7 +400,10 @@ public final class AccountInspectorViewV1 extends UiContainer implements Retaine
       NoticeView notice = noticeViews.get(index);
       float rowY = eventsY + index * 38f;
       UiRect dateChip = UiRect.of(calendarRect.x() + 16f, rowY, 54f, 25f);
-      UiRoundedGlassPaintV1.fillArmor(context, dateChip, colors.surface(), 0.96f, 7f);
+      // 日期徽章有独立外轮廓，使用压缩装甲板而不是单层白块；语义日期色仍只落在文字上，
+      // 不把涨跌色铺进结构边，避免事件类型被误解成方向信号。
+      UiRoundedGlassPaintV1.fillPanel(
+          context, dateChip, colors.surface(), 1f, 7f, notice.tone.argb(colors), 0.24f);
       notice.date.draw(
           context,
           dateChip.x() + 2f,

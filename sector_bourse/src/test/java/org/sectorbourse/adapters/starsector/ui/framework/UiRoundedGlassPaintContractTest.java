@@ -88,6 +88,45 @@ class UiRoundedGlassPaintContractTest {
   }
 
   @Test
+  void compactPanelKeepsThreeLayerArmorButScalesBandsToProtectTextHeight() {
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    UiRect bounds = UiRect.hostBounds(12f, 18f, 96f, 22f);
+
+    UiRoundedGlassPaintV1.fillPanel(context, bounds, 0xfff7fafc, 1f, 6f);
+
+    // 22px 小标签仍必须有外圈、倒角和面层三段；共享几何按高度缩到 0.72 左右，
+    // 让环带保持可见而不是把可用文字高度压成一条细缝。
+    assertEquals(3, context.chamferedFillBounds().size());
+    assertTrue(
+        context.chamferedFillBounds().get(0).height()
+                - context.chamferedFillBounds().get(2).height()
+            > 4f);
+    assertTrue(
+        context.chamferedFillBounds().get(0).width() - context.chamferedFillBounds().get(2).width()
+            > 4f);
+    assertTrue(context.chamferedStrokes().isEmpty());
+  }
+
+  @Test
+  void sixteenPixelChartTagStillUsesThreeLayerArmor() {
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    UiRect bounds = UiRect.hostBounds(30f, 12f, 58f, 16f);
+
+    UiRoundedGlassPaintV1.fillPanel(context, bounds, 0xfff7fafc, 1f, 4f, 0xff89a2b8, 0.46f);
+
+    // 价格轴和图表浮签常为 16px 高，不能再因低于旧阈值而退回单层白块；
+    // 0.5 倍环带仍能保留外圈、倒角和面层，且总厚度不足 3.5px。
+    assertEquals(3, context.chamferedFillBounds().size());
+    assertTrue(
+        context.chamferedFillBounds().get(0).height()
+                - context.chamferedFillBounds().get(2).height()
+            >= 3.2f);
+    assertTrue(context.chamferedStrokes().isEmpty());
+  }
+
+  @Test
   void buttonControlSurfaceBuildsBeveledThicknessWithoutOutlineStroke() {
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
@@ -137,6 +176,22 @@ class UiRoundedGlassPaintContractTest {
   }
 
   @Test
+  void hoverAccentDrawsThickHollowArmorRimWithoutCoveringInterior() {
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    UiRect bounds = UiRect.hostBounds(40f, 8f, 150f, 34f);
+
+    UiRoundedGlassPaintV1.highlightArmorRim(context, bounds, 8f, 0xff58c6e7, 0.78f);
+
+    // 悬停强调在子节点之后绘制，只能用带透明内孔的厚环，不能铺整块半透明色或退回 1px 描边。
+    assertEquals(1, context.chamferedRoundedHoleFills().size());
+    assertTrue(context.chamferedRoundedHoleFills().get(0).contains(":rh="));
+    assertEquals(1, context.chamferedFills().size());
+    assertTrue(context.chamferedFills().get(0).contains(">hole="));
+    assertTrue(context.chamferedStrokes().isEmpty());
+  }
+
+  @Test
   void armorWithRectHolesPublishesBothTransparentSafetyBeltsOnce() {
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
@@ -166,30 +221,5 @@ class UiRoundedGlassPaintContractTest {
     // 主面板扣孔时也必须保留外圈、倒角、面层三段实心结构，不能退回单层底板加一条外框。
     assertEquals(3, rectContext.chamferedRectHoleFills().size());
     assertTrue(rectContext.chamferedStrokes().isEmpty());
-  }
-
-  @Test
-  void glassAccentsAreRestrainedStaticSheenWithoutFlowOrStrokes() {
-    UiRect bounds = UiRect.hostBounds(10f, 20f, 180f, 80f);
-    UiFrameworkTestSupport.RecordingRenderContext first =
-        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults(), 0L);
-    UiRoundedGlassPaintV1.paintGlassAccents(
-        first, bounds, 0xff7cc3ff, 0xffcdacff, 0xffe1b84c, 0.92f, 16f);
-    UiRoundedGlassPaintV1.paintGlassSheen(
-        first, bounds, 0xff7cc3ff, 0xffcdacff, 0xffe1b84c, 0.92f, 16f);
-
-    assertTrue(!first.roundedFills().isEmpty());
-    assertTrue(first.roundedFills().size() <= 6);
-    assertTrue(first.lineSegments().isEmpty());
-    assertTrue(first.roundedStrokes().isEmpty());
-    assertTrue(first.fillBounds().size() == first.roundedFills().size());
-    UiFrameworkTestSupport.RecordingRenderContext later =
-        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults(), 6_000_000_000L);
-    UiRoundedGlassPaintV1.paintGlassAccents(
-        later, bounds, 0xff7cc3ff, 0xffcdacff, 0xffe1b84c, 0.92f, 16f);
-    UiRoundedGlassPaintV1.paintGlassSheen(
-        later, bounds, 0xff7cc3ff, 0xffcdacff, 0xffe1b84c, 0.92f, 16f);
-    assertTrue(first.roundedFills().equals(later.roundedFills()));
-    assertTrue(later.lineSegments().isEmpty());
   }
 }

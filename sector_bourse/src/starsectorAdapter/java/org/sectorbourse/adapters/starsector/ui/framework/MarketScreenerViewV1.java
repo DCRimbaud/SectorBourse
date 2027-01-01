@@ -15,10 +15,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.sectorbourse.ui.TradingWorkstationMetricsV1;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
+import org.sectorbourse.ui.TradingWorkstationPortholeV1;
 import org.sectorbourse.ui.WorkstationButtonRowLayoutV1;
 
 /** 行情页运行时与 Java2D 预览共同消费的 retained 页面视图。 */
-public final class MarketScreenerViewV1 extends UiContainer {
+public final class MarketScreenerViewV1 extends UiContainer implements RetainedPageViewV1 {
   private static final int TAB_HEIGHT = 32;
   private static final int TAB_GAP = 4;
   private static final int TOOLBAR_SIDE_PADDING = 12;
@@ -30,6 +32,10 @@ public final class MarketScreenerViewV1 extends UiContainer {
   private static final int PAGER_BUTTON_HEIGHT = TradingWorkstationMetricsV1.CONTROL_HEIGHT;
   private static final int PAGER_SIDE_PADDING = 12;
   private static final int PAGER_STATUS_GAP = 8;
+
+  /** 与 ScrollView 的 padding 一致，用于把正文总高度还原成真实内容底部。 */
+  private static final int BODY_PADDING = 4;
+
   // 摘要卡可换成中英多行，另含滚动内边距、分节标题与表头；预留不足会让最后一整行被视口底边裁掉。
   private static final int PAGE_SUMMARY_RESERVE = 168;
 
@@ -41,6 +47,15 @@ public final class MarketScreenerViewV1 extends UiContainer {
   private UiRect toolbarBandRect = UiRect.EMPTY;
   private UiRect scrollFrameRect = UiRect.EMPTY;
   private UiRect footerBandRect = UiRect.EMPTY;
+
+  /** 行业热力图下方由真实内容测量得到的渲染挖空开口；列表与公司热力图保持空矩形。 */
+  private UiRect portholeBounds = UiRect.EMPTY;
+
+  /** 布局期预扩出的窗框安全带与圆角，绘制热路径不再逐帧分配或重算。 */
+  private UiRect portholeCutout = UiRect.EMPTY;
+
+  private float portholeCutoutRadius;
+
   private final Map<String, Button> actions;
   private final Text summaryLead;
   private final Text summaryDetail;
@@ -165,7 +180,7 @@ public final class MarketScreenerViewV1 extends UiContainer {
               1f));
     }
     // 摘要、热力图和下方排行属于同一个纵向 ScrollView；排行不是粘性底栏，会跟随全部色块一起滚动。
-    scrollView = new ScrollView(UiStyle.of().fillWidth(true).padding(4), body);
+    scrollView = new ScrollView(UiStyle.of().fillWidth(true).padding(BODY_PADDING), body);
     addChild(tabs);
     for (Button button : toolbarButtons) {
       addChild(button);
@@ -300,6 +315,16 @@ public final class MarketScreenerViewV1 extends UiContainer {
     return scrollView;
   }
 
+  /**
+   * 返回行业热力图下方由真实正文高度推导出的舷窗开口。
+   *
+   * <p>开口只在该页展示行业热力图且正文未填满滚动视口时存在；切换到公司热力图或列表后， 正文高度与模式条件立即使其变为空矩形，宿主不会残留旧舷窗或误挖空新页面。
+   */
+  @Override
+  public UiRect portholeBounds() {
+    return portholeBounds;
+  }
+
   public List<Button> toolbarButtons() {
     return Collections.unmodifiableList(new ArrayList<Button>(toolbarButtons));
   }
@@ -316,19 +341,37 @@ public final class MarketScreenerViewV1 extends UiContainer {
               bounds().y() + 2f,
               Math.max(1f, bounds().width() - 4f),
               Math.max(1f, bounds().height() - 4f));
-      UiRoundedGlassPaintV1.fillPanel(
-          context,
-          surface,
-          colors.surface(),
-          1f,
-          Math.max(0f, UiRoundedGlassPaintV1.panelRadius(context) - 2f));
+      float surfaceRadius = Math.max(0f, UiRoundedGlassPaintV1.panelRadius(context) - 2f);
+      if (portholeCutout.isPositive()) {
+        // 外层面板先在真实开口及窗框安全带处挖空；否则 ScrollView 的透明区域仍会被白色底板盖住。
+        UiRoundedGlassPaintV1.fillPanelWithRoundedHole(
+            context,
+            surface,
+            colors.surface(),
+            1f,
+            surfaceRadius,
+            portholeCutout,
+            portholeCutoutRadius);
+      } else {
+        UiRoundedGlassPaintV1.fillPanel(context, surface, colors.surface(), 1f, surfaceRadius);
+      }
       // 中间面板按“工具带 / 正文视口 / 分页带”三层铺底：外层仍是工作台白色面板，
       // 轻冷色内衬提供清晰分隔，避免页签、摘要、热力图和分页挤成同一张白纸。
       if (toolbarBandRect.isPositive()) {
         paintBand(context, toolbarBandRect, colors, colors.surfaceAlternate(), 0.80f, 0.44f, 14f);
       }
       if (scrollFrameRect.isPositive()) {
-        paintBand(context, scrollFrameRect, colors, colors.surface(), 1f, 0.38f, 14f);
+        // 正文带本身也是不透明面板；只有它与外层同时挖空，底层 Campaign 星图才能从剩余区域透出。
+        paintBand(
+            context,
+            scrollFrameRect,
+            colors,
+            colors.surface(),
+            1f,
+            0.38f,
+            14f,
+            portholeCutout,
+            portholeCutoutRadius);
       }
       if (footerBandRect.isPositive()) {
         paintBand(context, footerBandRect, colors, colors.surfaceAlternate(), 0.58f, 0.34f, 12f);
@@ -356,12 +399,37 @@ public final class MarketScreenerViewV1 extends UiContainer {
       float fillOpacity,
       float outlineOpacity,
       float radius) {
-    UiRoundedGlassPaintV1.fillArmor(context, rect, fillArgb, fillOpacity, radius);
-    UiRoundedGlassPaintV1.outlineArmor(context, rect, colors.border(), outlineOpacity, 1f, radius);
-    context.fill(
-        UiRect.of(rect.x() + radius, rect.y() + 1.2f, Math.max(1f, rect.width() - radius * 2f), 1f),
-        colors.surface(),
-        0.58f);
+    paintBand(
+        context, rect, colors, fillArgb, fillOpacity, outlineOpacity, radius, UiRect.EMPTY, 0f);
+  }
+
+  /**
+   * 绘制可挖空内部带的变体，确保市场热力图舷窗不会被二层滚动底板遮住。
+   *
+   * <p>三层环带仍由共享 {@link UiRoundedGlassPaintV1#fillPanelWithRoundedHole} 生成；工具栏和页脚没有
+   * 开口时继续走无孔版本，避免为不相关区域多做一次空矩形判断之外的工作。
+   */
+  private static void paintBand(
+      UiRenderContext context,
+      UiRect rect,
+      UiTheme.Colors colors,
+      int fillArgb,
+      float fillOpacity,
+      float outlineOpacity,
+      float radius,
+      UiRect cutout,
+      float cutoutRadius) {
+    // 工具带、正文视口和页脚带是行情页内部的三块独立区域；先按原来的透明度把色面与
+    // 白色工作面预合成，再用同一不透明面层绘制三层实体边。这样版式层级不再依赖
+    // 顶部那根 1px 高光或外圈细描边，滚动重绘也少一次额外矩形提交。
+    int composited = TradingWorkstationPaletteV1.mixRgb(colors.surface(), fillArgb, fillOpacity);
+    if (cutout != null && cutout.isPositive()) {
+      UiRoundedGlassPaintV1.fillPanelWithRoundedHole(
+          context, rect, composited, 1f, radius, cutout, cutoutRadius);
+    } else {
+      UiRoundedGlassPaintV1.fillPanel(
+          context, rect, composited, 1f, radius, colors.border(), outlineOpacity);
+    }
   }
 
   @SuppressFBWarnings(
@@ -459,6 +527,8 @@ public final class MarketScreenerViewV1 extends UiContainer {
     } else {
       UiLayoutPass.layoutChild(scrollView, UiRect.of(0, cursorY, viewWidth, scrollHeight), context);
     }
+    portholeBounds = resolvePortholeBounds();
+    updatePortholeCutout();
     if (pager == null) {
       return;
     }
@@ -480,6 +550,65 @@ public final class MarketScreenerViewV1 extends UiContainer {
         nextButton, UiRect.of(nextX, pagerY, PAGER_BUTTON_WIDTH, PAGER_BUTTON_HEIGHT), context);
     footerBandRect =
         UiRect.of(6f, Math.max(0f, pagerY - 4f), Math.max(1f, viewWidth - 12f), PAGER_HEIGHT + 2f);
+  }
+
+  /**
+   * 从真实布局后的 ScrollView 正文高度推导行业热力图下的舷窗。
+   *
+   * <p>这里只允许行业热力图使用：公司热力图通常包含几十到数百个色块，应先保证全部公司可达，不因固定留窗挤压数据；列表页则由分页与表格占满。
+   * 与侧栏内嵌小窗不同，行业热力图下方的空白是主画面的主要构成，因此不套用 {@code MAX_INLINE_WIDTH} / {@code MAX_INLINE_HEIGHT}
+   * 上限，而是吃满共享安全边距以内的全部剩余区域；正文增多时可用高度自然缩小，低于共享最小可见尺寸即整体隐藏。
+   */
+  private UiRect resolvePortholeBounds() {
+    if (content.selectedView() != MarketScreenerContentV1.ViewV1.HEATMAP
+        || heatmap == null
+        || heatmap.tileCount() <= 0) {
+      return UiRect.EMPTY;
+    }
+    // 内容枚举不区分行业与公司热力图，因此以真实正文高度作为唯一让位条件：
+    // 行业色块稀少时留窗；公司色块增多、填满视口后共享几何自动返回 null。
+    UiRect viewport = scrollView.contentViewport();
+    if (!viewport.isPositive()) {
+      return UiRect.EMPTY;
+    }
+    float measuredContentBottom =
+        viewport.y() + Math.max(0f, scrollView.contentHeight() - BODY_PADDING * 2f);
+    float left = viewport.x() + TradingWorkstationPortholeV1.SIDE_MARGIN;
+    float right = viewport.right() - TradingWorkstationPortholeV1.SIDE_MARGIN;
+    float top = measuredContentBottom + TradingWorkstationPortholeV1.CONTENT_GAP;
+    float bottom = viewport.bottom() - TradingWorkstationPortholeV1.BOTTOM_MARGIN;
+    float width = right - left;
+    float height = bottom - top;
+    if (width < TradingWorkstationPortholeV1.MIN_VISIBLE_WIDTH
+        || height < TradingWorkstationPortholeV1.MIN_VISIBLE_HEIGHT) {
+      return UiRect.EMPTY;
+    }
+    return UiRect.of(left, top, width, height);
+  }
+
+  /**
+   * 将真实开口按金属框外沿安全宽度向外扩，保证面板挖空先于宿主舷窗框，不留下白底压框。
+   *
+   * <p>结果在布局期缓存到字段，滚动或重绘热力图时不重复创建矩形、计算圆角或读取共享常量。
+   */
+  private void updatePortholeCutout() {
+    if (!portholeBounds.isPositive()) {
+      portholeCutout = UiRect.EMPTY;
+      portholeCutoutRadius = 0f;
+      return;
+    }
+    float clearance = TradingWorkstationPortholeV1.FRAME_OUTER_OFFSET + 0.5f;
+    portholeCutout =
+        UiRect.of(
+            portholeBounds.x() - clearance,
+            portholeBounds.y() - clearance,
+            portholeBounds.width() + clearance * 2f,
+            portholeBounds.height() + clearance * 2f);
+    // 挖空与宿主窗框共用半径，随实际开口短边缩放，不把大小窗强拉成同一弧段。
+    portholeCutoutRadius =
+        TradingWorkstationPortholeV1.openingRadius(portholeBounds.width(), portholeBounds.height())
+            + TradingWorkstationPortholeV1.FRAME_OUTER_OFFSET
+            + 0.5f;
   }
 
   private int layoutToolbar(int viewWidth, int startY, UiTextMeasureContext context) {

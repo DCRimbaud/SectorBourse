@@ -160,8 +160,9 @@ final class AccountDashboardUiSupportV1 {
     UiTheme.Colors colors = context.theme().colors();
     UiSemanticToneV1 checked = Objects.requireNonNull(tone, "chip tone");
     int fill = softChipSurface(colors, checked);
-    // 方向与非方向标签统一使用单层切角表面；底色先预混为不透明色，文字对比度也基于同一底色计算。
-    UiRoundedGlassPaintV1.fillArmor(context, bounds, fill, 1f, radius);
+    // 方向与非方向标签都使用三层实体装甲签：语义色先预混成不透明面层，文字对比度也基于同一面层；
+    // accent 只改变最外圈混色，不再在平底外附一条 1px 细框。共享几何会按高度收窄环带。
+    UiRoundedGlassPaintV1.fillPanel(context, bounds, fill, 1f, radius, checked.argb(colors), 0.38f);
   }
 
   static void paintProgressTrack(

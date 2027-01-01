@@ -8,6 +8,7 @@
 package org.sectorbourse.adapters.starsector.ui.framework;
 
 import java.util.Objects;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 只读短标签；使用小切角而非圆角胶囊，与按钮和卡片共享同一装甲几何语言。 */
 final class UiPillV1 extends UiContainer {
@@ -39,7 +40,12 @@ final class UiPillV1 extends UiContainer {
     this.toneArgb = toneArgb;
     this.filled = filled;
     this.height = height;
-    int ink = filled ? UiTheme.defaults().colors().inkFor(toneArgb) : toneArgb;
+    UiTheme.Colors initialColors = UiTheme.defaults().colors();
+    int initialFace = chipSurface(initialColors, toneArgb, filled);
+    int initialInk =
+        filled
+            ? initialColors.inkFor(initialFace)
+            : initialColors.readableText(toneArgb, initialFace);
     text =
         new Text(
             UiStyle.of().fillWidth(true).fillHeight(true),
@@ -47,7 +53,7 @@ final class UiPillV1 extends UiContainer {
             UiTextStyle.singleLine(FONT, FONT_SIZE)
                 .alignment(UiTextAlignment.CENTER)
                 .ellipsize(true),
-            ink,
+            initialInk,
             1f);
     addChild(text);
   }
@@ -93,14 +99,22 @@ final class UiPillV1 extends UiContainer {
     if (!bounds().isPositive()) {
       return;
     }
-    int resolvedTone = toneArgb;
+    UiTheme.Colors colors = context.theme().colors();
+    // 实心签与轻染签都先把语义色合成到当前主题表面，再把同一不透明结果同时交给
+    // 装甲面层和文字对比度计算；这样主题切换、缩放透明层或父背景变化都不会让文字落色偏差。
+    int face = chipSurface(colors, toneArgb, filled);
+    int ink = filled ? colors.inkFor(face) : colors.readableText(toneArgb, face);
+    text.setColorArgb(ink);
     float radius = Math.max(3f, Math.min(7f, bounds().height() * 0.32f));
-    if (filled) {
-      UiRoundedGlassPaintV1.fillArmor(context, bounds(), resolvedTone, 0.92f, radius);
-    } else {
-      UiRoundedGlassPaintV1.fillArmor(context, bounds(), resolvedTone, 0.12f, radius);
-      UiRoundedGlassPaintV1.outlineArmor(context, bounds(), resolvedTone, 0.38f, 1f, radius);
-    }
+    // 标签也走共享三层实体装甲板：语义色只控制面层与外圈混色，不再退化为平底加细框；
+    // 20–22px 的高度由共享几何自动收窄环带，文字上下安全区保持不变。
+    UiRoundedGlassPaintV1.fillPanel(
+        context, bounds(), face, 1f, radius, toneArgb, filled ? 0.34f : 0.44f);
     super.paint(context);
+  }
+
+  /** 面层始终是不透明预合成色，构造期与绘制期共用同一公式，避免主题切换后文字对比度漂移。 */
+  private static int chipSurface(UiTheme.Colors colors, int toneArgb, boolean filled) {
+    return TradingWorkstationPaletteV1.mixRgb(colors.surface(), toneArgb, filled ? 0.92f : 0.12f);
   }
 }

@@ -270,8 +270,10 @@ public final class Table extends UiNode {
     try {
       UiTheme.Colors colors = theme.colors();
       UiRect header = UiRect.of(content.x(), content.y(), content.width(), headerHeight);
-      UiRoundedGlassPaintV1.fillArmor(context, header, colors.rail(), 0.96f, 14f);
-      UiRoundedGlassPaintV1.outlineArmor(context, header, colors.border(), 0.34f, 1f, 14f);
+      // 表头是整张表的固定视觉锚点，使用三层实体装甲边而非平涂 Rail 外加一条轮廓；
+      // 表头文字色继续按 Rail 实色计算，外圈厚度不改变列宽和命中范围。
+      UiRoundedGlassPaintV1.fillPanel(
+          context, header, colors.rail(), 1f, 14f, colors.border(), 0.08f);
       int headerColor = colors.readableText(headerTextArgb, colors.rail());
       int rowY = content.y() + headerHeight;
       for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
@@ -296,11 +298,15 @@ public final class Table extends UiNode {
                             colors.surface(), colors.surfaceAlternate(), 0.62f)
                         : colors.surface();
         if (selectedRow) {
-          UiRoundedGlassPaintV1.fillArmor(context, rowBounds.inset(1f), rowSurface, 0.96f, 12f);
+          // 选中行是当前交互焦点，外圈向焦点蓝靠拢；面层与 rowSurface 完全一致，
+          // 使下方 rowTextColors 预计算继续准确，不需要在逐帧绘制时重复比较色。
+          UiRoundedGlassPaintV1.fillPanel(
+              context, rowBounds.inset(1f), rowSurface, 1f, 12f, colors.focus(), 0.62f);
         } else if (hoveredRow) {
-          UiRoundedGlassPaintV1.fillArmor(context, rowBounds.inset(1f), rowSurface, 0.92f, 10f);
-          UiRoundedGlassPaintV1.outlineArmor(
-              context, rowBounds.inset(1f), colors.focus(), 0.24f, 1f, 10f);
+          // 悬停只抬升面层与外圈混色，不追加第二道细线；未悬停的隔行底色继续保持
+          // 单次填充，避免长表格给每行都提交三层多边形而损失滚动性能。
+          UiRoundedGlassPaintV1.fillPanel(
+              context, rowBounds.inset(1f), rowSurface, 1f, 10f, colors.focus(), 0.28f);
         } else if ((rowIndex & 1) != 0) {
           // 背景仍用 surfaceAlternate 以 0.62 透明度叠在父表面上；rowSurface 是合成后的文字底色，二者不能混用。
           UiRoundedGlassPaintV1.fillArmor(

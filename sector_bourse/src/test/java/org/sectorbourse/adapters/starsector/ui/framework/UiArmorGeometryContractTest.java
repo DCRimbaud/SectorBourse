@@ -35,6 +35,20 @@ class UiArmorGeometryContractTest {
               "AccountDashboardViewV1.java",
               "PriceChartCanvasV1.java"));
 
+  /**
+   * 仅数据面允许保留“平涂 + 细轮廓”的组合：日历格、进度轨和图表绘图区本身就是数据坐标空间， 不能被三层装饰装甲压缩。 卡片、表头、页签、标签、弹窗、按钮和辅助徽章必须直接调用
+   * fillPanel/fillArmorControl，不能在平底外再挂一道轮廓。
+   */
+  private static final Set<String> OUTLINED_DATA_SURFACE_FILES =
+      new HashSet<String>(
+          Arrays.asList(
+              "AccountCalendarBodyViewsV1.java",
+              "AccountDashboardViewV1.java",
+              "Button.java",
+              "MarketScreenerViewV1.java",
+              "OrdersInspectorViewV1.java",
+              "SignalBalanceViewV1.java"));
+
   @Test
   void componentSourcesRouteRoundedShapesOnlyThroughDataGraphicsAllowlist() throws IOException {
     List<String> violations;
@@ -55,6 +69,26 @@ class UiArmorGeometryContractTest {
             + violations);
   }
 
+  @Test
+  void componentSurfacesDoNotRevertToFillPlusThinOutline() throws IOException {
+    List<String> violations;
+    try (Stream<Path> files = Files.walk(FRAMEWORK_ROOT)) {
+      violations =
+          files
+              .filter(path -> path.toString().endsWith(".java"))
+              .filter(path -> !OUTLINED_DATA_SURFACE_FILES.contains(fileName(path)))
+              .filter(UiArmorGeometryContractTest::containsPanelOutlineCall)
+              .map(path -> FRAMEWORK_ROOT.relativize(path).toString().replace('\\', '/'))
+              .sorted()
+              .collect(Collectors.toList());
+    }
+    assertTrue(
+        violations.isEmpty(),
+        "component surfaces must use solid fillPanel/fillArmorControl armor instead of "
+            + "flat fill plus outline; only allowlisted data surfaces may keep outlines: "
+            + violations);
+  }
+
   private static String fileName(Path path) {
     Path fileName = path.getFileName();
     if (fileName == null) {
@@ -70,6 +104,15 @@ class UiArmorGeometryContractTest {
           || source.contains(".strokeRounded(")
           || source.contains("UiRoundedGlassPaintV1.fill(")
           || source.contains("UiRoundedGlassPaintV1.outline(");
+    } catch (IOException failure) {
+      throw new IllegalStateException("failed to inspect UI framework source: " + path, failure);
+    }
+  }
+
+  private static boolean containsPanelOutlineCall(Path path) {
+    try {
+      String source = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+      return source.contains(".outlineArmor(") || source.contains(".outlinePanel(");
     } catch (IOException failure) {
       throw new IllegalStateException("failed to inspect UI framework source: " + path, failure);
     }

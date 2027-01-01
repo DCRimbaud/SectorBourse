@@ -690,9 +690,19 @@ final class AccountCalendarBodyViewsV1 {
     private void paintMonth(UiRenderContext context, UiTheme.Colors colors, int month) {
       UiRect rect = monthRects[month];
       AccountCalendarContentV1.YearMonthV1 item = content.months().get(month);
-      AccountDashboardUiSupportV1.paintPanel(context, rect, 9f, false);
       if (item.selected()) {
-        UiRoundedGlassPaintV1.outlinePanel(context, rect, colors.focus(), 0.62f, 1.4f, 9f);
+        // 选中月份不再在普通卡片外再套一条 1.4px 轮廓，而是直接让共享装甲板把
+        // 冷青外沿混向焦点色；选中与未选中的几何、文字安全区及命中范围完全一致。
+        UiRoundedGlassPaintV1.fillPanel(
+            context,
+            rect,
+            AccountDashboardUiSupportV1.panelSurface(colors),
+            1f,
+            9f,
+            colors.focus(),
+            0.62f);
+      } else {
+        AccountDashboardUiSupportV1.paintPanel(context, rect, 9f, false);
       }
       monthTitles[month].draw(
           context,

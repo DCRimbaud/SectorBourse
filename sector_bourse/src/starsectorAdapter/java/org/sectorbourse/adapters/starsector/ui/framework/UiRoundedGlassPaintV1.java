@@ -9,27 +9,27 @@ package org.sectorbourse.adapters.starsector.ui.framework;
 import org.sectorbourse.ui.TradingWorkstationChromeV1;
 import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
-/** 共享 retained 组件的扁平圆角绘制原语；浅色主题不绘制玻璃高光或棱镜流光。 */
+/** 共享 retained 组件的切角实体装甲绘制原语；浅色主题不绘制玻璃高光或棱镜流光。 */
 final class UiRoundedGlassPaintV1 {
   static final float CARD_RADIUS = 14f;
   // 浅色主题背景与白色面板明度接近，1px、低不透明度描边在实际游戏缩放下会直接消失。
   // 统一设置可读的最小边框宽度，调用方仍可通过更大的 lineWidth 表达焦点或模态层级。
   private static final float MIN_OUTLINE_WIDTH = 1.5f;
 
-  // 组件装甲的两段实心环带尺寸刻意不是三道等粗细线：外圈压暗定轮廓，内圈提亮过渡到面层，
+  // 组件装甲的两段实心环带刻意不是三道等粗细线：亮色外沿锁定轮廓，银蓝倒角承接面层，
   // 底边比顶边更厚，模拟光线从上方落下时板材下沿形成的真实厚度。尺寸保持逻辑像素，
   // 实机 OpenGL 与离线 Java2D 读取同一常量，避免预览和实机分别“调厚一点”。
-  private static final float PLATE_OUTER_SIDE = 1.65f;
-  private static final float PLATE_OUTER_TOP = 1.25f;
-  private static final float PLATE_OUTER_BOTTOM = 2.05f;
-  private static final float PLATE_BEVEL_SIDE = 1.25f;
-  private static final float PLATE_BEVEL_TOP = 0.95f;
-  private static final float PLATE_BEVEL_BOTTOM = 1.45f;
+  private static final float PLATE_OUTER_SIDE = 2.05f;
+  private static final float PLATE_OUTER_TOP = 1.55f;
+  private static final float PLATE_OUTER_BOTTOM = 2.35f;
+  private static final float PLATE_BEVEL_SIDE = 1.45f;
+  private static final float PLATE_BEVEL_TOP = 1.05f;
+  private static final float PLATE_BEVEL_BOTTOM = 1.65f;
 
-  // 小于该尺寸的标签、表格行和紧凑工具条继续使用单层色面，避免环带吃掉正文高度；
-  // 常规按钮和卡片仍走实体装甲配方，保证玩家第一眼看到的是有厚度的板件而不是便签纸。
-  private static final float MIN_PLATE_HEIGHT = 26f;
-  private static final float MIN_PLATE_WIDTH = 32f;
+  // 图表浮签最小只有 14–16px；装甲环带仍从该高度开始按比例压缩，
+  // 因而页签、状态签、表头与图表小签都不会退回“单层平涂 + 一条细框”，同时不吞掉字形。
+  private static final float MIN_PLATE_HEIGHT = 14f;
+  private static final float MIN_PLATE_WIDTH = 24f;
   private static final float MIN_SOLID_PANEL_OPACITY = 0.90f;
 
   private UiRoundedGlassPaintV1() {}
@@ -78,8 +78,8 @@ final class UiRoundedGlassPaintV1 {
   /**
    * 绘制常规卡片或内嵌面板的实体装甲底板。
    *
-   * <p>外圈使用主题结构蓝压出轮廓，内圈用介于结构色和面层之间的亮带咬合起来，最后再铺调用方的真实表面色。 三层都是连续实心凸八边形而不是重复描边，因此缩放到 1366×768
-   * 时仍能看见厚度。低透明度底色和小尺寸标签退回单层色面， 不改变其原有对比度计算；需要表达选中或悬停时只替换外圈结构色，不再另叠一条细线。
+   * <p>外圈使用冷青装甲边锁定轮廓，内圈以银蓝倒角咬合到调用方真实面层；三层都是连续实心凸八边形而不是重复描边。环带会随组件高度从 0.5 到 1 倍收窄，因此 14–32px
+   * 的图表小签、表头、标签和徽章也能保留清楚厚度，缩放到 1366×768 时不会退化成一条细线。需要表达选中或悬停时只替换外圈混色，不再另叠第二道轮廓。
    */
   static void fillPanel(
       UiRenderContext context,
@@ -99,6 +99,7 @@ final class UiRoundedGlassPaintV1 {
     }
     float large = armorLargeCut(bounds, radius);
     float small = armorSmallCut(large);
+    float scale = plateScale(bounds.height());
     int rim = panelRimColor(colors);
     if (accentOpacity > 0f && accentArgb != 0) {
       rim = TradingWorkstationPaletteV1.mixRgb(rim, accentArgb, clamp01(accentOpacity));
@@ -114,12 +115,12 @@ final class UiRoundedGlassPaintV1 {
         opacity,
         rim,
         panelBevelColor(colors),
-        PLATE_OUTER_SIDE,
-        PLATE_OUTER_TOP,
-        PLATE_OUTER_BOTTOM,
-        PLATE_BEVEL_SIDE,
-        PLATE_BEVEL_TOP,
-        PLATE_BEVEL_BOTTOM);
+        PLATE_OUTER_SIDE * scale,
+        PLATE_OUTER_TOP * scale,
+        PLATE_OUTER_BOTTOM * scale,
+        PLATE_BEVEL_SIDE * scale,
+        PLATE_BEVEL_TOP * scale,
+        PLATE_BEVEL_BOTTOM * scale);
   }
 
   /**
@@ -293,7 +294,7 @@ final class UiRoundedGlassPaintV1 {
       return;
     }
     UiTheme.Colors colors = context.theme().colors();
-    float compactScale = Math.max(0.84f, Math.min(1f, bounds.height() / 30f));
+    float compactScale = plateScale(bounds.height());
     float outerSide = 1.55f * compactScale;
     float outerTop = 1.15f * compactScale;
     float outerBottom = 1.95f * compactScale;
@@ -354,7 +355,7 @@ final class UiRoundedGlassPaintV1 {
     UiTheme.Colors colors = context.theme().colors();
     float large = armorLargeCut(bounds, radius);
     float small = armorSmallCut(large);
-    float rimWidth = Math.max(1.1f, Math.min(1.6f, bounds.height() * 0.07f));
+    float rimWidth = Math.max(1.35f, Math.min(1.85f, bounds.height() * 0.085f));
     int rim =
         edgeArgb == 0
             ? TradingWorkstationPaletteV1.mixRgb(colors.border(), colors.surface(), 0.28f)
@@ -420,9 +421,9 @@ final class UiRoundedGlassPaintV1 {
         1f,
         rim,
         rim,
-        1.10f,
-        1.05f,
-        0.95f,
+        1.35f,
+        1.30f,
+        1.15f,
         0f,
         0f,
         0f);
@@ -515,10 +516,33 @@ final class UiRoundedGlassPaintV1 {
   }
 
   /**
+   * 只给已绘制组件的边缘补一圈有厚度的悬停装甲带，不覆盖中间正文或子控件。
+   *
+   * <p>悬停层往往在子节点之后绘制。若用整块填充或 1px 描边，前者会盖住文字，后者又退回玩家否决过的“细线框”。 这里用“切角外轮廓减去内缩圆角孔”一次性提交 2–3px
+   * 实心环带，中心保持透明，适合命令栏槽位和浮层命中反馈。
+   */
+  static void highlightArmorRim(
+      UiRenderContext context, UiRect bounds, float radius, int argb, float opacity) {
+    if (!canPaint(context, bounds) || !(opacity > 0f)) {
+      return;
+    }
+    float band = Math.max(1.8f, Math.min(3.2f, bounds.height() * 0.11f));
+    if (bounds.width() <= band * 2f + 2f || bounds.height() <= band * 2f + 2f) {
+      return;
+    }
+    float large = armorLargeCut(bounds, radius);
+    float small = armorSmallCut(large);
+    UiRect inner = inset(bounds, band);
+    float innerRadius = Math.max(0f, radius - band);
+    context.fillChamferedWithRoundedHole(
+        bounds, large, small, large, small, inner, innerRadius, argb, clamp01(opacity));
+  }
+
+  /**
    * 绘制带真实厚度的装甲容器：蓝色外沿、亮色倒角、深色内槽与内嵌面板依次收进。
    *
-   * <p>只允许页面一级容器和模态框调用，调用方不再提前铺满整个背景。三层都是有宽度的实色 环带而非三道等粗细线，外沿到面层形成清楚的凹凸关系；二级卡片、列表行和按钮继续使用
-   * 单层填充与单条轮廓，防止整页都长成多层便签。
+   * <p>只允许页面一级容器和模态框调用，调用方不再提前铺满整个背景。四层都是有宽度的实色环带而非多道等粗细线， 外沿到面层形成清楚的凹凸关系；二级卡片、按钮、表头与标签改由 {@link
+   * #fillPanel} / {@link #fillArmorControl} 生成较轻的三层实体边，数据面则继续单层填充，三种层级不会全部长成同一种厚度。
    */
   static void fillArmorLayered(
       UiRenderContext context, UiRect bounds, int faceArgb, float faceOpacity, float radius) {
@@ -533,7 +557,7 @@ final class UiRoundedGlassPaintV1 {
     UiTheme.Colors colors = context.theme().colors();
     float large = armorLargeCut(bounds, radius);
     float small = armorSmallCut(large);
-    int outerArgb = colors.focus();
+    int outerArgb = colors.isDarkMode() ? colors.focus() : panelRimColor(colors);
     int highlightArgb =
         colors.isDarkMode()
             ? TradingWorkstationPaletteV1.mixRgb(
@@ -843,6 +867,16 @@ final class UiRoundedGlassPaintV1 {
         && bounds.height() >= MIN_PLATE_HEIGHT;
   }
 
+  /**
+   * 返回组件装甲环带的尺寸比例。
+   *
+   * <p>32px 及以上的卡片使用完整 1 倍厚度；22px 状态签约收窄到 0.69 倍，14–16px 图表浮签压到 0.5 倍。
+   * 这样外圈与倒角始终能形成可辨认的实体台阶，又不会因为环带侵入小字号字形而造成截断。
+   */
+  private static float plateScale(float height) {
+    return Math.max(0.50f, Math.min(1f, height / 32f));
+  }
+
   /** 裁剪区与目标不相交时直接失败返回，避免滚动长列表在屏外仍生成三层实心多边形。 */
   private static boolean canPaint(UiRenderContext context, UiRect bounds) {
     return context != null
@@ -851,41 +885,71 @@ final class UiRoundedGlassPaintV1 {
         && context.intersectsClip(bounds);
   }
 
-  /** 外圈按模式从结构边和焦点蓝混合，浅色不发灰、深色不刺眼，且不占用语义涨跌色。 */
+  /**
+   * 外圈按模式读取独立装甲色阶。
+   *
+   * <p>浅色主题直接采用冷青装甲强边，与玩家确认过的原版白色飞船边框一致；深色主题把焦点蓝压进背景形成低亮蓝青硬边，既不刺眼，也不读取涨跌或警告语义色。
+   */
   private static int panelRimColor(UiTheme.Colors colors) {
     if (colors.isDarkMode()) {
-      return TradingWorkstationPaletteV1.mixRgb(colors.background(), colors.focus(), 0.30f);
+      return TradingWorkstationPaletteV1.mixRgb(colors.background(), colors.focus(), 0.42f);
     }
-    return TradingWorkstationPaletteV1.mixRgb(colors.border(), colors.focus(), 0.34f);
+    return TradingWorkstationPaletteV1.mixRgb(
+        TradingWorkstationPaletteV1.ARMOR_LIGHT, colors.surface(), 0.12f);
   }
 
-  /** 卡片倒角带比外圈亮一档，与真实面层保持可辨却不抢文字；深浅主题分别取色，不做反相。 */
+  /** 卡片倒角带采用银蓝金属过渡：浅色足够亮以形成第二层台阶，深色保持清晰但不变成霓虹。 */
   private static int panelBevelColor(UiTheme.Colors colors) {
     if (colors.isDarkMode()) {
-      return TradingWorkstationPaletteV1.mixRgb(colors.border(), colors.focus(), 0.30f);
+      return TradingWorkstationPaletteV1.mixRgb(colors.border(), colors.focus(), 0.46f);
     }
-    return TradingWorkstationPaletteV1.mixRgb(colors.border(), colors.surface(), 0.56f);
+    return TradingWorkstationPaletteV1.mixRgb(
+        TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT,
+        TradingWorkstationPaletteV1.ARMOR_SHADE,
+        0.55f);
   }
 
-  /** 亮面按钮压向结构蓝，深色主操作压向黑，避免主按钮出现一圈发光的浅边。 */
+  /**
+   * 按钮外圈按面层明度与色度选择材质方向。
+   *
+   * <p>深色按钮压向装甲阴影，保持语义色本体；浅色中性按钮使用与卡片相同的冷青外沿，避免白按钮只剩灰线；浅色彩色按钮则沿自身色相压暗，防止红绿操作按钮被蓝边染脏。三条路径都只派生当前面层的结构边，不改变文字对比度。
+   */
   private static int controlRimColor(UiTheme.Colors colors, int faceArgb) {
     double luminance = TradingWorkstationPaletteV1.relativeLuminance(faceArgb);
     if (luminance < 0.34d) {
       return TradingWorkstationPaletteV1.mixRgb(
-          faceArgb, TradingWorkstationPaletteV1.ARMOR_SHADE, 0.38f);
+          faceArgb, TradingWorkstationPaletteV1.ARMOR_SHADE, colors.isDarkMode() ? 0.42f : 0.46f);
     }
-    return TradingWorkstationPaletteV1.mixRgb(
-        faceArgb, colors.focus(), colors.isDarkMode() ? 0.52f : 0.72f);
+    if (isChromatic(faceArgb)) {
+      return TradingWorkstationPaletteV1.mixRgb(
+          faceArgb,
+          colors.isDarkMode() ? colors.background() : TradingWorkstationPaletteV1.ARMOR_SHADE,
+          colors.isDarkMode() ? 0.44f : 0.38f);
+    }
+    return colors.isDarkMode()
+        ? TradingWorkstationPaletteV1.mixRgb(
+            colors.focus(), TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT, 0.24f)
+        : panelRimColor(colors);
   }
 
-  /** 亮面按钮的倒角使用统一的冷色金属过渡；深色按钮才混入焦点色提亮，不把语义色铺成装饰。 */
+  /** 按钮倒角复用卡片银蓝金属带并轻微带入面层色，彩色按钮不会出现生硬白边，深色按钮也不会丢层级。 */
   private static int controlBevelColor(UiTheme.Colors colors, int faceArgb) {
     double luminance = TradingWorkstationPaletteV1.relativeLuminance(faceArgb);
     if (luminance < 0.34d) {
       return TradingWorkstationPaletteV1.mixRgb(
-          faceArgb, colors.isDarkMode() ? colors.focus() : colors.surface(), 0.36f);
+          faceArgb, colors.isDarkMode() ? colors.focus() : colors.surface(), 0.38f);
     }
-    return TradingWorkstationPaletteV1.mixRgb(colors.border(), colors.surface(), 0.56f);
+    return TradingWorkstationPaletteV1.mixRgb(
+        panelBevelColor(colors), faceArgb, colors.isDarkMode() ? 0.18f : 0.22f);
+  }
+
+  private static boolean isChromatic(int argb) {
+    int red = (argb >>> 16) & 0xff;
+    int green = (argb >>> 8) & 0xff;
+    int blue = argb & 0xff;
+    int maximum = Math.max(red, Math.max(green, blue));
+    int minimum = Math.min(red, Math.min(green, blue));
+    return maximum - minimum >= 30;
   }
 
   private static UiRect insetAsymmetric(
@@ -950,67 +1014,6 @@ final class UiRoundedGlassPaintV1 {
         opacity,
         lineWidth,
         radius);
-  }
-
-  /** 在圆角安全带内绘制克制的顶部天光和底部短反射，用于 hover 与面板收边。 */
-  static void paintGlassSheen(
-      UiRenderContext context,
-      UiRect bounds,
-      int accent,
-      int info,
-      int warm,
-      float opacity,
-      float radius) {
-    if (context == null
-        || bounds == null
-        || !bounds.isPositive()
-        || !(opacity > 0f)
-        || bounds.width() < 24f
-        || bounds.height() < 18f) {
-      return;
-    }
-    float strength = clamp01(opacity);
-    float effectiveRadius =
-        Math.max(0f, Math.min(radius, Math.min(bounds.width(), bounds.height()) * 0.5f));
-    float inset = Math.min(effectiveRadius, bounds.width() * 0.25f);
-    float left = bounds.x() + inset;
-    float right = bounds.right() - inset;
-    float run = Math.max(0f, right - left);
-    if (run <= 1f) {
-      return;
-    }
-    float tint = Math.min(28f, run * 0.32f);
-    fill(
-        context,
-        UiRect.of(left + 1f, bounds.y() + 1.25f, Math.max(1f, tint), 1.5f),
-        info,
-        strength * 0.11f,
-        1f);
-    fill(
-        context,
-        UiRect.of(
-            Math.max(left + 2f, right - tint), bounds.y() + 1.25f, Math.max(1f, tint * 0.7f), 1.5f),
-        warm,
-        strength * 0.075f,
-        1f);
-    fill(
-        context,
-        UiRect.of(left + 3f, bounds.bottom() - 2f, Math.max(1f, Math.min(run * 0.42f, 30f)), 1.25f),
-        accent,
-        strength * 0.085f,
-        1f);
-  }
-
-  /** 面板和悬浮条共享克制的收边高光，不再绘制流动棱镜或重发光层。 */
-  static void paintGlassAccents(
-      UiRenderContext context,
-      UiRect bounds,
-      int accent,
-      int info,
-      int warm,
-      float opacity,
-      float radius) {
-    paintGlassSheen(context, bounds, accent, info, warm, opacity * 0.90f, radius);
   }
 
   private static float clamp01(float value) {

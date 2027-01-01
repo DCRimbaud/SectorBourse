@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 账户主工作区的生产 retained 仪表盘。 */
 public final class AccountDashboardViewV1 extends UiContainer implements RetainedPageViewV1 {
@@ -793,7 +794,9 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
       if (!content.countChip().isEmpty()) {
         float chipX = bounds().x() + 16f + Math.max(34f, title.measuredWidth()) + 8f;
         UiRect chip = UiRect.of(chipX, bounds().y() + 10f, 44f, 23f);
-        UiRoundedGlassPaintV1.fillArmor(context, chip, colors.rail(), 0.96f, 8f);
+        // 数量徽章是独立小组件：Rail 面层外保留冷青外圈与银蓝倒角，不能只铺一块平底。
+        UiRoundedGlassPaintV1.fillPanel(
+            context, chip, colors.rail(), 1f, 8f, colors.border(), 0.08f);
         countChip.draw(
             context,
             chip.x() + 3f,
@@ -829,7 +832,13 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
               bounds().bottom() - 29f,
               Math.max(1f, bounds().width() - 16f),
               23f);
-      UiRoundedGlassPaintV1.fillArmor(context, footer, colors.rail(), 0.86f, 8f);
+      // 页脚摘要条同样属于可读界面组件；先合成不透明 Rail 面层，再交给共享装甲板，
+      // 避免旧 0.86 透明面在深浅主题上透出不同父底而导致外框和正文看起来是两套颜色。
+      int footerSurface =
+          TradingWorkstationPaletteV1.mixRgb(
+              AccountDashboardUiSupportV1.panelSurface(colors), colors.rail(), 0.86f);
+      UiRoundedGlassPaintV1.fillPanel(
+          context, footer, footerSurface, 1f, 8f, colors.border(), 0.06f);
       footerStatus.draw(
           context, bounds().x() + 18f, footer.y(), 100f, footer.height(), colors.mutedText(), 1f);
       super.paint(context);

@@ -741,8 +741,12 @@ public final class MarketRailViewV1 extends UiContainer {
           0.22f);
     }
     if (columnHeaderBounds.isPositive()) {
-      UiRoundedGlassPaintV1.fillArmor(
-          context, columnHeaderBounds, colors.surfaceAlternate(), 0.78f, 4f);
+      int headerSurface =
+          TradingWorkstationPaletteV1.mixRgb(colors.surface(), colors.surfaceAlternate(), 0.78f);
+      // 列标题是稳定表头组件：先将半透明底色预合成到父面板，再用三层实体边塑形；
+      // 下方 1px 规则线继续承担列头与行数据的阅读分隔，不再让表头自身退化成一条细线。
+      UiRoundedGlassPaintV1.fillPanel(
+          context, columnHeaderBounds, headerSurface, 1f, 4f, colors.border(), 0.10f);
       context.fill(
           UiRect.of(
               columnHeaderBounds.x(),
@@ -753,9 +757,12 @@ public final class MarketRailViewV1 extends UiContainer {
           0.28f);
     }
     if (emptyStateBounds.isPositive() && content.rows().isEmpty()) {
-      UiRoundedGlassPaintV1.fillArmor(
-          context, emptyStateBounds, colors.surfaceAlternate(), 0.58f, 6f);
-      UiRoundedGlassPaintV1.outlineArmor(context, emptyStateBounds, colors.border(), 0.48f, 1f, 6f);
+      int emptySurface =
+          TradingWorkstationPaletteV1.mixRgb(colors.surface(), colors.surfaceAlternate(), 0.58f);
+      // 空状态是独立提示组件；面层固定为预合成色，文本对比度与该值一致，
+      // 结构边由共享装甲板承担，避免一块半透明平底外面只挂一圈细灰线。
+      UiRoundedGlassPaintV1.fillPanel(
+          context, emptyStateBounds, emptySurface, 1f, 6f, colors.focus(), 0.22f);
     }
     context.fill(
         UiRect.of(area.x() + 8f, ruleY, Math.max(1f, area.width() - 16f), 1f),
@@ -763,7 +770,7 @@ public final class MarketRailViewV1 extends UiContainer {
         0.30f);
   }
 
-  /** 绘制页签的静态底板；选中动画层在其上覆盖，保证非选中页签不再呈现厚胶囊。 */
+  /** 绘制页签的静态底板；选中动画层在其上覆盖，非选中页签也使用压缩三层实体边。 */
   private void paintTabSurfaces(UiRenderContext context) {
     if (tabButtons.isEmpty()) {
       return;
@@ -777,8 +784,15 @@ public final class MarketRailViewV1 extends UiContainer {
       UiRect surface = railControlSurface(button.bounds());
       MarketRailContentV1.ActionV1 action = content.tabs().get(index);
       if (!action.selected()) {
-        UiRoundedGlassPaintV1.fillArmor(
-            context, surface, colors.surface(), action.enabled() ? 0.62f : 0.28f, 4f);
+        // 未选页签仍处于下沉轨道内，只把 grooveFill 轻微抬向 surface；Button 对
+        // drawChrome=false 的文字底线按 grooveFill 计算，因此不用半透明叠色猜对比度。
+        int face =
+            TradingWorkstationPaletteV1.mixRgb(
+                UiRoundedGlassPaintV1.grooveFill(colors),
+                colors.surface(),
+                action.enabled() ? 0.18f : 0.06f);
+        UiRoundedGlassPaintV1.fillPanel(
+            context, surface, face, 1f, 4f, colors.focus(), action.enabled() ? 0.10f : 0.02f);
       }
     }
   }
@@ -945,10 +959,11 @@ public final class MarketRailViewV1 extends UiContainer {
       UiRect tagRect = assetTagBounds.get(row.id());
       if (tagRect != null && !row.assetTag().isEmpty()) {
         int rawTagTone = row.assetTone().argb();
-        int tagSurface = TradingWorkstationPaletteV1.mixRgb(colors.surface(), rawTagTone, 0.12f);
+        int tagSurface = TradingWorkstationPaletteV1.mixRgb(rowSurface, rawTagTone, 0.16f);
         int tagTone = colors.readableText(rawTagTone, tagSurface);
-        UiRoundedGlassPaintV1.fillArmor(context, tagRect, tagTone, 0.16f, 3f);
-        UiRoundedGlassPaintV1.outlineArmor(context, tagRect, tagTone, 0.42f, 1f, 3f);
+        // 资产类型小签的左栏宽度很紧，仍使用压缩到 0.72 倍的三层装甲边；
+        // 语义色按真实行面层预合成，保证标签底色与可读文字色来自同一个结果。
+        UiRoundedGlassPaintV1.fillPanel(context, tagRect, tagSurface, 1f, 3f, rawTagTone, 0.42f);
         context.pushClip(tagRect);
         try {
           context.drawText(

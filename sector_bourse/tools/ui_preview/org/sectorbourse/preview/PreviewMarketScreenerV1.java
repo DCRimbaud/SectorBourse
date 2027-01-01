@@ -1,6 +1,7 @@
 /*
  * 职责：把共享市场筛选器夹具安装到生产 retained 页面、排行浮层与检查器，并输出 Java2D 示意像素。
- * 输入/输出：画布边界与预览属性选择页面状态；不构造第二套 Content、列表、热力图或检查器。
+ * 输入/输出：画布边界与预览属性选择页面状态；行业热力图的剩余空间通过生产 View 报告的开口叠加统一舷窗环境。
+ * 不构造第二套 Content、列表、热力图或检查器。
  * 边界：只做预览属性解析、紧凑英文短名与像素后端适配；真实动作和布局全部来自共享生产组件。
  * 失败语义：非法尺寸由共享 View 拒绝；文本越界、缺失翻译与动作未登记由预览/生产门禁直接失败。
  */
@@ -23,6 +24,11 @@ final class PreviewMarketScreenerV1 {
   private PreviewMarketScreenerV1() {}
 
   static void drawMain(Graphics2D graphics, float x, float y, float width, float height) {
+    drawMain(graphics, x, y, width, height, 0L);
+  }
+
+  static void drawMain(
+      Graphics2D graphics, float x, float y, float width, float height, long animationTimeNanos) {
     int viewWidth = Math.max(1, Math.round(width));
     int viewHeight = Math.max(1, Math.round(height));
     MarketScreenerViewV1 view =
@@ -32,9 +38,12 @@ final class PreviewMarketScreenerV1 {
     try {
       viewGraphics.translate(Math.round(x), Math.round(y));
       viewGraphics.clipRect(0, 0, viewWidth, viewHeight);
-      Java2DUiRenderContext context = new Java2DUiRenderContext(viewGraphics, 0L);
+      Java2DUiRenderContext context = new Java2DUiRenderContext(viewGraphics, animationTimeNanos);
       root.layout(UiRect.viewport(viewWidth, viewHeight), context);
       root.paint(context);
+      // 与公司页/订单页共用唯一环境适配器：生产 View 负责报告并挖空真实开口，
+      // 离屏渲染只在同一开口内补 Campaign 星图与金属框，不维护第二套舷窗布局。
+      PreviewReadOnlyDataV1.paintPorthole(viewGraphics, view.portholeBounds(), animationTimeNanos);
     } finally {
       viewGraphics.dispose();
     }

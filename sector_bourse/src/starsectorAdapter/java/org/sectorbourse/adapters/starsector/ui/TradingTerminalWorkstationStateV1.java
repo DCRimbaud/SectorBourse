@@ -1810,6 +1810,9 @@ abstract class TradingTerminalWorkstationStateV1
           marketScreenerLayoutDirty = false;
         }
         paintRetainedRoot(marketScreenerUiRoot, renderContext, viewport, alphaMult);
+        // 行情热力图的剩余观察窗由真实 ScrollView 正文高度决定；每帧同步给壳层，
+        // 当公司色块增多或切换到列表时自动传空矩形清除，避免残留上一帧的镂空与窗框。
+        setWorkstationPorthole(WorkspaceId.MARKETS, marketScreenerView.portholeBounds());
       } finally {
         renderContext.popClip();
       }

@@ -416,6 +416,10 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("showCenteredWorkstationPanel()"));
     assertTrue(dialog.contains("panel.getPosition().inMid()"));
     assertTrue(dialog.contains("dialog.hideVisualPanel()"));
+    assertTrue(dialog.contains("dialog.setPromptText(\"\")"));
+    assertTrue(
+        methodBody(dialog, "void configureWorkstationEscapeOption()")
+            .contains("dialog.setPromptText(\"\")"));
     assertTrue(dialog.contains("refreshWorkstationQuoteRegion()"));
     assertTrue(dialog.contains("updateStableQuotePanel("));
     assertTrue(
@@ -2561,8 +2565,10 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
                 + "UiRoundedGlassPaintV1.java");
-    assertTrue(glass.contains("static void paintGlassAccents("));
-    assertTrue(glass.contains("static void paintGlassSheen("));
+    // 悬停强调必须走 2–3px 透明内孔实心环，不能再恢复三段短高光条或把细线当装甲。
+    assertTrue(glass.contains("static void highlightArmorRim("));
+    assertFalse(glass.contains("paintGlassAccents("));
+    assertFalse(glass.contains("paintGlassSheen("));
     assertFalse(glass.contains("paintPrismFlow"));
     assertFalse(glass.contains("PRISM_PERIOD_NANOS"));
     assertFalse(glass.contains("fillRoundedGradient"));
@@ -2673,6 +2679,13 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("setWorkstationPortholes("));
     assertTrue(dialog.contains("readOnlyDataView.portholeBoundsList()"));
     assertTrue(dialog.contains("companyResearchView.portholeBounds()"));
+    assertTrue(
+        dialog.contains(
+            "setWorkstationPorthole(WorkspaceId.MARKETS, marketScreenerView.portholeBounds())"));
+    String previewMarket =
+        read("tools/ui_preview/org/sectorbourse/preview/PreviewMarketScreenerV1.java");
+    assertTrue(previewMarket.contains("view.portholeBounds()"));
+    assertTrue(previewMarket.contains("PreviewReadOnlyDataV1.paintPorthole("));
     String rail =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
