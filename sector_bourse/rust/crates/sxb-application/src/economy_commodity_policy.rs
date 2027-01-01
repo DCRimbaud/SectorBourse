@@ -296,11 +296,8 @@ fn existing_sector_from_class(
         return Some("heavy_industry");
     }
     match demand_class {
-        "food" => Some(if has_tag("aquaculture") {
-            "food_production"
-        } else {
-            "food_production"
-        }),
+        // 食物需求统一归入食品生产；aquaculture 标签不改变该主行业映射。
+        "food" => Some("food_production"),
         "luxury_goods" | "domestic_goods" => Some("consumer_goods"),
         "ore" | "rare_ore" | "organics" | "volatiles" | "mining" => Some("mining"),
         "metals" | "rare_metals" | "refining" => Some("refining"),

@@ -1207,7 +1207,8 @@ fn historical_news_token(value: &str, max_length: usize, fallback: &str) -> Stri
     for character in value.chars() {
         let lower = character.to_ascii_lowercase();
         if lower.is_ascii_alphanumeric() || lower == '_' || lower == '-' {
-            if output.len() + lower.len_utf8() <= max_length {
+            // 用饱和减法表达剩余容量，避免 usize 相加溢出且保持原有截断位置。
+            if lower.len_utf8() <= max_length.saturating_sub(output.len()) {
                 output.push(lower);
             }
         } else if !output.ends_with('_') && output.len() < max_length {

@@ -731,10 +731,19 @@ fn daily_asset_history_view(
                         if let (Some(instrument), Some(quantity)) =
                             (posting.instrument_id(), posting.quantity())
                         {
+                            // 空头符号和仓位归并都使用显式 checked 运算，越界必须失败而不能静默饱和。
                             let signed_quantity = match posting.account_code() {
                                 AccountCode::LongPosition if debit > 0 => quantity,
-                                AccountCode::LongPosition => -quantity,
-                                AccountCode::ShortPosition if credit > 0 => -quantity,
+                                AccountCode::LongPosition => {
+                                    quantity.checked_neg().ok_or_else(|| {
+                                        history_failure("daily position overflow", observation)
+                                    })?
+                                }
+                                AccountCode::ShortPosition if credit > 0 => {
+                                    quantity.checked_neg().ok_or_else(|| {
+                                        history_failure("daily position overflow", observation)
+                                    })?
+                                }
                                 AccountCode::ShortPosition => quantity,
                                 _ => 0,
                             };
@@ -765,7 +774,10 @@ fn daily_asset_history_view(
                     .checked_add(transaction_cash_delta)
                     .ok_or_else(|| history_failure("daily external flow overflow", observation))?;
             }
-            transaction_index += 1;
+            // 游标仍做显式溢出检查，避免平台 usize 边界上的未定义行为。
+            transaction_index = transaction_index
+                .checked_add(1)
+                .ok_or_else(|| history_failure("daily transaction index overflow", observation))?;
         }
 
         let mut position_value = 0_i64;
