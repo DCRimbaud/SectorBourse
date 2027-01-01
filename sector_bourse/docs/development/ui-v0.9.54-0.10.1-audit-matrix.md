@@ -1,4 +1,4 @@
-# 交易终端 UI 审计矩阵（v0.9.54-preview 至 0.10.5）
+# 交易终端 UI 审计矩阵（v0.9.54-preview 至 0.10.6）
 
 本文档对账 v0.9.54-preview 之后到当前工作树的玩家界面，权威入口是生产 `Presenter → Content → retained View → UiRoot` 链路与 `docs/assets/previews/v0.10.1-preview`。状态术语：
 
@@ -60,7 +60,7 @@
 ## 当前验证证据
 
 - `compileStarsectorAdapterJava -PstarsectorApiJar=...`：通过。
-- 完整 `gradlew check -PstarsectorApiJar=...`：通过，覆盖 563 项 Java 测试、248 项 UI 框架测试、1629 条源码注释审计、Java 边界清单、Checkstyle、PMD、SpotBugs、本地化与发布产物校验。
+- 完整 `gradlew check -PstarsectorApiJar=...`：通过，覆盖 563 项 Java 测试、249 项 UI 框架测试、1629 条源码注释审计、Java 边界清单、Checkstyle、PMD、SpotBugs、本地化与发布产物校验。
 - `uiFrameworkTest`：通过；`uiViewportEvidence` 在 1366×768、1920×1080、2560×1440 输出 `structure=PASS text=PASS hit=PASS`。
 - `GameEntryContractTest`、`PreviewRuntimeParityContractTest`、`UiPlayerCopyContractTest`、`PortholeVisualSettingsV1Test`、`TradingWorkstationPortholeV1Test`：通过。
 - `tools/render-redesign-preview.ps1 -Locale all -Theme all`：31 个场景 × 2 语言 × 浅色/深色，共 124 张，`PREVIEW_ARTIFACTS=PASS scenarios=31 locales=2 themes=2` 且诊断数 0。
