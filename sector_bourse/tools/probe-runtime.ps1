@@ -1008,6 +1008,20 @@ $resolvedDiagnosticsRoot = Get-FullOrEmpty $DiagnosticsRoot
 if ([string]::IsNullOrWhiteSpace($resolvedGameRoot) -and
     [string]::IsNullOrWhiteSpace($resolvedLogPath) -and
     [string]::IsNullOrWhiteSpace($resolvedDiagnosticsRoot)) {
+    # 安装包内的脚本位于 <Starsector>/mods/sector_bourse/tools；从该位置直接反推游戏根目录，
+    # 让没有源码仓库的测试者双击/执行脚本即可，不必手填 -GameRoot。仓库构建目录下的同名
+    # 脚本不具备 mods/<id>/tools 结构，不会误猜路径，仍要求显式传入目标目录。
+    $modRoot = Split-Path -Parent $PSScriptRoot
+    $modsRoot = Split-Path -Parent $modRoot
+    $packagedGameRoot = Split-Path -Parent $modsRoot
+    if ((Split-Path -Leaf $modsRoot) -ieq 'mods' -and
+        (Test-Path -LiteralPath (Join-Path $packagedGameRoot 'starsector-core') -PathType Container)) {
+        $resolvedGameRoot = Get-FullOrEmpty $packagedGameRoot
+    }
+}
+if ([string]::IsNullOrWhiteSpace($resolvedGameRoot) -and
+    [string]::IsNullOrWhiteSpace($resolvedLogPath) -and
+    [string]::IsNullOrWhiteSpace($resolvedDiagnosticsRoot)) {
     Write-Error 'Specify -GameRoot, or both -LogPath and -DiagnosticsRoot, or use -SelfTest.'
     exit 2
 }

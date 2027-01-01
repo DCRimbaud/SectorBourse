@@ -66,6 +66,24 @@ Sector Bourse 读取原版与已启用 Mod 的市场、行业和商品数据，�
   <img src="sector_bourse/mod/sector_bourse/graphics/icons/abilities/sector_bourse_trading.png" width="72" alt="星区交易所快捷栏技能">
 </p>
 
+## 给测试者导出诊断报告
+
+安装包已经自带游戏外诊断脚本 `mods/sector_bourse/tools/probe-runtime.ps1`。它只读
+`starsector.log`、`saves/common/sector_bourse/diagnostics` 和存档诊断数据，不启动游戏，
+不需要打开已从玩家预览中移除的诊断页面，也不会修改存档。安装完成后，在 PowerShell
+中不带游戏参数直接运行即可自动识别所在的 Starsector 目录：
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass `
+  -File ".\mods\sector_bourse\tools\probe-runtime.ps1" `
+  -Offline -Json | Set-Content ".\sector-bourse-diagnostic.json" -Encoding utf8
+```
+
+如果系统只有 `powershell.exe`，把命令开头的 `pwsh` 换成 `powershell`。将生成的
+`sector-bourse-diagnostic.json` 发给维护者即可；报告中只包含运行日志摘要、性能指标、
+incident 索引校验结果和诊断包状态。游戏关闭后执行也能读取最近一次运行留下的文件；
+问题发生时请不要先清理 `saves/common/sector_bourse/diagnostics`。
+
 ## 基本操作
 
 1. 在 **行情** 页浏览股票、行业与周期涨跌。

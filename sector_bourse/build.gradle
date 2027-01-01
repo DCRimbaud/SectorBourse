@@ -789,6 +789,12 @@ def registerLocalizedModTasks = { String locale ->
     from(layout.buildDirectory.file("generated/mod-metadata/${locale}/mod_info.json")) {
       rename { 'mod_info.json' }
     }
+    // 测试者安装的是 mods/sector_bourse，而不是整个源码仓库；把只读诊断探针一并放进
+    // 安装包，确保没有开发环境的人也能在游戏外生成可回传的诊断报告。脚本仍由仓库根级
+    // tools/probe-runtime.ps1 单一维护，不复制第二份源码。
+    from('tools/probe-runtime.ps1') {
+      into 'tools'
+    }
   }
   tasks.register(packageTaskName, Zip) {
     group = 'distribution'
