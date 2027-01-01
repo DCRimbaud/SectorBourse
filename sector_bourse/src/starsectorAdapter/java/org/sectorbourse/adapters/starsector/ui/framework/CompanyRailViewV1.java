@@ -512,9 +512,16 @@ public final class CompanyRailViewV1 extends UiContainer {
 
   @Override
   protected void onPointerExit() {
+    boolean rowHovered = !hoveredRowId.isEmpty();
+    boolean scrollbarActive = scrollbar.hovered() || scrollbar.dragging();
+    if (!rowHovered && !scrollbarActive) {
+      return;
+    }
     setHoveredRowId("");
     scrollbar.reset();
-    invalidate(bounds());
+    if (scrollbarActive) {
+      invalidate(bounds());
+    }
   }
 
   @Override

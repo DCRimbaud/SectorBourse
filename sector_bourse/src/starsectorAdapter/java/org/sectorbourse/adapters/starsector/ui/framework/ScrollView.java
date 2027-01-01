@@ -257,6 +257,9 @@ public final class ScrollView extends UiContainer {
 
   @Override
   protected void onPointerExit() {
+    if (!scrollbar.hovered() && !scrollbar.dragging()) {
+      return;
+    }
     scrollbar.reset();
     invalidate(bounds());
   }

@@ -946,6 +946,31 @@ class UiFrameworkContractTest {
   }
 
   @Test
+  void scrollingClearsContentHoverUnderStationaryPointer() {
+    HoverProbeNode probe = new HoverProbeNode();
+    Column content = new Column(UiStyle.of(), probe, new Space(100, 300));
+    ScrollView scroll = new ScrollView(UiStyle.fixed(100, 60), content);
+    UiRoot root = new UiRoot(scroll);
+    root.layout(UiRect.viewport(100f, 60f));
+    root.flushInvalidation();
+
+    root.dispatchInput(UiInputEventV1.pointerMove(20f, 20f, 0, false));
+    assertEquals(0, probe.pointerExits());
+    assertTrue(root.dispatchInput(UiInputEventV1.wheel(20f, 20f, -1f)));
+    assertTrue(scroll.scrollY() > 0);
+    assertEquals(
+        1,
+        probe.pointerExits(),
+        "wheel scrolling must clear hover on content that moved away from the stationary pointer");
+
+    scroll.scrollTo(0);
+    root.dispatchInput(UiInputEventV1.pointerMove(20f, 20f, 0, false));
+    root.requestFocus(scroll);
+    assertTrue(root.dispatchInput(UiInputEventV1.keyDown(UiInputEventV1.KEY_DOWN, 0)));
+    assertEquals(2, probe.pointerExits(), "keyboard scrolling must also clear stale content hover");
+  }
+
+  @Test
   void backdropDrawsOnlyTwoLayersAndClipsToViewport() {
     UiBackdrop backdrop =
         UiBackdrop.parallax(
@@ -1087,6 +1112,28 @@ class UiFrameworkContractTest {
 
     private int inputCount() {
       return inputCount;
+    }
+  }
+
+  private static final class HoverProbeNode extends UiNode {
+    private int pointerExits;
+
+    private HoverProbeNode() {
+      super(UiStyle.fixed(100, 40));
+    }
+
+    @Override
+    public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
+      return UiSizing.resolve(style(), widthSpec, heightSpec, 100, 40);
+    }
+
+    @Override
+    protected void onPointerExit() {
+      pointerExits++;
+    }
+
+    private int pointerExits() {
+      return pointerExits;
     }
   }
 
