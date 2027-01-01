@@ -926,6 +926,26 @@ class UiFrameworkContractTest {
   }
 
   @Test
+  void steadyScrollbarHoverConsumesMovementWithoutRepeatedInvalidation() {
+    Space child = new Space(100, 400);
+    ScrollView scroll = new ScrollView(UiStyle.fixed(100, 60), child);
+    UiRoot root = new UiRoot(scroll);
+    root.layout(UiRect.viewport(100f, 60f));
+    root.flushInvalidation();
+
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerMove(95f, 30f, 0, false)));
+    UiInvalidation.Frame entered = root.flushInvalidation();
+    assertTrue(entered.paint());
+    assertFalse(entered.dirtyRegions().isEmpty());
+
+    // 仍停在滚动条上时继续消费移动事件，但悬停和拖动状态都没变，不能每帧重绘整块视口。
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerMove(95f, 31f, 0, false)));
+    UiInvalidation.Frame steady = root.flushInvalidation();
+    assertFalse(steady.paint());
+    assertTrue(steady.dirtyRegions().isEmpty());
+  }
+
+  @Test
   void backdropDrawsOnlyTwoLayersAndClipsToViewport() {
     UiBackdrop backdrop =
         UiBackdrop.parallax(

@@ -460,6 +460,8 @@ public final class MarketRailViewV1 extends UiContainer {
     UiRect track = scrollbarTrackBounds();
     UiRect hit = scrollbarHitBounds(track);
     if (event.kind() == UiInputEventV1.Kind.POINTER_MOVE) {
+      boolean wasHovered = scrollbar.hovered();
+      boolean wasDragging = scrollbar.dragging();
       boolean scrollbarActive =
           scroll != null
               && scrollbar.handlePointerMove(
@@ -472,7 +474,9 @@ public final class MarketRailViewV1 extends UiContainer {
                   this::scrollRailToFraction);
       if (scrollbarActive) {
         setHoveredRowId("");
-        invalidate(bounds());
+        if (wasDragging || scrollbar.dragging() || wasHovered != scrollbar.hovered()) {
+          invalidate(bounds());
+        }
         return true;
       }
       setHoveredRowId(rowIdAt(event.x(), event.y()));

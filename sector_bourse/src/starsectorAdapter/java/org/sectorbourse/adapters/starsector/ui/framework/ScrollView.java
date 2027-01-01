@@ -82,6 +82,8 @@ public final class ScrollView extends UiContainer {
     UiRect track = scrollbarTrackBounds();
     UiRect hit = scrollbarHitBounds(track);
     if (event.kind() == UiInputEventV1.Kind.POINTER_MOVE) {
+      boolean wasHovered = scrollbar.hovered();
+      boolean wasDragging = scrollbar.dragging();
       boolean active =
           scrollable()
               && scrollbar.handlePointerMove(
@@ -92,7 +94,8 @@ public final class ScrollView extends UiContainer {
                   event.x(),
                   event.y(),
                   this::scrollToFraction);
-      if (active) {
+      // 仍处于悬停态时继续消费事件避免穿透到正文，但只有悬停变化、拖动开始/结束或拖动滚动才请求整树重绘。
+      if (active && (wasDragging || scrollbar.dragging() || wasHovered != scrollbar.hovered())) {
         invalidate(bounds());
       }
       return active;
