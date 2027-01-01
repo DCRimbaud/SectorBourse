@@ -57,6 +57,8 @@ public final class UiProductionDataChainV1 {
           CompanyNewsDetailOverlayV1.class,
           CompanyRailViewV1.class,
           ContextHeaderViewV1.class,
+          FloatingCompanyCardV1.class,
+          FloatingWindowV1.class,
           GlyphButton.class,
           InlineTextNodeV1.class,
           MarketRankingOverlayPanelV1.class,
@@ -103,6 +105,7 @@ public final class UiProductionDataChainV1 {
           AccountCalendarBodyViewsV1.YearBody.class,
           CompanyFilterPopoverV1.class,
           CompanyRailViewV1.class,
+          FloatingWindowV1.class,
           GlyphButton.class,
           MarketRailViewV1.class,
           OrdersDashboardViewV1.CardsBody.class,
@@ -228,17 +231,25 @@ public final class UiProductionDataChainV1 {
 
   /** 解析运行期节点实际继承的绘制声明类，避免脚本类加载器禁止的反射查询。 */
   static Class<?> paintHandlerOwner(Class<?> nodeType) {
-    requireUiNodeType(nodeType);
-    if (PAINT_OVERRIDE_TYPES.contains(nodeType)) {
-      return nodeType;
-    }
-    return UiContainer.class.isAssignableFrom(nodeType) ? UiContainer.class : UiNode.class;
+    return handlerOwner(nodeType, PAINT_OVERRIDE_TYPES, UiNode.class);
   }
 
   /** 解析运行期节点实际继承的命中声明类，避免脚本类加载器禁止的反射查询。 */
   static Class<?> inputHandlerOwner(Class<?> nodeType) {
+    return handlerOwner(nodeType, INPUT_OVERRIDE_TYPES, UiNode.class);
+  }
+
+  private static Class<?> handlerOwner(
+      Class<?> nodeType, Set<Class<?>> overrideTypes, Class<?> fallback) {
     requireUiNodeType(nodeType);
-    return INPUT_OVERRIDE_TYPES.contains(nodeType) ? nodeType : UiNode.class;
+    for (Class<?> current = nodeType;
+        current != null && UiNode.class.isAssignableFrom(current);
+        current = current.getSuperclass()) {
+      if (overrideTypes.contains(current)) {
+        return current;
+      }
+    }
+    return fallback;
   }
 
   private static void requireUiNodeType(Class<?> nodeType) {
@@ -1223,6 +1234,30 @@ public final class UiProductionDataChainV1 {
         "market",
         "market.screener.tiles",
         "sxb.market.screener.sector:*|sxb.market.screener.select:*",
+        "market.screener.tiles");
+    // 公司热力图非模态浮卡绑定：关闭只收卡片，进入交易沿用选股动作，自选按钮沿用统一开关。
+    addControl(
+        result,
+        "@market-company-card-close",
+        "market",
+        "market.screener.tiles",
+        "sxb.market.company.card.close",
+        "market.screener.tiles");
+    addControl(
+        result,
+        "@market-company-card-enter-trade",
+        "market",
+        "market.screener.tiles",
+        "sxb.select-market:*",
+        "market.screener.tiles");
+    addControl(
+        result,
+        "@market-company-card-watchlist",
+        "market",
+        "watchlist.preferences",
+        "sxb.watchlist.toggle",
+        "watchlist.preferences",
+        "market.watchlist.rows",
         "market.screener.tiles");
     // 关闭排行只恢复行情页，不修改当前行业筛选或列表/热力图模式。
     addControl(

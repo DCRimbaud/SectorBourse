@@ -1,7 +1,7 @@
 /*
  * 职责：提供共享的圆角/装甲切角填充与描边原语，并集中实现按钮、卡片、凹槽和输入框的实体装甲边缘。
  * 输入/输出：逻辑矩形、语义色、透明度和角部尺度输出单层数据面、双层凹槽或带实心厚度的组件装甲面。
- * 不变量：面板与按钮通过连续实心环带制造厚度而非叠加多道细描边；圆形/胶囊数据控件继续使用圆角；颜色全部来自主题 token。
+ * 不变量：外圈亮带在切角处保持断开，只有最终面层法向收紧露出深色暗槽沿倒角连续；颜色全部来自主题 token。
  * 边界：只调用共享 UiRenderContext，不读取业务状态、字体、游戏对象或宿主实现。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
@@ -507,6 +507,25 @@ final class UiRoundedGlassPaintV1 {
         clamp01(opacity));
   }
 
+  /** 非数据图形专用的语义焦点环；仅由共享交互状态节点调用，避免组件散落裸圆角描边。 */
+  static void focusRing(
+      UiRenderContext context,
+      UiRect bounds,
+      int argb,
+      float opacity,
+      float lineWidth,
+      float radius) {
+    if (!canPaint(context, bounds) || !(opacity > 0f) || !(lineWidth > 0f)) {
+      return;
+    }
+    context.strokeRounded(
+        bounds,
+        Math.max(0f, radius),
+        argb,
+        Math.max(MIN_OUTLINE_WIDTH, lineWidth),
+        clamp01(opacity));
+  }
+
   /** 绘制与装甲实心轮廓同形的切角边框。 */
   static void outlineChamfered(
       UiRenderContext context,
@@ -621,11 +640,21 @@ final class UiRoundedGlassPaintV1 {
             colors.isDarkMode() ? 0.42f : 0.32f);
     fillArmorLayer(context, bounds, large, small, outerArgb, 1f);
     UiRect highlightBounds = inset(bounds, TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND);
+    float highlightLarge =
+        insetCut(
+            large,
+            TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND,
+            TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND);
+    float highlightSmall =
+        insetCut(
+            small,
+            TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND,
+            TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND);
     fillArmorLayer(
         context,
         highlightBounds,
-        large - TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND * 2f,
-        small - TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND * 2f,
+        highlightLarge,
+        highlightSmall,
         highlightArgb,
         colors.isDarkMode() ? 0.78f : 0.90f);
     UiRect channelBounds =
@@ -633,27 +662,31 @@ final class UiRoundedGlassPaintV1 {
             bounds,
             TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND
                 + TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND);
-    fillArmorLayer(
-        context,
-        channelBounds,
-        large
-            - (TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND
-                    + TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND)
-                * 2f,
-        small
-            - (TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND
-                    + TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND)
-                * 2f,
-        channelArgb,
-        0.98f);
+    float channelLarge =
+        insetCut(
+            highlightLarge,
+            TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND,
+            TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND);
+    float channelSmall =
+        insetCut(
+            highlightSmall,
+            TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND,
+            TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND);
+    fillArmorLayer(context, channelBounds, channelLarge, channelSmall, channelArgb, 0.98f);
     UiRect faceBounds = inset(bounds, TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND);
-    fillArmorLayer(
-        context,
-        faceBounds,
-        large - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f,
-        small - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f,
-        faceArgb,
-        clamp01(faceOpacity));
+    // 外圈、亮带和暗槽沿用同一条共线斜边，避免浅色外线绕角；仅最终面层再按法向内移，
+    // 把暗槽留在倒角上形成连续的深蓝内线。
+    float faceLarge =
+        insetFaceCut(
+            channelLarge,
+            TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_BAND,
+            TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_BAND);
+    float faceSmall =
+        insetFaceCut(
+            channelSmall,
+            TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_BAND,
+            TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_BAND);
+    fillArmorLayer(context, faceBounds, faceLarge, faceSmall, faceArgb, clamp01(faceOpacity));
   }
 
   /** 按给定切角提交一层实色装甲环带，负切角在内部层退化为直边而不产生自交。 */
@@ -729,12 +762,13 @@ final class UiRoundedGlassPaintV1 {
     float bevelBottomLeft = insetCut(bottomLeftCut, safeOuterSide, safeOuterBottom);
     if (safeBevelSide <= 0f && safeBevelTop <= 0f && safeBevelBottom <= 0f) {
       // 凹槽只需要“暗结构圈 + 内面”两段；直接把真实面铺满已经缩进的内框，避免额外叠第三层。
+      // 内面只做面层法向内缩，让外圈较深的结构边仍能连续绕过切角，而不会把整段亮边走成斜杠。
       context.fillChamfered(
           bevelBounds,
-          bevelTopLeft,
-          bevelTopRight,
-          bevelBottomRight,
-          bevelBottomLeft,
+          insetFaceCut(topLeftCut, safeOuterSide, safeOuterTop),
+          insetFaceCut(topRightCut, safeOuterSide, safeOuterTop),
+          insetFaceCut(bottomRightCut, safeOuterSide, safeOuterBottom),
+          insetFaceCut(bottomLeftCut, safeOuterSide, safeOuterBottom),
           faceArgb,
           clamp01(faceOpacity));
       return;
@@ -783,10 +817,10 @@ final class UiRoundedGlassPaintV1 {
         directionalBevelChannelArgb(context.theme().colors(), bevelArgb),
         0.98f);
     UiRect faceBounds = insetAsymmetric(channelBounds, channelSide, channelTop, channelBottom);
-    float faceTopLeft = insetCut(channelTopLeft, channelSide, channelTop);
-    float faceTopRight = insetCut(channelTopRight, channelSide, channelTop);
-    float faceBottomRight = insetCut(channelBottomRight, channelSide, channelBottom);
-    float faceBottomLeft = insetCut(channelBottomLeft, channelSide, channelBottom);
+    float faceTopLeft = insetFaceCut(channelTopLeft, channelSide, channelTop);
+    float faceTopRight = insetFaceCut(channelTopRight, channelSide, channelTop);
+    float faceBottomRight = insetFaceCut(channelBottomRight, channelSide, channelBottom);
+    float faceBottomLeft = insetFaceCut(channelBottomLeft, channelSide, channelBottom);
     context.fillChamfered(
         faceBounds,
         faceTopLeft,
@@ -909,10 +943,10 @@ final class UiRoundedGlassPaintV1 {
         holeRadiusOnChannel,
         directionalBevelChannelArgb(context.theme().colors(), bevelArgb),
         0.98f);
-    float faceTopLeft = insetCut(channelTopLeft, channelSide, channelTop);
-    float faceTopRight = insetCut(channelTopRight, channelSide, channelTop);
-    float faceBottomRight = insetCut(channelBottomRight, channelSide, channelBottom);
-    float faceBottomLeft = insetCut(channelBottomLeft, channelSide, channelBottom);
+    float faceTopLeft = insetFaceCut(channelTopLeft, channelSide, channelTop);
+    float faceTopRight = insetFaceCut(channelTopRight, channelSide, channelTop);
+    float faceBottomRight = insetFaceCut(channelBottomRight, channelSide, channelBottom);
+    float faceBottomLeft = insetFaceCut(channelBottomLeft, channelSide, channelBottom);
     float holeRadiusOnFace = holeRadiusOnChannel + channelSide;
     context.fillChamferedWithRoundedHole(
         faceBounds,
@@ -993,10 +1027,10 @@ final class UiRoundedGlassPaintV1 {
     float channelTopRight = insetCut(bevelTopRight, metallicSide, metallicTop);
     float channelBottomRight = insetCut(bevelBottomRight, metallicSide, metallicBottom);
     float channelBottomLeft = insetCut(bevelBottomLeft, metallicSide, metallicBottom);
-    float faceTopLeft = insetCut(channelTopLeft, channelSide, channelTop);
-    float faceTopRight = insetCut(channelTopRight, channelSide, channelTop);
-    float faceBottomRight = insetCut(channelBottomRight, channelSide, channelBottom);
-    float faceBottomLeft = insetCut(channelBottomLeft, channelSide, channelBottom);
+    float faceTopLeft = insetFaceCut(channelTopLeft, channelSide, channelTop);
+    float faceTopRight = insetFaceCut(channelTopRight, channelSide, channelTop);
+    float faceBottomRight = insetFaceCut(channelBottomRight, channelSide, channelBottom);
+    float faceBottomLeft = insetFaceCut(channelBottomLeft, channelSide, channelBottom);
     fillDirectionalBevelOverlayWithRectHoles(
         context,
         bevelBounds,
@@ -1299,7 +1333,11 @@ final class UiRoundedGlassPaintV1 {
   }
 
   private static float insetCut(float cut, float horizontalInset, float verticalInset) {
-    return Math.max(0f, cut - Math.max(0f, horizontalInset) - Math.max(0f, verticalInset));
+    return TradingWorkstationChromeV1.insetArmorRingCut(cut, horizontalInset, verticalInset);
+  }
+
+  private static float insetFaceCut(float cut, float horizontalInset, float verticalInset) {
+    return TradingWorkstationChromeV1.insetArmorFaceCut(cut, horizontalInset, verticalInset);
   }
 
   private static UiRect inset(UiRect bounds, float inset) {

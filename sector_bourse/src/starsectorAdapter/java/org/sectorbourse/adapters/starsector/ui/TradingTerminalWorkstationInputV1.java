@@ -101,6 +101,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     this.marketRankingUiRoot = null;
     this.marketRankingView = null;
     session().marketRankingOpen = false;
+    session().marketCompanyCardOpen = false;
     session().campaignPauseIntent = null;
     session().performanceSessionId = UUID.randomUUID().toString();
     session().performanceReportWritten = false;
@@ -340,6 +341,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     marketRankingUiRoot = null;
     marketRankingView = null;
     session().marketRankingOpen = false;
+    session().marketCompanyCardOpen = false;
     session().runtimeSnapshot = Optional.empty();
     session().displayRuntimeSnapshot = Optional.empty();
     session().lastRuntimeFailureCode = null;
@@ -1010,6 +1012,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     marketRankingUiRoot = null;
     marketRankingView = null;
     session().marketRankingOpen = false;
+    session().marketCompanyCardOpen = false;
     try {
       if (workstationRoot != null) {
         if (numericInputModalHost != null) {

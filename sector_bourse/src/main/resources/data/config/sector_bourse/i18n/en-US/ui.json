@@ -1236,6 +1236,10 @@
       "text": "Select a company to view details.",
       "maxLength": 160
     },
+    "sxb.ui.company_card.close": {
+      "text": "Close",
+      "maxLength": 16
+    },
     "sxb.ui.market.column.company": {
       "text": "Company",
       "maxLength": 16

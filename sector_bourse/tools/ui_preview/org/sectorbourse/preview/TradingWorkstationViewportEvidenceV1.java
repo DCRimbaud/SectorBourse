@@ -147,6 +147,7 @@ public final class TradingWorkstationViewportEvidenceV1 {
             new ArrayList<TextEvidence>());
       }
       List<DrawnTextEvidence> drawnTexts = new ArrayList<DrawnTextEvidence>();
+      List<Java2DUiRenderContext.OpaqueSurfaceDrawV1> opaqueSurfaces = context.opaqueSurfaceDraws();
       for (Java2DUiRenderContext.TextDrawV1 draw : context.textDraws()) {
         UiRect visibleBounds =
             draw.clipBounds == null ? draw.bounds : draw.bounds.intersection(draw.clipBounds);
@@ -155,6 +156,15 @@ public final class TradingWorkstationViewportEvidenceV1 {
           continue;
         }
         DrawnTextEvidence evidence = new DrawnTextEvidence(draw, visibleBounds);
+        for (Java2DUiRenderContext.OpaqueSurfaceDrawV1 opaqueSurface : opaqueSurfaces) {
+          if (opaqueSurface.sequence > draw.sequence) {
+            evidence.subtract(opaqueSurface.bounds);
+          }
+        }
+        // 上层不透明浮卡或面板盖住的底层文字不进入最终画面，不能误报为可见文字重叠。
+        if (!evidence.hasVisibleFragments()) {
+          continue;
+        }
         drawnTexts.add(evidence);
         if (draw.measuredWidth > draw.bounds.width() + 0.75f) {
           failures.add(
@@ -191,15 +201,14 @@ public final class TradingWorkstationViewportEvidenceV1 {
           if (previous == evidence) {
             continue;
           }
-          UiRect overlap = visibleBounds.intersection(previous.visibleBounds);
-          if (overlap.width() > 0.5f && overlap.height() > 0.5f) {
+          if (evidence.overlaps(previous)) {
             failures.add(
                 "drawn text overlap: \""
                     + draw.text
                     + "\" "
                     + draw.bounds
                     + " visible="
-                    + visibleBounds
+                    + evidence.primaryVisibleBounds()
                     + " clip="
                     + draw.clipBounds
                     + " / \""
@@ -207,7 +216,7 @@ public final class TradingWorkstationViewportEvidenceV1 {
                     + "\" "
                     + previous.bounds
                     + " visible="
-                    + previous.visibleBounds
+                    + previous.primaryVisibleBounds()
                     + " clip="
                     + previous.clipBounds);
           }
@@ -482,7 +491,8 @@ public final class TradingWorkstationViewportEvidenceV1 {
   private static final class DrawnTextEvidence {
     final String text;
     final UiRect bounds;
-    final UiRect visibleBounds;
+    final UiRect clipVisibleBounds;
+    final List<UiRect> visibleFragments;
     final UiRect clipBounds;
     final int measuredWidth;
     final int measuredHeight;
@@ -491,11 +501,47 @@ public final class TradingWorkstationViewportEvidenceV1 {
     DrawnTextEvidence(Java2DUiRenderContext.TextDrawV1 draw, UiRect visibleBounds) {
       text = draw.text;
       bounds = draw.bounds;
-      this.visibleBounds = visibleBounds;
+      clipVisibleBounds = visibleBounds;
+      visibleFragments = new ArrayList<UiRect>(1);
+      visibleFragments.add(visibleBounds);
       clipBounds = draw.clipBounds;
       measuredWidth = draw.measuredWidth;
       measuredHeight = draw.measuredHeight;
       fontKey = draw.fontKey;
+    }
+
+    /** 从当前可见片段中减去后绘制的不透明区域，避免把被浮卡盖住的底层文字算作重叠。 */
+    void subtract(UiRect occluder) {
+      if (visibleFragments.isEmpty() || occluder == null || !occluder.isPositive()) {
+        return;
+      }
+      List<UiRect> replacement = new ArrayList<UiRect>(visibleFragments.size() + 2);
+      for (UiRect visible : visibleFragments) {
+        appendSubtractedFragments(replacement, visible, occluder);
+      }
+      visibleFragments.clear();
+      visibleFragments.addAll(replacement);
+    }
+
+    boolean hasVisibleFragments() {
+      return !visibleFragments.isEmpty();
+    }
+
+    /** 只有仍在最终画面中可见的文字片段相交才算真实重叠。 */
+    boolean overlaps(DrawnTextEvidence other) {
+      for (UiRect first : visibleFragments) {
+        for (UiRect second : other.visibleFragments) {
+          UiRect overlap = first.intersection(second);
+          if (overlap.width() > 0.5f && overlap.height() > 0.5f) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    UiRect primaryVisibleBounds() {
+      return visibleFragments.isEmpty() ? clipVisibleBounds : visibleFragments.get(0);
     }
 
     String toJson() {
@@ -510,6 +556,32 @@ public final class TradingWorkstationViewportEvidenceV1 {
           + ",\"bounds\":"
           + rectJson(bounds)
           + "}";
+    }
+  }
+
+  private static void appendSubtractedFragments(
+      List<UiRect> output, UiRect visible, UiRect occluder) {
+    UiRect overlap = visible.intersection(occluder);
+    if (overlap.width() <= 0.5f || overlap.height() <= 0.5f) {
+      output.add(visible);
+      return;
+    }
+    appendFragment(output, visible.x(), visible.y(), visible.width(), overlap.y() - visible.y());
+    appendFragment(
+        output,
+        visible.x(),
+        overlap.bottom(),
+        visible.width(),
+        visible.bottom() - overlap.bottom());
+    appendFragment(output, visible.x(), overlap.y(), overlap.x() - visible.x(), overlap.height());
+    appendFragment(
+        output, overlap.right(), overlap.y(), visible.right() - overlap.right(), overlap.height());
+  }
+
+  private static void appendFragment(
+      List<UiRect> output, float x, float y, float width, float height) {
+    if (width > 0.5f && height > 0.5f) {
+      output.add(UiRect.hostBounds(x, y, width, height));
     }
   }
 

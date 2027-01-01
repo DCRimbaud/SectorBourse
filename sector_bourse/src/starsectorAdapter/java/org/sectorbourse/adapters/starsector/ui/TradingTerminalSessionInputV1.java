@@ -502,6 +502,7 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
         marketPage = 0;
         marketScreenerPage = 0;
         marketSectorFilter = null;
+        marketCompanyCardOpen = false;
       }
       assetFilter = requested;
       ui().renderLocal();
@@ -530,12 +531,20 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       return;
     }
     if (OPTION_MARKET_RANKING_OPEN.equals(optionData)) {
+      marketCompanyCardOpen = false;
       ui().openMarketRankingOverlay();
       return;
     }
     if (OPTION_MARKET_RANKING_CLOSE.equals(optionData)) {
       ui().closeMarketRankingOverlay();
       ui().renderLocal();
+      return;
+    }
+    if (OPTION_MARKET_COMPANY_CARD_CLOSE.equals(optionData)) {
+      if (marketCompanyCardOpen) {
+        marketCompanyCardOpen = false;
+        ui().renderLocal();
+      }
       return;
     }
     if (OPTION_MARKET_INDUSTRY_FILTER.equals(optionData)) {
@@ -550,12 +559,14 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
               : MarketHeatmapScope.INDUSTRY;
       boolean changed = requested != marketHeatmapScope;
       if (changed) {
+        marketCompanyCardOpen = false;
         marketHeatmapScope = requested;
         marketScreenerPage = 0;
       }
       // “行业”是顶层全景入口；从某行业下钻后的公司热力图点回行业时，
       // 同步清掉行业条件才能回到完整板块图，避免只剩一个孤立行业色块。
       if (requested == MarketHeatmapScope.INDUSTRY && marketSectorFilter != null) {
+        marketCompanyCardOpen = false;
         marketSectorFilter = null;
         marketScreenerPage = 0;
         changed = true;
@@ -571,6 +582,7 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
           MarketScreenerContentV1.ViewV1.valueOf(
               ((String) optionData).substring(OPTION_MARKET_SCREENER_VIEW_PREFIX.length()));
       if (requested != marketScreenerMode) {
+        marketCompanyCardOpen = false;
         marketScreenerMode = requested;
         marketScreenerPage = 0;
         ui().renderLocal();
@@ -587,6 +599,7 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     }
     if (OPTION_MARKET_SCREENER_CLEAR_SECTOR.equals(optionData)) {
       if (marketSectorFilter != null) {
+        marketCompanyCardOpen = false;
         marketSectorFilter = null;
         marketScreenerPage = 0;
         ui().renderLocal();
@@ -601,6 +614,7 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       // 行选择回调所在浮层已先清状态；这里再次幂等关闭，覆盖热力块点击与测试直调的入口。
       ui().closeMarketRankingOverlay();
       marketSectorFilter = sectorId.isEmpty() ? null : sectorId;
+      marketCompanyCardOpen = false;
       // 行业块点击采用真实市场热力图的逐层下钻语义：仍停留在热力图，
       // 自动切到该行业的公司色块；只有玩家主动切页签才进入普通列表。
       marketScreenerMode = MarketScreenerContentV1.ViewV1.HEATMAP;
@@ -622,8 +636,13 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     }
     if (optionData instanceof String
         && ((String) optionData).startsWith(OPTION_MARKET_SCREENER_SELECT_PREFIX)) {
-      selectInstrument(
-          ((String) optionData).substring(OPTION_MARKET_SCREENER_SELECT_PREFIX.length()));
+      String instrumentId =
+          ((String) optionData).substring(OPTION_MARKET_SCREENER_SELECT_PREFIX.length());
+      selectInstrument(instrumentId);
+      // 只有公司热力图的色块点击会打开浮卡；列表行点击仍只切换检查器和交易标的。
+      marketCompanyCardOpen =
+          marketScreenerMode == MarketScreenerContentV1.ViewV1.HEATMAP
+              && marketHeatmapScope == MarketHeatmapScope.COMPANY;
       ui().renderLocal();
       return;
     }
@@ -750,6 +769,7 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
         // 订单检查器的“查看公司”必须同步选择同一标的，再进入公司研究页；
         // 这样右侧详情与主内容使用同一公司，不会停留在订单页所选之外的旧公司。
         selectInstrument(instrumentId);
+        marketCompanyCardOpen = false;
         navigation = navigation.select(org.sectorbourse.ui.WorkspaceId.COMPANY_RESEARCH);
         setFeedback(null, false);
         workstationInspectorOpen = true;
@@ -987,6 +1007,9 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
         return;
       }
       navigation = navigation.back();
+      if (navigation.current() != WorkspaceId.MARKETS) {
+        marketCompanyCardOpen = false;
+      }
       workstationInspectorOpen = true;
       workstationRebuildPending = nativeWorkstation;
       ui().renderLocal();
@@ -1007,6 +1030,9 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
           accountCalendarOpen = false;
         }
         navigation = navigation.select(target);
+        if (target != WorkspaceId.MARKETS) {
+          marketCompanyCardOpen = false;
+        }
         if (changed || closeCalendar) {
           // 顶栏切换后上一页的拒绝/恢复提示不再对应当前页面，避免橙色错误条跨页面常驻。
           setFeedback(null, false);
@@ -1206,6 +1232,7 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     if (optionData instanceof String
         && ((String) optionData).startsWith(OPTION_SELECT_MARKET_PREFIX)) {
       selectInstrument(((String) optionData).substring(OPTION_SELECT_MARKET_PREFIX.length()));
+      marketCompanyCardOpen = false;
       openCompactInspector();
       if (navigation.current() == WorkspaceId.MARKETS) {
         navigation = navigation.select(WorkspaceId.INSTRUMENT);

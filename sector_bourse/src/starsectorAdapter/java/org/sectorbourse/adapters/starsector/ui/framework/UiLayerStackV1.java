@@ -113,6 +113,7 @@ public final class UiLayerStackV1 {
     if (kind.modal()) {
       removeFirstMatching(UiLayerKindV1.POPOVER).ifPresent(removed::add);
       removeFirstMatching(UiLayerKindV1.TOOLTIP).ifPresent(removed::add);
+      removeFirstMatching(UiLayerKindV1.HOVER_CARD).ifPresent(removed::add);
     }
     layers.add(layer);
     layers.sort(ORDER);
@@ -150,9 +151,13 @@ public final class UiLayerStackV1 {
       if (layer.kind() == UiLayerKindV1.MODAL) {
         return Optional.empty();
       }
-      if (!layer.node().bounds().contains(x, y) && layer.dismissOnOutsideClick()) {
-        layers.remove(index);
-        return Optional.of(layer);
+      if (!layer.node().bounds().contains(x, y)) {
+        if (layer.dismissOnOutsideClick()) {
+          layers.remove(index);
+          return Optional.of(layer);
+        }
+        // 浮动窗口和可停留悬停卡不因外部点击关闭，继续检查更低层是否存在可外部关闭的 Popover。
+        continue;
       }
       return Optional.empty();
     }

@@ -1,7 +1,7 @@
 /*
- * 职责：把行情筛选规格组合为“列表 / 板块热度”页签、工具动作、摘要、单一滚动正文和分页。
+ * 职责：把行情规格组合为左侧筛选轨、右侧单一正文、“列表 / 板块热度”页签、公司浮卡和分页。
  * 输入/输出：不可变 MarketScreenerContentV1 输出版本化 retained 节点、真实表格/热力图和焦点顺序。
- * 不变量：正文只有一个 ScrollView；按钮按真实字体测量换行；每个动作/tile/行身份唯一且不重叠。
+ * 不变量：正文只有一个 ScrollView；工具栏只在筛选轨内排布；公司浮卡只拦截自身矩形；身份唯一且不重叠。
  * 边界：不读取运行时、不格式化业务数值、不执行交易；选择与翻页只调用内容规格注入的回调。
  * 失败语义：非正尺寸、重复动作 ID 或非法内容由构造期拒绝。
  */
@@ -18,16 +18,22 @@ import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationMetricsV1;
 import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 import org.sectorbourse.ui.TradingWorkstationPortholeV1;
-import org.sectorbourse.ui.WorkstationButtonRowLayoutV1;
 
 /** 行情页运行时与 Java2D 预览共同消费的 retained 页面视图。 */
 public final class MarketScreenerViewV1 extends UiContainer implements RetainedPageViewV1 {
   private static final int TAB_HEIGHT = 32;
   private static final int TAB_GAP = 4;
-  private static final int TOOLBAR_SIDE_PADDING = 12;
   private static final int TOOLBAR_GAP = 4;
   private static final int TOOLBAR_BUTTON_HEIGHT = TradingWorkstationMetricsV1.CONTROL_HEIGHT;
   private static final int TOOLBAR_ROW_GAP = 4;
+  private static final int RAIL_SIDE_PADDING = 8;
+  private static final int RAIL_TOP_PADDING = 8;
+  private static final int RAIL_MIN_WIDTH = 128;
+  private static final int RAIL_MAX_WIDTH = 176;
+  private static final int RAIL_PREFERRED_PERCENT = 19;
+  private static final int RAIL_MAIN_GAP = 6;
+  private static final int CONTENT_MARGIN = 6;
+  private static final int CARD_INSET = 8;
   private static final int PAGER_HEIGHT = 36;
   private static final int PAGER_BUTTON_WIDTH = 80;
   private static final int PAGER_BUTTON_HEIGHT = TradingWorkstationMetricsV1.CONTROL_HEIGHT;
@@ -45,9 +51,11 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
   private final Tabs tabs;
   private final List<Button> toolbarButtons;
   private final List<UiRect> toolbarRowRects = new ArrayList<UiRect>();
-  private UiRect toolbarBandRect = UiRect.EMPTY;
+  private UiRect filterRailRect = UiRect.EMPTY;
   private UiRect scrollFrameRect = UiRect.EMPTY;
   private UiRect footerBandRect = UiRect.EMPTY;
+  private UiRect mainContentRect = UiRect.EMPTY;
+  private UiRect companyCardRegionRect = UiRect.EMPTY;
 
   /** 行业热力图下方由真实内容测量得到的渲染挖空开口；列表与公司热力图保持空矩形。 */
   private UiRect portholeBounds = UiRect.EMPTY;
@@ -64,6 +72,9 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
   private final ScrollView scrollView;
   private Table table;
   private SectorHeatmapV1 heatmap;
+  private final FloatingCompanyCardV1 companyCard;
+  private float companyCardNormalizedX;
+  private float companyCardNormalizedY;
   private final Button previousButton;
   private final Text pagerStatus;
   private final Button nextButton;
@@ -132,8 +143,21 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
             ? new BreadthBarNode(
                 checked.breadthAdvancing(), checked.breadthDeclining(), checked.breadthUnchanged())
             : null;
-    Column body = new Column(UiStyle.of().fillWidth(true).padding(12).gap(8));
-    if (!checked.summaryLead().isEmpty() || !checked.summaryDetail().isEmpty()) {
+    boolean listView = checked.selectedView() == MarketScreenerContentV1.ViewV1.LIST;
+    boolean fixedHeatmapViewport =
+        checked.selectedView() == MarketScreenerContentV1.ViewV1.HEATMAP
+            && checked.heatmapFitsViewport()
+            && !checked.heatTiles().isEmpty();
+    // 热力图视图不保留标题或摘要卡，正文几乎贴齐右侧主区域；列表仍保留内边距让摘要和表头有呼吸空间。
+    UiStyle bodyStyle =
+        UiStyle.of().fillWidth(true).padding(listView ? 10 : 2).gap(listView ? 8 : 0);
+    if (fixedHeatmapViewport) {
+      // 固定视口热力图没有摘要和标题占位，正文列吃满 ScrollView 分配的精确高度；
+      // 唯一带权重的树图子节点再接管全部剩余区域，保证公司数量增加时仍停留在红框内。
+      bodyStyle = bodyStyle.fillHeight(true);
+    }
+    Column body = new Column(bodyStyle);
+    if (listView && (!checked.summaryLead().isEmpty() || !checked.summaryDetail().isEmpty())) {
       // 摘要是一块完整白色圆角卡，左侧压入一条满色焦点胶囊；少量铺满颜色，
       // 其余保持冷白，避免整页每条信息都被装进独立盒子。
       Column summaryContent = new Column(UiStyle.of().fillWidth(true).padding(12).gap(2));
@@ -156,7 +180,7 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
             ? createTable(checked, checked.rowListener())
             : null;
     heatmap = createHeatmap(checked);
-    if (checked.selectedView() == MarketScreenerContentV1.ViewV1.LIST) {
+    if (listView) {
       if (table != null) {
         addSectionTitle(body, checked.listTitle());
         body.addChild(table);
@@ -165,7 +189,8 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
       }
     } else {
       if (heatmap != null && heatmap.tileCount() > 0) {
-        addSectionTitle(body, checked.heatmapTitle());
+        // 热力图视图只保留工具带和色块本体：蓝框内的公司数量、涨跌统计、
+        // 观察周期摘要及重复标题不再占用作业面积，列表页仍保留摘要供扫描使用。
         body.addChild(heatmap);
       } else if (!checked.emptyMessage().isEmpty()) {
         body.addChild(emptyText(checked.emptyMessage()));
@@ -180,8 +205,11 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
               theme.colors().mutedText(),
               1f));
     }
-    // 摘要、热力图和下方排行属于同一个纵向 ScrollView；排行不是粘性底栏，会跟随全部色块一起滚动。
-    scrollView = new ScrollView(UiStyle.of().fillWidth(true).padding(BODY_PADDING), body);
+    // 列表和行业热力图沿用普通纵向滚动；公司热力图启用固定视口，把全部公司压进可用高度，
+    // 只改变视口高度约束，不裁剪公司集合，也不改写由权重决定的色块面积顺序。
+    scrollView =
+        new ScrollView(
+            UiStyle.of().fillWidth(true).padding(BODY_PADDING), body, fixedHeatmapViewport);
     addChild(tabs);
     for (Button button : toolbarButtons) {
       addChild(button);
@@ -233,6 +261,19 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
       addChild(pagerStatus);
       addChild(nextButton);
     }
+    MarketScreenerContentV1.CompanyCardV1 cardSpec = checked.companyCard();
+    if (cardSpec == null) {
+      companyCard = null;
+      companyCardNormalizedX = 0f;
+      companyCardNormalizedY = 0f;
+    } else {
+      companyCardNormalizedX = cardSpec.normalizedX();
+      companyCardNormalizedY = cardSpec.normalizedY();
+      companyCard = new FloatingCompanyCardV1(cardSpec, this::moveCompanyCard);
+      // 浮卡最后挂入，绘制和命中都位于热力图、筛选轨与分页器之上；
+      // 它只消费自身矩形内的指针事件，矩形外的点击继续命中原有控件。
+      addChild(companyCard);
+    }
   }
 
   /**
@@ -258,6 +299,10 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
     }
     if (heatmap != null) {
       heatmap.updateTiles(checked.heatTiles());
+    }
+    if (companyCard != null) {
+      // 浮卡拖动位置由会话保存；同结构快照刷新只替换指标/按钮状态，不重置玩家已经拖到的位置。
+      companyCard.updateContent(checked.companyCard(), this::moveCompanyCard);
     }
     summaryLead.setText(checked.summaryLead());
     summaryDetail.setText(checked.summaryDetail());
@@ -288,16 +333,7 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
 
   /** 列表页每页可完整显示的固定高度行数。 */
   public static int listPageCapacity(int viewportHeight) {
-    int available =
-        Math.max(
-            1,
-            viewportHeight
-                - TAB_HEIGHT
-                - TAB_GAP
-                - TOOLBAR_BUTTON_HEIGHT
-                - TOOLBAR_GAP
-                - PAGER_HEIGHT
-                - PAGE_SUMMARY_RESERVE);
+    int available = Math.max(1, viewportHeight - PAGER_HEIGHT - PAGE_SUMMARY_RESERVE);
     return Math.max(5, Math.min(24, available / TradingWorkstationMetricsV1.TABLE_ROW_HEIGHT));
   }
 
@@ -356,10 +392,10 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
       } else {
         UiRoundedGlassPaintV1.fillPanel(context, surface, colors.surface(), 1f, surfaceRadius);
       }
-      // 中间面板按“工具带 / 正文视口 / 分页带”三层铺底：外层仍是工作台白色面板，
-      // 轻冷色内衬提供清晰分隔，避免页签、摘要、热力图和分页挤成同一张白纸。
-      if (toolbarBandRect.isPositive()) {
-        paintBand(context, toolbarBandRect, colors, colors.surfaceAlternate(), 0.80f, 0.44f, 14f);
+      // 中间面板按“左侧筛选轨 / 右侧主内容 / 列表分页带”三层铺底：外层仍是工作台白色面板，
+      // 筛选轨使用略深的轻冷色内衬，右侧热力图与表格保持高亮可读的工作面。
+      if (filterRailRect.isPositive()) {
+        paintBand(context, filterRailRect, colors, colors.surfaceAlternate(), 0.80f, 0.44f, 14f);
       }
       if (scrollFrameRect.isPositive()) {
         // 正文带本身也是不透明面板；只有它与外层同时挖空，底层 Campaign 星图才能从剩余区域透出。
@@ -456,6 +492,11 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
     return heatmap;
   }
 
+  /** 返回当前非模态公司浮卡；未选中或已关闭时为 null。 */
+  FloatingCompanyCardV1 companyCard() {
+    return companyCard;
+  }
+
   @SuppressFBWarnings(
       value = "EI_EXPOSE_REP",
       justification = "The view owns the action button and callers inspect retained state.")
@@ -489,6 +530,9 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
     if (heatmap != null && heatmap.tileCount() > 0) {
       result.add(heatmap);
     }
+    if (companyCard != null) {
+      result.addAll(companyCard.focusTargets());
+    }
     if (previousButton != null) {
       result.add(previousButton);
       result.add(nextButton);
@@ -510,57 +554,68 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
   protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
     int viewWidth = Math.max(1, Math.round(assignedBounds.width()));
     int viewHeight = Math.max(1, Math.round(assignedBounds.height()));
-    UiLayoutPass.layoutChild(tabs, UiRect.of(0, 0, viewWidth, TAB_HEIGHT), context);
-    int cursorY = TAB_HEIGHT + TAB_GAP;
-    cursorY = layoutToolbar(viewWidth, cursorY, context);
-    toolbarBandRect =
-        cursorY > 4
-            ? UiRect.of(6f, 0f, Math.max(1f, viewWidth - 12f), Math.max(1f, cursorY))
-            : UiRect.EMPTY;
+    int railWidth = filterRailWidth(viewWidth);
+    int railX = CONTENT_MARGIN;
+    int railY = CONTENT_MARGIN;
+    filterRailRect =
+        UiRect.of(railX, railY, railWidth, Math.max(1, viewHeight - CONTENT_MARGIN * 2));
+    layoutFilterRail(railX, railY, railWidth, context);
+
+    int mainX = railX + railWidth + RAIL_MAIN_GAP;
+    int mainWidth = Math.max(1, viewWidth - mainX - CONTENT_MARGIN);
+    int mainY = CONTENT_MARGIN;
+    int mainHeight = Math.max(1, viewHeight - CONTENT_MARGIN * 2);
+    mainContentRect = UiRect.of(mainX, mainY, mainWidth, mainHeight);
     int footerHeight = pager == null ? 0 : PAGER_HEIGHT;
-    int scrollHeight = Math.max(0, viewHeight - cursorY - footerHeight);
+    int scrollHeight = Math.max(0, mainHeight - footerHeight);
     scrollFrameRect =
-        scrollHeight > 0
-            ? UiRect.of(6f, cursorY, Math.max(1f, viewWidth - 12f), scrollHeight)
-            : UiRect.EMPTY;
+        scrollHeight > 0 ? UiRect.of(mainX, mainY, mainWidth, scrollHeight) : UiRect.EMPTY;
     if (scrollHeight <= 0) {
       UiLayoutPass.layoutChild(scrollView, UiRect.EMPTY, context);
     } else {
-      UiLayoutPass.layoutChild(scrollView, UiRect.of(0, cursorY, viewWidth, scrollHeight), context);
+      UiLayoutPass.layoutChild(scrollView, scrollFrameRect, context);
     }
     portholeBounds = resolvePortholeBounds();
     updatePortholeCutout();
     if (pager == null) {
-      return;
+      footerBandRect = UiRect.EMPTY;
+    } else {
+      int pagerY =
+          mainY + Math.max(0, scrollHeight) + Math.max(0, (PAGER_HEIGHT - PAGER_BUTTON_HEIGHT) / 2);
+      int previousX = mainX + PAGER_SIDE_PADDING;
+      int nextX =
+          Math.max(
+              previousX + PAGER_BUTTON_WIDTH + PAGER_STATUS_GAP,
+              mainX + mainWidth - PAGER_SIDE_PADDING - PAGER_BUTTON_WIDTH);
+      UiLayoutPass.layoutChild(
+          previousButton,
+          UiRect.of(previousX, pagerY, PAGER_BUTTON_WIDTH, PAGER_BUTTON_HEIGHT),
+          context);
+      int statusX = previousX + PAGER_BUTTON_WIDTH + PAGER_STATUS_GAP;
+      int statusWidth = Math.max(1, nextX - PAGER_STATUS_GAP - statusX);
+      UiLayoutPass.layoutChild(
+          pagerStatus, UiRect.of(statusX, pagerY, statusWidth, PAGER_BUTTON_HEIGHT), context);
+      UiLayoutPass.layoutChild(
+          nextButton, UiRect.of(nextX, pagerY, PAGER_BUTTON_WIDTH, PAGER_BUTTON_HEIGHT), context);
+      footerBandRect =
+          UiRect.of(
+              mainX,
+              Math.max(mainY, pagerY - 4f),
+              mainWidth,
+              Math.min(mainHeight, PAGER_HEIGHT + 2f));
     }
-    int pagerY = Math.max(cursorY, viewHeight - PAGER_BUTTON_HEIGHT - 8);
-    int previousX = PAGER_SIDE_PADDING;
-    int nextX =
-        Math.max(
-            previousX + PAGER_BUTTON_WIDTH + PAGER_STATUS_GAP,
-            viewWidth - PAGER_SIDE_PADDING - PAGER_BUTTON_WIDTH);
-    UiLayoutPass.layoutChild(
-        previousButton,
-        UiRect.of(previousX, pagerY, PAGER_BUTTON_WIDTH, PAGER_BUTTON_HEIGHT),
-        context);
-    int statusX = previousX + PAGER_BUTTON_WIDTH + PAGER_STATUS_GAP;
-    int statusWidth = Math.max(1, nextX - PAGER_STATUS_GAP - statusX);
-    UiLayoutPass.layoutChild(
-        pagerStatus, UiRect.of(statusX, pagerY, statusWidth, PAGER_BUTTON_HEIGHT), context);
-    UiLayoutPass.layoutChild(
-        nextButton, UiRect.of(nextX, pagerY, PAGER_BUTTON_WIDTH, PAGER_BUTTON_HEIGHT), context);
-    footerBandRect =
-        UiRect.of(6f, Math.max(0f, pagerY - 4f), Math.max(1f, viewWidth - 12f), PAGER_HEIGHT + 2f);
+    layoutCompanyCard(context);
   }
 
   /**
    * 从真实布局后的 ScrollView 正文高度推导行业热力图下的舷窗。
    *
-   * <p>这里只允许行业热力图使用：公司热力图通常包含几十到数百个色块，应先保证全部公司可达，不因固定留窗挤压数据；列表页则由分页与表格占满。
+   * <p>这里只允许行业热力图使用：公司热力图必须把全部色块压进固定视口，不能再为舷窗留白；列表页则由分页与表格占满。
    * 行业热力图下方的空白与所有内嵌舷窗共用同一套几何：只以真实正文底部为起点，在共享安全边距内吃满全部剩余区域； 正文增多时可用高度自然缩小，低于共享最小可见尺寸即整体隐藏。
    */
   private UiRect resolvePortholeBounds() {
     if (content.selectedView() != MarketScreenerContentV1.ViewV1.HEATMAP
+        || content.heatmapFitsViewport()
         || heatmap == null
         || heatmap.tileCount() <= 0) {
       return UiRect.EMPTY;
@@ -610,65 +665,119 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
             + 0.5f;
   }
 
-  private int layoutToolbar(int viewWidth, int startY, UiTextMeasureContext context) {
+  private static int filterRailWidth(int viewWidth) {
+    int preferred = Math.round(viewWidth * (RAIL_PREFERRED_PERCENT / 100f));
+    int bounded = Math.max(RAIL_MIN_WIDTH, Math.min(RAIL_MAX_WIDTH, preferred));
+    int availableCap = Math.max(64, viewWidth / 2);
+    return Math.max(64, Math.min(bounded, availableCap));
+  }
+
+  /**
+   * 在左侧筛选轨内排布视图页签与工具按钮。
+   *
+   * <p>短按钮按两列成对摆放，长文案按钮独占一行；用真实字体测量决定搭配，避免中文能并排、英文却被 挤成截断。每行只画一个凹槽底板，按钮自身仍是共享三层装甲控件。
+   */
+  private void layoutFilterRail(int railX, int railY, int railWidth, UiTextMeasureContext context) {
     toolbarRowRects.clear();
+    int innerX = railX + RAIL_SIDE_PADDING;
+    int innerY = railY + RAIL_TOP_PADDING;
+    int innerWidth = Math.max(1, railWidth - RAIL_SIDE_PADDING * 2);
+    UiLayoutPass.layoutChild(tabs, UiRect.of(innerX, innerY, innerWidth, TAB_HEIGHT), context);
+    int y = innerY + TAB_HEIGHT + TAB_GAP;
     if (toolbarButtons.isEmpty()) {
-      return startY;
+      return;
     }
-    int available = Math.max(1, viewWidth - TOOLBAR_SIDE_PADDING * 2);
-    List<Float> preferred = new ArrayList<Float>(toolbarButtons.size());
+    int columnWidth = Math.max(1, (innerWidth - TOOLBAR_GAP) / 2);
+    List<Integer> preferred = new ArrayList<Integer>(toolbarButtons.size());
     for (Button button : toolbarButtons) {
       MeasureResult measured =
           button.measure(
               MeasureSpec.unspecified(), MeasureSpec.exactly(TOOLBAR_BUTTON_HEIGHT), context);
-      preferred.add(Float.valueOf(Math.min(available, Math.max(48, measured.width()))));
+      preferred.add(Integer.valueOf(Math.max(1, (int) Math.ceil(measured.width()))));
     }
-    int y = startY;
     int index = 0;
     while (index < toolbarButtons.size()) {
-      List<Integer> rowIndices = new ArrayList<Integer>();
-      List<Float> rowWidths = new ArrayList<Float>();
-      float used = 0f;
-      while (index < toolbarButtons.size()) {
-        float nextWidth = preferred.get(index).floatValue();
-        float required = used + (rowIndices.isEmpty() ? 0f : TOOLBAR_GAP) + nextWidth;
-        if (!rowIndices.isEmpty() && required > available) {
-          break;
-        }
-        rowIndices.add(Integer.valueOf(index));
-        rowWidths.add(Float.valueOf(nextWidth));
-        used = required;
+      boolean pair =
+          preferred.get(index).intValue() <= columnWidth
+              && index + 1 < toolbarButtons.size()
+              && preferred.get(index + 1).intValue() <= columnWidth;
+      if (pair) {
+        UiLayoutPass.layoutChild(
+            toolbarButtons.get(index),
+            UiRect.of(innerX, y, columnWidth, TOOLBAR_BUTTON_HEIGHT),
+            context);
+        UiLayoutPass.layoutChild(
+            toolbarButtons.get(index + 1),
+            UiRect.of(innerX + columnWidth + TOOLBAR_GAP, y, columnWidth, TOOLBAR_BUTTON_HEIGHT),
+            context);
+        index += 2;
+      } else {
+        UiLayoutPass.layoutChild(
+            toolbarButtons.get(index),
+            UiRect.of(innerX, y, innerWidth, TOOLBAR_BUTTON_HEIGHT),
+            context);
         index++;
       }
-      float[] widths = toFloatArray(rowWidths);
-      WorkstationButtonRowLayoutV1.LayoutV1 row =
-          WorkstationButtonRowLayoutV1.fit(
-              TOOLBAR_SIDE_PADDING, available, TOOLBAR_GAP, widths, widths);
-      for (int column = 0; column < rowIndices.size(); column++) {
-        Button button = toolbarButtons.get(rowIndices.get(column).intValue());
-        UiLayoutPass.layoutChild(
-            button,
-            UiRect.of(
-                Math.round(row.position(column)),
-                y,
-                Math.max(1, Math.round(row.width(column))),
-                TOOLBAR_BUTTON_HEIGHT),
-            context);
-      }
-      int first = rowIndices.get(0).intValue();
-      int last = rowIndices.get(rowIndices.size() - 1).intValue();
-      float rowLeft = Math.max(0f, Math.round(row.position(0)) - 2f);
-      float rowRight =
-          Math.min(
-              viewWidth,
-              Math.round(row.position(rowIndices.size() - 1) + row.width(rowIndices.size() - 1))
-                  + 2f);
-      if (first <= last && rowRight > rowLeft) {
-        toolbarRowRects.add(UiRect.of(rowLeft, y, rowRight - rowLeft, TOOLBAR_BUTTON_HEIGHT));
-      }
+      toolbarRowRects.add(
+          UiRect.of(innerX - 2f, y - 2f, innerWidth + 4f, TOOLBAR_BUTTON_HEIGHT + 4f));
       y += TOOLBAR_BUTTON_HEIGHT + TOOLBAR_ROW_GAP;
     }
-    return y;
+  }
+
+  /**
+   * 把公司浮卡放到主内容区内的归一化位置。
+   *
+   * <p>区域始终排除左侧筛选轨，因此拖动不会把卡片压到筛选按钮上；尺寸和坐标都按当前窗口夹紧， 所有公司参数都由不可变浮卡承载，不在这里重建业务文本。
+   */
+  private void layoutCompanyCard(UiTextMeasureContext context) {
+    if (companyCard == null || !mainContentRect.isPositive()) {
+      companyCardRegionRect = UiRect.EMPTY;
+      return;
+    }
+    companyCardRegionRect =
+        UiRect.of(
+            mainContentRect.x() + CARD_INSET,
+            mainContentRect.y() + CARD_INSET,
+            Math.max(1f, mainContentRect.width() - CARD_INSET * 2f),
+            Math.max(1f, mainContentRect.height() - CARD_INSET * 2f));
+    int cardWidth =
+        Math.min(
+            FloatingCompanyCardV1.PREFERRED_WIDTH,
+            Math.max(1, Math.round(companyCardRegionRect.width())));
+    int cardHeight =
+        Math.min(
+            companyCard.preferredHeight(), Math.max(1, Math.round(companyCardRegionRect.height())));
+    float maxX = Math.max(0f, companyCardRegionRect.width() - cardWidth);
+    float maxY = Math.max(0f, companyCardRegionRect.height() - cardHeight);
+    int x = Math.round(companyCardRegionRect.x() + companyCardNormalizedX * maxX);
+    int y = Math.round(companyCardRegionRect.y() + companyCardNormalizedY * maxY);
+    UiLayoutPass.layoutChild(companyCard, UiRect.of(x, y, cardWidth, cardHeight), context);
+  }
+
+  /** 拖动中的坐标先由父视图按当前主内容区夹紧，再写回归一化位置和宿主会话。 */
+  private void moveCompanyCard(float desiredX, float desiredY) {
+    if (companyCard == null || !companyCardRegionRect.isPositive()) {
+      return;
+    }
+    float cardWidth =
+        Math.min(
+            FloatingCompanyCardV1.PREFERRED_WIDTH, Math.max(1f, companyCardRegionRect.width()));
+    float cardHeight =
+        Math.min(companyCard.preferredHeight(), Math.max(1f, companyCardRegionRect.height()));
+    float maxX = Math.max(0f, companyCardRegionRect.width() - cardWidth);
+    float maxY = Math.max(0f, companyCardRegionRect.height() - cardHeight);
+    float clampedX = clamp(desiredX - companyCardRegionRect.x(), 0f, maxX);
+    float clampedY = clamp(desiredY - companyCardRegionRect.y(), 0f, maxY);
+    companyCardNormalizedX = maxX <= 0.01f ? 0f : clampedX / maxX;
+    companyCardNormalizedY = maxY <= 0.01f ? 0f : clampedY / maxY;
+    if (content.companyCard() != null) {
+      content
+          .companyCard()
+          .positionListener()
+          .moved(companyCardNormalizedX, companyCardNormalizedY);
+    }
+    // 拖动只手改卡片几何，不重建 Column、热力图或滚动内容；根层重新布局后按新位置分配卡片矩形。
+    invalidateLayout();
   }
 
   private Button createActionButton(MarketScreenerContentV1.ActionV1 action) {
@@ -754,6 +863,7 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
   private static boolean sameStructure(
       MarketScreenerContentV1 current, MarketScreenerContentV1 next) {
     if (current.selectedView() != next.selectedView()
+        || current.heatmapFitsViewport() != next.heatmapFitsViewport()
         || !current.viewLabels().equals(next.viewLabels())
         || !sameActions(current.toolbarActions(), next.toolbarActions())
         || !sameColumns(current.columns(), next.columns())
@@ -779,6 +889,16 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
     boolean nextHeatmapVisible =
         next.selectedView() == MarketScreenerContentV1.ViewV1.HEATMAP
             && !next.heatTiles().isEmpty();
+    MarketScreenerContentV1.CompanyCardV1 currentCard = current.companyCard();
+    MarketScreenerContentV1.CompanyCardV1 nextCard = next.companyCard();
+    if ((currentCard == null) != (nextCard == null)) {
+      return false;
+    }
+    if (currentCard != null
+        && (!currentCard.instrumentId().equals(nextCard.instrumentId())
+            || currentCard.metrics().size() != nextCard.metrics().size())) {
+      return false;
+    }
     return currentSummaryVisible == nextSummaryVisible
         && currentBreadthVisible == nextBreadthVisible
         && currentTableVisible == nextTableVisible
@@ -821,9 +941,14 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
         || content.heatTiles().isEmpty()) {
       return null;
     }
+    UiStyle heatmapStyle = UiStyle.of().fillWidth(true);
+    if (content.heatmapFitsViewport()) {
+      // 在 Column 主轴上抢占剩余高度；ScrollView 的固定视口模式同时给了精确高度，
+      // 因而树图会始终按当前面板大小重排，而不是按名义 TILE_HEIGHT 生成超长内容。
+      heatmapStyle = heatmapStyle.fillHeight(true).withWeight(1f);
+    }
     SectorHeatmapV1 heatmap =
-        new SectorHeatmapV1(
-            UiStyle.of().fillWidth(true), content.heatTiles(), content.heatmapListener());
+        new SectorHeatmapV1(heatmapStyle, content.heatTiles(), content.heatmapListener());
     UiProductionDataChainV1.bindControl(heatmap, "@market-screener-heat-select");
     return heatmap;
   }
@@ -850,12 +975,8 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
         1f);
   }
 
-  private static float[] toFloatArray(List<Float> values) {
-    float[] result = new float[values.size()];
-    for (int index = 0; index < result.length; index++) {
-      result[index] = values.get(index).floatValue();
-    }
-    return result;
+  private static float clamp(float value, float minimum, float maximum) {
+    return Math.max(minimum, Math.min(maximum, value));
   }
 
   /** 行情摘要的圆角白卡与压边焦点胶囊；作为独立叶子绘制，不改变 ScrollView 数据流。 */

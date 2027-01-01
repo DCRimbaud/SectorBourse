@@ -100,6 +100,9 @@ public final class TradingWorkstationPreview {
 
   private static final int MASTER_SUPERSAMPLE = 2;
   private static final boolean REDESIGN_PREVIEW = Boolean.getBoolean("sxb.preview.redesign");
+  // 重做预览只有 1920×1080 固定母版；三倍超采样能把 45° 切角和 1px 内线压成更连续的像素覆盖。
+  // 旧版多尺寸预览仍保留 MASTER_SUPERSAMPLE=2，避免 2560 宽图生成时无谓占用双倍离屏内存。
+  private static final int REDESIGN_SUPERSAMPLE = 3;
   private static final CompanyResearchSectionV1 COMPANY_RESEARCH_SECTION =
       parseCompanyResearchSection(System.getProperty("sxb.preview.companySection", "overview"));
   private static final boolean COMPANY_NEWS_DETAIL =
@@ -241,13 +244,14 @@ public final class TradingWorkstationPreview {
       throws IOException {
     int width = targetWidth;
     int height = targetHeight;
-    int masterWidth = width * MASTER_SUPERSAMPLE;
-    int masterHeight = height * MASTER_SUPERSAMPLE;
+    int supersample = REDESIGN_PREVIEW ? REDESIGN_SUPERSAMPLE : MASTER_SUPERSAMPLE;
+    int masterWidth = width * supersample;
+    int masterHeight = height * supersample;
     BufferedImage masterImage =
         new BufferedImage(masterWidth, masterHeight, BufferedImage.TYPE_INT_ARGB);
     Graphics2D graphics = masterImage.createGraphics();
     configure(graphics);
-    graphics.scale(MASTER_SUPERSAMPLE, MASTER_SUPERSAMPLE);
+    graphics.scale(supersample, supersample);
     long frameTimeNanos = Long.getLong("sxb.preview.animationTimeNanos", 0L);
     boolean hoverNavigation =
         Boolean.getBoolean("sxb.preview.hoverNavigation")
@@ -317,7 +321,7 @@ public final class TradingWorkstationPreview {
       Graphics2D baselineGraphics = masterBaseline.createGraphics();
       try {
         configure(baselineGraphics);
-        baselineGraphics.scale(MASTER_SUPERSAMPLE, MASTER_SUPERSAMPLE);
+        baselineGraphics.scale(supersample, supersample);
         Graphics2D baselineShell = (Graphics2D) baselineGraphics.create();
         try {
           baselineShell.translate(insetX, insetY);

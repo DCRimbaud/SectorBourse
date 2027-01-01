@@ -81,7 +81,11 @@ final class PreviewWorkstationChromeAdapterV1 {
     }
   }
 
-  /** 一级内容区面板绘制与运行时同形同色的实心装甲厚度带，内部控件仍由 retained 树叠在其上。 */
+  /**
+   * 绘制与运行时同形的一级面板装甲。
+   *
+   * <p>外圈和亮带保持共线断开，暗槽覆盖到原倒角线，再由接法向内收的最终面层露出暗槽， 因而浅色装饰边不会连成斜杠，深色内线也能连续绕角。
+   */
   static void panel(Graphics2D graphics, float x, float y, float width, float height, Color fill) {
     if (width <= 0f || height <= 0f) {
       return;
@@ -107,7 +111,11 @@ final class PreviewWorkstationChromeAdapterV1 {
       Color lipColor = dark ? ARMOR_INNER_LINE : ARMOR_HIGHLIGHT;
       g.setColor(ACCENT);
       g.fill(armorShape(x, y, width, height, large, small, large, small));
-      float inset = TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND;
+      float outerBand = TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND;
+      float highlightLarge =
+          TradingWorkstationChromeV1.insetArmorRingCut(large, outerBand, outerBand);
+      float highlightSmall =
+          TradingWorkstationChromeV1.insetArmorRingCut(small, outerBand, outerBand);
       g.setColor(
           withAlpha(
               lipColor,
@@ -116,40 +124,50 @@ final class PreviewWorkstationChromeAdapterV1 {
                   : TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_ALPHA_LIGHT));
       g.fill(
           armorShape(
-              x + inset,
-              y + inset,
-              Math.max(1f, width - inset * 2f),
-              Math.max(1f, height - inset * 2f),
-              Math.max(0f, large - inset * 2f),
-              Math.max(0f, small - inset * 2f),
-              Math.max(0f, large - inset * 2f),
-              Math.max(0f, small - inset * 2f)));
-      inset =
-          TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND
-              + TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND;
+              x + outerBand,
+              y + outerBand,
+              Math.max(1f, width - outerBand * 2f),
+              Math.max(1f, height - outerBand * 2f),
+              highlightLarge,
+              highlightSmall,
+              highlightLarge,
+              highlightSmall));
+      float highlightBand = TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND;
+      float channelInset = outerBand + highlightBand;
+      float channelLarge =
+          TradingWorkstationChromeV1.insetArmorRingCut(
+              highlightLarge, highlightBand, highlightBand);
+      float channelSmall =
+          TradingWorkstationChromeV1.insetArmorRingCut(
+              highlightSmall, highlightBand, highlightBand);
       g.setColor(withAlpha(ARMOR_SHADE, TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_ALPHA));
       g.fill(
           armorShape(
-              x + inset,
-              y + inset,
-              Math.max(1f, width - inset * 2f),
-              Math.max(1f, height - inset * 2f),
-              Math.max(0f, large - inset * 2f),
-              Math.max(0f, small - inset * 2f),
-              Math.max(0f, large - inset * 2f),
-              Math.max(0f, small - inset * 2f)));
-      inset = TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND;
+              x + channelInset,
+              y + channelInset,
+              Math.max(1f, width - channelInset * 2f),
+              Math.max(1f, height - channelInset * 2f),
+              channelLarge,
+              channelSmall,
+              channelLarge,
+              channelSmall));
+      float faceInset = TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND;
+      float channelBand = TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_BAND;
+      float faceLarge =
+          TradingWorkstationChromeV1.insetArmorFaceCut(channelLarge, channelBand, channelBand);
+      float faceSmall =
+          TradingWorkstationChromeV1.insetArmorFaceCut(channelSmall, channelBand, channelBand);
       g.setColor(fill);
       g.fill(
           armorShape(
-              x + inset,
-              y + inset,
-              Math.max(1f, width - inset * 2f),
-              Math.max(1f, height - inset * 2f),
-              Math.max(0f, large - inset * 2f),
-              Math.max(0f, small - inset * 2f),
-              Math.max(0f, large - inset * 2f),
-              Math.max(0f, small - inset * 2f)));
+              x + faceInset,
+              y + faceInset,
+              Math.max(1f, width - faceInset * 2f),
+              Math.max(1f, height - faceInset * 2f),
+              faceLarge,
+              faceSmall,
+              faceLarge,
+              faceSmall));
     } finally {
       g.dispose();
     }

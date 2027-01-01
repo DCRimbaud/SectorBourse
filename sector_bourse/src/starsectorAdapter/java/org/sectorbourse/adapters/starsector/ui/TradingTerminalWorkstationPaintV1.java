@@ -544,6 +544,7 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     marketRankingUiRoot = null;
     marketRankingView = null;
     session().marketRankingOpen = false;
+    session().marketCompanyCardOpen = false;
     numericInputModalHost = null;
     session().numericInputTarget = null;
     session().numericInputDraft = "";
@@ -1373,47 +1374,64 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
       buildArmorPolygon(armorPolygonScratch, x, y, width, height, large, small, large, small);
       drawScratchPolygonFill(WORKSTATION_ACCENT, strength);
       float highlightInset = TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND;
+      float highlightLarge =
+          TradingWorkstationChromeV1.insetArmorRingCut(large, highlightInset, highlightInset);
+      float highlightSmall =
+          TradingWorkstationChromeV1.insetArmorRingCut(small, highlightInset, highlightInset);
       buildArmorPolygon(
           armorPolygonScratch,
           x + highlightInset,
           y + highlightInset,
           Math.max(1f, width - highlightInset * 2f),
           Math.max(1f, height - highlightInset * 2f),
-          Math.max(0f, large - highlightInset * 2f),
-          Math.max(0f, small - highlightInset * 2f),
-          Math.max(0f, large - highlightInset * 2f),
-          Math.max(0f, small - highlightInset * 2f));
+          highlightLarge,
+          highlightSmall,
+          highlightLarge,
+          highlightSmall);
       drawScratchPolygonFill(
           lipColor,
           strength
               * (dark
                   ? TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_ALPHA_DARK
                   : TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_ALPHA_LIGHT));
+      float highlightBand = TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND;
       float channelInset =
           TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND
               + TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND;
+      float channelLarge =
+          TradingWorkstationChromeV1.insetArmorRingCut(
+              highlightLarge, highlightBand, highlightBand);
+      float channelSmall =
+          TradingWorkstationChromeV1.insetArmorRingCut(
+              highlightSmall, highlightBand, highlightBand);
       buildArmorPolygon(
           armorPolygonScratch,
           x + channelInset,
           y + channelInset,
           Math.max(1f, width - channelInset * 2f),
           Math.max(1f, height - channelInset * 2f),
-          Math.max(0f, large - channelInset * 2f),
-          Math.max(0f, small - channelInset * 2f),
-          Math.max(0f, large - channelInset * 2f),
-          Math.max(0f, small - channelInset * 2f));
+          channelLarge,
+          channelSmall,
+          channelLarge,
+          channelSmall);
       drawScratchPolygonFill(
           WORKSTATION_ARMOR_SHADE, strength * TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_ALPHA);
+      // 仅最终面层按法向后退：浅色外沿与亮带不在倒角上相连，深色暗槽则成为连续绕角的内线。
+      float channelBand = TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_BAND;
+      float faceLarge =
+          TradingWorkstationChromeV1.insetArmorFaceCut(channelLarge, channelBand, channelBand);
+      float faceSmall =
+          TradingWorkstationChromeV1.insetArmorFaceCut(channelSmall, channelBand, channelBand);
       buildArmorPolygon(
           armorPolygonScratch,
           x + TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND,
           y + TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND,
           Math.max(1f, width - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f),
           Math.max(1f, height - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f),
-          Math.max(0f, large - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f),
-          Math.max(0f, small - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f),
-          Math.max(0f, large - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f),
-          Math.max(0f, small - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f));
+          faceLarge,
+          faceSmall,
+          faceLarge,
+          faceSmall);
       GL11.glShadeModel(GL11.GL_SMOOTH);
       drawScratchPolygonGradientFill(
           faceColor,

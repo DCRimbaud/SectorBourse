@@ -9,6 +9,9 @@ public enum UiLayerKindV1 {
   /** 右侧上下文抽屉。 */
   DRAWER(20, false),
 
+  /** 可拖动、可留驻但只拦截自身矩形的非模态信息窗口。 */
+  FLOATING_WINDOW(25, false),
+
   /** 锚定到控件的短时小面板。 */
   POPOVER(30, false),
 
@@ -17,6 +20,9 @@ public enum UiLayerKindV1 {
 
   /** 不抢焦点的短反馈。 */
   TOAST(50, false),
+
+  /** 可停留的悬停信息卡；显示、延时锁定和移入保持由共享控制器管理。 */
+  HOVER_CARD(55, false),
 
   /** 不接收输入、只解释悬停内容的提示层。 */
   TOOLTIP(60, false);

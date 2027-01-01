@@ -13,6 +13,14 @@ import java.util.Objects;
 public final class ScrollView extends UiContainer {
   private static final int SCROLLBAR_GUTTER = 10;
 
+  /**
+   * 是否把唯一子节点的可用高度锁定为当前视口高度。
+   *
+   * <p>普通滚动视图仍按子节点自然高度撑出内容并显示滚动条；公司热力图使用固定视口模式，把全部色块压进
+   * 当前可见区域，避免公司数量增长时把中间面板无限拉长。该模式不会裁剪子节点数据，只改变测量和布局约束。
+   */
+  private final boolean fitChildToViewport;
+
   private int scrollY;
   private int childHeight;
   private int contentHeight;
@@ -28,7 +36,17 @@ public final class ScrollView extends UiContainer {
 
   /** 使用显式样式创建单子节点滚动视口。 */
   public ScrollView(UiStyle style, UiNode child) {
+    this(style, child, false);
+  }
+
+  /**
+   * 创建固定视口高度的单子节点容器。
+   *
+   * <p>仅在父级给本节点明确高度时生效：子节点收到同样的精确高度，内容高度等于视口高度，滚动偏移保持 0。 没有明确高度约束的测量阶段仍退回自然高度，避免在未知视口下把内容压成 0。
+   */
+  ScrollView(UiStyle style, UiNode child, boolean fitChildToViewport) {
     super(style, Objects.requireNonNull(child, "child"));
+    this.fitChildToViewport = fitChildToViewport;
   }
 
   public int scrollY() {
@@ -157,15 +175,25 @@ public final class ScrollView extends UiContainer {
     int padding = style().padding();
     int widthLimit = UiBoxes.contentLimit(widthSpec, padding);
     UiNode child = child();
+    // 固定视口必须等父级先给出精确高度，再把同一高度交给唯一子节点；
+    // 这样 Column 的权重布局和树图都能按当前可用空间压缩，而不是沿用名义行高。
+    boolean hasExactFitHeight = fitChildToViewport && heightSpec.mode() == MeasureSpec.Mode.EXACTLY;
+    MeasureSpec childHeightSpec =
+        hasExactFitHeight
+            ? MeasureSpec.exactly(Math.max(0, heightSpec.size() - padding * 2))
+            : MeasureSpec.unspecified();
     MeasureResult childSize =
         child.measure(
             widthLimit == Integer.MAX_VALUE
                 ? MeasureSpec.unspecified()
                 : MeasureSpec.atMost(widthLimit),
-            MeasureSpec.unspecified(),
+            childHeightSpec,
             lastTextContext);
     contentWidth = Math.max(0, childSize.width());
-    childHeight = Math.max(0, childSize.height());
+    childHeight =
+        hasExactFitHeight
+            ? Math.max(0, heightSpec.size() - padding * 2)
+            : Math.max(0, childSize.height());
     contentHeight = UiBoxes.safeAdd(childHeight, UiBoxes.safeAdd(padding, padding));
     return UiSizing.resolve(
         style(),
@@ -185,6 +213,24 @@ public final class ScrollView extends UiContainer {
     lastTextContext = context == null ? UiTextMeasureContext.FALLBACK : context;
     UiBoxes.Box content = UiBoxes.contentBox(assignedBounds, style().padding());
     UiNode child = child();
+    if (fitChildToViewport) {
+      // 父级已经确定红框对应的真实可见高度；不再用子节点的自然高度扩表，
+      // 直接把这块内容区交给 Column/树图，滚动条自然消失且所有色块共享同一视口。
+      int candidateWidth = Math.max(0, content.width());
+      int candidateHeight = Math.max(0, content.height());
+      child.measure(
+          MeasureSpec.exactly(candidateWidth),
+          MeasureSpec.exactly(candidateHeight),
+          lastTextContext);
+      layoutContentWidth = candidateWidth;
+      contentWidth = candidateWidth;
+      childHeight = candidateHeight;
+      contentHeight =
+          UiBoxes.safeAdd(candidateHeight, UiBoxes.safeAdd(style().padding(), style().padding()));
+      scrollY = 0;
+      UiLayoutPass.layoutChild(child, content.toRect(), lastTextContext);
+      return;
+    }
     int candidateWidth = Math.max(0, content.width());
     MeasureResult childSize =
         child.measure(

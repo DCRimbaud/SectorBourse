@@ -106,6 +106,9 @@
     {"id": "market-open-ranking", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market.screener.heat.select", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market-industry-filter", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "market.company.card.close", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "market.company.card.enter.trade", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
+    {"id": "market.company.card.watchlist", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market.inspector", "surface": "market", "kind": "DYNAMIC_FIELD"},
     {"id": "market-enter-trade", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
     {"id": "market-watchlist", "surface": "market", "kind": "INTERACTIVE_CONTROL"},
@@ -1347,6 +1350,39 @@
       "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
       "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
       "action": {"action_id": "sxb.market.industry.filter", "postcondition": {"changed_view_model_fields": ["market.screener.rows"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "market.company.card.close",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.market", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.markets",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "market.screener.tiles", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.market.company.card.close", "postcondition": {"changed_view_model_fields": ["market.screener.tiles"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "market.company.card.enter.trade",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.market", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.markets",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "market.screener.tiles", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.select-market:*", "postcondition": {"changed_view_model_fields": ["market.screener.tiles"], "requires_committed_refresh": true}}
+    },
+    {
+      "id": "market.company.card.watchlist",
+      "kind": "INTERACTIVE_CONTROL",
+      "sources": [{"name": "RustCommittedSnapshot.market", "owner": "RUST_COMMITTED_SNAPSHOT", "read_only": true}],
+      "abi_field": "snapshot.markets",
+      "parser": {"name": "LiveRuntimeDomainTypedMappingV1.typedHostRuntimeSnapshotResult", "strict": true},
+      "view_model": {"field": "watchlist.preferences", "read_only": true, "consumers": ["Button.paint", "Button.handleInput"]},
+      "handlers": {"draw": "Button.paint", "hit": "Button.handleInput"},
+      "state_semantics": {"AVAILABLE": "已提交快照可读并由当前控件绘制", "EMPTY": "来源成功但当前集合或字段为空", "UNAVAILABLE": "来源当前不可用，保留显式状态文案", "STALE": "仅展示最后一次 committed 快照并禁用写入", "UNSUPPORTED": "当前输入形态不支持并显式说明", "UNBOUND": "来源或消费者未绑定，必须上报数据链 mismatch"},
+      "action": {"action_id": "sxb.watchlist.toggle", "postcondition": {"changed_view_model_fields": ["watchlist.preferences", "market.watchlist.rows", "market.screener.tiles"], "requires_committed_refresh": true}}
     },
     {
       "id": "market.inspector",

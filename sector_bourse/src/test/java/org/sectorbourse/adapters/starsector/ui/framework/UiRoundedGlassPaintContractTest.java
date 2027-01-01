@@ -70,6 +70,31 @@ class UiRoundedGlassPaintContractTest {
   }
 
   @Test
+  void layeredArmorJoinsOnlyDarkChannelAtChamferWithoutJoiningLightRings() {
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    UiRect bounds = UiRect.hostBounds(0f, 0f, 420f, 260f);
+
+    UiRoundedGlassPaintV1.fillArmorLayered(context, bounds, 0xfff7fafc, 1f, 18f);
+
+    assertEquals(4, context.chamferedFillBounds().size());
+    float outerDiagonal = bottomRightDiagonal(context, 0);
+    float highlightDiagonal = bottomRightDiagonal(context, 1);
+    float channelDiagonal = bottomRightDiagonal(context, 2);
+    float faceDiagonal = bottomRightDiagonal(context, 3);
+    assertEquals(outerDiagonal, highlightDiagonal, 0.05f);
+    assertEquals(outerDiagonal, channelDiagonal, 0.05f);
+    assertTrue(
+        faceDiagonal < channelDiagonal - 2.5f,
+        "only the final face moves inward so the dark channel alone turns through the chamfer");
+    assertEquals(
+        0f,
+        cutAt(context.chamferedFills().get(1), 1),
+        0.001f,
+        "light highlight band must not continue around the small chamfer");
+  }
+
+  @Test
   void panelSurfaceBuildsThreeSolidArmorBandsWithoutRepeatedOutlineStroke() {
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
@@ -106,6 +131,8 @@ class UiRoundedGlassPaintContractTest {
     assertTrue(
         !context.chamferedFills().get(2).equals(context.chamferedFills().get(3)),
         "inner channel must be visibly darker than the lit metal bevel");
+    assertEquals(bottomRightDiagonal(context, 0), bottomRightDiagonal(context, 3), 0.05f);
+    assertTrue(bottomRightDiagonal(context, 4) < bottomRightDiagonal(context, 3) - 0.5f);
   }
 
   @Test
@@ -162,6 +189,8 @@ class UiRoundedGlassPaintContractTest {
         context.chamferedFillBounds().get(0).height()
             > context.chamferedFillBounds().get(4).height() + 6f,
         "32px buttons need a real multi-pixel bevel, not a one-pixel chamfer hairline");
+    assertEquals(bottomRightDiagonal(context, 0), bottomRightDiagonal(context, 3), 0.05f);
+    assertTrue(bottomRightDiagonal(context, 4) < bottomRightDiagonal(context, 3) - 0.5f);
   }
 
   @Test
@@ -174,12 +203,15 @@ class UiRoundedGlassPaintContractTest {
 
     assertEquals(2, inputContext.chamferedFillBounds().size());
     assertTrue(inputContext.chamferedStrokes().isEmpty());
+    assertTrue(bottomRightDiagonal(inputContext, 1) < bottomRightDiagonal(inputContext, 0) - 0.5f);
 
     UiFrameworkTestSupport.RecordingRenderContext grooveContext =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
     UiRoundedGlassPaintV1.groove(grooveContext, UiRect.hostBounds(0f, 0f, 260f, 34f), 6f);
     assertEquals(2, grooveContext.chamferedFillBounds().size());
     assertTrue(grooveContext.chamferedStrokes().isEmpty());
+    assertTrue(
+        bottomRightDiagonal(grooveContext, 1) < bottomRightDiagonal(grooveContext, 0) - 0.5f);
   }
 
   @Test
@@ -243,5 +275,22 @@ class UiRoundedGlassPaintContractTest {
     // 主面板扣孔时也必须保留外圈、方向性倒角、面层三段实心结构；受光倒角层同样不能盖住透明孔。
     assertEquals(5, rectContext.chamferedRectHoleFills().size());
     assertTrue(rectContext.chamferedStrokes().isEmpty());
+  }
+
+  private static float cutAt(String fillDescription, int index) {
+    int start = fillDescription.indexOf("cuts=");
+    if (start < 0) {
+      throw new AssertionError("chamfer description is missing cuts: " + fillDescription);
+    }
+    int valueStart = start + "cuts=".length();
+    int valueEnd = fillDescription.indexOf(':', valueStart);
+    String[] cuts = fillDescription.substring(valueStart, valueEnd).split("/");
+    return Float.parseFloat(cuts[index]);
+  }
+
+  private static float bottomRightDiagonal(
+      UiFrameworkTestSupport.RecordingRenderContext context, int fillIndex) {
+    UiRect bounds = context.chamferedFillBounds().get(fillIndex);
+    return bounds.right() + bounds.bottom() - cutAt(context.chamferedFills().get(fillIndex), 2);
   }
 }

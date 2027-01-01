@@ -271,7 +271,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       if (scaledOuterRadius > 0.5f) {
         GL11.glEnable(GL11.GL_LINE_SMOOTH);
         GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
-        GL11.glLineWidth(scaledLineWidth(1f));
+        GL11.glLineWidth(smoothFillContourWidth());
         GL11.glBegin(GL11.GL_LINE_LOOP);
         emitRoundedContour(
             originX,
@@ -372,7 +372,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       if (Math.max(Math.max(topLeft, topRight), Math.max(bottomRight, bottomLeft)) > 0.5f) {
         GL11.glEnable(GL11.GL_LINE_SMOOTH);
         GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
-        GL11.glLineWidth(scaledLineWidth(1f));
+        GL11.glLineWidth(smoothFillContourWidth());
         GL11.glBegin(GL11.GL_LINE_LOOP);
         emitChamferContour(
             originX,
@@ -570,7 +570,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       if (Math.max(Math.max(topLeft, topRight), Math.max(bottomRight, bottomLeft)) > 0.5f) {
         GL11.glEnable(GL11.GL_LINE_SMOOTH);
         GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
-        GL11.glLineWidth(scaledLineWidth(1f));
+        GL11.glLineWidth(smoothFillContourWidth());
         GL11.glBegin(GL11.GL_LINE_LOOP);
         emitChamferContour(
             originX,
@@ -905,7 +905,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
         if (Math.max(Math.max(tl, tr), Math.max(br, bl)) > 0.5f) {
           GL11.glEnable(GL11.GL_LINE_SMOOTH);
           GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
-          GL11.glLineWidth(scaledLineWidth(1f));
+          GL11.glLineWidth(smoothFillContourWidth());
           GL11.glBegin(GL11.GL_LINE_LOOP);
           emitChamferContour(originX, originTop, left, top, right, bottom, tl, tr, br, bl);
           GL11.glEnd();
@@ -1747,6 +1747,16 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   private float scaledLineWidth(float logicalWidth) {
     float scale = ensureScreenScaleLoaded() ? Math.max(1f, screenScaleMult) : 1f;
     return Math.max(1f, logicalWidth * contentScale * scale);
+  }
+
+  /**
+   * 返回实心切角填充外沿的平滑过渡线宽。
+   *
+   * <p>三角扇本身没有亚像素覆盖；只叠 1px 同色线时，1366 缩放下倒角仍呈明显的 1px 阶梯。 这里把同色平滑线略微加宽而不增加额外 draw
+   * call，让外侧像素获得更连续的部分覆盖； 内外层一起按同一量外移，暗槽带在倒角上的可见宽度保持不变。
+   */
+  private float smoothFillContourWidth() {
+    return Math.max(1.5f, scaledLineWidth(1.5f));
   }
 
   private boolean ensureScreenScaleLoaded() {

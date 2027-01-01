@@ -304,6 +304,8 @@ abstract class TradingTerminalSessionStateV1 {
 
   static final String OPTION_MARKET_SCREENER_SELECT_PREFIX = "sxb.market.screener.select:";
 
+  static final String OPTION_MARKET_COMPANY_CARD_CLOSE = "sxb.market.company.card.close";
+
   static final String OPTION_COMPANY_SEARCH_APPLY = "sxb.company.search.apply";
 
   static final String OPTION_COMPANY_FACTION_CYCLE = "sxb.company.faction.cycle";
@@ -562,6 +564,18 @@ abstract class TradingTerminalSessionStateV1 {
 
   /** 排行浮层是否打开；关闭、切出市场页或释放终端引用时必须归零，禁止留下不可见模态。 */
   boolean marketRankingOpen;
+
+  /** 公司热力图选中后显示的非模态浮卡；离开行情页、切换视图或手动关闭时归零。 */
+  boolean marketCompanyCardOpen;
+
+  /**
+   * 公司浮卡相对主内容区的归一化位置。
+   *
+   * <p>默认位于热力图右上偏中位置，既靠近选中区域，也不遮住左侧筛选轨；拖动结果只保留在当前 终端会话，不写入存档。
+   */
+  float marketCompanyCardNormalizedX = 0.68f;
+
+  float marketCompanyCardNormalizedY = 0.06f;
 
   int marketScreenerPage;
 

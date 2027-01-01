@@ -1236,6 +1236,10 @@
       "text": "选择公司后在右侧查看详情。",
       "maxLength": 160
     },
+    "sxb.ui.company_card.close": {
+      "text": "关闭",
+      "maxLength": 16
+    },
     "sxb.ui.market.column.company": {
       "text": "公司",
       "maxLength": 16

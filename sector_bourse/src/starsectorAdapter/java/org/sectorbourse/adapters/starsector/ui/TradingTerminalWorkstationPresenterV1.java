@@ -1996,6 +1996,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             : marketSectorRankingColumns();
     List<MarketScreenerContentV1.RowV1> rows;
     List<MarketScreenerContentV1.HeatmapTileV1> tiles = Collections.emptyList();
+    MarketScreenerContentV1.CompanyCardV1 companyCard = null;
     MarketScreenerContentV1.PagerV1 pager = null;
     String listTitle =
         session().label("sxb.ui.market.list_title", "行情列表")
@@ -2035,10 +2036,11 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 () -> buttonPressed(TradingTerminalSessionController.OPTION_MARKET_SCREENER_NEXT));
       }
     } else if (companyHeatmap) {
-      // 公司热力图一次投影全部筛选结果；高度随公司数量增长，由外层 ScrollView 统一上下滚动。
-      // 不再按页截断色块，也不以最小面积抬高小公司权重；下方排行同样保留完整集合并跟随滚动。
+      // 公司热力图一次投影全部筛选结果，但固定视图会把全部色块压进当前红框视口；
+      // 不按页截断公司，也不以最小面积抬高小公司权重。极小色块只省略文字，缩放查看留待后续批次。
       tiles = session().marketCompanyHeatTiles(snapshot, screened);
       rows = session().marketScreenerRows(snapshot, screened);
+      companyCard = marketCompanyCardContent(rows);
     } else {
       // 行业数量天然有限，仍与公司模式共享“全量单页 + 外层滚动”的数据流。
       tiles =
@@ -2097,10 +2099,113 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             selectedRowId,
             rowListener)
         .heatmap(heatmapTitle, tiles, heatmapListener)
+        .heatmapFitsViewport(companyHeatmap)
+        .companyCard(companyCard)
         .pager(pager)
         .emptyMessage(emptyMessage)
         .footnote("")
         .build();
+  }
+
+  /**
+   * 把当前热力图选中公司投影成非模态浮卡规格。
+   *
+   * <p>这里只复用已经由 Rust 会话投影整理好的行情行：公司名、行业、最新价、周期涨跌、资产规模与状态
+   * 必须与列表页保持同一口径，卡片不再自行读取或重新格式化业务数据。选中公司不在当前筛选结果中时 立即关闭浮卡意图，避免刷新后浮卡还挂在不可见的旧标的上。
+   */
+  MarketScreenerContentV1.CompanyCardV1 marketCompanyCardContent(
+      List<MarketScreenerContentV1.RowV1> rows) {
+    String instrumentId = session().selectedInstrumentId;
+    if (!session().marketCompanyCardOpen || instrumentId == null || rows == null) {
+      return null;
+    }
+    MarketScreenerContentV1.RowV1 selected = null;
+    for (MarketScreenerContentV1.RowV1 row : rows) {
+      if (row != null && instrumentId.equals(row.rowId())) {
+        selected = row;
+        break;
+      }
+    }
+    if (selected == null || selected.cells().size() < 6) {
+      session().marketCompanyCardOpen = false;
+      return null;
+    }
+    List<String> cells = selected.cells();
+    String industry = cells.get(1);
+    String ticker = instrumentTickerForCard(instrumentId);
+    String subtitle = ticker.isEmpty() ? industry : industry + " · " + ticker;
+    List<MarketScreenerContentV1.CardMetricV1> metrics =
+        Arrays.asList(
+            new MarketScreenerContentV1.CardMetricV1(
+                session().label("sxb.ui.market.column.last", "最新价"),
+                cells.get(2),
+                "-".equals(cells.get(2))
+                    ? MarketScreenerContentV1.ToneV1.MUTED
+                    : MarketScreenerContentV1.ToneV1.TEXT),
+            new MarketScreenerContentV1.CardMetricV1(
+                session().label("sxb.ui.market.column.period", "周期涨跌"),
+                cells.get(3),
+                selected.tone()),
+            new MarketScreenerContentV1.CardMetricV1(
+                session().label("sxb.ui.market.column.size", "资产规模"),
+                cells.get(4),
+                "-".equals(cells.get(4))
+                    ? MarketScreenerContentV1.ToneV1.MUTED
+                    : MarketScreenerContentV1.ToneV1.TEXT),
+            new MarketScreenerContentV1.CardMetricV1(
+                session().label("sxb.ui.market.column.status", "状态"),
+                cells.get(5),
+                MarketScreenerContentV1.ToneV1.MUTED));
+    String watchlistLabel =
+        session().watchlistInstrumentIds.contains(instrumentId)
+            ? session().label("sxb.ui.watchlist.remove", "移除自选")
+            : session().label("sxb.ui.watchlist.add", "加入自选");
+    return new MarketScreenerContentV1.CompanyCardV1(
+        instrumentId,
+        cells.get(0),
+        session().companyNameColor(instrumentId),
+        subtitle,
+        metrics,
+        session().label("sxb.ui.market.enter_trade", "进入交易"),
+        () ->
+            buttonPressed(
+                TradingTerminalSessionController.OPTION_SELECT_MARKET_PREFIX + instrumentId),
+        watchlistLabel,
+        session().watchlistInstrumentIds.contains(instrumentId),
+        () -> buttonPressed(TradingTerminalSessionController.OPTION_WATCHLIST_TOGGLE),
+        session().label("sxb.ui.company_card.close", "关闭"),
+        () -> buttonPressed(TradingTerminalSessionController.OPTION_MARKET_COMPANY_CARD_CLOSE),
+        session().marketCompanyCardNormalizedX,
+        session().marketCompanyCardNormalizedY,
+        (normalizedX, normalizedY) -> {
+          session().marketCompanyCardNormalizedX = normalizedX;
+          session().marketCompanyCardNormalizedY = normalizedY;
+        });
+  }
+
+  /**
+   * 查询精选公司目录中的交易短码，仅用于浮卡副标题。
+   *
+   * <p>先按稳定公司身份查找；未命中时沿用现有公司投影的行业目录回退。两者都缺失时返回空串， 让副标题自然退化为行业名，绝不从公司显示名截字伪造 ticker。
+   */
+  String instrumentTickerForCard(String instrumentId) {
+    CompanyLifecycleStateV1 company = session().companyForInstrumentPresentation(instrumentId);
+    if (company == null) {
+      return "";
+    }
+    Optional<CompanyCatalogEntryV1> entry =
+        session().companyCatalog.findByCompanyId(company.identity().companyId());
+    if (!entry.isPresent()) {
+      String categoryId = CompanyCategoryResolverV1.resolve(company.identity().normalizedSector());
+      entry =
+          session()
+              .companyCatalog
+              .findForSector(
+                  company.identity().factionId(),
+                  categoryId,
+                  company.identity().normalizedSector());
+    }
+    return entry.isPresent() ? entry.get().ticker() : "";
   }
 
   MarketScreenerContentV1 unavailableMarketScreenerContent() {

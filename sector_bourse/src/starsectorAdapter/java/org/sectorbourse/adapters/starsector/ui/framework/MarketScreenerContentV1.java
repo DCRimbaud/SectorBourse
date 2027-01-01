@@ -336,6 +336,168 @@ public final class MarketScreenerContentV1 {
     }
   }
 
+  /** 公司浮动信息卡里的单项指标；标签和值由业务层格式化，卡片只负责排版与着色。 */
+  public static final class CardMetricV1 {
+    private final String label;
+    private final String value;
+    private final ToneV1 tone;
+
+    public CardMetricV1(String label, String value, ToneV1 tone) {
+      this.label = requireText(label, "company card metric label");
+      this.value = requireText(value, "company card metric value");
+      this.tone = Objects.requireNonNull(tone, "tone");
+    }
+
+    public String label() {
+      return label;
+    }
+
+    public String value() {
+      return value;
+    }
+
+    public ToneV1 tone() {
+      return tone;
+    }
+  }
+
+  /** 拖动公司卡片时向呈现层回传 0..1 的归一化位置，窗口缩放后仍夹在可视区内。 */
+  @FunctionalInterface
+  public interface CardPositionListenerV1 {
+    void moved(float normalizedX, float normalizedY);
+  }
+
+  /**
+   * 公司热力图点击后出现的非模态浮动卡规格。
+   *
+   * <p>卡片只持有选中公司的展示字段和三个显式动作，不读取快照、不直接操作交易或自选集合； 位置使用相对主内容区的归一化比例，生产 View 再按当前尺寸夹紧并布局。
+   */
+  public static final class CompanyCardV1 {
+    private final String instrumentId;
+    private final String name;
+    private final int nameColorArgb;
+    private final String subtitle;
+    private final List<CardMetricV1> metrics;
+    private final String enterTradeLabel;
+    private final Runnable enterTradeAction;
+    private final String watchlistLabel;
+    private final boolean watchlistSelected;
+    private final Runnable watchlistAction;
+    private final String closeLabel;
+    private final Runnable closeAction;
+    private final float normalizedX;
+    private final float normalizedY;
+    private final CardPositionListenerV1 positionListener;
+
+    public CompanyCardV1(
+        String instrumentId,
+        String name,
+        int nameColorArgb,
+        String subtitle,
+        List<CardMetricV1> metrics,
+        String enterTradeLabel,
+        Runnable enterTradeAction,
+        String watchlistLabel,
+        boolean watchlistSelected,
+        Runnable watchlistAction,
+        String closeLabel,
+        Runnable closeAction,
+        float normalizedX,
+        float normalizedY,
+        CardPositionListenerV1 positionListener) {
+      this.instrumentId = requireText(instrumentId, "company card instrument id");
+      this.name = requireText(name, "company card name");
+      this.nameColorArgb = nameColorArgb;
+      this.subtitle = requireText(subtitle, "company card subtitle");
+      if (metrics == null || metrics.isEmpty() || metrics.size() > 6) {
+        throw new IllegalArgumentException("company card requires 1 to 6 metrics");
+      }
+      List<CardMetricV1> copiedMetrics = new ArrayList<CardMetricV1>(metrics.size());
+      for (CardMetricV1 metric : metrics) {
+        copiedMetrics.add(Objects.requireNonNull(metric, "metric"));
+      }
+      this.metrics = Collections.unmodifiableList(copiedMetrics);
+      this.enterTradeLabel = requireText(enterTradeLabel, "company card enter-trade label");
+      this.enterTradeAction = Objects.requireNonNull(enterTradeAction, "enterTradeAction");
+      this.watchlistLabel = requireText(watchlistLabel, "company card watchlist label");
+      this.watchlistSelected = watchlistSelected;
+      this.watchlistAction = Objects.requireNonNull(watchlistAction, "watchlistAction");
+      this.closeLabel = requireText(closeLabel, "company card close label");
+      this.closeAction = Objects.requireNonNull(closeAction, "closeAction");
+      if (!Float.isFinite(normalizedX)
+          || !Float.isFinite(normalizedY)
+          || normalizedX < 0f
+          || normalizedX > 1f
+          || normalizedY < 0f
+          || normalizedY > 1f) {
+        throw new IllegalArgumentException("company card position must be finite and in [0, 1]");
+      }
+      this.normalizedX = normalizedX;
+      this.normalizedY = normalizedY;
+      this.positionListener = Objects.requireNonNull(positionListener, "positionListener");
+    }
+
+    public String instrumentId() {
+      return instrumentId;
+    }
+
+    public String name() {
+      return name;
+    }
+
+    public int nameColorArgb() {
+      return nameColorArgb;
+    }
+
+    public String subtitle() {
+      return subtitle;
+    }
+
+    public List<CardMetricV1> metrics() {
+      return metrics;
+    }
+
+    public String enterTradeLabel() {
+      return enterTradeLabel;
+    }
+
+    public Runnable enterTradeAction() {
+      return enterTradeAction;
+    }
+
+    public String watchlistLabel() {
+      return watchlistLabel;
+    }
+
+    public boolean watchlistSelected() {
+      return watchlistSelected;
+    }
+
+    public Runnable watchlistAction() {
+      return watchlistAction;
+    }
+
+    public String closeLabel() {
+      return closeLabel;
+    }
+
+    public Runnable closeAction() {
+      return closeAction;
+    }
+
+    public float normalizedX() {
+      return normalizedX;
+    }
+
+    public float normalizedY() {
+      return normalizedY;
+    }
+
+    public CardPositionListenerV1 positionListener() {
+      return positionListener;
+    }
+  }
+
   /** 板块热度 tile 激活回调。 */
   @FunctionalInterface
   public interface HeatmapListener {
@@ -418,6 +580,8 @@ public final class MarketScreenerContentV1 {
     private String heatmapTitle = "";
     private List<HeatmapTileV1> heatTiles = Collections.emptyList();
     private HeatmapListener heatmapListener;
+    private boolean heatmapFitsViewport;
+    private CompanyCardV1 companyCard;
     private PagerV1 pager;
     private String emptyMessage = "";
     private String footnote = "";
@@ -492,6 +656,23 @@ public final class MarketScreenerContentV1 {
       return this;
     }
 
+    /**
+     * 声明热力图是否把全部色块压进当前视口，而不是按名义行高撑大滚动内容。
+     *
+     * <p>公司热力图可能包含数百家公司，启用后父视图把剩余高度精确交给树图并使用固定视口裁剪；行业热力图保持默认 {@code
+     * false}，不抢占此前供舷窗使用的剩余空间。该标志只改变布局策略，不裁剪公司集合，也不改写权重。
+     */
+    public BuilderV1 heatmapFitsViewport(boolean value) {
+      heatmapFitsViewport = value;
+      return this;
+    }
+
+    /** 设置公司热力图选中后显示的非模态浮动卡；行业热力图与列表模式必须保持为空。 */
+    public BuilderV1 companyCard(CompanyCardV1 value) {
+      companyCard = value;
+      return this;
+    }
+
     public BuilderV1 pager(PagerV1 value) {
       pager = value;
       return this;
@@ -529,6 +710,8 @@ public final class MarketScreenerContentV1 {
   private final String heatmapTitle;
   private final List<HeatmapTileV1> heatTiles;
   private final HeatmapListener heatmapListener;
+  private final boolean heatmapFitsViewport;
+  private final CompanyCardV1 companyCard;
   private final PagerV1 pager;
   private final String emptyMessage;
   private final String footnote;
@@ -593,6 +776,11 @@ public final class MarketScreenerContentV1 {
     }
     heatTiles = Collections.unmodifiableList(copiedTiles);
     heatmapListener = builder.heatmapListener;
+    heatmapFitsViewport = builder.heatmapFitsViewport;
+    companyCard = builder.companyCard;
+    if (companyCard != null && selectedView != ViewV1.HEATMAP) {
+      throw new IllegalArgumentException("company card is only valid in heatmap view");
+    }
     if (selectedView == ViewV1.HEATMAP && !heatTiles.isEmpty() && heatmapListener == null) {
       throw new IllegalArgumentException("non-empty heatmap requires a selection listener");
     }
@@ -671,6 +859,16 @@ public final class MarketScreenerContentV1 {
 
   public HeatmapListener heatmapListener() {
     return heatmapListener;
+  }
+
+  /** 返回热力图是否必须在当前固定视口内铺满，而非继续撑高外层滚动内容。 */
+  public boolean heatmapFitsViewport() {
+    return heatmapFitsViewport;
+  }
+
+  /** 返回当前选中的公司浮卡；未选中或已关闭时为空。 */
+  public CompanyCardV1 companyCard() {
+    return companyCard;
   }
 
   public PagerV1 pager() {

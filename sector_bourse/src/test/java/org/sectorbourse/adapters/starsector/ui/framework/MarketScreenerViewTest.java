@@ -95,10 +95,244 @@ class MarketScreenerViewTest {
 
     click(root, center(view.action("sort-change").bounds()));
     click(root, center(view.nextButton().bounds()));
-    root.dispatchInput(UiInputEventV1.pointerDown(675f, 16f, 0));
+    UiRect tabBounds = view.tabs().bounds();
+    click(
+        root,
+        new float[] {
+          tabBounds.x() + tabBounds.width() * 0.75f, tabBounds.y() + tabBounds.height() * 0.5f
+        });
     assertEquals(1, actionClicks.get());
     assertEquals(1, nextClicks.get());
     assertEquals(1, selectedTab.get());
+  }
+
+  @Test
+  void filterRailPairsShortActionsAndGivesLongLabelsAFullRow() {
+    List<MarketScreenerContentV1.ActionV1> toolbar =
+        Arrays.asList(
+            new MarketScreenerContentV1.ActionV1("short-a", "Alpha", true, false, () -> {}),
+            new MarketScreenerContentV1.ActionV1("short-b", "Beta", true, false, () -> {}),
+            new MarketScreenerContentV1.ActionV1(
+                "long-c", "Company ranking and filters", true, false, () -> {}),
+            new MarketScreenerContentV1.ActionV1("short-d", "Gamma", true, false, () -> {}));
+    MarketScreenerContentV1 content =
+        MarketScreenerContentV1.builder("List", "Heatmap")
+            .selectedView(MarketScreenerContentV1.ViewV1.HEATMAP, index -> {})
+            .toolbar(toolbar)
+            .heatmap(
+                "Company heatmap",
+                Arrays.asList(
+                    weightedTile("company-a", "+1.00%", 2d),
+                    weightedTile("company-b", "-1.00%", 1d)),
+                id -> {})
+            .heatmapFitsViewport(true)
+            .build();
+    MarketScreenerViewV1 view = new MarketScreenerViewV1(900, 560, content);
+    UiRoot root = new UiRoot(view);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(900f, 560f), context);
+
+    Button alpha = view.toolbarButtons().get(0);
+    Button beta = view.toolbarButtons().get(1);
+    Button longAction = view.toolbarButtons().get(2);
+    Button gamma = view.toolbarButtons().get(3);
+    assertTrue(view.tabs().bounds().right() <= view.scrollView().bounds().x());
+    assertEquals(alpha.bounds().y(), beta.bounds().y(), 0.001f);
+    assertTrue(beta.bounds().x() > alpha.bounds().x());
+    assertTrue(longAction.bounds().y() > alpha.bounds().y());
+    assertTrue(longAction.bounds().width() > alpha.bounds().width() * 1.5f);
+    assertTrue(gamma.bounds().y() > longAction.bounds().y());
+  }
+
+  @Test
+  void companyCardDragsInsideMainContentWithoutRebuildingHeatmap() {
+    AtomicInteger enterTrade = new AtomicInteger();
+    AtomicInteger watchlist = new AtomicInteger();
+    AtomicInteger close = new AtomicInteger();
+    AtomicInteger heatmapClicks = new AtomicInteger();
+    float[] latestNormalized = new float[] {0.2f, 0.2f};
+    MarketScreenerContentV1.CompanyCardV1 cardSpec =
+        companyCard(
+            "company-a",
+            "+1.00%",
+            MarketScreenerContentV1.ToneV1.POSITIVE,
+            0.2f,
+            0.2f,
+            enterTrade::incrementAndGet,
+            watchlist::incrementAndGet,
+            close::incrementAndGet,
+            (normalizedX, normalizedY) -> {
+              latestNormalized[0] = normalizedX;
+              latestNormalized[1] = normalizedY;
+            });
+    MarketScreenerContentV1 content =
+        MarketScreenerContentV1.builder("列表", "热力图")
+            .selectedView(MarketScreenerContentV1.ViewV1.HEATMAP, index -> {})
+            .heatmap(
+                "公司热力图",
+                Arrays.asList(
+                    weightedTile("company-a", "+1.00%", 3d),
+                    weightedTile("company-b", "-1.00%", 1d)),
+                id -> heatmapClicks.incrementAndGet())
+            .heatmapFitsViewport(true)
+            .companyCard(cardSpec)
+            .build();
+    MarketScreenerViewV1 view = new MarketScreenerViewV1(1000, 600, content);
+    UiRoot root = new UiRoot(view);
+    for (UiNode target : view.focusTargets()) {
+      root.registerFocusTarget(target);
+    }
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(1000f, 600f), context);
+    root.paint(context);
+
+    FloatingCompanyCardV1 card = view.companyCard();
+    assertNotNull(card);
+    assertTrue(card.bounds().isPositive());
+    assertTrue(card.bounds().x() >= view.scrollView().bounds().x());
+    assertTrue(card.bounds().bottom() <= view.scrollView().bounds().bottom() + 0.5f);
+    SectorHeatmapV1 retainedHeatmap = view.heatmap();
+
+    int visibleTile = -1;
+    for (int index = 0; index < retainedHeatmap.tileCount(); index++) {
+      float[] point = center(retainedHeatmap.tileBounds(index));
+      if (!card.bounds().contains(point[0], point[1])) {
+        visibleTile = index;
+        break;
+      }
+    }
+    assertTrue(visibleTile >= 0, "test fixture must leave one heatmap tile outside the card");
+    click(root, center(retainedHeatmap.tileBounds(visibleTile)));
+    assertEquals(1, heatmapClicks.get(), "clicks outside the card must reach the heatmap");
+
+    UiRect initial = card.bounds();
+    float startX = initial.x() + 22f;
+    float startY = initial.y() + 20f;
+    root.dispatchInput(UiInputEventV1.pointerDown(startX, startY, 0));
+    root.dispatchInput(UiInputEventV1.pointerMove(startX + 70f, startY + 55f, 0, true));
+    root.dispatchInput(UiInputEventV1.pointerUp(startX + 70f, startY + 55f, 0));
+    root.layout(UiRect.viewport(1000f, 600f), context);
+
+    assertSame(retainedHeatmap, view.heatmap());
+    assertTrue(
+        card.bounds().x() > initial.x() || card.bounds().y() > initial.y(),
+        "dragging the header must move the card");
+    assertTrue(card.bounds().x() >= view.scrollView().bounds().x());
+    assertTrue(card.bounds().bottom() <= view.scrollView().bounds().bottom() + 0.5f);
+    assertTrue(latestNormalized[0] >= 0f && latestNormalized[0] <= 1f);
+    assertTrue(latestNormalized[1] >= 0f && latestNormalized[1] <= 1f);
+
+    int beforeActions = heatmapClicks.get();
+    click(root, center(card.enterTradeButton().bounds()));
+    click(root, center(card.watchlistButton().bounds()));
+    click(root, center(((Button) card.focusTargets().get(0)).bounds()));
+    assertEquals(1, enterTrade.get());
+    assertEquals(1, watchlist.get());
+    assertEquals(1, close.get());
+    assertEquals(
+        beforeActions, heatmapClicks.get(), "card actions must not fall through to heatmap");
+  }
+
+  @Test
+  void companyCardSnapshotUpdateRetainsPositionAndRepaintsDirectionalTone() {
+    List<MarketScreenerContentV1.ColumnV1> columns =
+        Collections.singletonList(
+            new MarketScreenerContentV1.ColumnV1("公司", 1f, 120, UiTextAlignment.LEFT));
+    MarketScreenerContentV1 initial =
+        MarketScreenerContentV1.builder("列表", "热力图")
+            .selectedView(MarketScreenerContentV1.ViewV1.HEATMAP, index -> {})
+            .list(
+                "公司排行",
+                columns,
+                Collections.singletonList(
+                    new MarketScreenerContentV1.RowV1(
+                        "company-a",
+                        Collections.singletonList("示例公司"),
+                        MarketScreenerContentV1.ToneV1.TEXT)),
+                "",
+                (row, index) -> {})
+            .heatmap(
+                "公司热力图",
+                Collections.singletonList(weightedTile("company-a", "+1.00%", 1d)),
+                id -> {})
+            .heatmapFitsViewport(true)
+            .companyCard(
+                companyCard(
+                    "company-a",
+                    "+1.00%",
+                    MarketScreenerContentV1.ToneV1.POSITIVE,
+                    0.37f,
+                    0.28f,
+                    () -> {},
+                    () -> {},
+                    () -> {},
+                    (x, y) -> {}))
+            .build();
+    MarketScreenerContentV1 updated =
+        MarketScreenerContentV1.builder("列表", "热力图")
+            .selectedView(MarketScreenerContentV1.ViewV1.HEATMAP, index -> {})
+            .list(
+                "公司排行",
+                columns,
+                Collections.singletonList(
+                    new MarketScreenerContentV1.RowV1(
+                        "company-a",
+                        Collections.singletonList("示例公司"),
+                        MarketScreenerContentV1.ToneV1.TEXT)),
+                "",
+                (row, index) -> {})
+            .heatmap(
+                "公司热力图",
+                Collections.singletonList(weightedTile("company-a", "-9.99%", 1d)),
+                id -> {})
+            .heatmapFitsViewport(true)
+            .companyCard(
+                companyCard(
+                    "company-a",
+                    "-9.77%",
+                    MarketScreenerContentV1.ToneV1.NEGATIVE,
+                    0.37f,
+                    0.28f,
+                    () -> {},
+                    () -> {},
+                    () -> {},
+                    (x, y) -> {}))
+            .build();
+    MarketScreenerViewV1 view = new MarketScreenerViewV1(1000, 600, initial);
+    UiRoot root = new UiRoot(view);
+    for (UiNode target : view.focusTargets()) {
+      root.registerFocusTarget(target);
+    }
+    UiFrameworkTestSupport.RecordingRenderContext firstPaint =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(1000f, 600f), firstPaint);
+    FloatingCompanyCardV1 retainedCard = view.companyCard();
+    UiRect retainedBounds = retainedCard.bounds();
+
+    assertTrue(view.updateContent(updated));
+    root.layout(UiRect.viewport(1000f, 600f), firstPaint);
+    assertSame(retainedCard, view.companyCard());
+    assertEquals(retainedBounds, retainedCard.bounds());
+
+    UiFrameworkTestSupport.RecordingRenderContext repaint =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.paint(repaint);
+    int metricIndex = -1;
+    for (int index = 0; index < repaint.texts().size(); index++) {
+      if (repaint.texts().get(index).startsWith("-9.77%:")
+          && within(repaint.textBounds().get(index), retainedCard.bounds())) {
+        metricIndex = index;
+        break;
+      }
+    }
+    assertTrue(metricIndex >= 0, repaint.texts().toString());
+    UiTheme.Colors colors = UiTheme.defaults().colors();
+    int expectedColor = colors.readableText(colors.negative(), colors.surfaceAlternate());
+    assertTrue(
+        repaint.texts().get(metricIndex).contains(":" + Integer.toHexString(expectedColor) + ":"),
+        repaint.texts().get(metricIndex));
   }
 
   @Test
@@ -176,6 +410,7 @@ class MarketScreenerViewTest {
                 sectorId -> {
                   return;
                 })
+            .heatmapFitsViewport(true)
             .build();
     MarketScreenerContentV1 updated =
         MarketScreenerContentV1.builder("列表", "板块热度")
@@ -210,6 +445,7 @@ class MarketScreenerViewTest {
                 sectorId -> {
                   return;
                 })
+            .heatmapFitsViewport(true)
             .build();
 
     MarketScreenerViewV1 view = new MarketScreenerViewV1(1000, 600, initial);
@@ -227,9 +463,10 @@ class MarketScreenerViewTest {
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
     root.layout(UiRect.viewport(1000f, 600f), context);
     root.paint(context);
-    assertTrue(
-        context.texts().stream().anyMatch(text -> text.contains("新摘要")),
+    assertFalse(
+        context.texts().stream().anyMatch(text -> text.contains("新摘要") || text.contains("公司热力图")),
         context.texts().toString());
+    assertTrue(context.texts().stream().anyMatch(text -> text.contains("+9.99%")));
 
     MarketScreenerContentV1 structuralChange =
         MarketScreenerContentV1.builder("列表", "板块热度")
@@ -487,7 +724,8 @@ class MarketScreenerViewTest {
     assertEquals(
         10,
         context.chamferedRoundedHoleFills().size(),
-        "outer panel and scroll-frame band must each cut the porthole through outer rim, shaded/lit bevel, inner channel, and face layers");
+        "outer panel and scroll-frame band must each cut the porthole through outer rim, "
+            + "shaded/lit bevel, inner channel, and face layers");
   }
 
   @Test
@@ -556,7 +794,7 @@ class MarketScreenerViewTest {
   }
 
   @Test
-  void hundredPlusCompaniesRemainOneScrollableTreemapWithoutOverlap() {
+  void hundredPlusCompaniesFillFixedViewportWithoutOverlap() {
     List<MarketScreenerContentV1.HeatmapTileV1> tiles =
         new ArrayList<MarketScreenerContentV1.HeatmapTileV1>();
     for (int index = 0; index < 120; index++) {
@@ -568,23 +806,45 @@ class MarketScreenerViewTest {
                   + String.format(java.util.Locale.ROOT, "%.2f%%", (index + 1) * 0.05d),
               weight));
     }
-    SectorHeatmapV1 heatmap =
-        new SectorHeatmapV1(
-            UiStyle.of().fillWidth(true),
-            tiles,
-            MarketScreenerViewTest::rejectUnexpectedHeatmapSelection);
+    MarketScreenerContentV1 content =
+        MarketScreenerContentV1.builder("列表", "热力图")
+            .selectedView(MarketScreenerContentV1.ViewV1.HEATMAP, index -> {})
+            .summary("120 家公司", "摘要与标题不应占用热力图视口")
+            .heatmap("公司热力图", tiles, MarketScreenerViewTest::rejectUnexpectedHeatmapSelection)
+            .heatmapFitsViewport(true)
+            .build();
+    MarketScreenerViewV1 view = new MarketScreenerViewV1(1000, 560, content);
+    UiRoot root = new UiRoot(view);
+    for (UiNode target : view.focusTargets()) {
+      root.registerFocusTarget(target);
+    }
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
-    MeasureResult measured =
-        heatmap.measure(MeasureSpec.exactly(1100), MeasureSpec.unspecified(), context);
-    assertTrue(measured.height() > 2800, "120 companies must increase scroll content height");
-
-    UiRoot root = new UiRoot(heatmap);
-    root.layout(UiRect.viewport(1100f, measured.height()), context);
+    root.layout(UiRect.viewport(1000f, 560f), context);
     root.paint(context);
+
+    SectorHeatmapV1 heatmap = view.heatmap();
+    ScrollView scroll = view.scrollView();
+    assertNotNull(heatmap);
     assertEquals(120, heatmap.tileCount());
+    assertEquals(
+        Math.round(scroll.viewportBounds().height()),
+        scroll.contentHeight(),
+        "fixed company heatmap must not grow the outer scroll content");
+    assertEquals(0, scroll.scrollY());
+    assertFalse(
+        context.texts().stream()
+            .anyMatch(
+                text ->
+                    text.contains("120 家公司") || text.contains("公司热力图") || text.contains("摘要与标题")),
+        context.texts().toString());
+    UiRect heatmapBounds = heatmap.bounds();
+    UiRect viewport = scroll.contentViewport();
+    assertTrue(heatmapBounds.bottom() <= viewport.bottom() + 0.5f);
     for (int index = 0; index < heatmap.tileCount(); index++) {
-      assertTrue(heatmap.tileBounds(index).isPositive());
+      UiRect tileBounds = heatmap.tileBounds(index);
+      assertTrue(tileBounds.isPositive());
+      assertTrue(within(tileBounds, heatmapBounds), "tile escaped fixed heatmap viewport");
       for (int other = index + 1; other < heatmap.tileCount(); other++) {
         assertFalse(overlaps(heatmap.tileBounds(index), heatmap.tileBounds(other)));
       }
@@ -593,13 +853,12 @@ class MarketScreenerViewTest {
   }
 
   /**
-   * 几百家公司必须能通过外层 ScrollView 滚动到底并命中最后一块。
+   * 几百家公司必须全部压在固定视口内，且最后一块仍可直接命中。
    *
-   * <p>SectorHeatmapV1 的矩形几何是派生缓存，不随 UiNode 子树自动平移；本测试专门覆盖滚动后的
-   * 几何同步，防止出现“内容高度足够但滚动后色块仍画在旧位置、最后一家公司点不到”的假可达性。
+   * <p>公司数量增加时不能再把正文撑成多倍高度的长列表；这里同时验证 ScrollView 不产生滚动、 最小权重公司仍有正面积，并且鼠标不需要先滚到底就能选中。
    */
   @Test
-  void hundredsOfCompanyTilesRemainReachableAfterOuterScroll() {
+  void hundredsOfCompanyTilesFitInsideFixedViewportAndRemainClickable() {
     List<MarketScreenerContentV1.HeatmapTileV1> tiles =
         new ArrayList<MarketScreenerContentV1.HeatmapTileV1>();
     for (int index = 0; index < 320; index++) {
@@ -616,6 +875,7 @@ class MarketScreenerViewTest {
             .selectedView(MarketScreenerContentV1.ViewV1.HEATMAP, index -> {})
             .summary("320 家公司", "按市值权重显示全部公司")
             .heatmap("公司热力图", tiles, selected::add)
+            .heatmapFitsViewport(true)
             .build();
     MarketScreenerViewV1 view = new MarketScreenerViewV1(1000, 560, content);
     UiRoot root = new UiRoot(view);
@@ -631,30 +891,27 @@ class MarketScreenerViewTest {
     assertNotNull(heatmap);
     assertEquals(320, heatmap.tileCount());
     ScrollView scroll = view.scrollView();
-    assertFalse(
-        view.portholeBounds().isPositive(),
-        "hundreds of company tiles must consume the remaining height and hide the porthole");
+    assertFalse(view.portholeBounds().isPositive());
+    assertEquals(0, scroll.scrollY(), "fixed company heatmap must not need outer scrolling");
     assertTrue(
-        scroll.contentHeight() > scroll.contentViewport().height() * 5f,
-        "320 companies must create a genuinely scrollable treemap");
-
-    UiRect lastBefore = heatmap.tileBounds(319);
-    scroll.scrollTo(Integer.MAX_VALUE);
-    UiRect lastAfter = heatmap.tileBounds(319);
-    int scrollY = scroll.scrollY();
-    assertTrue(scrollY > 0, "outer scroll must move");
-    assertEquals(
-        lastBefore.y() - scrollY, lastAfter.y(), "cached tile geometry must translate with scroll");
+        scroll.contentHeight() <= Math.round(scroll.viewportBounds().height()),
+        "320 companies must fit inside the red viewport");
     UiRect viewport = scroll.contentViewport();
-    assertTrue(lastAfter.y() >= viewport.y() - 0.5f);
-    assertTrue(lastAfter.bottom() <= viewport.bottom() + 0.5f);
+    for (int index = 0; index < heatmap.tileCount(); index++) {
+      UiRect tile = heatmap.tileBounds(index);
+      assertTrue(tile.isPositive(), "fixed viewport must not drop a company tile");
+      assertTrue(within(tile, heatmap.bounds()), "company tile escaped heatmap bounds");
+      assertTrue(
+          tile.y() >= viewport.y() - 0.5f && tile.bottom() <= viewport.bottom() + 0.5f,
+          "company tile escaped the visible heatmap viewport");
+    }
 
-    click(root, center(lastAfter));
+    click(root, center(heatmap.tileBounds(319)));
     assertEquals(Collections.singletonList("company-319"), selected);
   }
 
   @Test
-  void keyboardNavigationScrollsFocusedHeatmapTileIntoViewport() {
+  void keyboardNavigationKeepsFocusedTileInsideFixedViewport() {
     List<MarketScreenerContentV1.HeatmapTileV1> tiles =
         new ArrayList<MarketScreenerContentV1.HeatmapTileV1>();
     for (int index = 0; index < 160; index++) {
@@ -666,6 +923,7 @@ class MarketScreenerViewTest {
             .selectedView(MarketScreenerContentV1.ViewV1.HEATMAP, index -> {})
             .summary("160 家公司", "方向键聚焦的色块必须滚入可见视口")
             .heatmap("公司热力图", tiles, selected::add)
+            .heatmapFitsViewport(true)
             .build();
     MarketScreenerViewV1 view = new MarketScreenerViewV1(1000, 560, content);
     UiRoot root = new UiRoot(view);
@@ -685,7 +943,7 @@ class MarketScreenerViewTest {
       assertTrue(root.dispatchInput(UiInputEventV1.keyDown(UiInputEventV1.KEY_DOWN, 0)));
     }
     ScrollView scroll = view.scrollView();
-    assertTrue(scroll.scrollY() > 0, "keyboard focus must drive the enclosing scroll viewport");
+    assertEquals(0, scroll.scrollY(), "all focused tiles already fit the fixed viewport");
     assertTrue(root.dispatchInput(UiInputEventV1.keyDown(UiInputEventV1.KEY_ENTER, 0)));
     assertEquals(1, selected.size());
 
@@ -699,6 +957,7 @@ class MarketScreenerViewTest {
     assertTrue(focusedIndex >= 0);
     UiRect focused = heatmap.tileBounds(focusedIndex);
     UiRect viewport = scroll.contentViewport();
+    assertTrue(within(focused, heatmap.bounds()), "focused tile must remain inside heatmap");
     assertTrue(focused.y() >= viewport.y() - 0.5f, "focused tile must not remain above viewport");
     assertTrue(
         focused.bottom() <= viewport.bottom() + 0.5f,
@@ -949,11 +1208,53 @@ class MarketScreenerViewTest {
         weight);
   }
 
+  private static MarketScreenerContentV1.CompanyCardV1 companyCard(
+      String instrumentId,
+      String periodValue,
+      MarketScreenerContentV1.ToneV1 periodTone,
+      float normalizedX,
+      float normalizedY,
+      Runnable enterTrade,
+      Runnable watchlist,
+      Runnable close,
+      MarketScreenerContentV1.CardPositionListenerV1 positionListener) {
+    return new MarketScreenerContentV1.CompanyCardV1(
+        instrumentId,
+        "示例公司",
+        UiTheme.defaults().colors().text(),
+        "采矿 · SXB",
+        Arrays.asList(
+            new MarketScreenerContentV1.CardMetricV1(
+                "最新价", "12.34", MarketScreenerContentV1.ToneV1.TEXT),
+            new MarketScreenerContentV1.CardMetricV1("周期涨跌", periodValue, periodTone),
+            new MarketScreenerContentV1.CardMetricV1(
+                "资产规模", "8.20B", MarketScreenerContentV1.ToneV1.TEXT),
+            new MarketScreenerContentV1.CardMetricV1(
+                "状态", "正常交易", MarketScreenerContentV1.ToneV1.MUTED)),
+        "进入交易",
+        enterTrade,
+        "加入自选",
+        false,
+        watchlist,
+        "关闭",
+        close,
+        normalizedX,
+        normalizedY,
+        positionListener);
+  }
+
   private static boolean overlaps(UiRect first, UiRect second) {
     return first.x() < second.right()
         && first.right() > second.x()
         && first.y() < second.bottom()
         && first.bottom() > second.y();
+  }
+
+  private static boolean within(UiRect inner, UiRect outer) {
+    return inner.x() >= outer.x() - 0.5f
+        && inner.y() >= outer.y() - 0.5f
+        && inner.right() <= outer.right() + 0.5f
+        && inner.bottom() <= outer.bottom() + 0.5f;
   }
 
   private static int red(int argb) {

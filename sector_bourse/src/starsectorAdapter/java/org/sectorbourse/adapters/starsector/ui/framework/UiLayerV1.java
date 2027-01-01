@@ -38,7 +38,9 @@ public final class UiLayerV1 {
         opener,
         kind != UiLayerKindV1.MODAL
             && kind != UiLayerKindV1.TOAST
-            && kind != UiLayerKindV1.TOOLTIP);
+            && kind != UiLayerKindV1.TOOLTIP
+            && kind != UiLayerKindV1.FLOATING_WINDOW
+            && kind != UiLayerKindV1.HOVER_CARD);
   }
 
   public UiLayerKindV1 kind() {

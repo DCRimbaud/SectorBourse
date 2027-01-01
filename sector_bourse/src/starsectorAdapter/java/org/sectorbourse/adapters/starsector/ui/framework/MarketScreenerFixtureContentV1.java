@@ -283,7 +283,8 @@ public final class MarketScreenerFixtureContentV1 {
             .breadth(51, 27, 4)
             .emptyMessage("当前筛选没有可比较的公司。");
     if (companyHeatmap) {
-      // 公司模式展示完整样本集合；正式运行同样一次传入全部筛选结果并交给外层 ScrollView。
+      // 公司模式展示完整样本集合；与正式运行共用固定视口策略，把全部色块压进当前面板，
+      // 避免预览仍按旧的无限增长滚动方式生成与游戏内不同的布局。
       int rowCount = PUBLIC_NAMES.length;
       List<MarketScreenerContentV1.RowV1> rows = companyRows(rowCount);
       List<MarketScreenerContentV1.HeatmapTileV1> tiles =
@@ -305,6 +306,38 @@ public final class MarketScreenerFixtureContentV1 {
                 0,
                 marketCapWeight(row.cells().get(4))));
       }
+      MarketScreenerContentV1.CompanyCardV1 companyCard = null;
+      if (!rows.isEmpty()) {
+        MarketScreenerContentV1.RowV1 selected = rows.get(0);
+        List<String> cells = selected.cells();
+        int nameColor = PlayerFactionColorPresetV1.values()[0].displayArgb();
+        List<MarketScreenerContentV1.CardMetricV1> metrics =
+            Arrays.asList(
+                new MarketScreenerContentV1.CardMetricV1(
+                    "最新价", cells.get(2), MarketScreenerContentV1.ToneV1.TEXT),
+                new MarketScreenerContentV1.CardMetricV1("周期涨跌", cells.get(3), selected.tone()),
+                new MarketScreenerContentV1.CardMetricV1(
+                    "资产规模", cells.get(4), MarketScreenerContentV1.ToneV1.TEXT),
+                new MarketScreenerContentV1.CardMetricV1(
+                    "状态", cells.get(5), MarketScreenerContentV1.ToneV1.MUTED));
+        companyCard =
+            new MarketScreenerContentV1.CompanyCardV1(
+                selected.rowId(),
+                cells.get(0),
+                nameColor,
+                cells.get(1),
+                metrics,
+                "进入交易",
+                () -> actionsPort.accept("sxb.select-market:" + selected.rowId()),
+                "加入自选",
+                false,
+                () -> actionsPort.accept("sxb.watchlist.toggle"),
+                "关闭",
+                () -> actionsPort.accept("sxb.market.company.card.close"),
+                0.68f,
+                0.06f,
+                (normalizedX, normalizedY) -> {});
+      }
       builder
           .list(
               "公司排行",
@@ -316,6 +349,8 @@ public final class MarketScreenerFixtureContentV1 {
               "公司热力图 · 周涨跌",
               tiles,
               tileId -> actionsPort.accept("sxb.market.screener.select:" + tileId))
+          .heatmapFitsViewport(true)
+          .companyCard(companyCard)
           .footnote("");
     } else if (heatmap) {
       List<String[]> sectors = heatSectors();

@@ -57,6 +57,11 @@ final class Java2DUiRenderContext implements UiRenderContext {
   private final Map<String, Font> fonts = new HashMap<String, Font>();
   private final List<TextDrawV1> textDraws = new ArrayList<TextDrawV1>();
 
+  /** 按绘制顺序记录的不透明面，供结构证据剔除被浮层真实遮住的底层文字。 */
+  private final List<OpaqueSurfaceDrawV1> opaqueSurfaceDraws = new ArrayList<OpaqueSurfaceDrawV1>();
+
+  private int paintSequence;
+
   Java2DUiRenderContext(Graphics2D graphics) {
     this(graphics, System.nanoTime());
   }
@@ -82,10 +87,17 @@ final class Java2DUiRenderContext implements UiRenderContext {
   /** 清空本表面累计的真实 drawText 记录，供结构与文本一致性证据复用。 */
   void clearTextDraws() {
     textDraws.clear();
+    opaqueSurfaceDraws.clear();
+    paintSequence = 0;
   }
 
   List<TextDrawV1> textDraws() {
     return java.util.Collections.unmodifiableList(new ArrayList<TextDrawV1>(textDraws));
+  }
+
+  List<OpaqueSurfaceDrawV1> opaqueSurfaceDraws() {
+    return java.util.Collections.unmodifiableList(
+        new ArrayList<OpaqueSurfaceDrawV1>(opaqueSurfaceDraws));
   }
 
   @Override
@@ -111,6 +123,7 @@ final class Java2DUiRenderContext implements UiRenderContext {
     if (!bounds.isPositive()) {
       return;
     }
+    recordOpaqueSurface(bounds, argb, opacity);
     Composite previous = graphics.getComposite();
     graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
     graphics.setColor(color(argb));
@@ -134,6 +147,7 @@ final class Java2DUiRenderContext implements UiRenderContext {
       if (rect == null || !rect.isPositive()) {
         continue;
       }
+      recordOpaqueSurface(rect, argb, opacity);
       graphics.fillRect(
           Math.round(rect.x()),
           Math.round(rect.y()),
@@ -148,6 +162,7 @@ final class Java2DUiRenderContext implements UiRenderContext {
     if (bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
       return;
     }
+    recordOpaqueSurface(bounds, argb, opacity);
     float clampedRadius =
         Math.max(0f, Math.min(radius, Math.min(bounds.width(), bounds.height()) * 0.5f));
     Composite previous = graphics.getComposite();
@@ -329,6 +344,7 @@ final class Java2DUiRenderContext implements UiRenderContext {
     if (bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
       return;
     }
+    recordOpaqueSurface(bounds, argb, opacity);
     Composite previous = graphics.getComposite();
     graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
     graphics.setColor(color(argb));
@@ -574,6 +590,7 @@ final class Java2DUiRenderContext implements UiRenderContext {
     boolean hasClip = clip != null && clip.isPositive();
     float clipTop = hasClip ? clip.y() : 0f;
     float clipBottom = hasClip ? clip.bottom() : 0f;
+    int sequence = nextPaintSequence();
     textDraws.add(
         new TextDrawV1(
             source,
@@ -589,13 +606,25 @@ final class Java2DUiRenderContext implements UiRenderContext {
             clipBottom,
             clip,
             logicalClipTopIsScroll,
-            logicalClipBottomIsScroll));
+            logicalClipBottomIsScroll,
+            sequence));
     Composite previous = graphics.getComposite();
     graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
     graphics.setFont(font);
     graphics.setColor(color(argb));
     graphics.drawGlyphVector(glyphVector, x, baseline);
     graphics.setComposite(previous);
+  }
+
+  /** 一次完全不透明的面填充；证据用它按真实画家顺序剔除已被上层遮挡的文字。 */
+  static final class OpaqueSurfaceDrawV1 {
+    final int sequence;
+    final UiRect bounds;
+
+    OpaqueSurfaceDrawV1(int sequence, UiRect bounds) {
+      this.sequence = sequence;
+      this.bounds = bounds;
+    }
   }
 
   /** 一次真实下发给后端的文本及其逻辑边界、字体度量和绘制宽度。 */
@@ -614,6 +643,7 @@ final class Java2DUiRenderContext implements UiRenderContext {
     final UiRect clipBounds;
     final boolean clipTopIsScroll;
     final boolean clipBottomIsScroll;
+    final int sequence;
 
     TextDrawV1(
         String text,
@@ -629,7 +659,8 @@ final class Java2DUiRenderContext implements UiRenderContext {
         float clipBottom,
         UiRect clipBounds,
         boolean clipTopIsScroll,
-        boolean clipBottomIsScroll) {
+        boolean clipBottomIsScroll,
+        int sequence) {
       this.text = text;
       this.bounds = bounds;
       this.fontKey = fontKey;
@@ -644,6 +675,7 @@ final class Java2DUiRenderContext implements UiRenderContext {
       this.clipBounds = clipBounds;
       this.clipTopIsScroll = clipTopIsScroll;
       this.clipBottomIsScroll = clipBottomIsScroll;
+      this.sequence = sequence;
     }
   }
 
@@ -812,6 +844,17 @@ final class Java2DUiRenderContext implements UiRenderContext {
       result *= parent.floatValue();
     }
     return Math.max(0f, Math.min(1f, result));
+  }
+
+  private void recordOpaqueSurface(UiRect bounds, int argb, float opacity) {
+    if (bounds == null || !bounds.isPositive() || effectiveOpacity(argb >>> 24, opacity) < 0.999f) {
+      return;
+    }
+    opaqueSurfaceDraws.add(new OpaqueSurfaceDrawV1(nextPaintSequence(), bounds));
+  }
+
+  private int nextPaintSequence() {
+    return paintSequence++;
   }
 
   private static BufferedImage image(String resourceKey) {

@@ -163,6 +163,32 @@ public final class TradingWorkstationChromeV1 {
   private TradingWorkstationChromeV1() {}
 
   /**
+   * 计算外圈、亮带或暗槽等非最终面层的共线内缩切角。
+   *
+   * <p>这些装饰环带在斜边处保持与原切角同一条直线，后绘制的内层会覆盖旧层，因此浅色亮带只停在 水平/竖直边末端，不会沿倒角绕过去。负内缩按零处理，避免缩放反转折点。
+   */
+  public static float insetArmorRingCut(float cut, float horizontalInset, float verticalInset) {
+    float safeCut = Float.isFinite(cut) ? Math.max(0f, cut) : 0f;
+    float horizontal = Float.isFinite(horizontalInset) ? Math.max(0f, horizontalInset) : 0f;
+    float vertical = Float.isFinite(verticalInset) ? Math.max(0f, verticalInset) : 0f;
+    return Math.max(0f, safeCut - horizontal - vertical);
+  }
+
+  /**
+   * 计算最终面层相对暗槽边界的切角内缩，用来露出深色内线绕角连接。
+   *
+   * <p>若面层也沿用 {@link #insetArmorRingCut}，它的斜边会与暗槽斜边重合，倒角处只剩白色面层，
+   * 深蓝内线会断开；若所有层一起内移，浅色亮带又会错误绕角。这里仅让最终面层沿 45° 法向后退平均 带厚，暗槽因此成为唯一连续过角的深色结构线，其余亮带保持分段。
+   */
+  public static float insetArmorFaceCut(float cut, float horizontalInset, float verticalInset) {
+    float safeCut = Float.isFinite(cut) ? Math.max(0f, cut) : 0f;
+    float horizontal = Float.isFinite(horizontalInset) ? Math.max(0f, horizontalInset) : 0f;
+    float vertical = Float.isFinite(verticalInset) ? Math.max(0f, verticalInset) : 0f;
+    float reduction = (horizontal + vertical) * (1f - 1f / (float) Math.sqrt(2.0));
+    return Math.max(0f, safeCut - reduction);
+  }
+
+  /**
    * 把切角装甲轮廓写入调用方复用的局部坐标缓冲。
    *
    * <p>顶点从左上切角的顶边起点开始顺时针写入八个 (x, y)，坐标轴与布局一致为 y 向下。四个切角收到短边 45%
