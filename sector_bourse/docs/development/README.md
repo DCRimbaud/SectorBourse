@@ -23,6 +23,7 @@
 | 订单、预占、自动分批、保证金、做空、强平与账本 | [订单执行与风险引擎](execution-and-risk.md) |
 | 快照、版本、幂等、哈希校验、FlatBuffers 协议与诊断 | [持久化、ABI 与诊断](persistence-and-abi.md) |
 | 测试分层、如何复现问题、如何提交回归 | [测试与诊断](testing-and-diagnostics.md) |
+| 运行日志分级、覆盖范围与移动殖民地契约告警 | [运行日志分级与契约诊断](runtime-diagnostics-severity.md) |
 | 新增页面、页签、控件与生产数据链的固定接线和门禁 | [UI 扩展与数据链接入](ui-extension-contract.md) |
 | UI 颜色、渐变、装饰形状与浅深主题的 AI 强制规范 | [UI 色彩与装饰 AI 规范](ui-color-and-decoration-ai-guidelines.md) |
 | v0.9.54-preview 至今的页面、组件与数据链审计状态 | [UI 审计矩阵](ui-v0.9.54-0.10.1-audit-matrix.md) |

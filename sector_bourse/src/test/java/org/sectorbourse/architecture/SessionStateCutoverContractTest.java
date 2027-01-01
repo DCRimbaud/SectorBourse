@@ -59,10 +59,13 @@ class SessionStateCutoverContractTest {
     String diagnostics = read(ADAPTER + "diagnostics/SectorBourseDiagnosticLog.java");
     assertFalse(diagnostics.contains("logger.warn("));
     assertFalse(diagnostics.contains("logger.info("));
+    assertFalse(diagnostics.contains("logger.error("));
     assertTrue(diagnostics.contains("StarsectorHostLogBoundaryV1.warn("));
     assertTrue(diagnostics.contains("StarsectorHostLogBoundaryV1.info("));
+    assertTrue(diagnostics.contains("StarsectorHostLogBoundaryV1.error("));
 
     String boundary = read(ADAPTER + "diagnostics/StarsectorHostLogBoundaryV1.java");
+    assertTrue(boundary.contains("logger.error("));
     assertTrue(boundary.contains("catch (Throwable failure)"));
     assertTrue(boundary.contains("StackOverflowError"));
     assertTrue(boundary.contains("diagnostics.recordHostLogFailure()"));

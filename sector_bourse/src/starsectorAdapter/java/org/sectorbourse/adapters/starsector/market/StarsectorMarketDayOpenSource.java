@@ -20,6 +20,7 @@ import java.util.TreeSet;
 import java.util.function.Supplier;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
+import org.sectorbourse.adapters.starsector.observation.CompanyObservationDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyCompanyProjectionAdapterV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyObserver;
@@ -296,6 +297,38 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
       projections = planned.projectionBatch();
       for (NpcEquityBootstrapPlanV1.SelectionV1 selection : planned.plan().selections()) {
         selections.put(selection.instrumentId(), selection);
+      }
+      if (!currentInstrumentIds.isEmpty()
+          && (selections.isEmpty() || selections.size() > projections.companyCount())) {
+        String diagnosticContext =
+            "day="
+                + targetDay
+                + " lanes="
+                + currentInstrumentIds.size()
+                + " markets="
+                + economy.visibleMarketCount()
+                + " anchors="
+                + CompanyObservationDiagnosticsV1.anchorClassificationCount(
+                    economy.classification())
+                + " projected="
+                + projections.companyCount()
+                + " exclusions="
+                + projections.exclusionCount()
+                + " selections="
+                + selections.size()
+                + " mobile="
+                + economy.mobileMarketIds().size()
+                + " catalogMode="
+                + catalogMode;
+        if (projections.companyCount() > 0 || selections.size() > projections.companyCount()) {
+          // 已有可投影公司却没有选中标的，或选择数反超公司数，都是计划结果与投影事实不一致；
+          // 此时全部或部分行情通道会冻结/丢标的，必须作为可定位 ERROR 而不是普通计时信息。
+          SectorBourseDiagnosticLog.error(LOG, "SXB-MARKET-DAY-PLAN-MISMATCH", diagnosticContext);
+        } else {
+          // 没有可投影公司通常来自经济覆盖、Mod 兼容或轻量采集退化；运行仍可继续，但次日行情将缺少更新。
+          SectorBourseDiagnosticLog.severeWarning(
+              LOG, "SXB-MARKET-DAY-NO-SELECTIONS", diagnosticContext);
+        }
       }
     }
     long signalsStartedNanos = System.nanoTime();

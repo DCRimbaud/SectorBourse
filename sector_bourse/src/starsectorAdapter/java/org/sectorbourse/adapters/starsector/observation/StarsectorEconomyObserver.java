@@ -34,6 +34,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
 import org.apache.log4j.Logger;
+import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.economy.EconomySectorClassificationBatchV1;
 import org.sectorbourse.contracts.economy.EconomySourceModIdsV1;
@@ -173,6 +174,7 @@ public final class StarsectorEconomyObserver {
       return raw.project(mode, this);
     }
     raw = readRawCapture(sector, mode != CaptureMode.COMPANY_DAY, mode == CaptureMode.FULL);
+    logRawCaptureContract(raw, mode);
     if (cache.active) {
       cache.sector = sector;
       cache.raw = raw;
@@ -208,6 +210,10 @@ public final class StarsectorEconomyObserver {
     int failedIndustryCount = 0;
     int failedCommodityCount = 0;
     int industryInstanceCount = 0;
+    String modeLabel =
+        includeCrossMarketCommodityFields
+            ? "FULL"
+            : includeConditions ? "MARKET_DAY" : "COMPANY_DAY";
 
     for (MarketAPI market : sourceMarkets) {
       if (market == null) {
@@ -222,8 +228,26 @@ public final class StarsectorEconomyObserver {
           conditionOnlyMarketCount++;
           continue;
         }
-        if (isMobileMarket(sector, market)) {
-          mobileMarketIds.add(safe(market.getId(), "unknown"));
+        String observedMarketId = safe(market.getId(), "unknown");
+        try {
+          if (isMobileMarket(sector, market)) {
+            if (!mobileMarketIds.add(observedMarketId)) {
+              // 多个宿主市场折叠成同一 ID 会让移动经营贡献共享或串到错误公司；保留首条但暴露宿主异常。
+              SectorBourseDiagnosticLog.error(
+                  LOG,
+                  "SXB-OBS-MOBILE-ID-DUPLICATE",
+                  "mode=" + modeLabel + " market=" + observedMarketId);
+            }
+          }
+        } catch (RuntimeException | LinkageError failure) {
+          // 无法判断是否移动时不能继续把它当固定市场，否则可能错误创建公司或删除固定覆盖。
+          failedMarketCount++;
+          SectorBourseDiagnosticLog.error(
+              LOG,
+              "SXB-OBS-MOBILE-DETECT-FAILED",
+              "mode=" + modeLabel + " market=" + observedMarketId,
+              failure);
+          continue;
         }
 
         String factionId = safe(market.getFactionId(), "unknown");
@@ -459,6 +483,39 @@ public final class StarsectorEconomyObserver {
     }
     String trimmed = value.trim();
     return trimmed.isEmpty() ? fallback : trimmed;
+  }
+
+  /** 把采集失败计数提升为结构化契约诊断，避免只在通用 warn 堆栈里被其它 Mod 日志淹没。 */
+  private static void logRawCaptureContract(RawCaptureV1 raw, CaptureMode mode) {
+    if (raw.failedMarketCount > 0) {
+      SectorBourseDiagnosticLog.error(
+          LOG,
+          "SXB-OBS-MARKET-DROPPED",
+          "mode="
+              + mode
+              + " visible="
+              + raw.visibleMarketCount
+              + " droppedMarkets="
+              + raw.failedMarketCount
+              + " failedIndustries="
+              + raw.failedIndustryCount
+              + " failedCommodities="
+              + raw.failedCommodityCount
+              + " retained="
+              + raw.markets.size());
+    } else if (raw.failedIndustryCount > 0 || raw.failedCommodityCount > 0) {
+      SectorBourseDiagnosticLog.severeWarning(
+          LOG,
+          "SXB-OBS-PARTIAL-ECONOMY",
+          "mode="
+              + mode
+              + " visible="
+              + raw.visibleMarketCount
+              + " failedIndustries="
+              + raw.failedIndustryCount
+              + " failedCommodities="
+              + raw.failedCommodityCount);
+    }
   }
 
   private IndustryCaptureV1 observeIndustry(Industry industry) {

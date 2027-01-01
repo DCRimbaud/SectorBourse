@@ -2,12 +2,14 @@
  * 职责：在主线程抓取原始经济观察，并把已提交公司快照交给 Rust ABI138 装配完整公司日观察。
  * 边界：只读取宿主经济 API 与 Rust 权威只读快照；不计算覆盖集合、目录模式、投影、分类或停产证据。
  * 失败语义：gameDay 非负、市场覆盖完整性和停产门控均由 Rust 校验；任何协议或领域失败向上抛出。
- * 最近修改：2026-12-27。
+ * 最近修改：2026-12-31。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
 import com.fs.starfarer.api.campaign.SectorAPI;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -31,6 +33,7 @@ public final class StarsectorCompanyLifecycleObserver {
   private final Supplier<CompanyCatalogV1> companyCatalogLoader;
   private final EconomyCompanyProjectionPolicyV1 projectionPolicy;
   private final StarsectorCompanyDayObservationProjectionV1 observationProjection;
+  private Map<String, CompanyLifecycleStateV1> previousCommittedStates = Collections.emptyMap();
 
   /** 创建绑定当前战役会话与公司资格策略的观察器。 */
   public StarsectorCompanyLifecycleObserver(
@@ -78,6 +81,9 @@ public final class StarsectorCompanyLifecycleObserver {
         Objects.requireNonNull(companyCatalogLoader.get(), "companyCatalog");
     long startedNanos = System.nanoTime();
     List<CompanyLifecycleStateV1> states = context.states();
+    CompanyObservationDiagnosticsV1.auditCommittedStates(LOG, gameDay, states);
+    CompanyObservationDiagnosticsV1.auditStateTransitions(
+        LOG, gameDay, previousCommittedStates, states);
     Optional<IndustryDisruptionLedgerSnapshotV1> ledger = context.industryDisruptionLedger();
     long captureStartedNanos = System.nanoTime();
     StarsectorEconomyObserver.CaptureV1 capture = economyObserver.captureForCompanyDay(sector);
@@ -103,6 +109,9 @@ public final class StarsectorCompanyLifecycleObserver {
             + states.size()
             + " markets="
             + capture.visibleMarketCount());
+    // 只有 ABI138 完整返回后才推进前态；异常重试仍与上一次成功观察比较，不能吞掉真正跳过的生命周期阶段。
+    previousCommittedStates =
+        Collections.unmodifiableMap(CompanyObservationDiagnosticsV1.indexStates(states));
     return result;
   }
 

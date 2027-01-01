@@ -8,6 +8,7 @@ package org.sectorbourse.adapters.starsector.observation;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientException;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedCallV1;
@@ -32,6 +33,8 @@ import sxb.protocol.SxbOp138AssembleEconomyObservationResultV1T;
 
 /** 公司日观察装配的 Starsector Rust ABI138 端口。 */
 final class StarsectorCompanyDayObservationProjectionV1 {
+  private static final Logger LOG =
+      Logger.getLogger(StarsectorCompanyDayObservationProjectionV1.class);
   static final StarsectorCompanyDayObservationProjectionV1 INSTANCE =
       new StarsectorCompanyDayObservationProjectionV1(LiveRuntimeTypedCallV1.nativeCall());
 
@@ -108,8 +111,24 @@ final class StarsectorCompanyDayObservationProjectionV1 {
         || result.getSourceProjection() != null) {
       throw new IllegalStateException("company day observation payload is invalid");
     }
-    return StarsectorEconomyTypedWireV1.toMarketAdvanceCompanyDay(
-        result.getCompanyDayObservation());
+    SxbMarketAdvanceCompanyDayObservationDtoV1T observationResult =
+        StarsectorEconomyTypedWireV1.toMarketAdvanceCompanyDay(result.getCompanyDayObservation());
+    int observationCount =
+        observationResult.getBatch() == null
+                || observationResult.getBatch().getObservations() == null
+            ? 0
+            : observationResult.getBatch().getObservations().length;
+    CompanyObservationDiagnosticsV1.auditAssembly(
+        LOG,
+        "daily",
+        gameDay,
+        capture.visibleMarketCount(),
+        companyStates.size(),
+        observationCount,
+        CompanyObservationDiagnosticsV1.anchorClassificationCount(classification));
+    CompanyObservationDiagnosticsV1.auditDailyMobile(
+        LOG, gameDay, capture, classification, companyStates, observationResult);
+    return observationResult;
   }
 
   SxbHostRuntimeBootstrapCompanyDayInitializationDtoV1T assembleInitialization(
@@ -156,7 +175,17 @@ final class StarsectorCompanyDayObservationProjectionV1 {
         || result.getSourceProjection() != null) {
       throw new IllegalStateException("company day initialization payload is invalid");
     }
-    return StarsectorEconomyTypedWireV1.toBootstrapCompanyDay(result.getCompanyDayObservation());
+    SxbHostRuntimeBootstrapCompanyDayInitializationDtoV1T initialization =
+        StarsectorEconomyTypedWireV1.toBootstrapCompanyDay(result.getCompanyDayObservation());
+    CompanyObservationDiagnosticsV1.auditAssembly(
+        LOG,
+        "initialization",
+        gameDay,
+        economy.visibleMarketCount(),
+        0,
+        CompanyObservationDiagnosticsV1.bootstrapObservationCount(initialization),
+        CompanyObservationDiagnosticsV1.anchorClassificationCount(economy.classification()));
+    return initialization;
   }
 
   private SxbOp138AssembleEconomyObservationResultV1T invoke(

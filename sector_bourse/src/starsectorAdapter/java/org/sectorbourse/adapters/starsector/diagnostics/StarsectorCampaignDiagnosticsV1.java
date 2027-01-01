@@ -3,7 +3,7 @@
  * 边界：所有可变状态只属于当前会话；生产故障经显式 ABI 句柄写入 Rust incident store，日志与磁盘
  * 失败只记录稳定错误码，不改变交易、账本、订单、市场或宿主调用结果。
  * 线程/生命周期：由 Campaign 主线程创建、采样和关闭；关闭后句柄永久失效，迟到回调不能写入下一会话。
- * 最近修改：2026-12-23。
+ * 最近修改：2026-12-31。
  */
 package org.sectorbourse.adapters.starsector.diagnostics;
 
@@ -150,6 +150,46 @@ public final class StarsectorCampaignDiagnosticsV1 {
         stableCode,
         "sxb.error.ui.read_failed",
         "WARNING",
+        "RECOVERABLE",
+        "UNCHANGED",
+        false,
+        false,
+        true,
+        summary);
+  }
+
+  /**
+   * 捕获一条“仍能运行但已偏离设计契约”的严重警告。
+   *
+   * <p>它和普通 UI 警告一样不改变业务状态，但在 incident 中使用独立稳定键，避免与可恢复交互失败混为一谈。
+   */
+  public Optional<StarsectorDiagnosticIncidentSessionV1.CaptureResultV1> captureDiagnosticWarning(
+      String code, String summary) {
+    return captureRuntimeInvariant(code, summary, "WARNING");
+  }
+
+  /**
+   * 捕获一条已造成可观察结果错误或必要事实丢失的契约错误。
+   *
+   * <p>严重度写入 incident 的 ERROR 字段，便于离线探针与玩家报告工具把静默错误和普通警告分开；Java 仍不在 日志路径修改交易、公司或市场状态，保持诊断与业务写权威隔离。
+   */
+  public Optional<StarsectorDiagnosticIncidentSessionV1.CaptureResultV1> captureDiagnosticError(
+      String code, String summary) {
+    return captureRuntimeInvariant(code, summary, "ERROR");
+  }
+
+  private Optional<StarsectorDiagnosticIncidentSessionV1.CaptureResultV1> captureRuntimeInvariant(
+      String code, String summary, String severity) {
+    String stableCode = safeWireIdentifier(code, "SXB-RUNTIME-INVARIANT");
+    String normalizedSeverity = "ERROR".equals(severity) ? "ERROR" : "WARNING";
+    return capture(
+        "runtime.invariant." + normalizedSeverity.toLowerCase(Locale.ROOT) + ":" + stableCode,
+        "RUNTIME_INVARIANT",
+        "runtime.invariant." + normalizedSeverity.toLowerCase(Locale.ROOT),
+        stableCode,
+        stableCode,
+        "sxb.error.ui.read_failed",
+        normalizedSeverity,
         "RECOVERABLE",
         "UNCHANGED",
         false,

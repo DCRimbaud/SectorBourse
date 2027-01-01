@@ -21,8 +21,10 @@ class StarsectorHostLogBoundaryV1Test {
     StarsectorHostLogBoundaryV1.info(logger, "[SXB][DEV] failing host logger", null, diagnostics);
     StarsectorHostLogBoundaryV1.debug(
         logger, "[SXB][PERF] failing host logger", new AssertionError("boom"), diagnostics);
+    StarsectorHostLogBoundaryV1.error(
+        logger, "[SXB][ERROR] failing host logger", new IllegalStateException("boom"), diagnostics);
 
-    assertEquals(3L, diagnostics.hostLogFailureCount());
+    assertEquals(4L, diagnostics.hostLogFailureCount());
     diagnostics.close();
     assertEquals(0L, diagnostics.hostLogFailureCount());
   }
@@ -50,6 +52,16 @@ class StarsectorHostLogBoundaryV1Test {
     @Override
     public void info(Object message, Throwable throwable) {
       throw new LinkageError("host info failure");
+    }
+
+    @Override
+    public void error(Object message) {
+      throw new IllegalStateException("host error failure");
+    }
+
+    @Override
+    public void error(Object message, Throwable throwable) {
+      throw new AssertionError("host error failure", throwable);
     }
 
     @Override

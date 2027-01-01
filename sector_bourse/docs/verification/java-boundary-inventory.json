@@ -14,18 +14,18 @@
     "delete-legacy": "Obsolete authority, compatibility, persistence, protocol, port, or out-of-scope path to delete in the listed WP."
   },
   "summary": {
-    "productionFiles": 656,
+    "productionFiles": 657,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 206267,
+    "totalLines": 206848,
     "categories": {
       "delete-legacy": 2,
-      "host-required": 374,
+      "host-required": 375,
       "migrate-rust": 28,
       "ui-host-required": 252
     },
     "owners": {
-      "WP1": 219,
+      "WP1": 220,
       "WP1/CLK-01": 7,
       "WP1/DATA-01": 3,
       "WP1/WP2": 3,
@@ -97,9 +97,9 @@
     },
     {
       "package": "org.sectorbourse.adapters.starsector.observation",
-      "files": 32,
+      "files": 33,
       "categories": {
-        "host-required": 32
+        "host-required": 33
       },
       "owners": [
         "WP1"
@@ -3486,7 +3486,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/diagnostics/SectorBourseDiagnosticLog.java",
       "package": "org.sectorbourse.adapters.starsector.diagnostics",
       "className": "SectorBourseDiagnosticLog",
-      "lineCount": 278,
+      "lineCount": 358,
       "category": "host-required",
       "owner": "WP1/WP6",
       "reason": "Host performance sampling and bounded diagnostic logging may remain Java only as observation/output plumbing."
@@ -3495,7 +3495,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/diagnostics/StarsectorCampaignDiagnosticsV1.java",
       "package": "org.sectorbourse.adapters.starsector.diagnostics",
       "className": "StarsectorCampaignDiagnosticsV1",
-      "lineCount": 461,
+      "lineCount": 501,
       "category": "host-required",
       "owner": "WP1/WP6",
       "reason": "Host performance sampling and bounded diagnostic logging may remain Java only as observation/output plumbing."
@@ -3522,7 +3522,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/diagnostics/StarsectorHostLogBoundaryV1.java",
       "package": "org.sectorbourse.adapters.starsector.diagnostics",
       "className": "StarsectorHostLogBoundaryV1",
-      "lineCount": 89,
+      "lineCount": 106,
       "category": "host-required",
       "owner": "WP1/WP6",
       "reason": "Host performance sampling and bounded diagnostic logging may remain Java only as observation/output plumbing."
@@ -3558,7 +3558,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/StarsectorMarketDayOpenSource.java",
       "package": "org.sectorbourse.adapters.starsector.market",
       "className": "StarsectorMarketDayOpenSource",
-      "lineCount": 593,
+      "lineCount": 626,
       "category": "host-required",
       "owner": "WP1/CLK-01",
       "reason": "Starsector clock hook, catch-up script, or day-open wrapper observes host campaign time and must stay thin."
@@ -3861,6 +3861,15 @@
       "reason": "JNI declaration, native-library loading, or direct Starsector API observation is host-forced and must remain a thin adapter."
     },
     {
+      "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/CompanyObservationDiagnosticsV1.java",
+      "package": "org.sectorbourse.adapters.starsector.observation",
+      "className": "CompanyObservationDiagnosticsV1",
+      "lineCount": 316,
+      "category": "host-required",
+      "owner": "WP1",
+      "reason": "Campaign/Economy/Market/Industry API observation or event listener is host-forced Java; signal, valuation, and aggregation logic must stay out of it."
+    },
+    {
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/GameCommodityObservation.java",
       "package": "org.sectorbourse.adapters.starsector.observation",
       "className": "GameCommodityObservation",
@@ -3999,7 +4008,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/StarsectorCompanyDayObservationProjectionV1.java",
       "package": "org.sectorbourse.adapters.starsector.observation",
       "className": "StarsectorCompanyDayObservationProjectionV1",
-      "lineCount": 221,
+      "lineCount": 250,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Campaign-thread capture plus strict ABI138 raw-observation and classified-batch request serialization, native binding, response validation and DTO mapping only; financial fallback, allocation, classification, company-day initialization, projection, coverage sets, shutdown gating and canonical hashes live in Rust."
@@ -4008,7 +4017,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/StarsectorCompanyLifecycleObserver.java",
       "package": "org.sectorbourse.adapters.starsector.observation",
       "className": "StarsectorCompanyLifecycleObserver",
-      "lineCount": 112,
+      "lineCount": 121,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Campaign-thread capture plus strict ABI138 raw-observation and classified-batch request serialization, native binding, response validation and DTO mapping only; financial fallback, allocation, classification, company-day initialization, projection, coverage sets, shutdown gating and canonical hashes live in Rust."
@@ -4035,7 +4044,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/StarsectorEconomyObserver.java",
       "package": "org.sectorbourse.adapters.starsector.observation",
       "className": "StarsectorEconomyObserver",
-      "lineCount": 1160,
+      "lineCount": 1217,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Campaign/Economy/Market/Industry API observation or event listener is host-forced Java; signal, valuation, and aggregation logic must stay out of it."

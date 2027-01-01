@@ -3,7 +3,7 @@
  * 边界：只转发已格式化文本与可选 Throwable，不解析业务载荷、不更改交易/账本状态或重试失败写入。
  * 失败语义：日志器抛出运行时异常、链接错误、断言错误或递归栈溢出时隔离并记录失败计数，不向业务传播。
  * 线程/生命周期：无静态可变状态；调用方传入的日志器与诊断状态各自持有其线程和生命周期契约。
- * 最近修改：2026-12-23。
+ * 最近修改：2026-12-31。
  */
 package org.sectorbourse.adapters.starsector.diagnostics;
 
@@ -60,6 +60,23 @@ public final class StarsectorHostLogBoundaryV1 {
             logger.warn(message);
           } else {
             logger.warn(message, failure);
+          }
+        });
+  }
+
+  static void error(
+      Logger logger,
+      String message,
+      Throwable failure,
+      StarsectorCampaignDiagnosticsV1 diagnostics) {
+    emit(
+        logger,
+        diagnostics,
+        () -> {
+          if (failure == null) {
+            logger.error(message);
+          } else {
+            logger.error(message, failure);
           }
         });
   }

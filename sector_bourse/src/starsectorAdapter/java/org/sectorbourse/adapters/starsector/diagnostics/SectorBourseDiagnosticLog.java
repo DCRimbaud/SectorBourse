@@ -3,7 +3,7 @@
  * 边界：普通模式只记录压缩摘要；开发者模式才输出异常堆栈和低频阶段信息；唯一告警同时交给
  * 当前会话诊断句柄形成 Rust incident，Java 不写 latest JSON 或整文件 UI 日志。
  * 失败语义：配置或格式化失败时静默跳过可选日志；会话外日志不建立跨战役去重状态，不阻断主线程。
- * 最近修改：2026-12-23。
+ * 最近修改：2026-12-31。
  */
 package org.sectorbourse.adapters.starsector.diagnostics;
 
@@ -153,6 +153,86 @@ public final class SectorBourseDiagnosticLog {
   /** 记录一次不含异常对象的稳定阶段诊断。 */
   public static void warn(Logger logger, String code, String context) {
     warn(logger, code, context, null);
+  }
+
+  /**
+   * 记录“程序仍在运行，但已偏离设计契约”的严重警告。
+   *
+   * <p>它不把契约违例伪装成崩溃，也不静默降级：日志以 {@code [SXB][SEVERE]} 输出，并在诊断 incident 中保留 WARNING
+   * 严重度与独立稳定键。典型场景是日开没有任何可交易标的、移动殖民地有合格产业却没有任何已上市公司可承接，或 完整/轻量采集路径丢掉了分类必需事实。
+   */
+  public static void severeWarning(Logger logger, String code, String context) {
+    emitInvariant(logger, code, context, null, false);
+  }
+
+  /** 记录带异常对象的严重警告；只有开发者模式输出异常堆栈。 */
+  public static void severeWarning(Logger logger, String code, String context, Throwable failure) {
+    emitInvariant(logger, code, context, failure, false);
+  }
+
+  /**
+   * 记录已经使可观察数据或结果错误的契约错误。
+   *
+   * <p>ERROR 表示设计上必须成立的事实被破坏，例如 Rust 已产出带商品锚的分类、适配层却送出了零条公司观察，或市场 仍有通道却被计划成零个标的。日志与 incident 均使用
+   * ERROR 严重度，但本方法仍只观察、不修改业务状态。
+   */
+  public static void error(Logger logger, String code, String context) {
+    emitInvariant(logger, code, context, null, true);
+  }
+
+  /** 记录带异常对象的契约错误；普通模式仍只输出压缩摘要，开发者模式附异常堆栈。 */
+  public static void error(Logger logger, String code, String context, Throwable failure) {
+    emitInvariant(logger, code, context, failure, true);
+  }
+
+  private static void emitInvariant(
+      Logger logger, String code, String context, Throwable failure, boolean error) {
+    StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
+    LogPolicyV1 bootstrapPolicy = diagnostics == null ? loadPolicy() : null;
+    boolean enabled = diagnostics == null ? bootstrapPolicy.enabled : diagnostics.logsEnabled();
+    if (!enabled) {
+      return;
+    }
+    String detail;
+    try {
+      detail = CompactFailureDiagnosticV1.format(code, context, failure);
+    } catch (RuntimeException | LinkageError formattingFailure) {
+      StarsectorHostLogBoundaryV1.warn(
+          logger,
+          "[SXB][DIAG] code=SXB-DIAG-FORMAT;ctx=invariant;failure="
+              + formattingFailure.getClass().getSimpleName(),
+          null,
+          diagnostics);
+      return;
+    }
+    // 同一 code 在 ERROR 与 SEVERE 下使用独立去重键，防止不同严重度互相吞掉首条证据。
+    String dedupeKey = (error ? "ERROR:" : "SEVERE:") + detail;
+    if (diagnostics == null || diagnostics.shouldEmit(dedupeKey)) {
+      boolean developerMode =
+          diagnostics == null ? bootstrapPolicy.developerMode : diagnostics.developerMode();
+      String incidentId =
+          diagnostics == null
+              ? ""
+              : (error
+                      ? diagnostics.captureDiagnosticError(code, detail)
+                      : diagnostics.captureDiagnosticWarning(code, detail))
+                  .map(StarsectorDiagnosticIncidentSessionV1.CaptureResultV1::incidentId)
+                  .orElse("");
+      String prefix = error ? "[SXB][ERROR]" : "[SXB][SEVERE]";
+      String line =
+          prefix + (incidentId.isEmpty() ? " " : " incidentId=" + incidentId + " ") + detail;
+      if (error) {
+        if (developerMode && failure != null) {
+          StarsectorHostLogBoundaryV1.error(logger, line, failure, diagnostics);
+        } else {
+          StarsectorHostLogBoundaryV1.error(logger, line, null, diagnostics);
+        }
+      } else if (developerMode && failure != null) {
+        StarsectorHostLogBoundaryV1.warn(logger, line, failure, diagnostics);
+      } else {
+        StarsectorHostLogBoundaryV1.warn(logger, line, null, diagnostics);
+      }
+    }
   }
 
   /**
