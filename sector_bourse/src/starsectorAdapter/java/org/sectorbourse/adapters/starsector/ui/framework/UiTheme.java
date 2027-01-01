@@ -88,6 +88,12 @@ public final class UiTheme {
 
     private final int negativeDataFill;
 
+    // 方向色只取决于正/负色相、三档强度与按压位，构造期一次冻结 12 个实块和各自中性墨色；
+    // 热力图和日历绘制只做数组索引，不在每帧执行 HSV 转换或多次 WCAG 幂运算。
+    private final int[] directionalFills;
+    private final int[] directionalInks;
+    private final int[] directionalSoftFills;
+
     /** 警告和实验状态色。 */
     private final int warning;
 
@@ -321,6 +327,32 @@ public final class UiTheme {
       this.decorAccent = decorAccent;
       this.decorAccentStrong = decorAccentStrong;
       this.decorOnAccent = decorOnAccent;
+      int[] fills = new int[12];
+      int[] inks = new int[12];
+      int[] bases = {positive, negative};
+      float[] levels = {DIRECTION_SOFT_VALUE, DIRECTION_MEDIUM_VALUE, DIRECTION_STRONG_VALUE};
+      for (int toneIndex = 0; toneIndex < 2; toneIndex++) {
+        for (int levelIndex = 0; levelIndex < 3; levelIndex++) {
+          float unpressedValue = levels[levelIndex];
+          for (int pressedIndex = 0; pressedIndex < 2; pressedIndex++) {
+            float value =
+                pressedIndex == 1
+                    ? Math.max(0f, unpressedValue - DIRECTION_PRESSED_DARKEN)
+                    : unpressedValue;
+            int fill = vividDirectionalFill(bases[toneIndex], value);
+            int index = ((toneIndex * 3 + levelIndex) * 2) + pressedIndex;
+            fills[index] = fill;
+            inks[index] = computeDirectionalInk(fill);
+          }
+        }
+      }
+      directionalFills = fills;
+      directionalInks = inks;
+      directionalSoftFills =
+          new int[] {
+            mixRgb(positive, surface, DIRECTION_SOFT_SURFACE_MIX),
+            mixRgb(negative, surface, DIRECTION_SOFT_SURFACE_MIX)
+          };
     }
 
     public int background() {
@@ -469,19 +501,16 @@ public final class UiTheme {
       if (!Float.isFinite(intensity) || intensity < 0f || intensity > 1f) {
         throw new IllegalArgumentException("direction intensity must be finite and in [0, 1]");
       }
-      int base = directional == UiSemanticToneV1.POSITIVE ? positive : negative;
-      float value;
+      int levelIndex;
       if (intensity >= 0.66f) {
-        value = DIRECTION_STRONG_VALUE;
+        levelIndex = 2;
       } else if (intensity >= 0.33f) {
-        value = DIRECTION_MEDIUM_VALUE;
+        levelIndex = 1;
       } else {
-        value = DIRECTION_SOFT_VALUE;
+        levelIndex = 0;
       }
-      if (pressed) {
-        value = Math.max(0f, value - DIRECTION_PRESSED_DARKEN);
-      }
-      return vividDirectionalFill(base, value);
+      int toneIndex = directional == UiSemanticToneV1.POSITIVE ? 0 : 1;
+      return directionalFills[((toneIndex * 3 + levelIndex) * 2) + (pressed ? 1 : 0)];
     }
 
     /**
@@ -491,8 +520,7 @@ public final class UiTheme {
      */
     public int directionalSoftFill(UiSemanticToneV1 tone) {
       UiSemanticToneV1 directional = Objects.requireNonNull(tone, "tone").requireDirectional();
-      int base = directional == UiSemanticToneV1.POSITIVE ? positive : negative;
-      return mixRgb(base, surface, DIRECTION_SOFT_SURFACE_MIX);
+      return directionalSoftFills[directional == UiSemanticToneV1.POSITIVE ? 0 : 1];
     }
 
     /** 在指定背景上为任意首选文字色计算最低 4.5:1 的可读色。 */
@@ -518,6 +546,15 @@ public final class UiTheme {
      * <p>先使用当前主题的正文色和画布色；若主题自身对比度不足，再退回纯黑/纯白，避免自定义色值 让文字融入色块。该选择只依赖填充明度，绝不重新判断涨跌方向。
      */
     public int directionalInk(int fillArgb) {
+      for (int index = 0; index < directionalFills.length; index++) {
+        if (directionalFills[index] == fillArgb) {
+          return directionalInks[index];
+        }
+      }
+      return computeDirectionalInk(fillArgb);
+    }
+
+    private int computeDirectionalInk(int fillArgb) {
       int themed = betterContrast(fillArgb, text, background);
       if (contrastRatio(fillArgb, themed) >= MINIMUM_READABLE_CONTRAST) {
         return themed;

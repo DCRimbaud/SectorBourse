@@ -299,6 +299,22 @@ class UiFrameworkContractTest {
       assertTrue(
           luminance(heatmap) < 0.24d,
           "heatmap fill must stay deep rather than neon-bright on the dark terminal");
+      assertEquals(
+          colors.directionalFill(tone, 0f, false),
+          colors.directionalFill(tone, 0.32f, false),
+          "soft directional bucket must be precomputed and stable");
+      assertEquals(
+          colors.directionalFill(tone, 0.33f, false),
+          colors.directionalFill(tone, 0.65f, false),
+          "medium directional bucket must be precomputed and stable");
+      assertEquals(
+          colors.directionalFill(tone, 0.66f, false),
+          colors.directionalFill(tone, 1f, false),
+          "strong directional bucket must be precomputed and stable");
+      assertNotEquals(
+          heatmap,
+          colors.directionalFill(tone, 0.5f, true),
+          "pressed directional fill must keep a distinct darker bucket");
       assertNotEquals(heatmap, calendar);
       assertTrue(contrast(calendar, colors.directionalText(tone, calendar)) >= 4.5d);
     }

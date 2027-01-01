@@ -25,7 +25,7 @@
 | 公司迁移（状态、阻断、失败） | `TradingFormViewV1` / 公司迁移 Presenter 状态链 | `company-migration`、`company-migration-blocked`、`company-migration-failed` | 已接入 / 共用 | 状态与失败文案来自同一状态机，不提供假确认动作 |
 | 观景台大舷窗与观测控制 | `PortholeDeckViewV1`、`PortholeVisualSettingsV1`、`TradingTerminalWorkstationPaintV1` | `porthole`、`PreviewPortholeDeckV1`、`PreviewPortholeEnvironmentV1`、`PortholeDeckFixtureContentV1` | 已接入 / 共用 | 只保留边框高光滑杆、十字准线、方位刻度与强化装甲框；假流光与玻璃色调已删除，离线星空只在开口内做环境适配 |
 | 共享滚动、焦点、输入与矢量抗锯齿 | `ScrollView`、`UiScrollbarV1`、`UiRoot`、`UiInputEventV1`、`UiProductionDataChainV1`、`UiRingArcGeometryV1`、`UiRoundedGlassPaintV1` | 各场景实际 retained 树 | 已接入 | 单一滚动 owner；拖动取消、命中边界、Modal 焦点恢复由共享节点处理；Tab/程序化聚焦和浮层关闭恢复焦点会逐层滚入所有祖先 ScrollView，鼠标点击只聚焦不强行滚动，避免部分可见行跳动；只有 ScrollView 或虚拟化轨道真实移动内容时才递归清除其内容子树悬停，下一次指针移动按新位置重新命中；图表滚轮缩放等非滚动消费者不清除 hover 读数；滚动条释放时按最终指针位置更新悬停，在轨道外松手或捕获取消不会留下粘住的滑块高亮；滚动条稳定悬停时继续拦截事件但不再每次指针移动都使整块视口失效，只在悬停变化、拖动开始/结束或实际滚动时重绘；共享 Table 先按行裁剪再复用每行预解析的文字对比色，同时保留列优先文字提交顺序与透明叠色配方，长账本减少屏外矩形与重复对比搜索且预览逐像素不变；一级容器/模态使用 5.6px 四段实心装甲带，二级卡片和按钮使用三层实心凸八边形（外圈、亮倒角、面层，底边厚于顶边），输入框与分组凹槽使用两层下沉外圈；普通按钮不再靠单条细描边，父级滑动选中接管底板时按钮自身跳过重复 chrome；热力图、日历格、进度条和图表继续只画数据面；只有图表圆点和图例色块保留圆角，并由 `UiArmorGeometryContractTest` 阻止组件源码回退到圆角胶囊 |
-| 主题与语义色 | `UiTheme`、`UiSemanticToneV1`、`TradingWorkstationPaletteV1`、`CompanyNameColorV1` | 全部中英文浅色 + 深色预览 | 已接入 | 涨跌方向色与成功/危急状态色分离；文字按所在表面计算对比度，公司名按当前主题全部主要面板达到 7:1；深浅主题使用同一装甲几何，卡片外圈/倒角由主题结构色与面层色派生，选中和悬停只调整外圈混色，不新增裸 ARGB 或装饰强调色 |
+| 主题与语义色 | `UiTheme`、`UiSemanticToneV1`、`TradingWorkstationPaletteV1`、`CompanyNameColorV1` | 全部中英文浅色 + 深色预览 | 已接入 | 涨跌方向色与成功/危急状态色分离；文字按所在表面计算对比度，公司名按当前主题全部主要面板达到 7:1；不可变主题在构造期冻结 2 方向 × 3 强度档 × 按压位共 12 个方向实块及其中性墨色和 2 个软底色，热力图/日历绘制只查表，不再每帧做 HSV 转换与 WCAG 幂运算；深浅主题使用同一装甲几何，卡片外圈/倒角由主题结构色与面层色派生，选中和悬停只调整外圈混色，不新增裸 ARGB 或装饰强调色 |
 
 ## 问题分类结论
 
