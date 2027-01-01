@@ -2,7 +2,7 @@
  * 职责：执行 Starsector CustomPanel/OpenGL 背景、边框、图表和 retained 渲染上下文绘制。
  * 边界：不解释交易规则；布局几何和内容均来自父层，失败只影响当前 UI 生命周期。
  * 线程/生命周期：只在战役主线程访问；retained 树与 GL 资源随当前对话框关闭释放。
- * 最近修改：2026-12-30。
+ * 最近修改：2027-01-01。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -29,6 +29,7 @@ import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.adapters.starsector.ui.render.StarsectorBitmapFontV1;
+import org.sectorbourse.adapters.starsector.ui.render.StarsectorChamferCoverageV1;
 import org.sectorbourse.adapters.starsector.ui.render.StarsectorUiRenderContext;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnapshotV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
@@ -178,8 +179,7 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
       GL11.glEnable(GL11.GL_BLEND);
       GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
       GL11.glShadeModel(GL11.GL_FLAT);
-      buildArmorPolygon(
-          armorPolygonScratch,
+      if (!drawArmorCoverageFill(
           x + 1.2f,
           y + 2.4f,
           width,
@@ -187,31 +187,72 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
           smallCut,
           largeCut,
           smallCut,
-          largeCut);
-      drawScratchPolygonFill(
+          largeCut,
           WORKSTATION_SHELL_CHASSIS,
-          strength * TradingWorkstationChromeV1.HEADER_ARMOR_SHADOW_ALPHA);
+          strength * TradingWorkstationChromeV1.HEADER_ARMOR_SHADOW_ALPHA)) {
+        buildArmorPolygon(
+            armorPolygonScratch,
+            x + 1.2f,
+            y + 2.4f,
+            width,
+            height,
+            smallCut,
+            largeCut,
+            smallCut,
+            largeCut);
+        drawScratchPolygonFill(
+            WORKSTATION_SHELL_CHASSIS,
+            strength * TradingWorkstationChromeV1.HEADER_ARMOR_SHADOW_ALPHA);
+      }
 
-      buildArmorPolygon(
-          armorPolygonScratch, x, y, width, height, largeCut, smallCut, largeCut, smallCut);
-      drawScratchPolygonFill(WORKSTATION_ARMOR_RIM, strength);
+      if (!drawArmorCoverageFill(
+          x,
+          y,
+          width,
+          height,
+          largeCut,
+          smallCut,
+          largeCut,
+          smallCut,
+          WORKSTATION_ARMOR_RIM,
+          strength)) {
+        buildArmorPolygon(
+            armorPolygonScratch, x, y, width, height, largeCut, smallCut, largeCut, smallCut);
+        drawScratchPolygonFill(WORKSTATION_ARMOR_RIM, strength);
+      }
       drawScratchPolygonOutline(
           WORKSTATION_SHELL_EDGE,
           strength * TradingWorkstationChromeV1.HEADER_ARMOR_OUTER_EDGE_ALPHA,
           1.2f);
 
       float inset = 2.4f;
-      buildArmorPolygon(
-          armorPolygonScratch,
+      float faceWidth = Math.max(1f, width - inset * 2f);
+      float faceHeight = Math.max(1f, height - inset * 2f);
+      float faceLarge = Math.max(1f, largeCut - 1f);
+      float faceSmall = Math.max(0.8f, smallCut - 0.6f);
+      if (!drawArmorCoverageFill(
           x + inset,
           y + inset,
-          Math.max(1f, width - inset * 2f),
-          Math.max(1f, height - inset * 2f),
-          Math.max(1f, largeCut - 1f),
-          Math.max(0.8f, smallCut - 0.6f),
-          Math.max(1f, largeCut - 1f),
-          Math.max(0.8f, smallCut - 0.6f));
-      drawScratchPolygonFill(fill, strength);
+          faceWidth,
+          faceHeight,
+          faceLarge,
+          faceSmall,
+          faceLarge,
+          faceSmall,
+          fill,
+          strength)) {
+        buildArmorPolygon(
+            armorPolygonScratch,
+            x + inset,
+            y + inset,
+            faceWidth,
+            faceHeight,
+            faceLarge,
+            faceSmall,
+            faceLarge,
+            faceSmall);
+        drawScratchPolygonFill(fill, strength);
+      }
       drawScratchPolygonOutline(
           WORKSTATION_EDGE, strength * TradingWorkstationChromeV1.HEADER_ARMOR_FACE_EDGE_ALPHA, 1f);
 
@@ -417,6 +458,105 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
 
   private void drawScratchPolygonFill(Color color, float strength) {
     drawScratchPolygonFill(armorPolygonScratch, color, strength);
+  }
+
+  /**
+   * 用共享覆盖率原语绘制工作台旧壳体的一层等透明度切角装甲。
+   *
+   * <p>工作台主面板和命令栏比 retained 卡片更早创建，之前仍直接提交硬三角扇，因此即使卡片和 按钮已加覆盖率羽化，玩家放大面板外沿仍会看到 45° 阶梯。这里把局部逻辑坐标缩放后交给
+   * {@link StarsectorChamferCoverageV1}，与 retained 组件共用同一物理像素带宽；几何退化时返回 {@code false}
+   * 且不提交顶点，调用方继续走原有硬边路径，保持极小面板的绘制行为。颜色通道沿用 旧后端忽略 {@code Color} 自身 alpha 的约定，只由调用方 {@code strength}
+   * 决定整体透明度。
+   */
+  private boolean drawArmorCoverageFill(
+      float x,
+      float y,
+      float width,
+      float height,
+      float topLeft,
+      float topRight,
+      float bottomRight,
+      float bottomLeft,
+      Color color,
+      float strength) {
+    if (workstationPosition == null
+        || color == null
+        || !(width > 0f)
+        || !(height > 0f)
+        || !(strength > 0f)) {
+      return false;
+    }
+    float originX = workstationPosition.getX();
+    float originTop = workstationPosition.getY() + workstationPosition.getHeight();
+    float left = scaled(x);
+    float top = scaled(y);
+    float feather = StarsectorChamferCoverageV1.featherWidthForScale(framebufferScaleMult());
+    return StarsectorChamferCoverageV1.fillUniform(
+        originX,
+        originTop,
+        left,
+        top,
+        left + scaled(width),
+        top + scaled(height),
+        scaled(topLeft),
+        scaled(topRight),
+        scaled(bottomRight),
+        scaled(bottomLeft),
+        feather,
+        color.getRed() / 255f,
+        color.getGreen() / 255f,
+        color.getBlue() / 255f,
+        clamp01(strength));
+  }
+
+  /**
+   * 用共享覆盖率原语绘制工作台面板主体的纵向透明渐变层。
+   *
+   * <p>旧渐变面从顶边 {@code topAlpha} 线性衰减到底边 {@code bottomAlpha}；覆盖率带内沿按同一 高度公式取颜色透明度，外沿保持
+   * 0，否则斜切边会出现一条不随渐变变暗的亮线。失败语义与 {@link #drawArmorCoverageFill} 相同。
+   */
+  private boolean drawArmorCoverageGradient(
+      float x,
+      float y,
+      float width,
+      float height,
+      float topLeft,
+      float topRight,
+      float bottomRight,
+      float bottomLeft,
+      Color color,
+      float topAlpha,
+      float bottomAlpha) {
+    if (workstationPosition == null
+        || color == null
+        || !(width > 0f)
+        || !(height > 0f)
+        || !(topAlpha > 0f)
+        || !(bottomAlpha > 0f)) {
+      return false;
+    }
+    float originX = workstationPosition.getX();
+    float originTop = workstationPosition.getY() + workstationPosition.getHeight();
+    float left = scaled(x);
+    float top = scaled(y);
+    float feather = StarsectorChamferCoverageV1.featherWidthForScale(framebufferScaleMult());
+    return StarsectorChamferCoverageV1.fillVerticalGradient(
+        originX,
+        originTop,
+        left,
+        top,
+        left + scaled(width),
+        top + scaled(height),
+        scaled(topLeft),
+        scaled(topRight),
+        scaled(bottomRight),
+        scaled(bottomLeft),
+        feather,
+        color.getRed() / 255f,
+        color.getGreen() / 255f,
+        color.getBlue() / 255f,
+        clamp01(topAlpha),
+        clamp01(bottomAlpha));
   }
 
   private void drawScratchPolygonOutline(
@@ -1371,29 +1511,46 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
       GL11.glEnable(GL11.GL_BLEND);
       GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
       GL11.glShadeModel(GL11.GL_FLAT);
-      buildArmorPolygon(armorPolygonScratch, x, y, width, height, large, small, large, small);
-      drawScratchPolygonFill(WORKSTATION_ACCENT, strength);
+      if (!drawArmorCoverageFill(
+          x, y, width, height, large, small, large, small, WORKSTATION_ACCENT, strength)) {
+        buildArmorPolygon(armorPolygonScratch, x, y, width, height, large, small, large, small);
+        drawScratchPolygonFill(WORKSTATION_ACCENT, strength);
+      }
       float highlightInset = TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND;
       float highlightLarge =
           TradingWorkstationChromeV1.insetArmorRingCut(large, highlightInset, highlightInset);
       float highlightSmall =
           TradingWorkstationChromeV1.insetArmorRingCut(small, highlightInset, highlightInset);
-      buildArmorPolygon(
-          armorPolygonScratch,
-          x + highlightInset,
-          y + highlightInset,
-          Math.max(1f, width - highlightInset * 2f),
-          Math.max(1f, height - highlightInset * 2f),
-          highlightLarge,
-          highlightSmall,
-          highlightLarge,
-          highlightSmall);
-      drawScratchPolygonFill(
-          lipColor,
+      float highlightWidth = Math.max(1f, width - highlightInset * 2f);
+      float highlightHeight = Math.max(1f, height - highlightInset * 2f);
+      float highlightAlpha =
           strength
               * (dark
                   ? TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_ALPHA_DARK
-                  : TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_ALPHA_LIGHT));
+                  : TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_ALPHA_LIGHT);
+      if (!drawArmorCoverageFill(
+          x + highlightInset,
+          y + highlightInset,
+          highlightWidth,
+          highlightHeight,
+          highlightLarge,
+          highlightSmall,
+          highlightLarge,
+          highlightSmall,
+          lipColor,
+          highlightAlpha)) {
+        buildArmorPolygon(
+            armorPolygonScratch,
+            x + highlightInset,
+            y + highlightInset,
+            highlightWidth,
+            highlightHeight,
+            highlightLarge,
+            highlightSmall,
+            highlightLarge,
+            highlightSmall);
+        drawScratchPolygonFill(lipColor, highlightAlpha);
+      }
       float highlightBand = TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND;
       float channelInset =
           TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND
@@ -1404,41 +1561,78 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
       float channelSmall =
           TradingWorkstationChromeV1.insetArmorRingCut(
               highlightSmall, highlightBand, highlightBand);
-      buildArmorPolygon(
-          armorPolygonScratch,
+      float channelWidth = Math.max(1f, width - channelInset * 2f);
+      float channelHeight = Math.max(1f, height - channelInset * 2f);
+      float channelAlpha = strength * TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_ALPHA;
+      if (!drawArmorCoverageFill(
           x + channelInset,
           y + channelInset,
-          Math.max(1f, width - channelInset * 2f),
-          Math.max(1f, height - channelInset * 2f),
+          channelWidth,
+          channelHeight,
           channelLarge,
           channelSmall,
           channelLarge,
-          channelSmall);
-      drawScratchPolygonFill(
-          WORKSTATION_ARMOR_SHADE, strength * TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_ALPHA);
+          channelSmall,
+          WORKSTATION_ARMOR_SHADE,
+          channelAlpha)) {
+        buildArmorPolygon(
+            armorPolygonScratch,
+            x + channelInset,
+            y + channelInset,
+            channelWidth,
+            channelHeight,
+            channelLarge,
+            channelSmall,
+            channelLarge,
+            channelSmall);
+        drawScratchPolygonFill(WORKSTATION_ARMOR_SHADE, channelAlpha);
+      }
       // 仅最终面层按法向后退：浅色外沿与亮带不在倒角上相连，深色暗槽则成为连续绕角的内线。
       float channelBand = TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_BAND;
       float faceLarge =
           TradingWorkstationChromeV1.insetArmorFaceCut(channelLarge, channelBand, channelBand);
       float faceSmall =
           TradingWorkstationChromeV1.insetArmorFaceCut(channelSmall, channelBand, channelBand);
-      buildArmorPolygon(
-          armorPolygonScratch,
-          x + TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND,
-          y + TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND,
-          Math.max(1f, width - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f),
-          Math.max(1f, height - TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND * 2f),
+      float totalBand = TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND;
+      float faceX = x + totalBand;
+      float faceY = y + totalBand;
+      float faceWidth = Math.max(1f, width - totalBand * 2f);
+      float faceHeight = Math.max(1f, height - totalBand * 2f);
+      // 旧渐变在整个一级面板高度内插值；覆盖率实心面虽从 faceY 开始，仍换算回原高度区间取端点
+      // alpha，保证抗锯齿改造不悄悄改变面板底部亮度或半透明叠色。
+      float faceTopAlpha = topAlpha + (bottomAlpha - topAlpha) * clamp01((faceY - y) / height);
+      float faceBottomAlpha =
+          topAlpha + (bottomAlpha - topAlpha) * clamp01((faceY + faceHeight - y) / height);
+      if (!drawArmorCoverageGradient(
+          faceX,
+          faceY,
+          faceWidth,
+          faceHeight,
           faceLarge,
           faceSmall,
           faceLarge,
-          faceSmall);
-      GL11.glShadeModel(GL11.GL_SMOOTH);
-      drawScratchPolygonGradientFill(
+          faceSmall,
           faceColor,
-          workstationPosition.getY() + workstationPosition.getHeight() - scaled(y),
-          workstationPosition.getY() + workstationPosition.getHeight() - scaled(y + height),
-          topAlpha,
-          bottomAlpha);
+          faceTopAlpha,
+          faceBottomAlpha)) {
+        buildArmorPolygon(
+            armorPolygonScratch,
+            faceX,
+            faceY,
+            faceWidth,
+            faceHeight,
+            faceLarge,
+            faceSmall,
+            faceLarge,
+            faceSmall);
+        GL11.glShadeModel(GL11.GL_SMOOTH);
+        drawScratchPolygonGradientFill(
+            faceColor,
+            workstationPosition.getY() + workstationPosition.getHeight() - scaled(y),
+            workstationPosition.getY() + workstationPosition.getHeight() - scaled(y + height),
+            topAlpha,
+            bottomAlpha);
+      }
     } finally {
       GL11.glPopAttrib();
     }

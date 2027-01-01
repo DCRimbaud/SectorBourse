@@ -1,7 +1,7 @@
 /*
  * 职责：静态验证可加载 Mod 入口、Ability/Plugin、adapter 窄边界和本地化目录契约。
  * 边界：测试只读取源码与资源，不启动游戏或访问正式存档；任一入口或键集合漂移都应在此失败。
- * 最近修改：2026-12-23。
+ * 最近修改：2027-01-01。
  */
 package org.sectorbourse.integration;
 
@@ -5072,11 +5072,26 @@ class GameEntryContractTest {
         chamferFill.indexOf("emitChamferContourStart(")
             > chamferFill.indexOf("emitChamferContour("),
         "chamfer triangle fan must repeat its first contour vertex before glEnd");
+    assertTrue(
+        chamferFill.contains("drawAntiAliasedChamferFill("),
+        "solid chamfer surfaces must use coverage-band antialiasing instead of hard fill plus halo");
+    String coverage =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/render/"
+                + "StarsectorChamferCoverageV1.java");
+    assertTrue(coverage.contains("GL11.GL_QUADS"));
+    assertTrue(coverage.contains("GL11.glColor4f("));
     String roundedFill = methodBody(renderer, "private void drawRoundedGeometry(");
     assertTrue(
         roundedFill.indexOf("emitRoundedContourStart(")
             > roundedFill.indexOf("emitRoundedContour("),
         "rounded triangle fan must repeat its first contour vertex before glEnd");
+    assertTrue(
+        roundedFill.contains("drawAntiAliasedRoundedFill("),
+        "solid rounded surfaces must use paired outer/inner coverage contours");
+    String roundedCoverage = methodBody(renderer, "private boolean drawAntiAliasedRoundedFill(");
+    assertTrue(roundedCoverage.contains("GL11.GL_TRIANGLE_STRIP"));
+    assertTrue(roundedCoverage.contains("emitRoundedFeatherArc("));
     assertTrue(renderer.contains("clips.peekLast()"));
     assertTrue(renderer.contains(".intersection(requested)"));
     String applyClip = methodBody(renderer, "private void applyClip(");

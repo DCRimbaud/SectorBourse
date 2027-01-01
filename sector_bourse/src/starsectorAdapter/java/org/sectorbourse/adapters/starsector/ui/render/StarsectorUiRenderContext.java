@@ -5,7 +5,7 @@
  * 资源缓存：纹理句柄与尺寸属于进程资源缓存；字体绘制失败去重属于当前 Campaign。
  * 热路径：嵌套裁剪只在最外层保存一次 GL scissor 状态，颜色直接按 ARGB 位运算拆分，
  * 屏幕缩放每个渲染上下文最多读取一次。
- * 最近修改：2026-12-22。
+ * 最近修改：2027-01-01。
  */
 package org.sectorbourse.adapters.starsector.ui.render;
 
@@ -68,6 +68,8 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   private final float[] roundedHoleRingVertices =
       new float[TradingWorkstationPortholeV1.RING_VERTEX_FLOATS];
   private final float[] chamferHoleBreakpoints = new float[10];
+  // 带孔切角面板的覆盖率内缩结果；复用单帧标量缓冲，避免每个装甲层分配长度 4 的临时数组。
+  private final float[] chamferInnerCuts = new float[4];
 
   /** 创建绑定到当前工作站位置和主题的绘制上下文。 */
   public StarsectorUiRenderContext(PositionAPI position, float alphaMult, UiTheme theme) {
@@ -335,16 +337,24 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     float holeHeight = holeBounds.height() * contentScale;
     float scaledHoleRadius =
         Math.max(0f, Math.min(holeRadius * contentScale, Math.min(holeWidth, holeHeight) * 0.5f));
+    float feather = antiAliasFeatherWidth();
+    boolean coverage =
+        StarsectorChamferCoverageV1.insetCuts(
+            width, height, topLeft, topRight, bottomRight, bottomLeft, feather, chamferInnerCuts);
+    float ringTopLeft = coverage ? chamferInnerCuts[0] : topLeft;
+    float ringTopRight = coverage ? chamferInnerCuts[1] : topRight;
+    float ringBottomRight = coverage ? chamferInnerCuts[2] : bottomRight;
+    float ringBottomLeft = coverage ? chamferInnerCuts[3] : bottomLeft;
     int floatCount =
         TradingWorkstationPortholeV1.writeChamferedRingVertices(
             left,
             top,
             width,
             height,
-            topLeft,
-            topRight,
-            bottomRight,
-            bottomLeft,
+            ringTopLeft,
+            ringTopRight,
+            ringBottomRight,
+            ringBottomLeft,
             holeX,
             holeY,
             holeWidth,
@@ -354,7 +364,11 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     float originX = position.getX();
     float originTop = position.getY() + position.getHeight();
     GL11.glPushAttrib(
-        GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT | GL11.GL_COLOR_BUFFER_BIT);
+        GL11.GL_ENABLE_BIT
+            | GL11.GL_CURRENT_BIT
+            | GL11.GL_LINE_BIT
+            | GL11.GL_LIGHTING_BIT
+            | GL11.GL_COLOR_BUFFER_BIT);
     try {
       disable2dRasterObstructions();
       GL11.glDisable(GL11.GL_TEXTURE_2D);
@@ -369,7 +383,29 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
             originTop - roundedHoleRingVertices[index + 1]);
       }
       GL11.glEnd();
-      if (Math.max(Math.max(topLeft, topRight), Math.max(bottomRight, bottomLeft)) > 0.5f) {
+      if (coverage) {
+        float red = ((argb >>> 16) & 0xff) / 255f;
+        float green = ((argb >>> 8) & 0xff) / 255f;
+        float blue = (argb & 0xff) / 255f;
+        float alpha = clamp(((argb >>> 24) & 0xff) / 255f * effectiveOpacity(opacity));
+        StarsectorChamferCoverageV1.emitFeatherBand(
+            originX,
+            originTop,
+            left,
+            top,
+            left + width,
+            top + height,
+            topLeft,
+            topRight,
+            bottomRight,
+            bottomLeft,
+            feather,
+            red,
+            green,
+            blue,
+            alpha,
+            alpha);
+      } else if (Math.max(Math.max(topLeft, topRight), Math.max(bottomRight, bottomLeft)) > 0.5f) {
         GL11.glEnable(GL11.GL_LINE_SMOOTH);
         GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
         GL11.glLineWidth(smoothFillContourWidth());
@@ -451,6 +487,27 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     float topRight = clampCut(topRightCut * contentScale, cutLimit);
     float bottomRight = clampCut(bottomRightCut * contentScale, cutLimit);
     float bottomLeft = clampCut(bottomLeftCut * contentScale, cutLimit);
+    float outerTopLeft = topLeft;
+    float outerTopRight = topRight;
+    float outerBottomRight = bottomRight;
+    float outerBottomLeft = bottomLeft;
+    float feather = antiAliasFeatherWidth();
+    boolean coverage =
+        StarsectorChamferCoverageV1.insetCuts(
+            right - left,
+            bottom - top,
+            outerTopLeft,
+            outerTopRight,
+            outerBottomRight,
+            outerBottomLeft,
+            feather,
+            chamferInnerCuts);
+    if (coverage) {
+      topLeft = chamferInnerCuts[0];
+      topRight = chamferInnerCuts[1];
+      bottomRight = chamferInnerCuts[2];
+      bottomLeft = chamferInnerCuts[3];
+    }
     float firstLeft = firstHole.x() * contentScale;
     float firstTop = firstHole.y() * contentScale;
     float firstRight = firstHole.right() * contentScale;
@@ -486,7 +543,11 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     float originX = position.getX();
     float originTop = position.getY() + position.getHeight();
     GL11.glPushAttrib(
-        GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT | GL11.GL_COLOR_BUFFER_BIT);
+        GL11.GL_ENABLE_BIT
+            | GL11.GL_CURRENT_BIT
+            | GL11.GL_LINE_BIT
+            | GL11.GL_LIGHTING_BIT
+            | GL11.GL_COLOR_BUFFER_BIT);
     try {
       disable2dRasterObstructions();
       GL11.glDisable(GL11.GL_TEXTURE_2D);
@@ -567,7 +628,31 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
             lowerY);
       }
       GL11.glEnd();
-      if (Math.max(Math.max(topLeft, topRight), Math.max(bottomRight, bottomLeft)) > 0.5f) {
+      if (coverage) {
+        float red = ((argb >>> 16) & 0xff) / 255f;
+        float green = ((argb >>> 8) & 0xff) / 255f;
+        float blue = (argb & 0xff) / 255f;
+        float alpha = clamp(((argb >>> 24) & 0xff) / 255f * effectiveOpacity(opacity));
+        StarsectorChamferCoverageV1.emitFeatherBand(
+            originX,
+            originTop,
+            left,
+            top,
+            right,
+            bottom,
+            outerTopLeft,
+            outerTopRight,
+            outerBottomRight,
+            outerBottomLeft,
+            feather,
+            red,
+            green,
+            blue,
+            alpha,
+            alpha);
+      } else if (Math.max(
+              Math.max(outerTopLeft, outerTopRight), Math.max(outerBottomRight, outerBottomLeft))
+          > 0.5f) {
         GL11.glEnable(GL11.GL_LINE_SMOOTH);
         GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
         GL11.glLineWidth(smoothFillContourWidth());
@@ -579,10 +664,10 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
             top,
             right,
             bottom,
-            topLeft,
-            topRight,
-            bottomRight,
-            bottomLeft);
+            outerTopLeft,
+            outerTopRight,
+            outerBottomRight,
+            outerBottomLeft);
         GL11.glEnd();
       }
     } finally {
@@ -887,30 +972,50 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     float top = bounds.y() * contentScale;
     float right = bounds.right() * contentScale;
     float bottom = bounds.bottom() * contentScale;
-    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
+    GL11.glPushAttrib(
+        GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT | GL11.GL_LIGHTING_BIT);
     try {
       disable2dRasterObstructions();
       GL11.glDisable(GL11.GL_TEXTURE_2D);
       GL11.glEnable(GL11.GL_BLEND);
       GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-      setColor(argb, opacity);
       if (fill) {
-        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-        GL11.glVertex2f(originX + (left + right) * 0.5f, originTop - (top + bottom) * 0.5f);
-        emitChamferContour(originX, originTop, left, top, right, bottom, tl, tr, br, bl);
-        // GL_TRIANGLE_FAN 不会隐式闭合首尾顶点；必须再提交一次轮廓首点，
-        // 否则中心到左上切角会少一整枚三角面，实机表现为跨组件的白色斜向撕裂。
-        emitChamferContourStart(originX, originTop, left, top, tl);
-        GL11.glEnd();
-        if (Math.max(Math.max(tl, tr), Math.max(br, bl)) > 0.5f) {
-          GL11.glEnable(GL11.GL_LINE_SMOOTH);
-          GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
-          GL11.glLineWidth(smoothFillContourWidth());
-          GL11.glBegin(GL11.GL_LINE_LOOP);
+        // 先用覆盖率羽化带覆盖斜切边；只有极小形状不满足羽化几何条件时才回退硬边填充。
+        // 羽化带必须画在硬边之前被禁用的路径上，不能与硬三角扇同时提交，否则硬边仍会成为
+        // 主导轮廓，放大后呈截图里那种每行一个台阶的锯齿。
+        if (!drawAntiAliasedChamferFill(
+            originX,
+            originTop,
+            left,
+            top,
+            right,
+            bottom,
+            tl,
+            tr,
+            br,
+            bl,
+            antiAliasFeatherWidth(),
+            argb,
+            opacity)) {
+          setColor(argb, opacity);
+          GL11.glBegin(GL11.GL_TRIANGLE_FAN);
+          GL11.glVertex2f(originX + (left + right) * 0.5f, originTop - (top + bottom) * 0.5f);
           emitChamferContour(originX, originTop, left, top, right, bottom, tl, tr, br, bl);
+          // GL_TRIANGLE_FAN 不会隐式闭合首尾顶点；必须再提交一次轮廓首点，
+          // 否则中心到左上切角会少一整枚三角面，实机表现为跨组件的白色斜向撕裂。
+          emitChamferContourStart(originX, originTop, left, top, tl);
           GL11.glEnd();
+          if (Math.max(Math.max(tl, tr), Math.max(br, bl)) > 0.5f) {
+            GL11.glEnable(GL11.GL_LINE_SMOOTH);
+            GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
+            GL11.glLineWidth(smoothFillContourWidth());
+            GL11.glBegin(GL11.GL_LINE_LOOP);
+            emitChamferContour(originX, originTop, left, top, right, bottom, tl, tr, br, bl);
+            GL11.glEnd();
+          }
         }
       } else {
+        setColor(argb, opacity);
         GL11.glEnable(GL11.GL_LINE_SMOOTH);
         GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
         GL11.glLineWidth(scaledLineWidth(borderWidth));
@@ -921,6 +1026,63 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     } finally {
       GL11.glPopAttrib();
     }
+  }
+
+  /**
+   * 把当前上下文的主题色与透明度栈转换为覆盖率原语的 RGBA 输入。
+   *
+   * <p>真正的顶点提交统一委托 {@link StarsectorChamferCoverageV1}，使 retained 组件和旧版工作台
+   * 主面板共享同一覆盖率公式；本方法只在进入原语前合并宿主 {@code alphaMult} 与 opacity 栈， 保持与普通 {@link #setColor(int, float)}
+   * 完全相同的透明度语义。
+   */
+  private boolean drawAntiAliasedChamferFill(
+      float originX,
+      float originTop,
+      float left,
+      float top,
+      float right,
+      float bottom,
+      float topLeft,
+      float topRight,
+      float bottomRight,
+      float bottomLeft,
+      float feather,
+      int argb,
+      float opacity) {
+    float red = ((argb >>> 16) & 0xff) / 255f;
+    float green = ((argb >>> 8) & 0xff) / 255f;
+    float blue = (argb & 0xff) / 255f;
+    float alpha = clamp(((argb >>> 24) & 0xff) / 255f * effectiveOpacity(opacity));
+    return StarsectorChamferCoverageV1.fillUniform(
+        originX,
+        originTop,
+        left,
+        top,
+        right,
+        bottom,
+        topLeft,
+        topRight,
+        bottomRight,
+        bottomLeft,
+        feather,
+        red,
+        green,
+        blue,
+        alpha);
+  }
+
+  /** 把逻辑 y 向下的局部顶点转换为屏幕坐标并写入当前渐变批次。 */
+  private static void emitFeatherVertex(
+      float originX,
+      float originTop,
+      float localX,
+      float localY,
+      float red,
+      float green,
+      float blue,
+      float alpha) {
+    GL11.glColor4f(red, green, blue, alpha);
+    GL11.glVertex2f(originX + localX, originTop - localY);
   }
 
   private static void emitChamferContour(
@@ -1063,30 +1225,47 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     float top = bounds.y() * contentScale;
     float right = bounds.right() * contentScale;
     float bottom = bounds.bottom() * contentScale;
-    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
+    GL11.glPushAttrib(
+        GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT | GL11.GL_LIGHTING_BIT);
     disable2dRasterObstructions();
     GL11.glDisable(GL11.GL_TEXTURE_2D);
     GL11.glEnable(GL11.GL_BLEND);
     GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-    setColor(argb, opacity);
     if (fill) {
-      GL11.glBegin(GL11.GL_TRIANGLE_FAN);
-      GL11.glVertex2f(originX + (left + right) * 0.5f, originTop - (top + bottom) * 0.5f);
-      emitRoundedContour(originX, originTop, left, top, right, bottom, radius);
-      // 与切角面相同：补齐首顶点才能覆盖最后一片中心到左上圆角之间的扇形，
-      // 不把背景从左上角一路漏到矩形中心。
-      emitRoundedContourStart(originX, originTop, left, top, radius);
-      GL11.glEnd();
-      if (radius > 0.5f) {
-        // 三角扇填充本身没有边缘抗锯齿，追加同色细轮廓平滑像素边界。
-        GL11.glEnable(GL11.GL_LINE_SMOOTH);
-        GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
-        GL11.glLineWidth(scaledLineWidth(1f));
-        GL11.glBegin(GL11.GL_LINE_LOOP);
+      // 圆角实心面同样不能依赖“硬三角扇 + 外圈平滑线”；改为外扩/内缩两条同源轮廓之间提交
+      // 一条三角形带，用顶点 alpha 生成一个物理像素宽的覆盖率过渡。极小半径走旧路径即可，
+      // 因为单个像素内的圆角差异不可辨，避免退化控制点把矩形变成负数宽度。
+      if (!drawAntiAliasedRoundedFill(
+          originX,
+          originTop,
+          left,
+          top,
+          right,
+          bottom,
+          radius,
+          antiAliasFeatherWidth(),
+          argb,
+          opacity)) {
+        setColor(argb, opacity);
+        GL11.glBegin(GL11.GL_TRIANGLE_FAN);
+        GL11.glVertex2f(originX + (left + right) * 0.5f, originTop - (top + bottom) * 0.5f);
         emitRoundedContour(originX, originTop, left, top, right, bottom, radius);
+        // 与切角面相同：补齐首顶点才能覆盖最后一片中心到左上圆角之间的扇形，
+        // 不把背景从左上角一路漏到矩形中心。
+        emitRoundedContourStart(originX, originTop, left, top, radius);
         GL11.glEnd();
+        if (radius > 0.5f) {
+          // 仅作为几何退化时的兜底；正常实心圆角由覆盖率带来抗锯齿。
+          GL11.glEnable(GL11.GL_LINE_SMOOTH);
+          GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
+          GL11.glLineWidth(scaledLineWidth(1f));
+          GL11.glBegin(GL11.GL_LINE_LOOP);
+          emitRoundedContour(originX, originTop, left, top, right, bottom, radius);
+          GL11.glEnd();
+        }
       }
     } else {
+      setColor(argb, opacity);
       GL11.glEnable(GL11.GL_LINE_SMOOTH);
       GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
       GL11.glLineWidth(scaledLineWidth(borderWidth));
@@ -1095,6 +1274,212 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       GL11.glEnd();
     }
     GL11.glPopAttrib();
+  }
+
+  /**
+   * 用外扩/内缩的圆角轮廓覆盖带绘制实心圆角矩形。
+   *
+   * <p>实体内部取内缩半个物理像素、半径同步缩小的圆角轮廓；外侧取外扩半个像素、半径同步放大的 轮廓。两条轮廓之间用 {@code GL_TRIANGLE_STRIP} 连接，外沿
+   * alpha=0、内沿 alpha=1，从而在 弧线与直边都得到连续覆盖率。这样既能消除硬三角扇的阶梯，又不需要真实 MSAA 帧缓冲，不增加 离屏纹理或渲染遍数；圆角分段沿用 {@link
+   * #roundedArcSteps(float)} 的有界共享表。
+   *
+   * <p>半径不超过半个像素、或矩形尺寸不足以留出正面积内缩面时返回 {@code false}，并且不写出半 个顶点；调用方回退硬填充，保证极小标签的安全区不被负尺寸吞掉。
+   */
+  private boolean drawAntiAliasedRoundedFill(
+      float originX,
+      float originTop,
+      float left,
+      float top,
+      float right,
+      float bottom,
+      float radius,
+      float feather,
+      int argb,
+      float opacity) {
+    if (!Float.isFinite(feather)
+        || !(feather > 0.01f)
+        || !(radius > 0.5f)
+        || !(right - left > feather * 2f)
+        || !(bottom - top > feather * 2f)) {
+      return false;
+    }
+    float half = feather * 0.5f;
+    float outerLeft = left - half;
+    float outerTop = top - half;
+    float outerRight = right + half;
+    float outerBottom = bottom + half;
+    float outerRadius = radius + half;
+    float innerLeft = left + half;
+    float innerTop = top + half;
+    float innerRight = right - half;
+    float innerBottom = bottom - half;
+    float innerRadius = Math.max(0f, radius - half);
+    if (innerRadius <= 0.5f) {
+      innerRadius = 0f;
+    }
+    int steps = roundedArcSteps(outerRadius);
+    setColor(argb, opacity);
+    GL11.glBegin(GL11.GL_TRIANGLE_FAN);
+    GL11.glVertex2f(
+        originX + (innerLeft + innerRight) * 0.5f, originTop - (innerTop + innerBottom) * 0.5f);
+    emitRoundedContourWithSteps(
+        originX, originTop, innerLeft, innerTop, innerRight, innerBottom, innerRadius, steps);
+    // 三角扇不会自动闭合；重复首点补齐左上角与中心之间的最后一片三角面。
+    GL11.glVertex2f(
+        originX + (innerRadius <= 0.5f ? innerLeft : innerLeft + innerRadius),
+        originTop - innerTop);
+    GL11.glEnd();
+    float red = ((argb >>> 16) & 0xff) / 255f;
+    float green = ((argb >>> 8) & 0xff) / 255f;
+    float blue = (argb & 0xff) / 255f;
+    float alpha = clamp(((argb >>> 24) & 0xff) / 255f * effectiveOpacity(opacity));
+    GL11.glShadeModel(GL11.GL_SMOOTH);
+    GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
+    // 上边左端：外轮廓左上弧起点 → 内轮廓对应点。以下沿顺时针走完四条边和四个圆角，
+    // 每对顶点分别落在同一角度的外/内轮廓上，strip 自动连接成不漏缝的覆盖带。
+    float outerStartX = outerLeft + outerRadius;
+    float innerStartX = innerLeft + innerRadius;
+    emitFeatherVertex(originX, originTop, outerStartX, outerTop, red, green, blue, 0f);
+    emitFeatherVertex(originX, originTop, innerStartX, innerTop, red, green, blue, alpha);
+    emitFeatherVertex(originX, originTop, outerRight - outerRadius, outerTop, red, green, blue, 0f);
+    emitFeatherVertex(
+        originX, originTop, innerRight - innerRadius, innerTop, red, green, blue, alpha);
+    emitRoundedFeatherArc(
+        originX,
+        originTop,
+        outerRight - outerRadius,
+        outerTop + outerRadius,
+        outerRadius,
+        innerRight - innerRadius,
+        innerTop + innerRadius,
+        innerRadius,
+        0,
+        steps,
+        red,
+        green,
+        blue,
+        alpha);
+    emitFeatherVertex(
+        originX, originTop, outerRight, outerBottom - outerRadius, red, green, blue, 0f);
+    emitFeatherVertex(
+        originX, originTop, innerRight, innerBottom - innerRadius, red, green, blue, alpha);
+    emitRoundedFeatherArc(
+        originX,
+        originTop,
+        outerRight - outerRadius,
+        outerBottom - outerRadius,
+        outerRadius,
+        innerRight - innerRadius,
+        innerBottom - innerRadius,
+        innerRadius,
+        1,
+        steps,
+        red,
+        green,
+        blue,
+        alpha);
+    emitFeatherVertex(
+        originX, originTop, outerLeft + outerRadius, outerBottom, red, green, blue, 0f);
+    emitFeatherVertex(
+        originX, originTop, innerLeft + innerRadius, innerBottom, red, green, blue, alpha);
+    emitRoundedFeatherArc(
+        originX,
+        originTop,
+        outerLeft + outerRadius,
+        outerBottom - outerRadius,
+        outerRadius,
+        innerLeft + innerRadius,
+        innerBottom - innerRadius,
+        innerRadius,
+        2,
+        steps,
+        red,
+        green,
+        blue,
+        alpha);
+    emitFeatherVertex(originX, originTop, outerLeft, outerTop + outerRadius, red, green, blue, 0f);
+    emitFeatherVertex(
+        originX, originTop, innerLeft, innerTop + innerRadius, red, green, blue, alpha);
+    emitRoundedFeatherArc(
+        originX,
+        originTop,
+        outerLeft + outerRadius,
+        outerTop + outerRadius,
+        outerRadius,
+        innerLeft + innerRadius,
+        innerTop + innerRadius,
+        innerRadius,
+        3,
+        steps,
+        red,
+        green,
+        blue,
+        alpha);
+    // 闭合 strip 到起始顶点对，消除左上交叠处最后一小段扇形缺口。
+    emitFeatherVertex(originX, originTop, outerStartX, outerTop, red, green, blue, 0f);
+    emitFeatherVertex(originX, originTop, innerStartX, innerTop, red, green, blue, alpha);
+    GL11.glEnd();
+    return true;
+  }
+
+  /**
+   * 沿一个象限发射成对的内外圆角覆盖顶点。
+   *
+   * <p>内外轮廓共用同一组离散角度，使 {@code GL_TRIANGLE_STRIP} 顶点一一对应，不会因采样数量 不同产生扭曲三角形。内半径为 0
+   * 时全部内点收束到内缩矩形的直角顶点，覆盖带自然变成扇面， 正好填满内矩形直角与外圆角之间的角落。
+   */
+  private static void emitRoundedFeatherArc(
+      float originX,
+      float originTop,
+      float outerCenterX,
+      float outerCenterY,
+      float outerRadius,
+      float innerCenterX,
+      float innerCenterY,
+      float innerRadius,
+      int quadrant,
+      int steps,
+      float red,
+      float green,
+      float blue,
+      float alpha) {
+    ArcUnit unit = ARC_UNITS[steps];
+    for (int step = 1; step <= steps; step++) {
+      float cosine = unit.cosine[step];
+      float sine = unit.sine[step];
+      float outerX;
+      float outerY;
+      float innerX;
+      float innerY;
+      switch (quadrant) {
+        case 0:
+          outerX = outerCenterX + sine * outerRadius;
+          outerY = outerCenterY - cosine * outerRadius;
+          innerX = innerCenterX + sine * innerRadius;
+          innerY = innerCenterY - cosine * innerRadius;
+          break;
+        case 1:
+          outerX = outerCenterX + cosine * outerRadius;
+          outerY = outerCenterY + sine * outerRadius;
+          innerX = innerCenterX + cosine * innerRadius;
+          innerY = innerCenterY + sine * innerRadius;
+          break;
+        case 2:
+          outerX = outerCenterX - sine * outerRadius;
+          outerY = outerCenterY + cosine * outerRadius;
+          innerX = innerCenterX - sine * innerRadius;
+          innerY = innerCenterY + cosine * innerRadius;
+          break;
+        default:
+          outerX = outerCenterX - cosine * outerRadius;
+          outerY = outerCenterY - sine * outerRadius;
+          innerX = innerCenterX - cosine * innerRadius;
+          innerY = innerCenterY - sine * innerRadius;
+          break;
+      }
+      emitFeatherVertex(originX, originTop, outerX, outerY, red, green, blue, 0f);
+      emitFeatherVertex(originX, originTop, innerX, innerY, red, green, blue, alpha);
+    }
   }
 
   private static int roundedArcSteps(float radius) {
@@ -1110,6 +1495,25 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       float right,
       float bottom,
       float radius) {
+    emitRoundedContourWithSteps(
+        originX, originTop, left, top, right, bottom, radius, roundedArcSteps(radius));
+  }
+
+  /**
+   * 用调用方指定的象限采样数提交圆角轮廓。
+   *
+   * <p>抗锯齿覆盖带的内外轮廓必须共享同一离散角度集合；若内轮廓仍按较小半径重新计算更少的 采样数，三角带配对会错位并在圆角上产生细缝。普通硬填充继续使用上面的自适应重载，本重载
+   * 只用于已经确定采样预算的覆盖率路径。
+   */
+  private static void emitRoundedContourWithSteps(
+      float originX,
+      float originTop,
+      float left,
+      float top,
+      float right,
+      float bottom,
+      float radius,
+      int steps) {
     emitRoundedContourStart(originX, originTop, left, top, radius);
     if (radius <= 0.5f) {
       GL11.glVertex2f(originX + right, originTop - top);
@@ -1117,16 +1521,15 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       GL11.glVertex2f(originX + left, originTop - bottom);
       return;
     }
-    int steps = roundedArcSteps(radius);
     GL11.glVertex2f(originX + left + radius, originTop - top);
     GL11.glVertex2f(originX + right - radius, originTop - top);
-    emitRoundedArc(originX, originTop, right - radius, top + radius, radius, 0, steps);
+    emitRoundedArcWithSteps(originX, originTop, right - radius, top + radius, radius, 0, steps);
     GL11.glVertex2f(originX + right, originTop - (bottom - radius));
-    emitRoundedArc(originX, originTop, right - radius, bottom - radius, radius, 1, steps);
+    emitRoundedArcWithSteps(originX, originTop, right - radius, bottom - radius, radius, 1, steps);
     GL11.glVertex2f(originX + left + radius, originTop - bottom);
-    emitRoundedArc(originX, originTop, left + radius, bottom - radius, radius, 2, steps);
+    emitRoundedArcWithSteps(originX, originTop, left + radius, bottom - radius, radius, 2, steps);
     GL11.glVertex2f(originX + left, originTop - (top + radius));
-    emitRoundedArc(originX, originTop, left + radius, top + radius, radius, 3, steps);
+    emitRoundedArcWithSteps(originX, originTop, left + radius, top + radius, radius, 3, steps);
   }
 
   /** 提交圆角轮廓的起笔顶点；三角扇填充在末尾复用它闭合，避免留下白色斜向缺口。 */
@@ -1136,7 +1539,8 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     GL11.glVertex2f(originX + startX, originTop - top);
   }
 
-  private static void emitRoundedArc(
+  /** 按调用方给定采样数提交单个圆角象限；所有角度表均来自固定上界缓存，不在热路径分配。 */
+  private static void emitRoundedArcWithSteps(
       float originX,
       float originTop,
       float centerX,
@@ -1747,6 +2151,19 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   private float scaledLineWidth(float logicalWidth) {
     float scale = ensureScreenScaleLoaded() ? Math.max(1f, screenScaleMult) : 1f;
     return Math.max(1f, logicalWidth * contentScale * scale);
+  }
+
+  /**
+   * 返回一个物理像素覆盖率带在 GL 坐标中的宽度。
+   *
+   * <p>几何坐标已经乘以 {@code contentScale}，而 framebuffer 还要再乘宿主 {@code screenScaleMult}； 因此一个真正的屏幕像素在 GL
+   * 坐标中不是固定 1，而是 {@code 1 / screenScaleMult}。之前把抗锯齿 线宽直接乘以逻辑缩放会让高 DPI 或小窗口下的羽化带跨越多物理像素，既发糊又仍保留硬台阶；
+   * 这里只按 framebuffer 倍率换算，并夹紧到 0.5–4 倍的可信配置区间，避免异常宿主值放大成整块 透明边或缩成零宽。缩放读取失败时沿用上下文缓存的 fail-closed 值
+   * 1，不抛异常中断整帧。
+   */
+  private float antiAliasFeatherWidth() {
+    float scale = ensureScreenScaleLoaded() ? screenScaleMult : 1f;
+    return StarsectorChamferCoverageV1.featherWidthForScale(scale);
   }
 
   /**
