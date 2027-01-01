@@ -21,6 +21,7 @@ final class AccountPositionRowsViewV1 extends UiNode {
 
   private final List<AccountDashboardContentV1.PositionRowV1> rows;
   private final AccountDashboardUiSupportV1.PreparedText[][] cells;
+  private final float[] directionChipWidths;
   private int selectedIndex = -1;
   private int hoveredIndex = -1;
   // pointer-down 只记录待提交行；释放点必须回到同一行才通知回调，取消捕获则直接丢弃。
@@ -31,6 +32,7 @@ final class AccountPositionRowsViewV1 extends UiNode {
     super(UiStyle.of().fillWidth(true));
     this.rows = Objects.requireNonNull(rows, "rows");
     cells = new AccountDashboardUiSupportV1.PreparedText[rows.size()][8];
+    directionChipWidths = new float[rows.size()];
     for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
       AccountDashboardContentV1.PositionRowV1 row =
           Objects.requireNonNull(rows.get(rowIndex), "position row");
@@ -76,6 +78,16 @@ final class AccountPositionRowsViewV1 extends UiNode {
                         : column == 1 ? 12 : CELL_TRAILING_GAP));
         cells[rowIndex][column].layout(columnWidth, context);
       }
+      // 方向芯片宽度必须按当前字体真实自然宽度加两侧紧凑安全边距，而不是固定顶到 44px。
+      // 英文 “Short” 需要约 38px 字形宽度；只给 36px 会在预览与实机同时出现省略号。
+      // 上限仍限制在方向列宽减 2px，保证不会侵入下一列文本或破坏固定列扫描线。
+      float directionColumnWidth = width * FRACTIONS[1];
+      float desiredChipWidth =
+          cells[rowIndex][1].naturalWidth(context) + UiBoxes.ARMOR_TEXT_INSET_COMPACT * 2f;
+      directionChipWidths[rowIndex] =
+          Math.max(
+              1f,
+              Math.min(Math.max(1f, directionColumnWidth - 2f), Math.max(32f, desiredChipWidth)));
     }
   }
 
@@ -89,28 +101,8 @@ final class AccountPositionRowsViewV1 extends UiNode {
       AccountDashboardContentV1.PositionRowV1 row = rows.get(rowIndex);
       float rowY = bounds().y() + rowIndex * ROW_HEIGHT;
       UiRect rowBounds = UiRect.of(bounds().x(), rowY, bounds().width(), ROW_HEIGHT - 1f);
-      if (rowIndex == selectedIndex) {
-        // 选中持仓行抬成实体装甲板，外圈焦点混色直接表现选中态；不再在凹槽色面上叠 1px 描边。
-        UiRect selectedSurface = rowBounds.inset(1f);
-        float large = UiRoundedGlassPaintV1.armorLargeCut(selectedSurface, 10f);
-        float small = UiRoundedGlassPaintV1.armorSmallCut(large);
-        UiRoundedGlassPaintV1.fillArmorControl(
-            context,
-            selectedSurface,
-            large,
-            small,
-            large,
-            small,
-            colors.surface(),
-            1f,
-            colors.focus(),
-            0.48f);
-      } else if (rowIndex == hoveredIndex) {
-        UiRoundedGlassPaintV1.fillArmor(context, rowBounds.inset(1f), colors.surface(), 0.70f, 10f);
-      } else {
-        AccountDashboardUiSupportV1.hairline(
-            context, bounds().x() + 2f, rowY, bounds().right() - 2f, false);
-      }
+      boolean selected = rowIndex == selectedIndex;
+      boolean hovered = rowIndex == hoveredIndex;
       int rowSurface =
           rowIndex == selectedIndex
               ? TradingWorkstationPaletteV1.mixRgb(colors.surface(), colors.focus(), 0.04f)
@@ -118,18 +110,32 @@ final class AccountPositionRowsViewV1 extends UiNode {
                   ? TradingWorkstationPaletteV1.mixRgb(
                       AccountDashboardUiSupportV1.panelSurface(colors), colors.surface(), 0.56f)
                   : AccountDashboardUiSupportV1.panelSurface(colors);
+      // 旧实现只给选中、悬停行装甲面，普通行退化成一条底线；滚动时整张表看起来被切碎，
+      // 悬停移走后甚至无法判断行边界属于哪一项。这里让每行常驻同一块轻装甲板，
+      // 仅用外圈强调色区分默认、悬停、选中，形状与文字位置不跳变，也不在选中时改行高。
+      UiRoundedGlassPaintV1.fillPanel(
+          context,
+          rowBounds.inset(1f),
+          rowSurface,
+          1f,
+          10f,
+          colors.focus(),
+          selected ? 0.48f : hovered ? 0.18f : 0.04f);
       float cursor = bounds().x();
       for (int column = 0; column < 8; column++) {
         float columnWidth = bounds().width() * FRACTIONS[column];
         if (column == 1) {
-          float chipWidth = Math.min(44f, Math.max(32f, columnWidth - 4f));
+          float chipWidth = directionChipWidths[rowIndex];
           UiRect chip = UiRect.of(cursor, rowY + (ROW_HEIGHT - 24f) * 0.5f, chipWidth, 24f);
           AccountDashboardUiSupportV1.paintSoftChip(context, chip, row.directionTone(), 8f);
+          // 方向芯片同样经过共享三层装甲，文本必须按紧凑安全边距内缩；
+          // 此前左右各 3px 会让加粗中文与英文缩写在缩放下压到外圈。
+          int chipInset = UiBoxes.ARMOR_TEXT_INSET_COMPACT;
           cells[rowIndex][column].draw(
               context,
-              chip.x() + 3f,
+              chip.x() + chipInset,
               chip.y(),
-              Math.max(1f, chip.width() - 6f),
+              Math.max(1f, chip.width() - chipInset * 2f),
               chip.height(),
               AccountDashboardUiSupportV1.softChipText(colors, row.directionTone()),
               1f);

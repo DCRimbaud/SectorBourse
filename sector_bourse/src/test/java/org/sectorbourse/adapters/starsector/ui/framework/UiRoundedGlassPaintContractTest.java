@@ -77,14 +77,35 @@ class UiRoundedGlassPaintContractTest {
 
     UiRoundedGlassPaintV1.fillPanel(context, bounds, 0xfff7fafc, 1f, 14f);
 
-    // 卡片由结构外圈、亮倒角、真实面层三块实心八边形组成；任何额外细描边都会退回便签观感。
-    assertEquals(3, context.chamferedFillBounds().size());
+    // 卡片由结构外圈、方向性金属倒角、压暗内槽、真实面层四种实体角色组成；方向倒角先压暗再叠
+    // 左上受光面，因此共提交五块实心凸多边形。没有任何独立细描边，也不能撤掉右下阴影或内槽。
+    assertEquals(5, context.chamferedFillBounds().size());
     assertTrue(context.chamferedStrokes().isEmpty());
     assertTrue(context.roundedStrokes().isEmpty());
     assertTrue(
         context.chamferedFillBounds().get(0).width()
-            > context.chamferedFillBounds().get(2).width() + 5f);
-    assertTrue(context.chamferedFills().get(2).contains(Integer.toHexString(0xfff7fafc)));
+            > context.chamferedFillBounds().get(4).width() + 5f);
+    assertTrue(context.chamferedFills().get(4).contains(Integer.toHexString(0xfff7fafc)));
+    UiRect shadowBevel = context.chamferedFillBounds().get(1);
+    UiRect litBevel = context.chamferedFillBounds().get(2);
+    UiRect channel = context.chamferedFillBounds().get(3);
+    UiRect face = context.chamferedFillBounds().get(4);
+    assertEquals(channel.right(), litBevel.right(), 0.001f);
+    assertEquals(channel.bottom(), litBevel.bottom(), 0.001f);
+    assertTrue(channel.width() < litBevel.width());
+    assertTrue(face.width() < channel.width());
+    assertEquals(shadowBevel.x(), litBevel.x(), 0.001f, "lit overlay must start at the left edge");
+    assertEquals(shadowBevel.y(), litBevel.y(), 0.001f, "lit overlay must start at the top edge");
+    assertTrue(
+        litBevel.right() < shadowBevel.right(), "lit overlay must leave the right edge shaded");
+    assertTrue(
+        litBevel.bottom() < shadowBevel.bottom(), "lit overlay must leave the bottom edge shaded");
+    assertTrue(
+        !context.chamferedFills().get(1).equals(context.chamferedFills().get(2)),
+        "bevel must use distinct lit and shaded armor colors");
+    assertTrue(
+        !context.chamferedFills().get(2).equals(context.chamferedFills().get(3)),
+        "inner channel must be visibly darker than the lit metal bevel");
   }
 
   @Test
@@ -97,13 +118,13 @@ class UiRoundedGlassPaintContractTest {
 
     // 22px 小标签仍必须有外圈、倒角和面层三段；共享几何按高度缩到 0.72 左右，
     // 让环带保持可见而不是把可用文字高度压成一条细缝。
-    assertEquals(3, context.chamferedFillBounds().size());
+    assertEquals(5, context.chamferedFillBounds().size());
     assertTrue(
         context.chamferedFillBounds().get(0).height()
-                - context.chamferedFillBounds().get(2).height()
+                - context.chamferedFillBounds().get(4).height()
             > 4f);
     assertTrue(
-        context.chamferedFillBounds().get(0).width() - context.chamferedFillBounds().get(2).width()
+        context.chamferedFillBounds().get(0).width() - context.chamferedFillBounds().get(4).width()
             > 4f);
     assertTrue(context.chamferedStrokes().isEmpty());
   }
@@ -118,10 +139,10 @@ class UiRoundedGlassPaintContractTest {
 
     // 价格轴和图表浮签常为 16px 高，不能再因低于旧阈值而退回单层白块；
     // 0.5 倍环带仍能保留外圈、倒角和面层，且总厚度不足 3.5px。
-    assertEquals(3, context.chamferedFillBounds().size());
+    assertEquals(5, context.chamferedFillBounds().size());
     assertTrue(
         context.chamferedFillBounds().get(0).height()
-                - context.chamferedFillBounds().get(2).height()
+                - context.chamferedFillBounds().get(4).height()
             >= 3.2f);
     assertTrue(context.chamferedStrokes().isEmpty());
   }
@@ -135,11 +156,12 @@ class UiRoundedGlassPaintContractTest {
     UiRoundedGlassPaintV1.fillArmorControl(
         context, bounds, 7f, 2.4f, 7f, 2.4f, 0xffdceaf2, 1f, 0xff1f5e70, 0.25f);
 
-    assertEquals(3, context.chamferedFillBounds().size());
+    assertEquals(5, context.chamferedFillBounds().size());
     assertTrue(context.chamferedStrokes().isEmpty());
     assertTrue(
         context.chamferedFillBounds().get(0).height()
-            > context.chamferedFillBounds().get(2).height() + 3f);
+            > context.chamferedFillBounds().get(4).height() + 6f,
+        "32px buttons need a real multi-pixel bevel, not a one-pixel chamfer hairline");
   }
 
   @Test
@@ -218,8 +240,8 @@ class UiRoundedGlassPaintContractTest {
     UiRoundedGlassPaintV1.fillPanelWithRectHoles(
         rectContext, bounds, 0xfff7fafc, 1f, 18f, first, second);
 
-    // 主面板扣孔时也必须保留外圈、倒角、面层三段实心结构，不能退回单层底板加一条外框。
-    assertEquals(3, rectContext.chamferedRectHoleFills().size());
+    // 主面板扣孔时也必须保留外圈、方向性倒角、面层三段实心结构；受光倒角层同样不能盖住透明孔。
+    assertEquals(5, rectContext.chamferedRectHoleFills().size());
     assertTrue(rectContext.chamferedStrokes().isEmpty());
   }
 }

@@ -74,6 +74,12 @@ class SessionPresenterProjectionContractTest {
     assertFalse(presenter.contains("Collections.sort("));
     assertTrue(presenter.contains("request.hasDisplayCompanySupply = true"));
     assertTrue(presenter.contains("projected.displayCompanySupplyLabels"));
+    assertTrue(presenter.contains("previewMonthlyDividendForAccountDisplay()"));
+    assertTrue(presenter.contains("previewMonthlyReportDividendIncome("));
+    assertTrue(presenter.contains("projected.positionAggregatesById.entrySet()"));
+    assertFalse(
+        presenter.contains("monthlyYield"),
+        "account dividend preview must come from Rust projection rather than Java yield math");
 
     String workstation =
         read(
@@ -86,6 +92,10 @@ class SessionPresenterProjectionContractTest {
     assertTrue(workstation.contains("presenter.selectedPositionHasPosition"));
     assertTrue(workstation.contains("presenter.activeAutoBatchFilledUnits"));
     assertTrue(workstation.contains("presenter.hasSelectedTakeProfit"));
+    assertTrue(workstation.contains("previewMonthlyDividendForAccountDisplay()"));
+    assertTrue(
+        workstation.contains("dividendPreview.get().net().minorUnits()"),
+        "calendar notice must display the Rust-projected net dividend, including short payables");
     assertFalse(workstation.contains("aggregatePositions("));
     assertFalse(workstation.contains("activeAutoBatchOrders("));
     assertFalse(workstation.contains("HOLDING_PRICE_DISPLAY_PROJECTION"));

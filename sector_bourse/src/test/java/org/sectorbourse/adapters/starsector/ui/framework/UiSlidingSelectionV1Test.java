@@ -56,9 +56,9 @@ class UiSlidingSelectionV1Test {
 
   private static UiRect lastFill(UiFrameworkTestSupport.RecordingRenderContext context) {
     List<UiRect> fills = context.fillBounds();
-    // 选中块由 fillArmorControl 依次提交外圈、倒角和内面三块实心八边形；
-    // 取本组第一块（倒数第三块）才是用于动画位置断言的真实外轮廓，不能误取缩进后的面层。
-    return fills.get(fills.size() - 3);
+    // 选中块由 fillArmorControl 依次提交外圈、压暗倒角、受光倒角、暗槽和面层五块实心多边形；
+    // 取本组第一块（倒数第五块）才是动画位置的真实外轮廓，不能误取缩进后的倒角或面层。
+    return fills.get(fills.size() - 5);
   }
 
   private static void noOp() {

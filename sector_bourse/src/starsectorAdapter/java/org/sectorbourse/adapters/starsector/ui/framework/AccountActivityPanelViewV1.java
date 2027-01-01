@@ -285,11 +285,12 @@ final class AccountActivityPanelViewV1 extends UiContainer {
             float chipWidth = Math.max(40f, columnWidth - 14f);
             UiRect chip = UiRect.of(cursor, rowY + 6f, chipWidth, 20f);
             AccountDashboardUiSupportV1.paintSoftChip(context, chip, row.typeTone(), 7f);
+            int inset = UiBoxes.ARMOR_TEXT_INSET_COMPACT;
             rowCells[column].draw(
                 context,
-                chip.x() + 4f,
+                chip.x() + inset,
                 chip.y(),
-                Math.max(1f, chip.width() - 8f),
+                Math.max(1f, chip.width() - inset * 2f),
                 chip.height(),
                 AccountDashboardUiSupportV1.softChipText(colors, row.typeTone()),
                 1f);
@@ -435,11 +436,14 @@ final class AccountActivityPanelViewV1 extends UiContainer {
             float chipWidth = Math.max(34f, Math.min(54f, columnWidth - 6f));
             UiRect chip = UiRect.of(cursor, rowY + 6f, chipWidth, 20f);
             AccountDashboardUiSupportV1.paintSoftChip(context, chip, row.sideTone(), 7f);
+            // 成交方向签仅约 34–54px 宽，仍需给共享装甲环带保留 4px 水平安全区；
+            // 旧代码只让出 3px，缩放到 1366×768 时“买入/SELL”末笔会贴到右侧倒角。
+            int inset = UiBoxes.ARMOR_TEXT_INSET_COMPACT;
             rowCells[column].draw(
                 context,
-                chip.x() + 3f,
+                chip.x() + inset,
                 chip.y(),
-                Math.max(1f, chip.width() - 6f),
+                Math.max(1f, chip.width() - inset * 2f),
                 chip.height(),
                 AccountDashboardUiSupportV1.softChipText(colors, row.sideTone()),
                 1f);
@@ -557,13 +561,14 @@ final class AccountActivityPanelViewV1 extends UiContainer {
         float chipWidth = Math.max(40f, Math.min(78f, levels.get(index).measuredWidth() + 16f));
         UiRect chip = UiRect.of(levelX, rowY + 6f, chipWidth, 20f);
         AccountDashboardUiSupportV1.paintSoftChip(context, chip, row.levelTone(), 7f);
+        int inset = UiBoxes.ARMOR_TEXT_INSET_COMPACT;
         levels
             .get(index)
             .draw(
                 context,
-                chip.x() + 3f,
+                chip.x() + inset,
                 chip.y(),
-                Math.max(1f, chip.width() - 6f),
+                Math.max(1f, chip.width() - inset * 2f),
                 chip.height(),
                 AccountDashboardUiSupportV1.softChipText(colors, row.levelTone()),
                 1f);

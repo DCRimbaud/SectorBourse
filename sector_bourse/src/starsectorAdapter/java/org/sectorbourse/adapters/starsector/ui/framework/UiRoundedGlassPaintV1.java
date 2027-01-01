@@ -8,6 +8,7 @@ package org.sectorbourse.adapters.starsector.ui.framework;
 
 import org.sectorbourse.ui.TradingWorkstationChromeV1;
 import org.sectorbourse.ui.TradingWorkstationPaletteV1;
+import org.sectorbourse.ui.TradingWorkstationPortholeV1;
 
 /** 共享 retained 组件的切角实体装甲绘制原语；浅色主题不绘制玻璃高光或棱镜流光。 */
 final class UiRoundedGlassPaintV1 {
@@ -19,12 +20,15 @@ final class UiRoundedGlassPaintV1 {
   // 组件装甲的两段实心环带刻意不是三道等粗细线：亮色外沿锁定轮廓，银蓝倒角承接面层，
   // 底边比顶边更厚，模拟光线从上方落下时板材下沿形成的真实厚度。尺寸保持逻辑像素，
   // 实机 OpenGL 与离线 Java2D 读取同一常量，避免预览和实机分别“调厚一点”。
-  private static final float PLATE_OUTER_SIDE = 2.05f;
-  private static final float PLATE_OUTER_TOP = 1.55f;
-  private static final float PLATE_OUTER_BOTTOM = 2.35f;
-  private static final float PLATE_BEVEL_SIDE = 1.45f;
-  private static final float PLATE_BEVEL_TOP = 1.05f;
-  private static final float PLATE_BEVEL_BOTTOM = 1.65f;
+  private static final float PLATE_OUTER_SIDE = 2.20f;
+  private static final float PLATE_OUTER_TOP = 1.80f;
+  private static final float PLATE_OUTER_BOTTOM = 2.70f;
+  private static final float PLATE_BEVEL_SIDE = 2.35f;
+  private static final float PLATE_BEVEL_TOP = 2.00f;
+  private static final float PLATE_BEVEL_BOTTOM = 2.85f;
+  // 倒角总厚度中略多于一半留给金属面，其余是独立暗槽；暗槽低于约 0.8px 时会因抗锯齿
+  // 与面层混成浅灰线，玩家仍只会看到一根粗蓝线，因此份额作为共享几何常量固定，不在各页面微调。
+  private static final float METALLIC_BEVEL_SHARE = 0.58f;
 
   // 图表浮签最小只有 14–16px；装甲环带仍从该高度开始按比例压缩，
   // 因而页签、状态签、表头与图表小签都不会退回“单层平涂 + 一条细框”，同时不吞掉字形。
@@ -78,8 +82,8 @@ final class UiRoundedGlassPaintV1 {
   /**
    * 绘制常规卡片或内嵌面板的实体装甲底板。
    *
-   * <p>外圈使用冷青装甲边锁定轮廓，内圈以银蓝倒角咬合到调用方真实面层；三层都是连续实心凸八边形而不是重复描边。环带会随组件高度从 0.5 到 1 倍收窄，因此 14–32px
-   * 的图表小签、表头、标签和徽章也能保留清楚厚度，缩放到 1366×768 时不会退化成一条细线。需要表达选中或悬停时只替换外圈混色，不再另叠第二道轮廓。
+   * <p>外圈用冷青装甲边锁定轮廓，内层依次为上方/左方受光、下方/右方压暗的金属倒角、深色内槽和真实面层。 四段都是连续实心凸八边形而不是重复描边；环带随高度从 0.5 到 1 倍收窄，因此
+   * 14–32px 的小签、表头与徽章也能保留清楚厚度，缩放到 1366×768 时不会退化成一条稍粗的蓝线。 选中或悬停只替换外圈混色，不再另叠第二道轮廓。
    */
   static void fillPanel(
       UiRenderContext context,
@@ -205,6 +209,50 @@ final class UiRoundedGlassPaintV1 {
   }
 
   /**
+   * 绘制带真实圆形舷窗开口的实体装甲面板。
+   *
+   * <p>舷窗内容由底层 Campaign 渲染，面板本身必须把外框安全带以外的区域完整挖空，否则后绘制的 不透明面板会盖住舷窗，只留下一个空白矩形。这里统一按 {@link
+   * TradingWorkstationPortholeV1} 的外框偏移和圆角公式扩大裁空范围，再把扩大后的孔交给五层实体结构绘制；开口越界或尺寸过小时
+   * 安全退化为完整面板，绝不把透明区域切到节点边界之外。
+   */
+  static void fillPanelWithPortholeOpening(
+      UiRenderContext context,
+      UiRect bounds,
+      float armorRadius,
+      int fill,
+      float opacity,
+      UiRect openingHole) {
+    if (context == null || bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
+      return;
+    }
+    if (openingHole == null || !openingHole.isPositive()) {
+      fillPanel(context, bounds, fill, opacity, armorRadius);
+      return;
+    }
+    // 舷窗外框最外圈会覆盖到孔边缘之外，裁空必须连同这段框宽一起让出；
+    // 多留 0.5px 是给 OpenGL 像素取整的容差，避免实机缩放时框外露出面板细边。
+    float clearance = TradingWorkstationPortholeV1.FRAME_OUTER_OFFSET + 0.5f;
+    UiRect cutout =
+        UiRect.of(
+            openingHole.x() - clearance,
+            openingHole.y() - clearance,
+            openingHole.width() + clearance * 2f,
+            openingHole.height() + clearance * 2f);
+    if (cutout.x() < bounds.x()
+        || cutout.y() < bounds.y()
+        || cutout.right() > bounds.right()
+        || cutout.bottom() > bounds.bottom()) {
+      // 容器高度不足时宁可暂时不显示舷窗，也不能让扣孔越出装甲板，破坏外轮廓或切掉邻接卡片。
+      fillPanel(context, bounds, fill, opacity, armorRadius);
+      return;
+    }
+    float cutoutRadius =
+        TradingWorkstationPortholeV1.openingRadius(openingHole.width(), openingHole.height())
+            + clearance;
+    fillPanelWithRoundedHole(context, bounds, fill, opacity, armorRadius, cutout, cutoutRadius);
+  }
+
+  /**
    * 绘制内部避让至多两个矩形舷窗安全带的切角背板。
    *
    * <p>安全孔只覆盖需要真实透明的开口区域；底板其余部分仍使用交错切角几何和同一透明度，不把每个 开口周围拆成多张独立卡片，避免阴影与边界重复叠加。
@@ -295,12 +343,15 @@ final class UiRoundedGlassPaintV1 {
     }
     UiTheme.Colors colors = context.theme().colors();
     float compactScale = plateScale(bounds.height());
-    float outerSide = 1.55f * compactScale;
-    float outerTop = 1.15f * compactScale;
-    float outerBottom = 1.95f * compactScale;
-    float bevelSide = 1.20f * compactScale;
-    float bevelTop = 0.90f * compactScale;
-    float bevelBottom = 1.30f * compactScale;
+    // 按钮是截图中被箭头指出的细线来源：旧参数在 32px 高度下只留下约 1px 的中间倒角，
+    // 斜切边经过抗锯齿后只剩一根亮丝。这里把外沿和受光/压暗倒角加厚成实体台阶；
+    // 内部仍再切出一圈压暗槽，因此外观是“蓝外沿—金属倒角—内槽—按钮面”，不是加粗蓝线。
+    float outerSide = 1.90f * compactScale;
+    float outerTop = 1.65f * compactScale;
+    float outerBottom = 2.45f * compactScale;
+    float bevelSide = 2.05f * compactScale;
+    float bevelTop = 1.80f * compactScale;
+    float bevelBottom = 2.55f * compactScale;
     if (bounds.height() < outerTop + bevelTop + outerBottom + bevelBottom + 6f) {
       fillChamfered(
           context,
@@ -542,7 +593,7 @@ final class UiRoundedGlassPaintV1 {
    * 绘制带真实厚度的装甲容器：蓝色外沿、亮色倒角、深色内槽与内嵌面板依次收进。
    *
    * <p>只允许页面一级容器和模态框调用，调用方不再提前铺满整个背景。四层都是有宽度的实色环带而非多道等粗细线， 外沿到面层形成清楚的凹凸关系；二级卡片、按钮、表头与标签改由 {@link
-   * #fillPanel} / {@link #fillArmorControl} 生成较轻的三层实体边，数据面则继续单层填充，三种层级不会全部长成同一种厚度。
+   * #fillPanel} / {@link #fillArmorControl} 生成较轻的外沿、方向倒角、暗槽和面层，数据面则继续单层填充，三种层级不会全部长成同一种厚度。
    */
   static void fillArmorLayered(
       UiRenderContext context, UiRect bounds, int faceArgb, float faceOpacity, float radius) {
@@ -619,7 +670,7 @@ final class UiRoundedGlassPaintV1 {
   }
 
   /**
-   * 把外轮廓、亮倒角和真实面层依次向内缩进，生成一块有实体厚度的切角装甲板。
+   * 把外轮廓、方向性金属倒角、压暗内槽和真实面层依次向内缩进，生成有实体厚度的切角装甲板。
    *
    * <p>倒角缩进量必须按相邻两条边的实际内缩量同时扣减，否则斜切角会越嵌越尖甚至自交。 因此左上角扣 {@code side + top}，右下角扣 {@code side +
    * bottom}，四角允许分别退化到直角。 当倒角带厚度为零时，只提交外圈和面层两段，供凹槽与输入框复用而没有多余的一层薄膜。
@@ -688,21 +739,60 @@ final class UiRoundedGlassPaintV1 {
           clamp01(faceOpacity));
       return;
     }
+    // 旧实现把整段内缩都涂成一条金属倒角，浅色主题里它贴到白底仍像“粗一点的蓝线”。
+    // 现在同一总厚度拆成约 68% 的金属倒角与 32% 的暗槽：外沿、方向性倒角、暗槽、面层
+    // 四种实体角色都拥有独立宽度。暗槽在面层四周形成真实台阶，不增加额外描边；总内缩不变，
+    // 因而不会挤占已有的文字安全区或改变按钮、卡片的命中矩形。
+    float metallicSide = safeBevelSide * METALLIC_BEVEL_SHARE;
+    float metallicTop = safeBevelTop * METALLIC_BEVEL_SHARE;
+    float metallicBottom = safeBevelBottom * METALLIC_BEVEL_SHARE;
+    float channelSide = safeBevelSide - metallicSide;
+    float channelTop = safeBevelTop - metallicTop;
+    float channelBottom = safeBevelBottom - metallicBottom;
     context.fillChamfered(
         bevelBounds,
         bevelTopLeft,
         bevelTopRight,
         bevelBottomRight,
         bevelBottomLeft,
-        bevelArgb,
+        directionalBevelShadowArgb(context.theme().colors(), bevelArgb),
         0.96f);
-    UiRect faceBounds = insetAsymmetric(bevelBounds, safeBevelSide, safeBevelTop, safeBevelBottom);
+    UiRect channelBounds = insetAsymmetric(bevelBounds, metallicSide, metallicTop, metallicBottom);
+    float channelTopLeft = insetCut(bevelTopLeft, metallicSide, metallicTop);
+    float channelTopRight = insetCut(bevelTopRight, metallicSide, metallicTop);
+    float channelBottomRight = insetCut(bevelBottomRight, metallicSide, metallicBottom);
+    float channelBottomLeft = insetCut(bevelBottomLeft, metallicSide, metallicBottom);
+    fillDirectionalBevelOverlay(
+        context,
+        bevelBounds,
+        bevelTopLeft,
+        bevelTopRight,
+        bevelBottomRight,
+        bevelBottomLeft,
+        channelBounds,
+        channelBottomRight,
+        bevelArgb,
+        metallicSide,
+        metallicBottom);
+    context.fillChamfered(
+        channelBounds,
+        channelTopLeft,
+        channelTopRight,
+        channelBottomRight,
+        channelBottomLeft,
+        directionalBevelChannelArgb(context.theme().colors(), bevelArgb),
+        0.98f);
+    UiRect faceBounds = insetAsymmetric(channelBounds, channelSide, channelTop, channelBottom);
+    float faceTopLeft = insetCut(channelTopLeft, channelSide, channelTop);
+    float faceTopRight = insetCut(channelTopRight, channelSide, channelTop);
+    float faceBottomRight = insetCut(channelBottomRight, channelSide, channelBottom);
+    float faceBottomLeft = insetCut(channelBottomLeft, channelSide, channelBottom);
     context.fillChamfered(
         faceBounds,
-        insetCut(bevelTopLeft, safeBevelSide, safeBevelTop),
-        insetCut(bevelTopRight, safeBevelSide, safeBevelTop),
-        insetCut(bevelBottomRight, safeBevelSide, safeBevelBottom),
-        insetCut(bevelBottomLeft, safeBevelSide, safeBevelBottom),
+        faceTopLeft,
+        faceTopRight,
+        faceBottomRight,
+        faceBottomLeft,
         faceArgb,
         clamp01(faceOpacity));
   }
@@ -726,14 +816,25 @@ final class UiRoundedGlassPaintV1 {
     float bevelSide = PLATE_BEVEL_SIDE;
     float bevelTop = PLATE_BEVEL_TOP;
     float bevelBottom = PLATE_BEVEL_BOTTOM;
+    float metallicSide = bevelSide * METALLIC_BEVEL_SHARE;
+    float metallicTop = bevelTop * METALLIC_BEVEL_SHARE;
+    float metallicBottom = bevelBottom * METALLIC_BEVEL_SHARE;
+    float channelSide = bevelSide - metallicSide;
+    float channelTop = bevelTop - metallicTop;
+    float channelBottom = bevelBottom - metallicBottom;
     UiRect bevelBounds = insetAsymmetric(bounds, outerSide, outerTop, outerBottom);
     UiRect bevelHole = expandHoleWithin(hole, outerSide, outerTop, outerBottom, bevelBounds);
-    UiRect faceBounds = insetAsymmetric(bevelBounds, bevelSide, bevelTop, bevelBottom);
-    UiRect faceHole =
+    UiRect channelBounds = insetAsymmetric(bevelBounds, metallicSide, metallicTop, metallicBottom);
+    UiRect channelHole =
         bevelHole == null
             ? null
-            : expandHoleWithin(bevelHole, bevelSide, bevelTop, bevelBottom, faceBounds);
-    if (bevelHole == null || faceHole == null) {
+            : expandHoleWithin(bevelHole, metallicSide, metallicTop, metallicBottom, channelBounds);
+    UiRect faceBounds = insetAsymmetric(channelBounds, channelSide, channelTop, channelBottom);
+    UiRect faceHole =
+        channelHole == null
+            ? null
+            : expandHoleWithin(channelHole, channelSide, channelTop, channelBottom, faceBounds);
+    if (bevelHole == null || channelHole == null || faceHole == null) {
       // 任何一层无法在内缩后的边界里保持开口时，整块一次性退化为完整装甲板，不能先画外圈再盖成实心块。
       fillBeveledChamfered(
           context,
@@ -765,24 +866,62 @@ final class UiRoundedGlassPaintV1 {
         rimArgb,
         0.98f);
     float holeRadiusOnBevel = holeRadius + outerSide;
+    float bevelTopLeft = insetCut(topLeftCut, outerSide, outerTop);
+    float bevelTopRight = insetCut(topRightCut, outerSide, outerTop);
+    float bevelBottomRight = insetCut(bottomRightCut, outerSide, outerBottom);
+    float bevelBottomLeft = insetCut(bottomLeftCut, outerSide, outerBottom);
     context.fillChamferedWithRoundedHole(
         bevelBounds,
-        insetCut(topLeftCut, outerSide, outerTop),
-        insetCut(topRightCut, outerSide, outerTop),
-        insetCut(bottomRightCut, outerSide, outerBottom),
-        insetCut(bottomLeftCut, outerSide, outerBottom),
+        bevelTopLeft,
+        bevelTopRight,
+        bevelBottomRight,
+        bevelBottomLeft,
         bevelHole,
         holeRadiusOnBevel,
-        bevelArgb,
+        directionalBevelShadowArgb(context.theme().colors(), bevelArgb),
         0.96f);
+    float channelTopLeft = insetCut(bevelTopLeft, metallicSide, metallicTop);
+    float channelTopRight = insetCut(bevelTopRight, metallicSide, metallicTop);
+    float channelBottomRight = insetCut(bevelBottomRight, metallicSide, metallicBottom);
+    float channelBottomLeft = insetCut(bevelBottomLeft, metallicSide, metallicBottom);
+    float holeRadiusOnChannel = holeRadiusOnBevel + metallicSide;
+    fillDirectionalBevelOverlayWithRoundedHole(
+        context,
+        bevelBounds,
+        bevelTopLeft,
+        bevelTopRight,
+        bevelBottomRight,
+        bevelBottomLeft,
+        channelBounds,
+        channelBottomRight,
+        channelHole,
+        holeRadiusOnChannel,
+        bevelArgb,
+        metallicSide,
+        metallicBottom);
+    context.fillChamferedWithRoundedHole(
+        channelBounds,
+        channelTopLeft,
+        channelTopRight,
+        channelBottomRight,
+        channelBottomLeft,
+        channelHole,
+        holeRadiusOnChannel,
+        directionalBevelChannelArgb(context.theme().colors(), bevelArgb),
+        0.98f);
+    float faceTopLeft = insetCut(channelTopLeft, channelSide, channelTop);
+    float faceTopRight = insetCut(channelTopRight, channelSide, channelTop);
+    float faceBottomRight = insetCut(channelBottomRight, channelSide, channelBottom);
+    float faceBottomLeft = insetCut(channelBottomLeft, channelSide, channelBottom);
+    float holeRadiusOnFace = holeRadiusOnChannel + channelSide;
     context.fillChamferedWithRoundedHole(
         faceBounds,
-        insetCut(insetCut(topLeftCut, outerSide, outerTop), bevelSide, bevelTop),
-        insetCut(insetCut(topRightCut, outerSide, outerTop), bevelSide, bevelTop),
-        insetCut(insetCut(bottomRightCut, outerSide, outerBottom), bevelSide, bevelBottom),
-        insetCut(insetCut(bottomLeftCut, outerSide, outerBottom), bevelSide, bevelBottom),
+        faceTopLeft,
+        faceTopRight,
+        faceBottomRight,
+        faceBottomLeft,
         faceHole,
-        holeRadiusOnBevel + bevelSide,
+        holeRadiusOnFace,
         faceArgb,
         clamp01(faceOpacity));
   }
@@ -806,6 +945,12 @@ final class UiRoundedGlassPaintV1 {
     float bevelSide = PLATE_BEVEL_SIDE;
     float bevelTop = PLATE_BEVEL_TOP;
     float bevelBottom = PLATE_BEVEL_BOTTOM;
+    float metallicSide = bevelSide * METALLIC_BEVEL_SHARE;
+    float metallicTop = bevelTop * METALLIC_BEVEL_SHARE;
+    float metallicBottom = bevelBottom * METALLIC_BEVEL_SHARE;
+    float channelSide = bevelSide - metallicSide;
+    float channelTop = bevelTop - metallicTop;
+    float channelBottom = bevelBottom - metallicBottom;
     context.fillChamferedWithRectHoles(
         bounds,
         topLeftCut,
@@ -828,21 +973,210 @@ final class UiRoundedGlassPaintV1 {
         insetCut(bottomLeftCut, outerSide, outerBottom),
         bevelFirst,
         bevelSecond,
-        bevelArgb,
+        directionalBevelShadowArgb(context.theme().colors(), bevelArgb),
         0.96f);
-    UiRect faceBounds = insetAsymmetric(bevelBounds, bevelSide, bevelTop, bevelBottom);
-    UiRect faceFirst = expandHoleWithin(bevelFirst, bevelSide, bevelTop, bevelBottom, faceBounds);
-    UiRect faceSecond = expandHoleWithin(bevelSecond, bevelSide, bevelTop, bevelBottom, faceBounds);
+    UiRect channelBounds = insetAsymmetric(bevelBounds, metallicSide, metallicTop, metallicBottom);
+    UiRect channelFirst =
+        expandHoleWithin(bevelFirst, metallicSide, metallicTop, metallicBottom, channelBounds);
+    UiRect channelSecond =
+        expandHoleWithin(bevelSecond, metallicSide, metallicTop, metallicBottom, channelBounds);
+    UiRect faceBounds = insetAsymmetric(channelBounds, channelSide, channelTop, channelBottom);
+    UiRect faceFirst =
+        expandHoleWithin(channelFirst, channelSide, channelTop, channelBottom, faceBounds);
+    UiRect faceSecond =
+        expandHoleWithin(channelSecond, channelSide, channelTop, channelBottom, faceBounds);
+    float bevelTopLeft = insetCut(topLeftCut, outerSide, outerTop);
+    float bevelTopRight = insetCut(topRightCut, outerSide, outerTop);
+    float bevelBottomRight = insetCut(bottomRightCut, outerSide, outerBottom);
+    float bevelBottomLeft = insetCut(bottomLeftCut, outerSide, outerBottom);
+    float channelTopLeft = insetCut(bevelTopLeft, metallicSide, metallicTop);
+    float channelTopRight = insetCut(bevelTopRight, metallicSide, metallicTop);
+    float channelBottomRight = insetCut(bevelBottomRight, metallicSide, metallicBottom);
+    float channelBottomLeft = insetCut(bevelBottomLeft, metallicSide, metallicBottom);
+    float faceTopLeft = insetCut(channelTopLeft, channelSide, channelTop);
+    float faceTopRight = insetCut(channelTopRight, channelSide, channelTop);
+    float faceBottomRight = insetCut(channelBottomRight, channelSide, channelBottom);
+    float faceBottomLeft = insetCut(channelBottomLeft, channelSide, channelBottom);
+    fillDirectionalBevelOverlayWithRectHoles(
+        context,
+        bevelBounds,
+        bevelTopLeft,
+        bevelTopRight,
+        bevelBottomRight,
+        bevelBottomLeft,
+        channelBounds,
+        channelBottomRight,
+        channelFirst,
+        channelSecond,
+        bevelArgb,
+        metallicSide,
+        metallicBottom);
+    context.fillChamferedWithRectHoles(
+        channelBounds,
+        channelTopLeft,
+        channelTopRight,
+        channelBottomRight,
+        channelBottomLeft,
+        channelFirst,
+        channelSecond,
+        directionalBevelChannelArgb(context.theme().colors(), bevelArgb),
+        0.98f);
     context.fillChamferedWithRectHoles(
         faceBounds,
-        insetCut(insetCut(topLeftCut, outerSide, outerTop), bevelSide, bevelTop),
-        insetCut(insetCut(topRightCut, outerSide, outerTop), bevelSide, bevelTop),
-        insetCut(insetCut(bottomRightCut, outerSide, outerBottom), bevelSide, bevelBottom),
-        insetCut(insetCut(bottomLeftCut, outerSide, outerBottom), bevelSide, bevelBottom),
+        faceTopLeft,
+        faceTopRight,
+        faceBottomRight,
+        faceBottomLeft,
         faceFirst,
         faceSecond,
         faceArgb,
         clamp01(faceOpacity));
+  }
+
+  /**
+   * 在压暗倒角层上覆盖上、左受光的连续结构面。
+   *
+   * <p>受光面从倒角板左上角出发，右下边界精确贴到内槽外框。内槽随后覆盖中央，最终只留下 “上方、左方亮，下方、右方暗”的金属倒角。这里曾考虑直接改成 1px 双色描边，但实机缩放会让它
+   * 在斜切角处断续，而且正是玩家连续否决过的细线框，因此必须继续用有厚度的凸多边形叠出方向性。
+   */
+  private static void fillDirectionalBevelOverlay(
+      UiRenderContext context,
+      UiRect bevelBounds,
+      float bevelTopLeft,
+      float bevelTopRight,
+      float bevelBottomRight,
+      float bevelBottomLeft,
+      UiRect innerBounds,
+      float innerBottomRight,
+      int bevelArgb,
+      float bevelSide,
+      float bevelBottom) {
+    UiRect lit = litOverlayBounds(bevelBounds, innerBounds);
+    if (!lit.isPositive()) {
+      return;
+    }
+    context.fillChamfered(
+        lit,
+        bevelTopLeft,
+        insetCut(bevelTopRight, bevelSide, 0f),
+        innerBottomRight,
+        insetCut(bevelBottomLeft, 0f, bevelBottom),
+        directionalBevelHighlightArgb(context.theme().colors(), bevelArgb),
+        0.96f);
+  }
+
+  /**
+   * 圆孔面板的受光倒角只覆盖外轮廓，孔边继续保留压暗收口。
+   *
+   * <p>受光覆盖层使用内槽外框的扩孔矩形而不是原始舷窗孔；若误用原始孔，亮色会盖住外圈到孔边之间的装甲带，
+   * 舷窗周围会多出一圈不连续的白色边。孔内仍由底层宿主渲染，内槽与面层随后继续收口，这里只提交带孔结构面。
+   */
+  private static void fillDirectionalBevelOverlayWithRoundedHole(
+      UiRenderContext context,
+      UiRect bevelBounds,
+      float bevelTopLeft,
+      float bevelTopRight,
+      float bevelBottomRight,
+      float bevelBottomLeft,
+      UiRect innerBounds,
+      float innerBottomRight,
+      UiRect innerHole,
+      float innerHoleRadius,
+      int bevelArgb,
+      float bevelSide,
+      float bevelBottom) {
+    UiRect lit = litOverlayBounds(bevelBounds, innerBounds);
+    if (!lit.isPositive()) {
+      return;
+    }
+    context.fillChamferedWithRoundedHole(
+        lit,
+        bevelTopLeft,
+        insetCut(bevelTopRight, bevelSide, 0f),
+        innerBottomRight,
+        insetCut(bevelBottomLeft, 0f, bevelBottom),
+        innerHole,
+        innerHoleRadius,
+        directionalBevelHighlightArgb(context.theme().colors(), bevelArgb),
+        0.96f);
+  }
+
+  /**
+   * 双矩形孔面板复用同一受光覆盖公式。
+   *
+   * <p>孔位直接使用内槽层已经计算过的扩展孔，确保受光层不会侵入舷窗或长条透明安全带；如果覆盖矩形退化则跳过受光层， 底层压暗倒角仍然完整，最坏结果只是短暂失去方向性，不会破洞或露底。
+   */
+  private static void fillDirectionalBevelOverlayWithRectHoles(
+      UiRenderContext context,
+      UiRect bevelBounds,
+      float bevelTopLeft,
+      float bevelTopRight,
+      float bevelBottomRight,
+      float bevelBottomLeft,
+      UiRect innerBounds,
+      float innerBottomRight,
+      UiRect innerFirstHole,
+      UiRect innerSecondHole,
+      int bevelArgb,
+      float bevelSide,
+      float bevelBottom) {
+    UiRect lit = litOverlayBounds(bevelBounds, innerBounds);
+    if (!lit.isPositive()) {
+      return;
+    }
+    context.fillChamferedWithRectHoles(
+        lit,
+        bevelTopLeft,
+        insetCut(bevelTopRight, bevelSide, 0f),
+        innerBottomRight,
+        insetCut(bevelBottomLeft, 0f, bevelBottom),
+        innerFirstHole,
+        innerSecondHole,
+        directionalBevelHighlightArgb(context.theme().colors(), bevelArgb),
+        0.96f);
+  }
+
+  /**
+   * 返回从倒角板左上角延伸至内槽外框右下角的覆盖矩形。
+   *
+   * <p>上、左边与倒角板重合，右、下边与内槽外框重合，是形成方向性且不引入裁剪栈的关键几何。 任一边收缩超过剩余空间时返回空，宁可保留完整压暗倒角也不提交反转矩形。
+   */
+  private static UiRect litOverlayBounds(UiRect bevelBounds, UiRect faceBounds) {
+    if (bevelBounds == null || faceBounds == null) {
+      return UiRect.EMPTY;
+    }
+    float width = faceBounds.right() - bevelBounds.x();
+    float height = faceBounds.bottom() - bevelBounds.y();
+    if (!(width > 0f) || !(height > 0f)) {
+      return UiRect.EMPTY;
+    }
+    return UiRect.of(bevelBounds.x(), bevelBounds.y(), width, height);
+  }
+
+  /** 倒角受光色只从现有装甲高光 token 派生，不读取涨跌、警告或装饰语义色。 */
+  private static int directionalBevelHighlightArgb(UiTheme.Colors colors, int bevelArgb) {
+    // 深色主题只允许约 24% 白色混入，受光面应是低亮度钢蓝；早期 64% 混白会在黑底上形成
+    // 整圈刺眼白边。浅色主题需要更高比例，才能把白色面层从冷蓝外沿中抬出来。
+    return TradingWorkstationPaletteV1.mixRgb(
+        bevelArgb,
+        TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT,
+        colors.isDarkMode() ? 0.24f : 0.72f);
+  }
+
+  /** 倒角压暗色只从装甲阴影 token 派生，浅色保持蓝灰层级，深色压向石墨黑而不变成霓虹边。 */
+  private static int directionalBevelShadowArgb(UiTheme.Colors colors, int bevelArgb) {
+    return TradingWorkstationPaletteV1.mixRgb(
+        bevelArgb, TradingWorkstationPaletteV1.ARMOR_SHADE, colors.isDarkMode() ? 0.78f : 0.68f);
+  }
+
+  /**
+   * 内槽色必须比金属阴面更深，才能把白色面层从外框中切出来。
+   *
+   * <p>如果继续使用同一条蓝色外沿或金属倒角色，暗槽在浅色主题下会和面板面层糊平，玩家看到的仍只是 “一根较粗的蓝线”。这里只混合现有装甲阴影 token，不读取警告或涨跌语义色。
+   */
+  private static int directionalBevelChannelArgb(UiTheme.Colors colors, int bevelArgb) {
+    return TradingWorkstationPaletteV1.mixRgb(
+        bevelArgb, TradingWorkstationPaletteV1.ARMOR_SHADE, colors.isDarkMode() ? 0.90f : 0.82f);
   }
 
   private static UiRect expandHoleWithin(
@@ -877,7 +1211,7 @@ final class UiRoundedGlassPaintV1 {
     return Math.max(0.50f, Math.min(1f, height / 32f));
   }
 
-  /** 裁剪区与目标不相交时直接失败返回，避免滚动长列表在屏外仍生成三层实心多边形。 */
+  /** 裁剪区与目标不相交时直接失败返回，避免滚动长列表在屏外仍生成五层实心多边形。 */
   private static boolean canPaint(UiRenderContext context, UiRect bounds) {
     return context != null
         && bounds != null

@@ -473,11 +473,42 @@ public final class CompanyResearchContentV1 {
     }
   }
 
+  /** 信号面板中的单行季度快照；金额与环比均为已格式化文本，不参与视觉归一化。 */
+  public static final class QuarterRowV1 {
+    private final String period;
+    private final String result;
+    private final String change;
+    private final ToneV1 tone;
+
+    public QuarterRowV1(String period, String result, String change, ToneV1 tone) {
+      this.period = requireText(period, "quarter period");
+      this.result = requireText(result, "quarter result");
+      this.change = optionalText(change);
+      this.tone = Objects.requireNonNull(tone, "quarter tone");
+    }
+
+    public String period() {
+      return period;
+    }
+
+    public String result() {
+      return result;
+    }
+
+    public String change() {
+      return change;
+    }
+
+    public ToneV1 tone() {
+      return tone;
+    }
+  }
+
   /**
    * 概览页的多空信号面板。
    *
-   * <p>`drivers` 表达已有数据来源的方向或覆盖率，`bars` 只在调用方拥有真实周期序列时提供； 模型不把缺失历史补成假季度数据。`bullishText` /
-   * `bearishText` 由业务层格式化。
+   * <p>`drivers` 只表达已有数据来源的方向或覆盖率，`bullishText` / `bearishText` 由业务层格式化。
+   * 旧模型把四季经营结果按最大值归一化成同尺度柱，柱高既不等于真实金额，也无法解释变化原因。 现在只保留可核对的季度数字表（季度、经营结果、环比）；缺失历史时为空表，不补造季度柱。
    */
   public static final class SignalPanelV1 {
     private final String title;
@@ -487,8 +518,8 @@ public final class CompanyResearchContentV1 {
     private final String bullishText;
     private final String bearishText;
     private final List<ProgressItemV1> drivers;
-    private final List<ProgressItemV1> bars;
-    private final String barsTitle;
+    private final List<QuarterRowV1> quarters;
+    private final String quartersTitle;
     private final String footnote;
 
     public SignalPanelV1(
@@ -500,8 +531,8 @@ public final class CompanyResearchContentV1 {
         String bullishText,
         String bearishText,
         List<ProgressItemV1> drivers,
-        List<ProgressItemV1> bars,
-        String barsTitle,
+        List<QuarterRowV1> quarters,
+        String quartersTitle,
         String footnote) {
       this.title = requireText(title, "signal panel title");
       this.stanceLabel = requireText(stanceLabel, "signal stance label");
@@ -510,8 +541,15 @@ public final class CompanyResearchContentV1 {
       this.bullishText = requireText(bullishText, "bullish text");
       this.bearishText = requireText(bearishText, "bearish text");
       this.drivers = copiedProgressItems(drivers, "signal drivers");
-      this.bars = copiedProgressItems(bars, "signal bars");
-      this.barsTitle = optionalText(barsTitle);
+      if (quarters == null) {
+        throw new NullPointerException("signal quarters");
+      }
+      List<QuarterRowV1> copiedQuarters = new ArrayList<QuarterRowV1>(quarters.size());
+      for (QuarterRowV1 row : quarters) {
+        copiedQuarters.add(Objects.requireNonNull(row, "signal quarter row"));
+      }
+      this.quarters = Collections.unmodifiableList(copiedQuarters);
+      this.quartersTitle = optionalText(quartersTitle);
       this.footnote = optionalText(footnote);
     }
 
@@ -543,12 +581,12 @@ public final class CompanyResearchContentV1 {
       return drivers;
     }
 
-    public List<ProgressItemV1> bars() {
-      return bars;
+    public List<QuarterRowV1> quarters() {
+      return quarters;
     }
 
-    public String barsTitle() {
-      return barsTitle;
+    public String quartersTitle() {
+      return quartersTitle;
     }
 
     public String footnote() {

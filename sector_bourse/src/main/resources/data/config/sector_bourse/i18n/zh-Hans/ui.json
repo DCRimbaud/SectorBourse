@@ -3920,20 +3920,8 @@
       "text": "经营利润率",
       "maxLength": 24
     },
-    "sxb.ui.company.dashboard.quarterly_operating_profit": {
-      "text": "季度经营利润",
-      "maxLength": 32
-    },
-    "sxb.ui.company.dashboard.quarterly_operating_profit_qoq": {
-      "text": "季度经营利润（环比）",
-      "maxLength": 32
-    },
-    "sxb.ui.company.dashboard.quarterly_trend": {
-      "text": "季度趋势",
-      "maxLength": 24
-    },
-    "sxb.ui.company.dashboard.quarterly_trend_qoq": {
-      "text": "季度趋势（环比）",
+    "sxb.ui.company.dashboard.quarterly_table": {
+      "text": "季度快照",
       "maxLength": 24
     },
     "sxb.ui.company.dashboard.operations_subtitle": {
@@ -6138,10 +6126,11 @@
     "sxb.ui.account.calendar.amount": {"text": "金额", "maxLength": 16},
     "sxb.ui.account.calendar.percent": {"text": "百分比", "maxLength": 20},
     "sxb.ui.account.calendar.today_short": {"text": "今", "maxLength": 8},
-    "sxb.ui.account.calendar.up_short": {"text": "盈", "maxLength": 8},
-    "sxb.ui.account.calendar.down_short": {"text": "亏", "maxLength": 8},
     "sxb.ui.account.calendar.cumulative": {"text": "月度累计盈亏", "maxLength": 28},
-    "sxb.ui.account.calendar.distribution": {"text": "日盈亏分布", "maxLength": 24},
+    "sxb.ui.account.calendar.attribution": {"text": "本月资金变化归因", "maxLength": 28},
+    "sxb.ui.account.calendar.attribution_caption": {"text": "账本事件与浮动估值残差", "maxLength": 36},
+    "sxb.ui.account.calendar.attribution_trading": {"text": "已实现交易", "maxLength": 20},
+    "sxb.ui.account.calendar.attribution_other": {"text": "浮动估值及其他", "maxLength": 20},
     "sxb.ui.account.calendar.month_short": {"text": "%s 月", "maxLength": 16},
     "sxb.ui.account.calendar.year_pl": {"text": "年度盈亏", "maxLength": 20},
     "sxb.ui.account.calendar.up_days": {"text": "盈利交易日", "maxLength": 20},

@@ -485,9 +485,9 @@ class MarketScreenerViewTest {
           "porthole must never cover a heatmap tile when the content is sparse");
     }
     assertEquals(
-        6,
+        10,
         context.chamferedRoundedHoleFills().size(),
-        "outer panel and scroll-frame band must each cut the same porthole through three armor layers");
+        "outer panel and scroll-frame band must each cut the porthole through outer rim, shaded/lit bevel, inner channel, and face layers");
   }
 
   @Test

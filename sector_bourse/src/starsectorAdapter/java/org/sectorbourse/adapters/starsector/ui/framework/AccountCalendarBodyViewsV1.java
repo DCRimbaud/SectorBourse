@@ -9,7 +9,6 @@ package org.sectorbourse.adapters.starsector.ui.framework;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 月历和年历正文节点；两者只在生产 retained 页面中构造一次。 */
 final class AccountCalendarBodyViewsV1 {
@@ -108,46 +107,30 @@ final class AccountCalendarBodyViewsV1 {
     private static final int COLUMNS = 6;
     private static final int ROWS = 5;
     private final AccountCalendarContentV1.MonthV1 content;
-    private final AccountDashboardUiSupportV1.PreparedText[] blockHeaders =
-        new AccountDashboardUiSupportV1.PreparedText[6];
     private final AccountDashboardUiSupportV1.PreparedText[] dayLabels =
         new AccountDashboardUiSupportV1.PreparedText[30];
     private final AccountDashboardUiSupportV1.PreparedText[] valueLabels =
         new AccountDashboardUiSupportV1.PreparedText[30];
-    private final DayBlockTexts[] blockTexts = new DayBlockTexts[6];
     private final AccountDashboardUiSupportV1.PreparedText chartTitle;
     private final AccountDashboardUiSupportV1.PreparedText chartHeadline;
     private final AccountDashboardUiSupportV1.PreparedText axisStart;
     private final AccountDashboardUiSupportV1.PreparedText axisMiddle;
     private final AccountDashboardUiSupportV1.PreparedText axisEnd;
-    private final AccountDashboardUiSupportV1.PreparedText distributionTitle;
-    private final List<AccountDashboardUiSupportV1.PreparedText> distributionCounts =
-        new ArrayList<AccountDashboardUiSupportV1.PreparedText>();
-    private final List<AccountDashboardUiSupportV1.PreparedText> distributionLabels =
-        new ArrayList<AccountDashboardUiSupportV1.PreparedText>();
+    private final AccountDashboardUiSupportV1.PreparedText attributionTitle;
+    private final AccountDashboardUiSupportV1.PreparedText attributionCaption;
+    private final List<ContributionTexts> contributionTexts = new ArrayList<ContributionTexts>();
     private UiRect leftCardRect = UiRect.EMPTY;
     private UiRect gridRect = UiRect.EMPTY;
-    private UiRect dayBlockRect = UiRect.EMPTY;
     private UiRect cumulativeRect = UiRect.EMPTY;
-    private UiRect distributionRect = UiRect.EMPTY;
+    private UiRect attributionRect = UiRect.EMPTY;
     private UiRect cumulativePlot = UiRect.EMPTY;
-    private UiRect distributionPlot = UiRect.EMPTY;
+    private UiRect attributionPlot = UiRect.EMPTY;
     private float cellWidth;
     private float cellHeight;
 
     MonthBody(AccountCalendarContentV1.MonthV1 content) {
       super(UiStyle.of().fillWidth(true).fillHeight(true));
       this.content = Objects.requireNonNull(content, "month content");
-      for (int index = 0; index < 6; index++) {
-        blockHeaders[index] =
-            AccountDashboardUiSupportV1.center(content.dayBlockHeaders().get(index), "default", 13);
-        AccountCalendarContentV1.DayBlockV1 block = content.dayBlocks().get(index);
-        blockTexts[index] =
-            new DayBlockTexts(
-                AccountDashboardUiSupportV1.left(block.label(), "default", 13),
-                AccountDashboardUiSupportV1.left(block.detail(), "default", 13),
-                AccountDashboardUiSupportV1.left(block.value(), "insignia15LTaa", 18));
-      }
       for (int index = 0; index < 30; index++) {
         AccountCalendarContentV1.CellV1 cell = content.days().get(index);
         dayLabels[index] =
@@ -166,13 +149,15 @@ final class AccountCalendarBodyViewsV1 {
       axisMiddle =
           AccountDashboardUiSupportV1.center(content.cumulative().axisMiddle(), "default", 13);
       axisEnd = AccountDashboardUiSupportV1.right(content.cumulative().axisEnd(), "default", 13);
-      distributionTitle =
-          AccountDashboardUiSupportV1.left(content.distribution().title(), "insignia15LTaa", 17);
-      for (AccountCalendarContentV1.DistributionBarV1 bar : content.distribution().bars()) {
-        distributionCounts.add(
-            AccountDashboardUiSupportV1.center(
-                Integer.toString(bar.count()), "insignia15LTaa", 13));
-        distributionLabels.add(AccountDashboardUiSupportV1.center(bar.label(), "default", 12));
+      attributionTitle =
+          AccountDashboardUiSupportV1.left(content.attribution().title(), "insignia15LTaa", 17);
+      attributionCaption =
+          AccountDashboardUiSupportV1.left(content.attribution().caption(), "default", 12);
+      for (AccountCalendarContentV1.ContributionV1 row : content.attribution().rows()) {
+        contributionTexts.add(
+            new ContributionTexts(
+                AccountDashboardUiSupportV1.left(row.label(), "default", 13),
+                AccountDashboardUiSupportV1.right(row.valueText(), "insignia15LTaa", 15)));
       }
     }
 
@@ -193,60 +178,42 @@ final class AccountCalendarBodyViewsV1 {
       float gap = 10f;
       float leftWidth = Math.max(320f, Math.min(760f, Math.max(360f, outerWidth * 0.58f)));
       leftWidth = Math.min(leftWidth, Math.max(300f, outerWidth - gap - 220f));
-      float leftHeight =
-          outerHeight < 620f
-              ? Math.max(260f, outerHeight - 126f)
-              : Math.max(500f, Math.min(640f, outerHeight - 150f));
-      // 日历下方日结卡需要稳定的三行文字、进度条和底部金额空间；先为它保留 132px，
-      // 再把剩余高度分给月历网格，避免矮视口把卡片压到无法容纳真实字体行高。
-      leftHeight = Math.min(leftHeight, Math.max(220f, outerHeight - gap - 132f));
-      leftHeight = Math.min(leftHeight, Math.max(220f, outerHeight - gap - 100f));
-      leftCardRect = UiRect.of(assignedBounds.x(), assignedBounds.y(), leftWidth, leftHeight);
+      // 五日汇总卡曾占去月历下方整条高度，但它只是重复每日净额，还让 30 个主日期格变小。
+      // 删除后月历卡直接吃满可用高度，30 日表格成为唯一日期入口，不再用错误列标题暗示五日分组。
+      leftCardRect = UiRect.of(assignedBounds.x(), assignedBounds.y(), leftWidth, outerHeight);
       gridRect =
           UiRect.of(
               leftCardRect.x() + 14f,
-              leftCardRect.y() + 92f,
+              leftCardRect.y() + 62f,
               Math.max(1f, leftCardRect.width() - 28f),
-              Math.max(1f, leftCardRect.height() - 106f));
+              Math.max(1f, leftCardRect.height() - 76f));
       cellWidth = gridRect.width() / COLUMNS;
       cellHeight = gridRect.height() / ROWS;
-      dayBlockRect =
-          UiRect.of(
-              assignedBounds.x(),
-              leftCardRect.bottom() + gap,
-              leftWidth,
-              Math.max(90f, outerHeight - leftHeight - gap));
       float analyticsX = assignedBounds.x() + leftWidth + gap;
       float analyticsWidth = Math.max(1f, outerWidth - leftWidth - gap);
-      float cumulativeHeight = Math.max(160f, (outerHeight - gap) * 0.46f);
+      // 累计曲线看走势，归因卡解释来源；两者各占一半并保留最小可读高度，
+      // 不再把同一批日净额重新装箱成直方图。归因卡至少需要标题、说明和四行方向条。
+      float cumulativeHeight = Math.max(170f, (outerHeight - gap) * 0.52f);
+      cumulativeHeight = Math.min(cumulativeHeight, Math.max(170f, outerHeight - gap - 176f));
       cumulativeRect = UiRect.of(analyticsX, assignedBounds.y(), analyticsWidth, cumulativeHeight);
-      distributionRect =
+      attributionRect =
           UiRect.of(
               analyticsX,
               cumulativeRect.bottom() + gap,
               analyticsWidth,
-              Math.max(120f, outerHeight - cumulativeHeight - gap));
+              Math.max(150f, outerHeight - cumulativeHeight - gap));
       cumulativePlot =
           UiRect.of(
               cumulativeRect.x() + 20f,
               cumulativeRect.y() + 52f,
               Math.max(1f, cumulativeRect.width() - 40f),
               Math.max(70f, cumulativeRect.height() - 86f));
-      distributionPlot =
+      attributionPlot =
           UiRect.of(
-              distributionRect.x() + 22f,
-              distributionRect.y() + 54f,
-              Math.max(1f, distributionRect.width() - 44f),
-              Math.max(80f, distributionRect.height() - 98f));
-      for (int index = 0; index < 6; index++) {
-        blockHeaders[index].layout(Math.max(1, Math.round(cellWidth - 4f)), context);
-        DayBlockTexts block = blockTexts[index];
-        float blockWidth = Math.max(48f, (dayBlockRect.width() - 32f - 8f * 5f) / 6f);
-        int textWidth = Math.max(1, Math.round(blockWidth - 20f));
-        block.label.layout(textWidth, context);
-        block.detail.layout(textWidth, context);
-        block.value.layout(textWidth, context);
-      }
+              attributionRect.x() + 22f,
+              attributionRect.y() + 68f,
+              Math.max(1f, attributionRect.width() - 44f),
+              Math.max(60f, attributionRect.height() - 88f));
       int cellTextWidth = Math.max(1, Math.round(cellWidth - 12f));
       for (int index = 0; index < 30; index++) {
         dayLabels[index].layout(cellTextWidth, context);
@@ -258,11 +225,13 @@ final class AccountCalendarBodyViewsV1 {
       axisStart.layout(46, context);
       axisMiddle.layout(46, context);
       axisEnd.layout(46, context);
-      distributionTitle.layout(Math.max(60, Math.round(distributionRect.width() - 32f)), context);
-      float slot = distributionPlot.width() / Math.max(1, distributionCounts.size());
-      for (int index = 0; index < distributionCounts.size(); index++) {
-        distributionCounts.get(index).layout(Math.max(1, Math.round(slot)), context);
-        distributionLabels.get(index).layout(Math.max(1, Math.round(slot * 2f)), context);
+      attributionTitle.layout(Math.max(60, Math.round(attributionRect.width() * 0.45f)), context);
+      attributionCaption.layout(Math.max(80, Math.round(attributionRect.width() - 32f)), context);
+      int contributionLabelWidth = Math.max(54, Math.round(attributionPlot.width() * 0.58f));
+      int contributionValueWidth = Math.max(48, Math.round(attributionPlot.width() * 0.34f));
+      for (ContributionTexts row : contributionTexts) {
+        row.label.layout(contributionLabelWidth, context);
+        row.value.layout(contributionValueWidth, context);
       }
     }
 
@@ -275,18 +244,6 @@ final class AccountCalendarBodyViewsV1 {
       AccountDashboardUiSupportV1.paintPanel(context, bounds(), 11f, false);
       AccountDashboardUiSupportV1.paintPanel(context, leftCardRect, 11f, true);
       paintChartCards(context, colors);
-      paintDayBlocks(context, colors);
-      float headerY = leftCardRect.y() + 64f;
-      for (int index = 0; index < 6; index++) {
-        blockHeaders[index].draw(
-            context,
-            gridRect.x() + index * cellWidth,
-            headerY,
-            Math.max(1f, cellWidth - 4f),
-            24f,
-            colors.mutedText(),
-            1f);
-      }
       for (int index = 0; index < 30; index++) {
         int column = index % COLUMNS;
         int row = index / COLUMNS;
@@ -306,9 +263,15 @@ final class AccountCalendarBodyViewsV1 {
       }
     }
 
+    /**
+     * 绘制“累计走势 + 月度归因”两张互补分析卡。
+     *
+     * <p>过去这里把右侧下半区让给日盈亏直方图：只显示某个金额档位出现多少次，既不能点回对应日期， 也不能说明收益来源；而且切到百分比模式时标签仍按金额刻度渲染，模式之间自相矛盾。新卡片不再
+     * 重算净额，只把 Presenter 已提交的方向性贡献画成围绕零线的横条，并把当前选中日标在累计曲线上。
+     */
     private void paintChartCards(UiRenderContext context, UiTheme.Colors colors) {
       AccountDashboardUiSupportV1.paintPanel(context, cumulativeRect, 11f, true);
-      AccountDashboardUiSupportV1.paintPanel(context, distributionRect, 11f, false);
+      AccountDashboardUiSupportV1.paintPanel(context, attributionRect, 11f, false);
       chartTitle.draw(
           context,
           cumulativeRect.x() + 16f,
@@ -362,9 +325,32 @@ final class AccountCalendarBodyViewsV1 {
         lastX = x;
         lastY = y;
       }
-      context.drawLines(segments, colors.focus(), 2.2f, 0.96f);
+      // 曲线按整月净额方向读取 LunaLib 配置后的语义色，不再固定画成焦点蓝；
+      // 选中日定位环仍用独立焦点色，因此即使曲线是红/绿也不会丢失当前选择。
+      int curveColor = readableTone(colors, content.cumulative().headlineTone(), colors.surface());
+      context.drawLines(segments, curveColor, 2.2f, 0.96f);
       UiRoundedGlassPaintV1.fill(
-          context, UiRect.of(lastX - 4f, lastY - 4f, 8f, 8f), colors.focus(), 1f, 4f);
+          context, UiRect.of(lastX - 4f, lastY - 4f, 8f, 8f), curveColor, 1f, 4f);
+      int selectedPointIndex = content.cumulative().selectedPointIndex();
+      if (selectedPointIndex >= 0 && selectedPointIndex < points.size()) {
+        // 选中日指示线使用数据焦点色而不是装饰色：它承担“当前右侧检查器对应曲线哪一点”的定位职责，
+        // 不能盖住曲线主体，所以竖线低透明度、节点用空心环加中心点，并在无序列时安全跳过。
+        float selectedX =
+            cumulativePlot.x()
+                + cumulativePlot.width() * selectedPointIndex / Math.max(1, points.size() - 1);
+        float selectedY =
+            cumulativePlot.bottom()
+                - ((points.get(selectedPointIndex).floatValue() - minimum) / span)
+                    * cumulativePlot.height();
+        context.fill(
+            UiRect.of(selectedX - 0.5f, cumulativePlot.y(), 1f, cumulativePlot.height()),
+            colors.focus(),
+            0.30f);
+        UiRoundedGlassPaintV1.fillCircle(context, selectedX, selectedY, 6f, colors.surface(), 1f);
+        UiRoundedGlassPaintV1.outlineCircle(
+            context, selectedX, selectedY, 5.2f, colors.focus(), 0.96f, 1.6f);
+        UiRoundedGlassPaintV1.fillCircle(context, selectedX, selectedY, 2.2f, colors.focus(), 1f);
+      }
       float axisY = cumulativeRect.bottom() - 19f;
       axisStart.draw(context, cumulativePlot.x(), axisY, 46f, 15f, colors.mutedText(), 1f);
       axisMiddle.draw(
@@ -377,121 +363,76 @@ final class AccountCalendarBodyViewsV1 {
           1f);
       axisEnd.draw(context, cumulativePlot.right() - 46f, axisY, 46f, 15f, colors.mutedText(), 1f);
 
-      distributionTitle.draw(
+      attributionTitle.draw(
           context,
-          distributionRect.x() + 16f,
-          distributionRect.y() + 7f,
-          Math.max(60f, distributionRect.width() - 32f),
+          attributionRect.x() + 16f,
+          attributionRect.y() + 7f,
+          Math.max(60f, attributionRect.width() * 0.45f),
           24f,
           colors.text(),
           1f);
-      float zeroX = distributionPlot.x() + distributionPlot.width() * 0.5f;
-      context.fill(
-          UiRect.of(zeroX, distributionPlot.y(), 1f, distributionPlot.height()),
-          colors.text(),
-          0.24f);
-      int maximumCount = 1;
-      for (AccountCalendarContentV1.DistributionBarV1 bar : content.distribution().bars()) {
-        maximumCount = Math.max(maximumCount, bar.count());
-      }
-      float slot = distributionPlot.width() / content.distribution().bars().size();
-      int barCount = content.distribution().bars().size();
-      // 偶数槽位隔一个画一个标签；若末槽是奇数槽，则额外显示末槽并跳过紧邻的倒数第二槽，
-      // 否则两个 2×slot 宽标签会直接叠在一起。奇数条数据本身已由偶数槽覆盖末槽。
-      boolean labelOddLastSlot = barCount > 1 && (barCount - 1) % 2 != 0;
-      for (int index = 0; index < content.distribution().bars().size(); index++) {
-        AccountCalendarContentV1.DistributionBarV1 bar = content.distribution().bars().get(index);
-        if (bar.count() <= 0) {
-          continue;
-        }
-        float barHeight =
-            Math.max(6f, distributionPlot.height() * bar.count() / (float) maximumCount);
-        float barWidth = Math.max(8f, slot * 0.60f);
-        float x = distributionPlot.x() + index * slot + (slot - barWidth) * 0.5f;
-        UiRect barRect = UiRect.of(x, distributionPlot.bottom() - barHeight, barWidth, barHeight);
-        UiRoundedGlassPaintV1.fillArmor(context, barRect, bar.tone().argb(colors), 0.98f, 7f);
-        distributionCounts
-            .get(index)
-            .draw(
-                context,
-                x - slot * 0.15f,
-                barRect.y() - 18f,
-                Math.max(1f, slot * 1.3f),
-                16f,
-                readableTone(colors, bar.tone(), AccountDashboardUiSupportV1.panelSurface(colors)),
-                1f);
-        boolean showLabel =
-            (index & 1) == 0 && !(labelOddLastSlot && index == barCount - 2)
-                || (labelOddLastSlot && index == barCount - 1);
-        if (showLabel) {
-          distributionLabels
-              .get(index)
-              .draw(
-                  context,
-                  distributionPlot.x() + index * slot - slot * 0.5f,
-                  distributionPlot.bottom() + 6f,
-                  Math.max(1f, slot * 2f),
-                  18f,
-                  colors.mutedText(),
-                  1f);
-        }
-      }
-    }
-
-    private void paintDayBlocks(UiRenderContext context, UiTheme.Colors colors) {
-      AccountDashboardUiSupportV1.paintPanel(context, dayBlockRect, 11f, false);
-      float gap = 8f;
-      float tileWidth = Math.max(40f, (dayBlockRect.width() - 32f - gap * 5f) / 6f);
-      float tileY = dayBlockRect.y() + 36f;
-      float tileHeight = Math.max(84f, dayBlockRect.height() - 48f);
-      for (int index = 0; index < 6; index++) {
-        float tileX = dayBlockRect.x() + 16f + index * (tileWidth + gap);
-        UiRect tile = UiRect.of(tileX, tileY, tileWidth, tileHeight);
-        UiRoundedGlassPaintV1.fillArmor(context, tile, colors.surfaceAlternate(), 0.86f, 8f);
-        AccountCalendarContentV1.DayBlockV1 block = content.dayBlocks().get(index);
-        DayBlockTexts text = blockTexts[index];
-        int labelHeight = Math.max(1, text.label.lineHeight());
-        int detailHeight = Math.max(1, text.detail.lineHeight());
-        int valueHeight = Math.max(1, text.value.lineHeight());
-        float labelY = tile.y() + 5f;
-        float progressY = labelY + labelHeight + 3f;
-        float valueY = tile.bottom() - 4f - valueHeight;
-        float detailY = valueY - 2f - detailHeight;
+      attributionCaption.draw(
+          context,
+          attributionRect.x() + 16f,
+          attributionRect.y() + 31f,
+          Math.max(80f, attributionRect.width() - 32f),
+          18f,
+          colors.mutedText(),
+          1f);
+      float zeroX = attributionPlot.x() + attributionPlot.width() * 0.5f;
+      float halfWidth = Math.max(1f, attributionPlot.width() * 0.5f - 2f);
+      int rowCount = Math.max(1, content.attribution().rows().size());
+      float rowHeight = attributionPlot.height() / rowCount;
+      int labelWidth = Math.max(54, Math.round(attributionPlot.width() * 0.58f));
+      int valueWidth = Math.max(48, Math.round(attributionPlot.width() * 0.34f));
+      float barHeight = Math.max(8f, Math.min(13f, rowHeight * 0.24f));
+      for (int index = 0; index < content.attribution().rows().size(); index++) {
+        AccountCalendarContentV1.ContributionV1 row = content.attribution().rows().get(index);
+        ContributionTexts text = contributionTexts.get(index);
+        float rowY = attributionPlot.y() + index * rowHeight;
         text.label.draw(
             context,
-            tile.x() + 10f,
-            labelY,
-            Math.max(1f, tile.width() - 20f),
-            labelHeight,
-            colors.mutedText(),
-            1f);
-        AccountDashboardUiSupportV1.paintSemanticProgressTrack(
-            context,
-            UiRect.of(tile.x() + 10f, progressY, Math.max(1f, tile.width() - 20f), 9f),
-            block.fraction(),
-            block.tone());
-        text.detail.draw(
-            context,
-            tile.x() + 10f,
-            detailY,
-            Math.max(1f, tile.width() - 20f),
-            detailHeight,
-            colors.mutedText(),
+            attributionPlot.x(),
+            rowY,
+            labelWidth,
+            Math.min(20f, rowHeight * 0.42f),
+            colors.text(),
             1f);
         text.value.draw(
             context,
-            tile.x() + 10f,
-            valueY,
-            Math.max(1f, tile.width() - 20f),
-            valueHeight,
-            readableTone(
-                colors,
-                block.tone(),
-                TradingWorkstationPaletteV1.mixRgb(
-                    AccountDashboardUiSupportV1.panelSurface(colors),
-                    colors.surfaceAlternate(),
-                    0.72f)),
+            attributionPlot.right() - valueWidth,
+            rowY,
+            valueWidth,
+            Math.min(20f, rowHeight * 0.42f),
+            readableTone(colors, row.tone(), AccountDashboardUiSupportV1.panelSurface(colors)),
             1f);
+        float barY = rowY + Math.min(25f, rowHeight * 0.52f);
+        float barMidY = barY + barHeight * 0.5f;
+        // 每个分类各自保留一根零线短刻度，横条从零向正或负方向展开；不能把四类金额堆成总和，
+        // 因为净值中的浮动估值残差与已实现/股息/费用并非同一账本流量口径。
+        context.fill(
+            UiRect.of(zeroX - 0.5f, barMidY - barHeight * 0.72f, 1f, barHeight * 1.44f),
+            colors.border(),
+            0.72f);
+        float endpoint = zeroX + row.signedFraction() * halfWidth;
+        float barStart = Math.min(zeroX, endpoint);
+        float barWidth = Math.abs(endpoint - zeroX);
+        if (barWidth >= 1f) {
+          int barColor =
+              row.tone().isDirectional()
+                  ? colors.directionalDataFill(row.tone())
+                  : row.tone().argb(colors);
+          UiRoundedGlassPaintV1.fillArmor(
+              context,
+              UiRect.of(barStart, barY, barWidth, barHeight),
+              barColor,
+              0.98f,
+              barHeight * 0.5f);
+        }
+        if (index + 1 < content.attribution().rows().size()) {
+          AccountDashboardUiSupportV1.hairline(
+              context, attributionPlot.x(), rowY + rowHeight - 1f, attributionPlot.right(), false);
+        }
       }
     }
 
@@ -530,17 +471,14 @@ final class AccountCalendarBodyViewsV1 {
       return cell != null && cell.enabled();
     }
 
-    private static final class DayBlockTexts {
+    private static final class ContributionTexts {
       private final AccountDashboardUiSupportV1.PreparedText label;
-      private final AccountDashboardUiSupportV1.PreparedText detail;
       private final AccountDashboardUiSupportV1.PreparedText value;
 
-      private DayBlockTexts(
+      private ContributionTexts(
           AccountDashboardUiSupportV1.PreparedText label,
-          AccountDashboardUiSupportV1.PreparedText detail,
           AccountDashboardUiSupportV1.PreparedText value) {
         this.label = label;
-        this.detail = detail;
         this.value = value;
       }
     }

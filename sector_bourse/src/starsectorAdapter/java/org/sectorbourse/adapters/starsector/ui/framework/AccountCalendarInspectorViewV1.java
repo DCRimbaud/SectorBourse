@@ -182,11 +182,12 @@ public final class AccountCalendarInspectorViewV1 extends UiNode implements Reta
     UiRect chip = UiRect.of(selectedRect.right() - 16f - 78f, selectedRect.y() + 10f, 78f, 23f);
     AccountDashboardUiSupportV1.paintSoftChip(
         context, chip, content.selectedDay().statusTone(), 8f);
+    int chipInset = UiBoxes.ARMOR_TEXT_INSET_COMPACT;
     selectedStatus.draw(
         context,
-        chip.x() + 3f,
+        chip.x() + chipInset,
         chip.y(),
-        chip.width() - 6f,
+        chip.width() - chipInset * 2f,
         chip.height(),
         AccountDashboardUiSupportV1.softChipText(colors, content.selectedDay().statusTone()),
         1f);

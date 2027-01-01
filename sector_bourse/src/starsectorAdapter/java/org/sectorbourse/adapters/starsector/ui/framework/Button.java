@@ -204,18 +204,24 @@ public final class Button extends UiNode {
   @Override
   public MeasureResult measure(
       MeasureSpec widthSpec, MeasureSpec heightSpec, UiTextMeasureContext context) {
-    int padding = style().padding();
-    int widthLimit = UiBoxes.contentLimit(widthSpec, padding);
+    // 装甲底板会吃掉节点两侧约 2–3.5px，文本可用宽度必须按最大内边距计算；
+    // 垂直方向仍沿用调用方声明的 padding，避免固定高度按钮被二次压缩。
+    int horizontalPadding = horizontalContentInset();
+    int verticalPadding = style().padding();
+    int widthLimit = UiBoxes.horizontalContentLimit(widthSpec, horizontalPadding);
     textLayout = UiTextLayoutEngineV1.layout(label, textStyle, widthLimit, context);
     int desiredWidth =
-        UiBoxes.safeAdd((int) Math.ceil(textLayout.width()), UiBoxes.safeAdd(padding, padding));
-    int desiredHeight = UiBoxes.safeAdd(textLayout.height(), UiBoxes.safeAdd(padding, padding));
+        UiBoxes.safeAdd(
+            (int) Math.ceil(textLayout.width()),
+            UiBoxes.safeAdd(horizontalPadding, horizontalPadding));
+    int desiredHeight =
+        UiBoxes.safeAdd(textLayout.height(), UiBoxes.safeAdd(verticalPadding, verticalPadding));
     return UiSizing.resolve(style(), widthSpec, heightSpec, desiredWidth, desiredHeight);
   }
 
   @Override
   protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
-    UiBoxes.Box content = UiBoxes.contentBox(assignedBounds, style().padding());
+    UiBoxes.Box content = UiBoxes.horizontalContentBox(assignedBounds, horizontalContentInset());
     textLayout =
         UiTextLayoutEngineV1.layout(label, textStyle, Math.max(1, content.width()), context);
   }
@@ -231,7 +237,7 @@ public final class Button extends UiNode {
     if (drawChrome) {
       paintClickPulse(context, theme);
     }
-    UiBoxes.Box content = UiBoxes.contentBox(bounds(), style().padding());
+    UiBoxes.Box content = UiBoxes.horizontalContentBox(bounds(), horizontalContentInset());
     if (!content.isPositive()) {
       return;
     }
@@ -276,6 +282,17 @@ public final class Button extends UiNode {
     } finally {
       context.popClip();
     }
+  }
+
+  /**
+   * 返回当前按钮文本实际使用的水平安全边距。
+   *
+   * <p>绘制装甲底板的按钮不能让调用方传入的 0–4px 内边距直接决定文字边界，否则共享三层实心
+   * 环带会侵入字形安全区，长中文、英文和数字在缩放后尤其容易压框。无底板按钮由父级负责背景和边距， 因此继续完全尊重调用方 padding，不改变叠层命中控件的透明几何。
+   */
+  private int horizontalContentInset() {
+    int requested = style().padding();
+    return drawChrome ? Math.max(requested, UiBoxes.ARMOR_TEXT_INSET) : requested;
   }
 
   @Override

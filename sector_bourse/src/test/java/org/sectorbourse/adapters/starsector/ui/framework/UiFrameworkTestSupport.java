@@ -47,6 +47,9 @@ final class UiFrameworkTestSupport {
     private final List<String> chamferedFills = new ArrayList<String>();
     private final List<String> roundedHoleFills = new ArrayList<String>();
     private final List<String> chamferedRoundedHoleFills = new ArrayList<String>();
+    // 舷窗测试既要保留可读调用摘要，也要保留结构化孔位；字符串里的浮点格式会随追加的外框安全带变化，
+    // 直接拿原始 hole 文本做 contains 会把“正确的扩孔”误判成回归，这里单独记录后端真实收到的孔矩形。
+    private final List<UiRect> chamferedRoundedHoleBounds = new ArrayList<UiRect>();
     private final List<String> chamferedRectHoleFills = new ArrayList<String>();
     private final List<String> roundedStrokes = new ArrayList<String>();
     private final List<String> chamferedStrokes = new ArrayList<String>();
@@ -174,6 +177,7 @@ final class UiFrameworkTestSupport {
               + Integer.toHexString(argb)
               + ":"
               + opacity);
+      chamferedRoundedHoleBounds.add(holeBounds);
       recordChamferedSurface(
           outerBounds,
           "cuts="
@@ -461,6 +465,10 @@ final class UiFrameworkTestSupport {
 
     List<String> chamferedRoundedHoleFills() {
       return Collections.unmodifiableList(chamferedRoundedHoleFills);
+    }
+
+    List<UiRect> chamferedRoundedHoleBounds() {
+      return Collections.unmodifiableList(chamferedRoundedHoleBounds);
     }
 
     List<String> chamferedRectHoleFills() {

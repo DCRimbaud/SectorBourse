@@ -1,7 +1,8 @@
 /*
  * 职责：声明账户独立交易日历在月历/年历、金额/百分比下的完整不可变内容。
  * 数据流：Presenter 将真实每日账本与格式化结果装入派生类，生产视图和离线预览共同消费。
- * 不变量：月历固定 30 个游戏日、6 个五日区间；年历固定 4 项指标与 12 个月；所有比例位于 [0,1]。
+ * 不变量：月历固定 30 个游戏日并附带一条累计曲线与四类资金变化归因；年历固定 4 项指标与 12 个月；
+ * 所有比例位于 [0,1]，方向性归因使用带符号比例以保留流入/流出方向。
  * 边界：不读取日期时钟、不计算盈亏，也不绘制像素；非法数量在构造期拒绝。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
@@ -204,47 +205,6 @@ public abstract class AccountCalendarContentV1 {
     }
   }
 
-  /** 月历下方六个五日区间的统计卡。 */
-  public static final class DayBlockV1 {
-    private final String label;
-    private final String detail;
-    private final String value;
-    private final float fraction;
-    private final UiSemanticToneV1 tone;
-
-    public DayBlockV1(
-        String label, String detail, String value, float fraction, UiSemanticToneV1 tone) {
-      this.label = requireText(label, "day block label");
-      this.detail = requireText(detail, "day block detail");
-      this.value = requireText(value, "day block value");
-      if (!Float.isFinite(fraction) || fraction < 0f || fraction > 1f) {
-        throw new IllegalArgumentException("day block fraction must be in [0,1]");
-      }
-      this.fraction = fraction;
-      this.tone = Objects.requireNonNull(tone, "day block tone");
-    }
-
-    public String label() {
-      return label;
-    }
-
-    public String detail() {
-      return detail;
-    }
-
-    public String value() {
-      return value;
-    }
-
-    public float fraction() {
-      return fraction;
-    }
-
-    public UiSemanticToneV1 tone() {
-      return tone;
-    }
-  }
-
   /** 累计曲线卡。 */
   public static final class CumulativeChartV1 {
     private final String title;
@@ -254,6 +214,7 @@ public abstract class AccountCalendarContentV1 {
     private final String axisStart;
     private final String axisMiddle;
     private final String axisEnd;
+    private final int selectedPointIndex;
 
     public CumulativeChartV1(
         String title,
@@ -262,7 +223,8 @@ public abstract class AccountCalendarContentV1 {
         List<Float> points,
         String axisStart,
         String axisMiddle,
-        String axisEnd) {
+        String axisEnd,
+        int selectedPointIndex) {
       this.title = requireText(title, "chart title");
       this.headline = requireText(headline, "chart headline");
       this.headlineTone = Objects.requireNonNull(headlineTone, "chart tone");
@@ -281,6 +243,10 @@ public abstract class AccountCalendarContentV1 {
       this.axisStart = requireText(axisStart, "chart start axis");
       this.axisMiddle = requireText(axisMiddle, "chart middle axis");
       this.axisEnd = requireText(axisEnd, "chart end axis");
+      if (selectedPointIndex < -1 || selectedPointIndex >= copied.size()) {
+        throw new IllegalArgumentException("selected chart point index is out of range");
+      }
+      this.selectedPointIndex = selectedPointIndex;
     }
 
     public String title() {
@@ -310,29 +276,45 @@ public abstract class AccountCalendarContentV1 {
     public String axisEnd() {
       return axisEnd;
     }
+
+    /** 返回当前选中日期在曲线点集中的下标；选中日不在已观察区间时为 -1。 */
+    public int selectedPointIndex() {
+      return selectedPointIndex;
+    }
   }
 
-  /** 分布直方图单柱。 */
-  public static final class DistributionBarV1 {
+  /**
+   * 月度资金变化的一类可解释来源。
+   *
+   * <p>{@code signedFraction} 以本月最大绝对贡献归一化并保留正负号，用来把条从零线向左或向右展开； 它只表达同类之间的相对量级，不把不同口径的金额相加伪造利润。
+   */
+  public static final class ContributionV1 {
     private final String label;
-    private final int count;
+    private final String valueText;
+    private final float signedFraction;
     private final UiSemanticToneV1 tone;
 
-    public DistributionBarV1(String label, int count, UiSemanticToneV1 tone) {
-      this.label = requireText(label, "distribution label");
-      if (count < 0) {
-        throw new IllegalArgumentException("distribution count must not be negative");
+    public ContributionV1(
+        String label, String valueText, float signedFraction, UiSemanticToneV1 tone) {
+      this.label = requireText(label, "contribution label");
+      this.valueText = requireText(valueText, "contribution value");
+      if (!Float.isFinite(signedFraction) || signedFraction < -1f || signedFraction > 1f) {
+        throw new IllegalArgumentException("contribution fraction must be in [-1,1]");
       }
-      this.count = count;
-      this.tone = Objects.requireNonNull(tone, "distribution tone");
+      this.signedFraction = signedFraction;
+      this.tone = Objects.requireNonNull(tone, "contribution tone");
     }
 
     public String label() {
       return label;
     }
 
-    public int count() {
-      return count;
+    public String valueText() {
+      return valueText;
+    }
+
+    public float signedFraction() {
+      return signedFraction;
     }
 
     public UiSemanticToneV1 tone() {
@@ -340,29 +322,40 @@ public abstract class AccountCalendarContentV1 {
     }
   }
 
-  /** 日盈亏分布卡。 */
-  public static final class DistributionV1 {
+  /**
+   * 月度资金变化归因卡。
+   *
+   * <p>这里故意不沿用日盈亏直方图：直方图只能告诉玩家“有多少天涨跌落在某区间”，既看不到具体日期， 也不能回答收益从哪里来。归因卡直接列出已实现交易、股息、费用与借券以及浮动估值/其他残差，
+   * 四个数围绕同一个月度净额解释来源；其中“其他”是契约定义的残差类别，不冒充已实现利润。
+   */
+  public static final class AttributionV1 {
     private final String title;
-    private final List<DistributionBarV1> bars;
+    private final String caption;
+    private final List<ContributionV1> rows;
 
-    public DistributionV1(String title, List<DistributionBarV1> bars) {
-      this.title = requireText(title, "distribution title");
-      if (bars == null || bars.isEmpty()) {
-        throw new IllegalArgumentException("distribution requires bars");
+    public AttributionV1(String title, String caption, List<ContributionV1> rows) {
+      this.title = requireText(title, "attribution title");
+      this.caption = requireText(caption, "attribution caption");
+      if (rows == null || rows.isEmpty()) {
+        throw new IllegalArgumentException("attribution requires rows");
       }
-      List<DistributionBarV1> copied = new ArrayList<DistributionBarV1>(bars.size());
-      for (DistributionBarV1 bar : bars) {
-        copied.add(Objects.requireNonNull(bar, "distribution bar"));
+      List<ContributionV1> copied = new ArrayList<ContributionV1>(rows.size());
+      for (ContributionV1 row : rows) {
+        copied.add(Objects.requireNonNull(row, "attribution row"));
       }
-      this.bars = Collections.unmodifiableList(copied);
+      this.rows = Collections.unmodifiableList(copied);
     }
 
     public String title() {
       return title;
     }
 
-    public List<DistributionBarV1> bars() {
-      return bars;
+    public String caption() {
+      return caption;
+    }
+
+    public List<ContributionV1> rows() {
+      return rows;
     }
   }
 
@@ -457,19 +450,15 @@ public abstract class AccountCalendarContentV1 {
   /** 月历主视图内容。 */
   public static final class MonthV1 extends AccountCalendarContentV1 {
     private final List<CellV1> days;
-    private final List<String> dayBlockHeaders;
-    private final List<DayBlockV1> dayBlocks;
     private final CumulativeChartV1 cumulative;
-    private final DistributionV1 distribution;
+    private final AttributionV1 attribution;
 
     public MonthV1(
         ToolbarV1 toolbar,
         boolean percentMode,
         List<CellV1> days,
-        List<String> dayBlockHeaders,
-        List<DayBlockV1> dayBlocks,
         CumulativeChartV1 cumulative,
-        DistributionV1 distribution) {
+        AttributionV1 attribution) {
       super(toolbar, percentMode);
       if (days == null || days.size() != 30) {
         throw new IllegalArgumentException("month calendar requires 30 cells");
@@ -483,40 +472,20 @@ public abstract class AccountCalendarContentV1 {
         copiedDays.add(cell);
       }
       this.days = Collections.unmodifiableList(copiedDays);
-      if (dayBlockHeaders == null || dayBlockHeaders.size() != 6) {
-        throw new IllegalArgumentException("month calendar requires six block headers");
-      }
-      this.dayBlockHeaders = immutableText(dayBlockHeaders, "day block header");
-      if (dayBlocks == null || dayBlocks.size() != 6) {
-        throw new IllegalArgumentException("month calendar requires six day blocks");
-      }
-      List<DayBlockV1> copiedBlocks = new ArrayList<DayBlockV1>(6);
-      for (DayBlockV1 block : dayBlocks) {
-        copiedBlocks.add(Objects.requireNonNull(block, "day block"));
-      }
-      this.dayBlocks = Collections.unmodifiableList(copiedBlocks);
       this.cumulative = Objects.requireNonNull(cumulative, "cumulative chart");
-      this.distribution = Objects.requireNonNull(distribution, "distribution");
+      this.attribution = Objects.requireNonNull(attribution, "attribution");
     }
 
     public List<CellV1> days() {
       return days;
     }
 
-    public List<String> dayBlockHeaders() {
-      return dayBlockHeaders;
-    }
-
-    public List<DayBlockV1> dayBlocks() {
-      return dayBlocks;
-    }
-
     public CumulativeChartV1 cumulative() {
       return cumulative;
     }
 
-    public DistributionV1 distribution() {
-      return distribution;
+    public AttributionV1 attribution() {
+      return attribution;
     }
   }
 

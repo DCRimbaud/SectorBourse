@@ -329,7 +329,20 @@ public final class AccountInspectorViewV1 extends UiContainer implements Retaine
       return;
     }
     AccountDashboardUiSupportV1.paintPanel(context, transferRect, 12f, true);
-    AccountDashboardUiSupportV1.paintPanel(context, calendarRect, 12f, false);
+    // 交易日历卡在布局阶段已经预留真实舷窗区域；绘制面层必须按同一孔位裁空，
+    // 否则父壳层虽然已经透出 Campaign，后面的不透明卡片仍会把它完整盖成白块。
+    // 没有足够剩余高度时 portholeBounds 为空，此时保持完整卡片，不伪造开口。
+    if (portholeBounds.isPositive()) {
+      UiRoundedGlassPaintV1.fillPanelWithPortholeOpening(
+          context,
+          calendarRect,
+          12f,
+          AccountDashboardUiSupportV1.panelSurface(context.theme().colors()),
+          1f,
+          portholeBounds);
+    } else {
+      AccountDashboardUiSupportV1.paintPanel(context, calendarRect, 12f, false);
+    }
     AccountDashboardUiSupportV1.paintPanel(context, obligationsRect, 12f, false);
     paintTransferStatic(context);
     paintCalendarStatic(context);
@@ -369,8 +382,15 @@ public final class AccountInspectorViewV1 extends UiContainer implements Retaine
     // 因而右侧文本仍按 surfaceAlternate 进行对比度计算，不改变原有信息层级。
     UiRoundedGlassPaintV1.fillPanel(
         context, chip, colors.surfaceAlternate(), 1f, 8f, colors.border(), 0.10f);
+    int chipInset = UiBoxes.ARMOR_TEXT_INSET_COMPACT;
     transferAvailable.draw(
-        context, chip.x() + 4f, chip.y(), chip.width() - 8f, chip.height(), colors.focus(), 1f);
+        context,
+        chip.x() + chipInset,
+        chip.y(),
+        chip.width() - chipInset * 2f,
+        chip.height(),
+        colors.focus(),
+        1f);
   }
 
   private void paintCalendarStatic(UiRenderContext context) {
@@ -404,11 +424,14 @@ public final class AccountInspectorViewV1 extends UiContainer implements Retaine
       // 不把涨跌色铺进结构边，避免事件类型被误解成方向信号。
       UiRoundedGlassPaintV1.fillPanel(
           context, dateChip, colors.surface(), 1f, 7f, notice.tone.argb(colors), 0.24f);
+      // 日期徽章只有 54px 宽，旧 2px 边距在共享装甲内圈下会压到斜切角；
+      // 4px 紧凑安全区仍能容纳短游戏日期，同时保证中英文与缩放后不截断。
+      int dateInset = UiBoxes.ARMOR_TEXT_INSET_COMPACT;
       notice.date.draw(
           context,
-          dateChip.x() + 2f,
+          dateChip.x() + dateInset,
           dateChip.y(),
-          dateChip.width() - 4f,
+          dateChip.width() - dateInset * 2f,
           dateChip.height(),
           notice.tone.argb(colors),
           1f);

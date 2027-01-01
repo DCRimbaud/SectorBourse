@@ -24,7 +24,6 @@ public final class AccountFixtureContentV1 {
   private static final int SAMPLE_TODAY = 26;
   private static final int GAME_MONTHS = 12;
   private static final int GAME_DAYS = 30;
-  private static final int DAY_BLOCK_SIZE = 5;
   private static final double RETURN_BASE = 180_000d;
   private static final String[] POSITION_FILTER_IDS = {"all", "long", "short"};
 
@@ -577,36 +576,6 @@ public final class AccountFixtureContentV1 {
                 observed,
                 () -> actions.accept("sxb.account.calendar.day:" + gameDay)));
       }
-      double[] totals = dayBlockTotals();
-      double max = 1d;
-      for (double total : totals) {
-        max = Math.max(max, Math.abs(total));
-      }
-      int[] up = new int[6];
-      int[] down = new int[6];
-      for (int day = 1; day <= SAMPLE_TODAY; day++) {
-        double pnl = sampleDailyPnl(SAMPLE_MONTH, day);
-        int block = (day - 1) / DAY_BLOCK_SIZE;
-        if (pnl > 0d) {
-          up[block]++;
-        } else if (pnl < 0d) {
-          down[block]++;
-        }
-      }
-      List<AccountCalendarContentV1.DayBlockV1> blocks = new ArrayList<>();
-      for (int block = 0; block < 6; block++) {
-        String detail =
-            copy(
-                String.format(Locale.ROOT, "%d 盈 / %d 亏", up[block], down[block]),
-                String.format(Locale.ROOT, "%d↑ / %d↓", up[block], down[block]));
-        blocks.add(
-            new AccountCalendarContentV1.DayBlockV1(
-                dayBlockLabel(block),
-                detail,
-                formatCompact(totals[block]),
-                (float) (Math.abs(totals[block]) / max),
-                toneForValue(totals[block])));
-      }
       List<Float> cumulative = new ArrayList<>();
       double sum = 0d;
       for (int day = 1; day <= SAMPLE_TODAY; day++) {
@@ -621,33 +590,36 @@ public final class AccountFixtureContentV1 {
               cumulative,
               "01",
               String.format(Locale.ROOT, "%02d", Math.max(1, cumulative.size() / 2)),
-              String.format(Locale.ROOT, "%02d", cumulative.size()));
-      int[] bins = new int[8];
-      for (int day = 1; day <= SAMPLE_TODAY; day++) {
-        double pnl = sampleDailyPnl(SAMPLE_MONTH, day);
-        if (pnl == 0d) {
-          continue;
-        }
-        int bin = Math.max(0, Math.min(7, (int) ((pnl + 4500d) / 9000d * 8d)));
-        bins[bin]++;
+              String.format(Locale.ROOT, "%02d", cumulative.size()),
+              cumulative.size() - 1);
+      double monthPnl = monthTotal(SAMPLE_MONTH);
+      double realized = monthPnl * 0.46d;
+      double dividends = 2400d;
+      double expenses = -860d;
+      double valuationAndOther = monthPnl - realized - dividends - expenses;
+      double[] contributionValues = {realized, dividends, expenses, valuationAndOther};
+      double maxContribution = 1d;
+      for (double value : contributionValues) {
+        maxContribution = Math.max(maxContribution, Math.abs(value));
       }
-      String[] binLabels = {"-4.5K", "-3.4K", "-2.3K", "-1.1K", "0", "+1.1K", "+2.3K", "+4.5K"};
-      List<AccountCalendarContentV1.DistributionBarV1> bars = new ArrayList<>();
-      for (int index = 0; index < bins.length; index++) {
-        bars.add(
-            new AccountCalendarContentV1.DistributionBarV1(
-                binLabels[index],
-                bins[index],
-                index < 4 ? UiSemanticToneV1.NEGATIVE : UiSemanticToneV1.POSITIVE));
+      List<String> contributionLabels =
+          translated(Arrays.asList("已实现交易", "股息收入", "费用与借券", "浮动估值及其他"));
+      List<AccountCalendarContentV1.ContributionV1> contributions = new ArrayList<>();
+      for (int index = 0; index < contributionValues.length; index++) {
+        double value = contributionValues[index];
+        contributions.add(
+            new AccountCalendarContentV1.ContributionV1(
+                contributionLabels.get(index),
+                formatCalendarValue(value, percent),
+                (float) (value / maxContribution),
+                toneForValue(value)));
       }
-      return new AccountCalendarContentV1.MonthV1(
-          toolbar,
-          percent,
-          cells,
-          translated(Arrays.asList("01-05", "06-10", "11-15", "16-20", "21-25", "26-30")),
-          blocks,
-          chart,
-          new AccountCalendarContentV1.DistributionV1("日盈亏分布", bars));
+      AccountCalendarContentV1.AttributionV1 attribution =
+          new AccountCalendarContentV1.AttributionV1(
+              copy("本月资金变化归因", "What moved the account"),
+              copy("账本事件与浮动估值残差", "Event flows plus mark-to-market residual"),
+              contributions);
+      return new AccountCalendarContentV1.MonthV1(toolbar, percent, cells, chart, attribution);
     }
     List<AccountCalendarContentV1.YearMetricV1> metrics =
         Arrays.asList(
@@ -860,16 +832,6 @@ public final class AccountFixtureContentV1 {
     return remainder < 0 ? remainder + modulus : remainder;
   }
 
-  private static double[] dayBlockTotals() {
-    double[] totals = new double[6];
-    for (int day = 1; day <= GAME_DAYS; day++) {
-      if (hasObservation(SAMPLE_MONTH, day)) {
-        totals[(day - 1) / DAY_BLOCK_SIZE] += sampleDailyPnl(SAMPLE_MONTH, day);
-      }
-    }
-    return totals;
-  }
-
   private static double monthTotal(int month) {
     double total = 0d;
     for (int day = 1; day <= GAME_DAYS; day++) {
@@ -1004,11 +966,6 @@ public final class AccountFixtureContentV1 {
       }
     }
     return worst;
-  }
-
-  private static String dayBlockLabel(int index) {
-    int first = index * DAY_BLOCK_SIZE + 1;
-    return String.format(Locale.ROOT, "%02d-%02d", first, first + DAY_BLOCK_SIZE - 1);
   }
 
   private static String monthTitle(int month) {

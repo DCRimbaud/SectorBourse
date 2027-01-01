@@ -591,26 +591,22 @@ final class CompanyBreakdownViewV1 extends UiContainer {
 
     @Override
     protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
-      int w = Math.max(1, Math.round(assignedBounds.width()));
+      int inset = UiBoxes.ARMOR_TEXT_INSET_WIDE;
+      int x = Math.round(assignedBounds.x()) + inset;
+      int w = Math.max(1, Math.round(assignedBounds.width()) - inset * 2);
       int labelWidth = Math.round(w * 0.42f);
       int valueWidth = Math.round(w * 0.30f);
       int trailingWidth = Math.max(1, w - labelWidth - valueWidth);
       UiLayoutPass.layoutChild(
-          label,
-          UiRect.of(assignedBounds.x(), assignedBounds.y(), labelWidth, assignedBounds.height()),
-          context);
+          label, UiRect.of(x, assignedBounds.y(), labelWidth, assignedBounds.height()), context);
       UiLayoutPass.layoutChild(
           value,
-          UiRect.of(
-              assignedBounds.x() + labelWidth,
-              assignedBounds.y(),
-              valueWidth,
-              assignedBounds.height()),
+          UiRect.of(x + labelWidth, assignedBounds.y(), valueWidth, assignedBounds.height()),
           context);
       UiLayoutPass.layoutChild(
           trailing,
           UiRect.of(
-              assignedBounds.x() + labelWidth + valueWidth,
+              x + labelWidth + valueWidth,
               assignedBounds.y(),
               trailingWidth,
               assignedBounds.height()),
@@ -733,17 +729,18 @@ final class CompanyBreakdownViewV1 extends UiContainer {
 
     @Override
     protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
-      int labelWidth = Math.round(assignedBounds.width() * 0.56f);
+      int inset = UiBoxes.ARMOR_TEXT_INSET_WIDE;
+      int x = Math.round(assignedBounds.x()) + inset;
+      int w = Math.max(1, Math.round(assignedBounds.width()) - inset * 2);
+      int labelWidth = Math.round(w * 0.56f);
       UiLayoutPass.layoutChild(
-          label,
-          UiRect.of(assignedBounds.x(), assignedBounds.y(), labelWidth, assignedBounds.height()),
-          context);
+          label, UiRect.of(x, assignedBounds.y(), labelWidth, assignedBounds.height()), context);
       UiLayoutPass.layoutChild(
           number,
           UiRect.of(
-              assignedBounds.x() + labelWidth,
+              x + labelWidth,
               assignedBounds.y(),
-              Math.max(1, assignedBounds.width() - labelWidth),
+              Math.max(1, w - labelWidth),
               assignedBounds.height()),
           context);
     }

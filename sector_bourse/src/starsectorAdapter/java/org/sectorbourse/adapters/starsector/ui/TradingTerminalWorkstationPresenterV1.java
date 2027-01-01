@@ -3002,7 +3002,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                     notAvailable,
                     0f,
                     CompanyResearchContentV1.ToneV1.MUTED)),
-            Collections.<CompanyResearchContentV1.ProgressItemV1>emptyList(),
+            Collections.<CompanyResearchContentV1.QuarterRowV1>emptyList(),
             "",
             session()
                 .productLabel(
@@ -3409,18 +3409,17 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             companyCoveragePercentText(state),
             companyCoverageFraction(state),
             CompanyResearchContentV1.ToneV1.INFO));
-    // 季度柱状图只消费 Rust 在季末提交并由 ABI57 返回的真实季度历史；若尚未跨越完整季度，
-    // 列表自然只有一个当前季度柱，不能用当前值倒推出过去季度。
-    List<CompanyResearchContentV1.ProgressItemV1> bars =
-        companyQuarterProgressBars(financial.orElse(null));
-    String barsTitle =
-        bars.isEmpty()
+    // 四季柱状图把不同规模的季度利润按最大值归一化，柱子既不代表真实累计金额，
+    // 也无法说明利润从哪里变化；玩家在季度简报和当前经营/估值指标里已经能读到同一事实。
+    // 这里改为真实数字表，保留季度、经营结果与环比三列，无历史季度时整块不显示。
+    List<CompanyResearchContentV1.QuarterRowV1> quarterlyRows =
+        companyQuarterRows(financial.orElse(null));
+    String quarterlyTitle =
+        quarterlyRows.isEmpty()
             ? ""
             : session()
                 .productLabel(
-                    "sxb.ui.company.dashboard.quarterly_operating_profit_qoq",
-                    "Quarterly profit (QoQ)",
-                    "季度经营利润（环比）");
+                    "sxb.ui.company.dashboard.quarterly_table", "Quarter snapshot", "季度快照");
     return new CompanyResearchContentV1.SignalPanelV1(
         session()
             .productLabel(
@@ -3434,59 +3433,57 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         bullishText,
         bearishText,
         drivers,
-        bars,
-        barsTitle,
+        quarterlyRows,
+        quarterlyTitle,
         companyObservationText(state));
   }
 
   /**
-   * 把 Rust 已投影的季度经营利润转换为共享趋势柱组件。
+   * 把最近四个真实季度整理成可直接核对的数字行。
    *
-   * <p>数据边界：只接受 ABI57 返回的真实季度事实，按绝对值归一化为 0..1 的视觉填充； 界面只画最近四季，颜色改用“相对上一相邻季度改善/恶化”表达，而不是把任何正利润都
-   * 涂成同一种颜色。没有相邻上季或历史缺口的首柱保持中性色，不伪造 0% 变化。
+   * <p>与旧柱状图不同，这里不做绝对值归一化：经营结果保留原始带符号金额，环比只在相邻季度都连续存在时 计算，缺口直接显示 {@code
+   * --}，避免把跨越缺口的两个季度误当成环比。季度历史只读 ABI57 已提交事实， 缺失时返回空列表让页面不占位，不在 Java 侧反推过去季度。
    */
-  private List<CompanyResearchContentV1.ProgressItemV1> companyQuarterProgressBars(
+  private List<CompanyResearchContentV1.QuarterRowV1> companyQuarterRows(
       CompanyFinancialProjectionReadViewV1 financial) {
     if (financial == null || financial.quarterlyBars().isEmpty()) {
       return Collections.emptyList();
     }
     List<CompanyFinancialProjectionReadViewV1.QuarterBarV1> allBars = financial.quarterlyBars();
     int firstVisible = Math.max(0, allBars.size() - 4);
-    double maximumMagnitude = 0d;
+    List<CompanyResearchContentV1.QuarterRowV1> rows = new ArrayList<>();
     for (int index = firstVisible; index < allBars.size(); index++) {
       CompanyFinancialProjectionReadViewV1.QuarterBarV1 bar = allBars.get(index);
-      maximumMagnitude =
-          Math.max(maximumMagnitude, Math.abs((double) bar.operatingResultMinorUnits()));
-    }
-    List<CompanyResearchContentV1.ProgressItemV1> bars =
-        new ArrayList<CompanyResearchContentV1.ProgressItemV1>();
-    for (int index = firstVisible; index < allBars.size(); index++) {
-      CompanyFinancialProjectionReadViewV1.QuarterBarV1 bar = allBars.get(index);
-      long value = bar.operatingResultMinorUnits();
-      double magnitude = Math.abs((double) value);
-      float fill =
-          maximumMagnitude <= 0d
-              ? 0f
-              : (float) Math.max(0d, Math.min(1d, magnitude / maximumMagnitude));
       CompanyFinancialProjectionReadViewV1.QuarterBarV1 previous =
           quarterBarByIndex(allBars, bar.quarterIndex() - 1L);
+      long value = bar.operatingResultMinorUnits();
       Double growth =
           previous == null
               ? null
               : periodGrowthPercent(value, previous.operatingResultMinorUnits());
       CompanyResearchContentV1.ToneV1 tone =
-          previous == null
-              ? CompanyResearchContentV1.ToneV1.INFO
+          previous == null || growth == null
+              ? CompanyResearchContentV1.ToneV1.MUTED
               : periodGrowthTone(growth, value, previous.operatingResultMinorUnits());
-      String label = companyQuarterPeriodLabel(bar);
-      if (growth != null) {
-        label += " " + compactGrowthPercent(growth);
-      }
-      bars.add(
-          new CompanyResearchContentV1.ProgressItemV1(
-              label, session().signedMoney(value), fill, tone));
+      rows.add(
+          new CompanyResearchContentV1.QuarterRowV1(
+              bar.calendarCycleNumber() + " Q" + bar.calendarQuarterNumber(),
+              session().signedMoney(value),
+              growth == null ? "--" : compactGrowthPercent(growth),
+              tone));
     }
-    return bars;
+    return rows;
+  }
+
+  /** 在季度历史列表中按稳定季度索引定位上一季；只供数字表判断环比连续性。 */
+  private static CompanyFinancialProjectionReadViewV1.QuarterBarV1 quarterBarByIndex(
+      List<CompanyFinancialProjectionReadViewV1.QuarterBarV1> bars, long quarterIndex) {
+    for (CompanyFinancialProjectionReadViewV1.QuarterBarV1 bar : bars) {
+      if (bar.quarterIndex() == quarterIndex) {
+        return bar;
+      }
+    }
+    return null;
   }
 
   /**
@@ -3497,6 +3494,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   private static final class PeriodFinancials {
     final boolean hasValues;
     final boolean complete;
+    final boolean hasIncome;
+    final boolean hasUpkeep;
+    final boolean hasResult;
     final long incomeMinorUnits;
     final long upkeepMinorUnits;
     final long operatingResultMinorUnits;
@@ -3508,6 +3508,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     PeriodFinancials(
         boolean hasValues,
         boolean complete,
+        boolean hasIncome,
+        boolean hasUpkeep,
+        boolean hasResult,
         long incomeMinorUnits,
         long upkeepMinorUnits,
         long operatingResultMinorUnits,
@@ -3517,6 +3520,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         String comparisonKey) {
       this.hasValues = hasValues;
       this.complete = complete;
+      this.hasIncome = hasIncome;
+      this.hasUpkeep = hasUpkeep;
+      this.hasResult = hasResult;
       this.incomeMinorUnits = incomeMinorUnits;
       this.upkeepMinorUnits = upkeepMinorUnits;
       this.operatingResultMinorUnits = operatingResultMinorUnits;
@@ -3536,7 +3542,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             ? "qoq"
             : periodType == CompanyNewsCopyV1.ReportPeriodV1.HALF_YEAR ? "half" : "yoy";
     if (financial == null) {
-      return new PeriodFinancials(false, false, 0L, 0L, 0L, false, null, 0L, comparisonKey);
+      return new PeriodFinancials(
+          false, false, false, false, false, 0L, 0L, 0L, false, null, 0L, comparisonKey);
     }
     int window =
         periodType == CompanyNewsCopyV1.ReportPeriodV1.QUARTER
@@ -3586,6 +3593,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
           return new PeriodFinancials(
               true,
               true,
+              true,
+              true,
+              true,
               income,
               upkeep,
               result,
@@ -3605,13 +3615,22 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             ? financial.upkeep().completeSumMinorUnits().getAsLong()
             : financial.upkeep().knownSumMinorUnits();
     OptionalLong resultOptional = financial.operatingResultMinorUnits();
-    boolean hasValues = resultOptional.isPresent();
+    boolean hasIncome = financial.income().presentSourceCount() > 0;
+    boolean hasUpkeep = financial.upkeep().presentSourceCount() > 0;
+    boolean hasResult = resultOptional.isPresent();
+    boolean hasValues = hasIncome || hasUpkeep || hasResult;
     return new PeriodFinancials(
         hasValues,
-        hasValues && periodType == CompanyNewsCopyV1.ReportPeriodV1.QUARTER,
-        income == null ? 0L : income,
-        upkeep == null ? 0L : upkeep,
-        hasValues ? resultOptional.getAsLong() : 0L,
+        periodType == CompanyNewsCopyV1.ReportPeriodV1.QUARTER
+            && hasIncome
+            && hasUpkeep
+            && hasResult,
+        hasIncome,
+        hasUpkeep,
+        hasResult,
+        hasIncome && income != null ? income : 0L,
+        hasUpkeep && upkeep != null ? upkeep : 0L,
+        hasResult ? resultOptional.getAsLong() : 0L,
         false,
         null,
         0L,
@@ -3640,16 +3659,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     } catch (ArithmeticException failure) {
       return null;
     }
-  }
-
-  static CompanyFinancialProjectionReadViewV1.QuarterBarV1 quarterBarByIndex(
-      List<CompanyFinancialProjectionReadViewV1.QuarterBarV1> bars, long quarterIndex) {
-    for (CompanyFinancialProjectionReadViewV1.QuarterBarV1 bar : bars) {
-      if (bar.quarterIndex() == quarterIndex) {
-        return bar;
-      }
-    }
-    return null;
   }
 
   static Double periodGrowthPercent(long current, long previous) {
@@ -3721,7 +3730,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       key = "sxb.ui.company.report.compare.yoy";
       fallback = "YoY {value}";
     }
-    String pattern = session().label(key, session().label(fallback, fallback));
+    // 第二个参数是本地化缺失时的纯文本回退，不是资源键；不能再次送进 label() 校验，
+    // 否则含空格或占位符的回退文案会被 UiResourceKey 当作非法键并在报告刷新时持续抛异常。
+    String pattern = session().label(key, fallback);
     return pattern.replace("{value}", raw);
   }
 
@@ -3733,16 +3744,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         period.growthPercent,
         period.operatingResultMinorUnits,
         period.previousOperatingResultMinorUnits);
-  }
-
-  /**
-   * 格式化季度趋势柱的跨年稳定标签。
-   *
-   * <p>季度事实的 0-based 索引每四个推进一个游戏周期；显示层保留“周期号 + 季度号”而不是只显示
-   * Q1..Q4，这样跨年时相邻柱仍能被玩家和离线测试明确区分。方法只格式化已校验的只读 DTO， 不读取 Session 或生成任何业务数值。
-   */
-  static String companyQuarterPeriodLabel(CompanyFinancialProjectionReadViewV1.QuarterBarV1 bar) {
-    return bar.calendarCycleNumber() + " Q" + bar.calendarQuarterNumber();
   }
 
   private CompanyResearchContentV1.CoveragePanelV1 companyCoveragePanel(
@@ -4088,10 +4089,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 : notAvailable,
             assetToMarketCap,
             CompanyResearchContentV1.ToneV1.INFO));
-    List<CompanyResearchContentV1.ProgressItemV1> quarterlyRows =
-        companyQuarterProgressBars(financial);
-    boolean hasQuarterlyRows = !quarterlyRows.isEmpty();
-
     List<CompanyResearchContentV1.DetailRowV1> details =
         new ArrayList<CompanyResearchContentV1.DetailRowV1>();
     details.add(
@@ -4223,18 +4220,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                                 : quarterlyChange
                             : "",
                         operatingResultTone)),
-                hasQuarterlyRows
-                    ? session()
-                        .productLabel(
-                            "sxb.ui.company.dashboard.quarterly_trend_qoq",
-                            "Quarterly trend (QoQ)",
-                            "季度趋势（环比）")
-                    : session()
-                        .productLabel(
-                            "sxb.ui.company.dashboard.financial_evidence",
-                            "Financial evidence",
-                            "财务证据"),
-                hasQuarterlyRows ? quarterlyRows : primaryRows,
+                session()
+                    .productLabel(
+                        "sxb.ui.company.dashboard.financial_evidence",
+                        "Financial evidence",
+                        "财务证据"),
+                primaryRows,
                 session()
                     .productLabel(
                         "sxb.ui.company.dashboard.coverage_evidence", "Coverage evidence", "覆盖证据"),
@@ -4776,15 +4767,15 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       tone = periodComparisonTone(period);
     }
     String income =
-        period != null && period.hasValues
+        period != null && period.hasIncome
             ? session().money(period.incomeMinorUnits)
             : notAvailable;
     String upkeep =
-        period != null && period.hasValues
+        period != null && period.hasUpkeep
             ? session().money(period.upkeepMinorUnits)
             : notAvailable;
     String resultText =
-        period != null && period.hasValues
+        period != null && period.hasResult
             ? session().signedMoney(period.operatingResultMinorUnits)
             : notAvailable;
     String basisKey =
@@ -7672,54 +7663,42 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                       TradingTerminalSessionController.OPTION_ACCOUNT_CALENDAR_DAY_PREFIX
                           + activatedDay)));
     }
-    List<AccountCalendarContentV1.DayBlockV1> blocks = new ArrayList<>();
-    double maxBlock = 1d;
-    long[] blockTotals = new long[6];
-    int[] blockUp = new int[6];
-    int[] blockDown = new int[6];
+    int firstObservedDay = Integer.MAX_VALUE;
+    int lastObservedDay = Integer.MIN_VALUE;
     for (int day = 1; day <= 30; day++) {
       long gameDay = monthStart + day - 1L;
       AccountDailyHistoryEntryV1 entry = accountDailyHistoryEntry(snapshot, gameDay);
       if (entry == null) {
         continue;
       }
-      int block = (day - 1) / 5;
-      blockTotals[block] = Math.addExact(blockTotals[block], entry.netPnlMinorDelta());
-      if (entry.netPnlMinorDelta() > 0L) {
-        blockUp[block]++;
-      } else if (entry.netPnlMinorDelta() < 0L) {
-        blockDown[block]++;
-      }
-    }
-    for (long total : blockTotals) {
-      maxBlock = Math.max(maxBlock, Math.abs((double) total));
-    }
-    for (int block = 0; block < 6; block++) {
-      int first = block * 5 + 1;
-      int last = first + 4;
-      long total = blockTotals[block];
-      blocks.add(
-          new AccountCalendarContentV1.DayBlockV1(
-              String.format(Locale.ROOT, "%02d-%02d", first, last),
-              String.format(
-                  Locale.ROOT,
-                  "%d %s / %d %s",
-                  blockUp[block],
-                  session().label("sxb.ui.account.calendar.up_short", "Up"),
-                  blockDown[block],
-                  session().label("sxb.ui.account.calendar.down_short", "Down")),
-              formatAccountSignedMinor(total, percent, returnBase, false),
-              (float) Math.min(1d, Math.abs((double) total) / maxBlock),
-              toneForSignedMinorDelta(total)));
+      firstObservedDay = Math.min(firstObservedDay, day);
+      lastObservedDay = Math.max(lastObservedDay, day);
     }
     List<Float> cumulative = new ArrayList<>();
-    long running = 0L;
-    for (int day = 1; day <= 30; day++) {
-      AccountDailyHistoryEntryV1 entry = accountDailyHistoryEntry(snapshot, monthStart + day - 1L);
-      if (entry != null) {
-        running = Math.addExact(running, entry.netPnlMinorDelta());
-        cumulative.add(Float.valueOf((float) (running / 10_000d)));
+    int selectedPointIndex = -1;
+    String axisStart = "--";
+    String axisMiddle = "--";
+    String axisEnd = "--";
+    if (firstObservedDay <= lastObservedDay) {
+      double running = 0d;
+      for (int day = firstObservedDay; day <= lastObservedDay; day++) {
+        AccountDailyHistoryEntryV1 entry =
+            accountDailyHistoryEntry(snapshot, monthStart + day - 1L);
+        if (entry != null) {
+          running += entry.netPnlMinorDelta() / 10_000d;
+        }
+        // 只有中间缺口才允许沿用上一累计值占一天位置；首尾按真实首个/最后一个观察日截断，
+        // 不能把“没有历史记录”伪装成月初至今一直为零。选中这些缺口日时仍能定位平台期。
+        cumulative.add(Float.valueOf((float) running));
+        if (monthStart + day - 1L == selectedDay) {
+          selectedPointIndex = cumulative.size() - 1;
+        }
       }
+      axisStart = String.format(Locale.ROOT, "%02d", firstObservedDay);
+      axisMiddle =
+          String.format(
+              Locale.ROOT, "%02d", firstObservedDay + (lastObservedDay - firstObservedDay) / 2);
+      axisEnd = String.format(Locale.ROOT, "%02d", lastObservedDay);
     }
     if (cumulative.isEmpty()) {
       cumulative.add(Float.valueOf(0f));
@@ -7730,53 +7709,62 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             formatAccountSignedMinor(monthNet, percent, returnBase, false),
             toneForSignedMinorDelta(monthNet),
             cumulative,
-            "01",
-            String.format(Locale.ROOT, "%02d", Math.max(1, cumulative.size() / 2)),
-            String.format(Locale.ROOT, "%02d", Math.max(1, cumulative.size())));
-    return new AccountCalendarContentV1.MonthV1(
-        toolbar,
-        percent,
-        cells,
-        Arrays.asList("01-05", "06-10", "11-15", "16-20", "21-25", "26-30"),
-        blocks,
-        chart,
-        accountDistribution(monthStart, snapshot));
-  }
+            axisStart,
+            axisMiddle,
+            axisEnd,
+            selectedPointIndex);
 
-  AccountCalendarContentV1.DistributionV1 accountDistribution(
-      long monthStart, CommittedSnapshotV1 snapshot) {
-    List<Long> values = new ArrayList<>();
-    double maxAbsolute = 1d;
-    for (int day = 0; day < 30; day++) {
-      AccountDailyHistoryEntryV1 entry = accountDailyHistoryEntry(snapshot, monthStart + day);
-      if (entry != null && entry.netPnlMinorDelta() != 0L) {
-        values.add(Long.valueOf(entry.netPnlMinorDelta()));
-        maxAbsolute = Math.max(maxAbsolute, Math.abs((double) entry.netPnlMinorDelta()));
+    long realized = 0L;
+    long dividends = 0L;
+    long expenses = 0L;
+    for (int day = 1; day <= 30; day++) {
+      AccountDailyHistoryEntryV1 entry = accountDailyHistoryEntry(snapshot, monthStart + day - 1L);
+      if (entry == null) {
+        continue;
       }
+      realized = Math.addExact(realized, entry.realizedPnlMinorDelta());
+      dividends = Math.addExact(dividends, entry.dividendIncomeMinorDelta());
+      expenses = Math.addExact(expenses, entry.expenseMinorDelta());
     }
-    int[] bins = new int[8];
-    for (Long value : values) {
-      double normalized = (value.longValue() + maxAbsolute) / (2d * maxAbsolute);
-      int bin = Math.max(0, Math.min(7, (int) Math.floor(normalized * 8d)));
-      bins[bin]++;
+    // 日历史的契约明确说明 realized/dividend/expense 只解释账本事件，不能相加当作净额；
+    // 差额归入“浮动估值与其他”残差，避免把未实现价格变动误标成已实现交易利润。
+    long valuationAndOther = Math.subtractExact(Math.subtractExact(monthNet, realized), dividends);
+    valuationAndOther = Math.subtractExact(valuationAndOther, expenses);
+    long[] attributionValues = {realized, dividends, expenses, valuationAndOther};
+    double maximumAttribution = 0d;
+    for (long value : attributionValues) {
+      maximumAttribution = Math.max(maximumAttribution, Math.abs((double) value));
     }
-    List<AccountCalendarContentV1.DistributionBarV1> bars = new ArrayList<>();
-    for (int index = 0; index < 8; index++) {
-      double edge = (-maxAbsolute + 2d * maxAbsolute * index / 7d) / 10_000d;
-      String label =
-          Math.abs(edge) < 0.5d
-              ? "0"
-              : Math.abs(edge) >= 1000d
-                  ? String.format(Locale.ROOT, "%+.1fK", edge / 1000d)
-                  : String.format(Locale.ROOT, "%+.0f", edge);
-      bars.add(
-          new AccountCalendarContentV1.DistributionBarV1(
-              label,
-              bins[index],
-              index < 4 ? UiSemanticToneV1.NEGATIVE : UiSemanticToneV1.POSITIVE));
+    List<AccountCalendarContentV1.ContributionV1> contributions = new ArrayList<>();
+    String[] attributionLabels = {
+      session().label("sxb.ui.account.calendar.attribution_trading", "Realized trading"),
+      session().label("sxb.ui.account.calendar.dividend_income", "Dividend income"),
+      session().label("sxb.ui.account.calendar.fees_borrow", "Fees & borrow"),
+      session().label("sxb.ui.account.calendar.attribution_other", "Valuation & other")
+    };
+    for (int index = 0; index < attributionValues.length; index++) {
+      long value = attributionValues[index];
+      float signedFraction = maximumAttribution <= 0d ? 0f : (float) (value / maximumAttribution);
+      signedFraction = Math.max(-1f, Math.min(1f, signedFraction));
+      contributions.add(
+          new AccountCalendarContentV1.ContributionV1(
+              attributionLabels[index],
+              formatAccountSignedMinor(value, percent, returnBase, false),
+              signedFraction,
+              toneForSignedMinorDelta(value)));
     }
-    return new AccountCalendarContentV1.DistributionV1(
-        session().label("sxb.ui.account.calendar.distribution", "Daily P&L distribution"), bars);
+    AccountCalendarContentV1.AttributionV1 attribution =
+        new AccountCalendarContentV1.AttributionV1(
+            session()
+                .productLabel(
+                    "sxb.ui.account.calendar.attribution", "What moved the account", "本月资金变化归因"),
+            session()
+                .productLabel(
+                    "sxb.ui.account.calendar.attribution_caption",
+                    "Event flows plus mark-to-market residual",
+                    "账本事件与浮动估值残差"),
+            contributions);
+    return new AccountCalendarContentV1.MonthV1(toolbar, percent, cells, chart, attribution);
   }
 
   AccountCalendarContentV1.YearV1 accountCalendarYearContent(
@@ -8254,6 +8242,24 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     // 下次股息固定在下一游戏月最后一天；跨 12→1 月时也必须按完整游戏日换算后再取月日，
     // 不能依赖“年份恰好三位”的固定字符串偏移，否则多周期存档会截出错误日期。
     String nextDividendDate = accountShortGameDate(nextMonthStart + 29L);
+    Optional<MonthlyReportDividendClaimV1> dividendPreview =
+        session().previewMonthlyDividendForAccountDisplay();
+    long estimatedDividendMinorUnits =
+        dividendPreview.isPresent() ? dividendPreview.get().net().minorUnits() : 0L;
+    String estimatedDividendText =
+        session().label("sxb.ui.account.calendar.estimated", "Est.")
+            + " "
+            + (dividendPreview.isPresent()
+                ? session().signedMoney(estimatedDividendMinorUnits)
+                : "--");
+    UiSemanticToneV1 dividendTone =
+        !dividendPreview.isPresent()
+            ? UiSemanticToneV1.MUTED
+            : estimatedDividendMinorUnits > 0L
+                ? UiSemanticToneV1.POSITIVE
+                : estimatedDividendMinorUnits < 0L
+                    ? UiSemanticToneV1.NEGATIVE
+                    : UiSemanticToneV1.TEXT;
     AccountInspectorContentV1.CalendarV1 calendar =
         new AccountInspectorContentV1.CalendarV1(
             session().label("sxb.ui.account.calendar.title_short", "Trading calendar"),
@@ -8271,8 +8277,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 new AccountInspectorContentV1.NoticeV1(
                     nextDividendDate,
                     session().label("sxb.ui.account.calendar.monthly_dividend", "Monthly dividend"),
-                    session().label("sxb.ui.account.calendar.estimated", "Est.") + " --",
-                    UiSemanticToneV1.POSITIVE)),
+                    estimatedDividendText,
+                    dividendTone)),
             accountInspectorAction(
                 "open-trading-calendar",
                 session().label("sxb.ui.account.calendar.open_full", "Open calendar"),

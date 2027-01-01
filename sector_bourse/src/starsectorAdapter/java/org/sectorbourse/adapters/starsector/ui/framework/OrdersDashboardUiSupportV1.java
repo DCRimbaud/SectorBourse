@@ -5,8 +5,6 @@
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
-import org.sectorbourse.ui.TradingWorkstationPortholeV1;
-
 /** 订单仪表盘共享的无业务状态切角开孔绘制辅助。 */
 final class OrdersDashboardUiSupportV1 {
   private OrdersDashboardUiSupportV1() {}
@@ -24,26 +22,10 @@ final class OrdersDashboardUiSupportV1 {
       int fill,
       float opacity,
       UiRect openingHole) {
-    if (context == null || bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
-      return;
-    }
-    float clearance = TradingWorkstationPortholeV1.FRAME_OUTER_OFFSET + 0.5f;
-    UiRect cutout = expand(openingHole, clearance);
-    if (cutout == null
-        || cutout.x() < bounds.x()
-        || cutout.y() < bounds.y()
-        || cutout.right() > bounds.right()
-        || cutout.bottom() > bounds.bottom()) {
-      // 空间极窄时退回完整切角板，宁可暂时不展示装饰开口，也不把透明区域延伸到面板边界外。
-      UiRoundedGlassPaintV1.fillPanel(context, bounds, fill, opacity, armorRadius);
-    } else {
-      float cutoutRadius =
-          TradingWorkstationPortholeV1.openingRadius(openingHole.width(), openingHole.height())
-              + clearance;
-      // 主面板和二级卡片共用实体装甲厚度；内孔逐层向外扩出环带，窗框外侧仍有连续装甲收边。
-      UiRoundedGlassPaintV1.fillPanelWithRoundedHole(
-          context, bounds, fill, opacity, armorRadius, cutout, cutoutRadius);
-    }
+    // 所有页面共用同一舷窗外框安全距离与三层扣孔公式，避免订单页和账户页各算一套边界后
+    // 再次出现“挖了孔但被面板盖住”或孔边露出不透明底色的分裂行为。
+    UiRoundedGlassPaintV1.fillPanelWithPortholeOpening(
+        context, bounds, armorRadius, fill, opacity, openingHole);
   }
 
   /**
@@ -82,16 +64,5 @@ final class OrdersDashboardUiSupportV1 {
         Math.max(
             0f,
             Math.min(bounds.bottom() - 1f, hole.bottom()) - Math.max(bounds.y() + 1f, hole.y())));
-  }
-
-  private static UiRect expand(UiRect rect, float amount) {
-    if (rect == null || !rect.isPositive() || !(amount >= 0f)) {
-      return null;
-    }
-    return UiRect.of(
-        rect.x() - amount,
-        rect.y() - amount,
-        rect.width() + amount * 2f,
-        rect.height() + amount * 2f);
   }
 }

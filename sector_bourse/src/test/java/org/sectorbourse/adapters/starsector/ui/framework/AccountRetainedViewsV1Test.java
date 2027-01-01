@@ -53,6 +53,35 @@ class AccountRetainedViewsV1Test {
   }
 
   @Test
+  void compactCalendarPaintsAroundReservedPortholeInsteadOfCoveringIt() {
+    AccountInspectorViewV1 view = new AccountInspectorViewV1(430, 900, inspectorContent(false));
+    UiRoot root = new UiRoot(view);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(430f, 900f), context);
+    root.paint(context);
+
+    UiRect porthole = view.portholeBounds();
+    assertTrue(porthole.isPositive());
+    // 生产原语必须把孔向外扩出舷窗外框安全带，所以这里检查“开孔覆盖原孔且保留余量”，
+    // 而不是要求记录文本逐字等于布局矩形；并要求外沿、双向倒角、内槽和面层五层都实际带孔，
+    // 防止只画外圈后排成实心板，也防止新增暗槽悄悄盖住舷窗。
+    long cutoutCount =
+        context.chamferedRoundedHoleBounds().stream()
+            .filter(
+                hole ->
+                    hole.x() < porthole.x()
+                        && hole.y() < porthole.y()
+                        && hole.right() > porthole.right()
+                        && hole.bottom() > porthole.bottom())
+            .count();
+    assertTrue(
+        cutoutCount >= 5L,
+        "all five calendar armor layers must cut around the reserved porthole: "
+            + context.chamferedRoundedHoleFills());
+  }
+
+  @Test
   void compactCalendarCellsUseChamferedArmorInsteadOfRoundedCapsules() {
     UiTheme.Colors colors = UiTheme.defaults().colors();
     Button cell =
@@ -157,6 +186,29 @@ class AccountRetainedViewsV1Test {
             UiInputEventV1.pointerDown(grid.bounds().x() + 20f, grid.bounds().y() + 100f, 0)));
     assertEquals(Collections.singletonList("sxb.account.calendar.day:74220"), emitted);
     assertEquals(1, observedActions[0], "month-grid pointer action must reach production observer");
+  }
+
+  @Test
+  void monthCalendarExplainsMovementInsteadOfRepeatingFiveDayBlocksAndHistogram() {
+    AccountCalendarViewV1 view =
+        new AccountCalendarViewV1(
+            1100, 760, AccountFixtureContentV1.calendar(false, false, ignored -> {}));
+    UiRoot root = new UiRoot(view);
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(1100f, 760f), context);
+    root.paint(context);
+
+    String painted = String.join("\n", context.texts());
+    // 月历改版锁定三个互不重复的回答：日期表现金流、曲线看路径、归因解释来源。
+    // 旧的五日卡同时包含错误的列标题和重复汇总，直方图则无法定位日期，均不得回到生产页。
+    assertTrue(painted.contains("本月资金变化归因"), painted);
+    assertTrue(painted.contains("已实现交易"), painted);
+    assertTrue(painted.contains("股息收入"), painted);
+    assertTrue(painted.contains("费用与借券"), painted);
+    assertTrue(painted.contains("浮动估值及其他"), painted);
+    assertFalse(painted.contains("日盈亏分布"), painted);
+    assertFalse(painted.contains("01-05"), painted);
   }
 
   @Test
@@ -514,25 +566,21 @@ class AccountRetainedViewsV1Test {
               true,
               () -> {}));
     }
-    List<AccountCalendarContentV1.DayBlockV1> blocks =
-        new ArrayList<AccountCalendarContentV1.DayBlockV1>();
-    for (int index = 0; index < 6; index++) {
-      blocks.add(
-          new AccountCalendarContentV1.DayBlockV1(
-              index + "", "0 Up / 0 Down", "0", 0f, UiSemanticToneV1.TEXT));
-    }
+    List<AccountCalendarContentV1.ContributionV1> contributions =
+        Arrays.asList(
+            new AccountCalendarContentV1.ContributionV1("Trading", "0", 0f, UiSemanticToneV1.TEXT),
+            new AccountCalendarContentV1.ContributionV1("Dividend", "0", 0f, UiSemanticToneV1.TEXT),
+            new AccountCalendarContentV1.ContributionV1("Fees", "0", 0f, UiSemanticToneV1.TEXT),
+            new AccountCalendarContentV1.ContributionV1(
+                "Valuation", "0", 0f, UiSemanticToneV1.TEXT));
     return new AccountCalendarContentV1.MonthV1(
         toolbar,
         false,
         cells,
-        Arrays.asList("01-05", "06-10", "11-15", "16-20", "21-25", "26-30"),
-        blocks,
         new AccountCalendarContentV1.CumulativeChartV1(
-            "Cumulative", "+0", UiSemanticToneV1.TEXT, Arrays.asList(0f, 1f), "01", "01", "02"),
-        new AccountCalendarContentV1.DistributionV1(
-            "Distribution",
-            Collections.singletonList(
-                new AccountCalendarContentV1.DistributionBarV1("0", 0, UiSemanticToneV1.TEXT))));
+            "Cumulative", "+0", UiSemanticToneV1.TEXT, Arrays.asList(0f, 1f), "01", "01", "02", 0),
+        new AccountCalendarContentV1.AttributionV1(
+            "Attribution", "Event flows plus mark-to-market residual", contributions));
   }
 
   private static AccountInspectorContentV1.ActionV1 action(String id, String label) {

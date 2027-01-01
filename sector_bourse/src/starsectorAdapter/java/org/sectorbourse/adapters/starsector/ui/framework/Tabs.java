@@ -134,7 +134,7 @@ public final class Tabs extends UiNode {
   public MeasureResult measure(
       MeasureSpec widthSpec, MeasureSpec heightSpec, UiTextMeasureContext context) {
     int padding = style().padding();
-    int widthLimit = UiBoxes.contentLimit(widthSpec, padding);
+    int textInset = textInset();
     int minimumTabWidth = 0;
     for (String label : labels) {
       minimumTabWidth =
@@ -142,10 +142,13 @@ public final class Tabs extends UiNode {
               minimumTabWidth,
               (int)
                       Math.ceil(
-                          UiTextLayoutEngineV1.layout(label, textStyle, widthLimit, context)
+                          UiTextLayoutEngineV1.layout(label, textStyle, Integer.MAX_VALUE, context)
                               .width())
-                  + padding * 2);
+                  + textInset * 2);
     }
+    // 页签每个 cell 还会在凹槽内再套一层实体装甲；过去这里只按 style.padding=2 计算文本区，
+    // 英文 “Short” 等词在 1366×768 的实际字形宽度会被环带吃掉 2px 后触发省略号。共享布局必须
+    // 使用与 paint/rebuildLayouts 相同的 textInset，并让调用方的页签条宽至少达到该自然宽度。
     int desiredWidth = UiBoxes.safeAdd(minimumTabWidth * labels.size(), padding * 2);
     int desiredHeight =
         UiBoxes.safeAdd(UiTextLayoutEngineV1.lineHeight(textStyle, context), padding * 2);
@@ -243,10 +246,10 @@ public final class Tabs extends UiNode {
         UiTextLayoutV1 layout = tabLayouts.get(index);
         UiRect textBounds =
             UiRect.of(
-                tabBounds.x() + style().padding(),
+                tabBounds.x() + textInset(),
                 Math.max(
                     tabBounds.y(), tabBounds.y() + (tabBounds.height() - layout.height()) * 0.5f),
-                Math.max(1, tabBounds.width() - style().padding() * 2),
+                Math.max(1, tabBounds.width() - textInset() * 2),
                 Math.max(1, tabBounds.height()));
         // 每个 cell 单独裁剪；字体或本地化增长不能把页签文字画入相邻动作区。
         context.pushClip(textBounds);
@@ -368,7 +371,7 @@ public final class Tabs extends UiNode {
   }
 
   private void rebuildLayouts(int availableWidth, UiTextMeasureContext context) {
-    int width = Math.max(1, tabWidth(availableWidth) - style().padding() * 2);
+    int width = Math.max(1, tabWidth(availableWidth) - textInset() * 2);
     tabLayouts.clear();
     for (String label : labels) {
       tabLayouts.add(UiTextLayoutEngineV1.layout(label, textStyle, width, context));
@@ -383,6 +386,16 @@ public final class Tabs extends UiNode {
 
   private int tabWidth(int contentWidth) {
     return Math.max(1, contentWidth / labels.size());
+  }
+
+  /**
+   * 返回页签文本距离 cell 边缘的真实水平安全区。
+   *
+   * <p>选中与悬停页签会绘制共享装甲面，外沿加方向性倒角已占用约 3px；若仍只使用旧 style.padding=2，
+   * 测量阶段会认为文字放得下，绘制阶段却被裁剪。这里至少采用紧凑装甲安全边距，使测量、布局和绘制 三处共用同一值；调用方仍需给页签条足够宽度，不能让多个等宽 cell 均分后小于自然宽度。
+   */
+  private int textInset() {
+    return Math.max(style().padding(), UiBoxes.ARMOR_TEXT_INSET_COMPACT);
   }
 
   private int checkedIndex(int index) {

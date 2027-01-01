@@ -492,11 +492,12 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
           1f);
       UiRect chip = UiRect.of(leftCard.x() + 14f, leftCard.y() + 29f, 64f, 26f);
       AccountDashboardUiSupportV1.paintSoftChip(context, chip, risk.statusTone(), 8f);
+      int chipInset = UiBoxes.ARMOR_TEXT_INSET_COMPACT;
       statusValue.draw(
           context,
-          chip.x() + 4f,
+          chip.x() + chipInset,
           chip.y(),
-          chip.width() - 8f,
+          chip.width() - chipInset * 2f,
           chip.height(),
           AccountDashboardUiSupportV1.softChipText(colors, risk.statusTone()),
           1f);
@@ -750,6 +751,12 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
       title.layout(Math.max(32, width / 5), context);
       countChip.layout(48, context);
       int filterWidth = Math.min(168, Math.max(126, width / 5));
+      // 英文 “Short” 在共享页签安全边距下需要约 142px 的整组三格宽度；旧公式按面板宽度分到
+      // 128px，结果测量被压缩成省略号。这里向共享 Tabs 索取真实自然宽度，并保留 180px 上限，
+      // 让标题与计数徽章仍有足够横向空间，不用缩小字号或截断翻译规避布局问题。
+      int desiredFilterWidth =
+          filters.measure(MeasureSpec.unspecified(), MeasureSpec.exactly(27), context).width();
+      filterWidth = Math.min(180, Math.max(filterWidth, desiredFilterWidth));
       UiLayoutPass.layoutChild(
           filters, UiRect.of(x + width - 12 - filterWidth, y + 8, filterWidth, 27), context);
       // ScrollView 放在 x+7 并带 2px 内边距，左右合计 18px；表头直接按同一行宽和
@@ -797,11 +804,14 @@ public final class AccountDashboardViewV1 extends UiContainer implements Retaine
         // 数量徽章是独立小组件：Rail 面层外保留冷青外圈与银蓝倒角，不能只铺一块平底。
         UiRoundedGlassPaintV1.fillPanel(
             context, chip, colors.rail(), 1f, 8f, colors.border(), 0.08f);
+        // 数量徽章只有 44px 宽，仍须让文字位于共享装甲环带以内；
+        // 3px 边距在英文长计数缩放下会被右侧斜切角吃掉，统一改用紧凑安全边距。
+        int chipInset = UiBoxes.ARMOR_TEXT_INSET_COMPACT;
         countChip.draw(
             context,
-            chip.x() + 3f,
+            chip.x() + chipInset,
             chip.y(),
-            chip.width() - 6f,
+            chip.width() - chipInset * 2f,
             chip.height(),
             colors.mutedText(),
             1f);

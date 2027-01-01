@@ -3920,20 +3920,8 @@
       "text": "Operating margin",
       "maxLength": 24
     },
-    "sxb.ui.company.dashboard.quarterly_operating_profit": {
-      "text": "Quarterly operating profit",
-      "maxLength": 32
-    },
-    "sxb.ui.company.dashboard.quarterly_operating_profit_qoq": {
-      "text": "Quarterly profit (QoQ)",
-      "maxLength": 32
-    },
-    "sxb.ui.company.dashboard.quarterly_trend": {
-      "text": "Quarterly Trend",
-      "maxLength": 24
-    },
-    "sxb.ui.company.dashboard.quarterly_trend_qoq": {
-      "text": "Quarterly trend (QoQ)",
+    "sxb.ui.company.dashboard.quarterly_table": {
+      "text": "Quarter snapshot",
       "maxLength": 24
     },
     "sxb.ui.company.dashboard.operations_subtitle": {
@@ -6138,10 +6126,11 @@
     "sxb.ui.account.calendar.amount": {"text": "Amount", "maxLength": 16},
     "sxb.ui.account.calendar.percent": {"text": "Percent", "maxLength": 20},
     "sxb.ui.account.calendar.today_short": {"text": "Now", "maxLength": 8},
-    "sxb.ui.account.calendar.up_short": {"text": "Up", "maxLength": 8},
-    "sxb.ui.account.calendar.down_short": {"text": "Down", "maxLength": 8},
     "sxb.ui.account.calendar.cumulative": {"text": "Monthly cumulative P&L", "maxLength": 32},
-    "sxb.ui.account.calendar.distribution": {"text": "Daily P&L distribution", "maxLength": 32},
+    "sxb.ui.account.calendar.attribution": {"text": "What moved the account", "maxLength": 32},
+    "sxb.ui.account.calendar.attribution_caption": {"text": "Event flows plus mark-to-market residual", "maxLength": 48},
+    "sxb.ui.account.calendar.attribution_trading": {"text": "Realized trading", "maxLength": 24},
+    "sxb.ui.account.calendar.attribution_other": {"text": "Valuation & other", "maxLength": 24},
     "sxb.ui.account.calendar.month_short": {"text": "M%s", "maxLength": 16},
     "sxb.ui.account.calendar.year_pl": {"text": "Year P&L", "maxLength": 20},
     "sxb.ui.account.calendar.up_days": {"text": "Up sessions", "maxLength": 20},

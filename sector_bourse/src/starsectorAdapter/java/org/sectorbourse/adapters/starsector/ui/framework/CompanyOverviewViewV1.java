@@ -224,6 +224,106 @@ final class CompanyOverviewViewV1 extends UiContainer {
     }
   }
 
+  /**
+   * 季度快照的一行三列表格节点。
+   *
+   * <p>周期、真实经营结果和环比分别保留文本，不再归一化成同高柱体。金额列右对齐便于纵向比较数量级， 环比色只由该行方向 tone 决定；行本身不响应点击，季度简报仍通过新闻/报告入口查看。
+   */
+  private static final class QuarterLineNode extends UiContainer {
+    private static final int HEIGHT = 26;
+    private final Text period;
+    private final Text result;
+    private final Text change;
+    private final UiTheme.Colors colors;
+
+    private QuarterLineNode(CompanyResearchContentV1.QuarterRowV1 row) {
+      super(UiStyle.of().fillWidth(true).height(HEIGHT));
+      colors = UiTheme.defaults().colors();
+      period =
+          new Text(
+              UiStyle.of().fillHeight(true),
+              row.period(),
+              UiTextStyle.singleLine("default12", 12).ellipsize(true),
+              colors.mutedText(),
+              1f);
+      result =
+          new Text(
+              UiStyle.of().fillHeight(true),
+              row.result(),
+              UiTextStyle.singleLine("default12bold", 12)
+                  .alignment(UiTextAlignment.RIGHT)
+                  .ellipsize(true),
+              colors.text(),
+              1f);
+      change =
+          new Text(
+              UiStyle.of().fillHeight(true),
+              row.change(),
+              UiTextStyle.singleLine("default12bold", 12)
+                  .alignment(UiTextAlignment.RIGHT)
+                  .ellipsize(true),
+              row.tone().argb(colors),
+              1f);
+      addChild(period);
+      addChild(result);
+      addChild(change);
+    }
+
+    @Override
+    public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
+      return measure(widthSpec, heightSpec, UiTextMeasureContext.FALLBACK);
+    }
+
+    @Override
+    public MeasureResult measure(
+        MeasureSpec widthSpec, MeasureSpec heightSpec, UiTextMeasureContext context) {
+      int width =
+          widthSpec.mode() == MeasureSpec.Mode.UNSPECIFIED ? 320 : Math.max(1, widthSpec.size());
+      return UiSizing.resolve(style(), widthSpec, heightSpec, width, HEIGHT);
+    }
+
+    @Override
+    protected void onLayout(UiRect assignedBounds) {
+      onLayout(assignedBounds, UiTextMeasureContext.FALLBACK);
+    }
+
+    @Override
+    protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
+      int width = Math.max(1, Math.round(assignedBounds.width()));
+      int periodWidth = Math.max(48, Math.round(width * 0.28f));
+      int changeWidth = Math.max(48, Math.round(width * 0.26f));
+      int resultWidth = Math.max(1, width - periodWidth - changeWidth);
+      UiLayoutPass.layoutChild(
+          period,
+          UiRect.of(assignedBounds.x(), assignedBounds.y(), Math.max(1, periodWidth - 6), 18f),
+          context);
+      UiLayoutPass.layoutChild(
+          result,
+          UiRect.of(
+              assignedBounds.x() + periodWidth,
+              assignedBounds.y(),
+              Math.max(1, resultWidth - 6),
+              18f),
+          context);
+      UiLayoutPass.layoutChild(
+          change,
+          UiRect.of(
+              assignedBounds.x() + periodWidth + resultWidth, assignedBounds.y(), changeWidth, 18f),
+          context);
+    }
+
+    @Override
+    public void paint(UiRenderContext context) {
+      if (bounds().isPositive()) {
+        context.fill(
+            UiRect.of(bounds().x(), bounds().bottom() - 1f, bounds().width(), 1f),
+            colors.border(),
+            0.18f);
+      }
+      super.paint(context);
+    }
+  }
+
   private static final class SignalPanelNode extends UiContainer {
     private final CompanyResearchContentV1.SignalPanelV1 content;
     private final Text title;
@@ -232,9 +332,9 @@ final class CompanyOverviewViewV1 extends UiContainer {
     private final Text bullish;
     private final Text bearish;
     private final List<ProgressLineNode> drivers;
+    private final Text quartersTitle;
+    private final List<QuarterLineNode> quarters;
     private final Text footnote;
-    private final Text barsTitle;
-    private final List<CompanyResearchContentV1.ProgressItemV1> bars;
 
     private SignalPanelNode(CompanyResearchContentV1.SignalPanelV1 content) {
       super(UiStyle.of().fillWidth(true));
@@ -270,6 +370,20 @@ final class CompanyOverviewViewV1 extends UiContainer {
         createdDrivers.add(new ProgressLineNode(item));
       }
       drivers = Collections.unmodifiableList(createdDrivers);
+      quartersTitle =
+          content.quarters().isEmpty()
+              ? null
+              : new Text(
+                  UiStyle.of().fillWidth(true),
+                  content.quartersTitle(),
+                  UiTextStyle.singleLine("default12bold", 12).ellipsize(true),
+                  colors.mutedText(),
+                  1f);
+      List<QuarterLineNode> createdQuarters = new ArrayList<QuarterLineNode>();
+      for (CompanyResearchContentV1.QuarterRowV1 row : content.quarters()) {
+        createdQuarters.add(new QuarterLineNode(row));
+      }
+      quarters = Collections.unmodifiableList(createdQuarters);
       footnote =
           new Text(
               UiStyle.of().fillWidth(true),
@@ -277,14 +391,6 @@ final class CompanyOverviewViewV1 extends UiContainer {
               UiTextStyle.singleLine("default11", 11).wrap(true, 2).ellipsize(true),
               colors.mutedText(),
               0.94f);
-      barsTitle =
-          new Text(
-              UiStyle.of().fillWidth(true),
-              content.barsTitle(),
-              UiTextStyle.singleLine("default12bold", 12).ellipsize(true),
-              colors.mutedText(),
-              1f);
-      bars = content.bars();
       addChild(title);
       addChild(stance);
       addChild(balance);
@@ -293,8 +399,11 @@ final class CompanyOverviewViewV1 extends UiContainer {
       for (ProgressLineNode driver : drivers) {
         addChild(driver);
       }
-      if (!content.bars().isEmpty()) {
-        addChild(barsTitle);
+      if (quartersTitle != null) {
+        addChild(quartersTitle);
+      }
+      for (QuarterLineNode quarter : quarters) {
+        addChild(quarter);
       }
       if (!content.footnote().isEmpty()) {
         addChild(footnote);
@@ -303,8 +412,8 @@ final class CompanyOverviewViewV1 extends UiContainer {
 
     private int preferredHeight(int width) {
       int base = 92 + drivers.size() * ProgressLineNode.HEIGHT;
-      if (!bars.isEmpty()) {
-        base += 118;
+      if (!quarters.isEmpty()) {
+        base += 38 + quarters.size() * QuarterLineNode.HEIGHT;
       }
       if (!content.footnote().isEmpty()) {
         base += 24;
@@ -354,9 +463,15 @@ final class CompanyOverviewViewV1 extends UiContainer {
         UiLayoutPass.layoutChild(driver, UiRect.of(x, cursor, w, ProgressLineNode.HEIGHT), context);
         cursor += ProgressLineNode.HEIGHT;
       }
-      if (!bars.isEmpty()) {
-        UiLayoutPass.layoutChild(barsTitle, UiRect.of(x, cursor + 4, w, 20), context);
-        cursor += 136;
+      if (!quarters.isEmpty()) {
+        cursor += 8;
+        UiLayoutPass.layoutChild(quartersTitle, UiRect.of(x, cursor, w, 20), context);
+        cursor += 26;
+        for (QuarterLineNode quarter : quarters) {
+          UiLayoutPass.layoutChild(
+              quarter, UiRect.of(x, cursor, w, QuarterLineNode.HEIGHT), context);
+          cursor += QuarterLineNode.HEIGHT;
+        }
       }
       if (!content.footnote().isEmpty()) {
         UiLayoutPass.layoutChild(
@@ -369,56 +484,6 @@ final class CompanyOverviewViewV1 extends UiContainer {
     @Override
     public void paint(UiRenderContext context) {
       paintPanel(context, bounds(), context.theme().colors().surface());
-      if (!bounds().isPositive() || bars.isEmpty()) {
-        super.paint(context);
-        return;
-      }
-      UiTheme.Colors colors = context.theme().colors();
-      int x = Math.round(bounds().x()) + PANEL_PADDING;
-      int w = Math.max(1, Math.round(bounds().width()) - PANEL_PADDING * 2);
-      int cursor =
-          Math.round(bounds().y())
-              + PANEL_PADDING
-              + 70
-              + drivers.size() * ProgressLineNode.HEIGHT
-              + 26;
-      int reservedFootnote = content.footnote().isEmpty() ? 0 : 44;
-      int chartHeight =
-          Math.max(48, Math.round(bounds().bottom()) - PANEL_PADDING - reservedFootnote - cursor);
-      int gap = 14;
-      int barSlot =
-          Math.max(24, (w - gap * Math.max(0, bars.size() - 1)) / Math.max(1, bars.size()));
-      int baseline = cursor + chartHeight;
-      for (int index = 0; index < bars.size(); index++) {
-        CompanyResearchContentV1.ProgressItemV1 bar = bars.get(index);
-        int slotX = x + index * (barSlot + gap);
-        int barWidth = Math.max(14, Math.round(barSlot * 0.58f));
-        int barHeight = Math.max(8, Math.round(chartHeight * bar.progress()));
-        UiRect column =
-            UiRect.of(
-                slotX + Math.max(0, (barSlot - barWidth) / 2),
-                baseline - barHeight,
-                barWidth,
-                barHeight);
-        UiRoundedGlassPaintV1.fillArmor(context, column, bar.tone().argb(colors), 0.92f, 2f);
-        String label =
-            UiSingleLineTextFitV1.fit(context, bar.label(), "default11", Math.max(1, barSlot - 2));
-        context.drawText(
-            label,
-            UiRect.of(slotX, baseline + 4, barSlot, 14),
-            "default11",
-            colors.mutedText(),
-            1f,
-            UiTextAlignment.CENTER);
-        String value = UiSingleLineTextFitV1.fit(context, bar.value(), "default11bold", barSlot);
-        context.drawText(
-            value,
-            UiRect.of(slotX, baseline - barHeight - 16, barSlot, 14),
-            "default11bold",
-            bar.tone().argb(colors),
-            1f,
-            UiTextAlignment.CENTER);
-      }
       super.paint(context);
     }
   }

@@ -177,7 +177,7 @@ class UiComponentKitTest {
     root.paint(context);
 
     assertTrue(
-        context.texts().get(0).startsWith("交易:UiRect(4.0,12.0,112.0,16.0):test:"),
+        context.texts().get(0).startsWith("交易:UiRect(6.0,12.0,108.0,16.0):test:"),
         context.texts().get(0));
     assertTrue(context.texts().get(0).endsWith(":CENTER"));
   }
@@ -247,7 +247,7 @@ class UiComponentKitTest {
     root.layout(UiRect.viewport(110f, 32f), context);
     root.paint(context);
 
-    assertEquals(3, context.chamferedFillBounds().size());
+    assertEquals(5, context.chamferedFillBounds().size());
     assertTrue(context.chamferedStrokes().isEmpty());
   }
 
@@ -264,7 +264,7 @@ class UiComponentKitTest {
 
     int face = TradingWorkstationPaletteV1.mixRgb(colors.surface(), tone, 0.12f);
     int expectedInk = colors.readableText(tone, face);
-    assertEquals(3, context.chamferedFillBounds().size());
+    assertEquals(5, context.chamferedFillBounds().size());
     assertTrue(context.chamferedStrokes().isEmpty());
     assertTrue(
         context.texts().get(0).contains(":" + Integer.toHexString(expectedInk) + ":"),

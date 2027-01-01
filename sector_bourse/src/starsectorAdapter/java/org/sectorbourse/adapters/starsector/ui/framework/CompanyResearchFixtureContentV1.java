@@ -103,7 +103,7 @@ public final class CompanyResearchFixtureContentV1 {
               Collections.singletonList(
                   new CompanyResearchContentV1.ProgressItemV1(
                       t("上市市场证据"), t("N/A"), 0f, CompanyResearchContentV1.ToneV1.MUTED)),
-              Collections.<CompanyResearchContentV1.ProgressItemV1>emptyList(),
+              Collections.<CompanyResearchContentV1.QuarterRowV1>emptyList(),
               "",
               t("该公司尚未上市。"));
       CompanyResearchContentV1.CoveragePanelV1 coverage =
@@ -326,11 +326,15 @@ public final class CompanyResearchFixtureContentV1 {
                 progress(t("估值空间"), "+10.2%", 0.62f, CompanyResearchContentV1.ToneV1.FOCUS),
                 progress(t("经营利润率"), "33.3%", 0.66f, CompanyResearchContentV1.ToneV1.INFO)),
             Arrays.asList(
-                progress("Q1", "128", 0.75f, CompanyResearchContentV1.ToneV1.INFO),
-                progress("Q2", "145", 0.85f, CompanyResearchContentV1.ToneV1.INFO),
-                progress("Q3", "155", 0.91f, CompanyResearchContentV1.ToneV1.INFO),
-                progress("Q4", "171", 1f, CompanyResearchContentV1.ToneV1.FOCUS)),
-            t("季度经营利润"),
+                new CompanyResearchContentV1.QuarterRowV1(
+                    "205 Q2", "128.00M", "--", CompanyResearchContentV1.ToneV1.MUTED),
+                new CompanyResearchContentV1.QuarterRowV1(
+                    "205 Q3", "145.00M", "+13.3%", CompanyResearchContentV1.ToneV1.POSITIVE),
+                new CompanyResearchContentV1.QuarterRowV1(
+                    "205 Q4", "155.00M", "+6.9%", CompanyResearchContentV1.ToneV1.POSITIVE),
+                new CompanyResearchContentV1.QuarterRowV1(
+                    "206 Q1", "171.00M", "+10.3%", CompanyResearchContentV1.ToneV1.POSITIVE)),
+            t("季度快照"),
             t("经营利润率 33.3% · 6/6 来源"));
     CompanyResearchContentV1.CoveragePanelV1 coverage =
         new CompanyResearchContentV1.CoveragePanelV1(

@@ -2379,6 +2379,76 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     }
   }
 
+  /**
+   * 聚合当前账户全部多空持仓，调用 Rust 月报派息同一条只读预览链。
+   *
+   * <p>小日历展示的是账户级预计净股息，不能只挑某一只多头持仓，也不能在 Java 侧自行乘收益率。 因此这里把 committed Presenter 投影中的全部非零 signed
+   * units 与各自市场的 clean mark 原样送入 Rust；空头由 Rust 记为应付并从净额扣除。该方法不登记月度 claim、不改账本，也不会改变下一次真实派息。
+   *
+   * <p>任一持仓聚合发生溢出、缺少对应市场、市场交易日不一致或运行时已关闭时整体返回空，界面显示 “--”。这些情况代表投影输入不完整，若跳过坏行继续计算会把少算部分误显示为完整预测。异常只做
+   * 限频路径上的既有 UI 警告，不把原生失败传播到绘制热路径。
+   */
+  Optional<MonthlyReportDividendClaimV1> previewMonthlyDividendForAccountDisplay() {
+    Optional<CommittedSnapshotV1> currentOptional = displaySnapshot();
+    Optional<TradingRuntimeSessionV1> runtimeOptional = displayRuntimeSession();
+    if (!currentOptional.isPresent()
+        || !runtimeOptional.isPresent()
+        || runtimeOptional.get().isClosed()) {
+      return Optional.empty();
+    }
+    CommittedSnapshotV1 snapshot = currentOptional.get();
+    long gameDay = -1L;
+    for (FillStagedCommitMarketStateV1 market : snapshot.markets().values()) {
+      if (market == null || market.snapshot() == null) {
+        return Optional.empty();
+      }
+      long marketDay = market.snapshot().dayId();
+      if (gameDay < 0L) {
+        gameDay = marketDay;
+      } else if (gameDay != marketDay) {
+        // 同一 committed snapshot 内不同市场若出现日号漂移，说明状态组合已越过一致时点；
+        // 把跨日洁净价拼进一次派息预览会生成现实中不存在的组合，必须直接失败关闭。
+        return Optional.empty();
+      }
+    }
+    if (gameDay < 0L) {
+      return Optional.empty();
+    }
+    SessionPresenterProjectionV1 projected = sessionPresenterProjection(snapshot);
+    Map<String, Long> positions = new TreeMap<String, Long>();
+    Map<String, Price> marks = new TreeMap<String, Price>();
+    for (Map.Entry<String, PositionAggregateV1> entry :
+        projected.positionAggregatesById.entrySet()) {
+      String instrumentId = entry.getKey();
+      PositionAggregateV1 aggregate = entry.getValue();
+      if (instrumentId == null
+          || instrumentId.isEmpty()
+          || aggregate == null
+          || aggregate.overflow
+          || !instrumentId.equals(aggregate.instrumentId)) {
+        return Optional.empty();
+      }
+      if (aggregate.signedUnits == 0L) {
+        continue;
+      }
+      FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
+      if (market == null || market.snapshot() == null) {
+        return Optional.empty();
+      }
+      positions.put(instrumentId, Long.valueOf(aggregate.signedUnits));
+      marks.put(instrumentId, market.snapshot().cleanMark());
+    }
+    try {
+      return runtimeOptional
+          .get()
+          .previewMonthlyReportDividendIncome(
+              gameDay, StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID, positions, marks);
+    } catch (RuntimeException | LinkageError failure) {
+      logUiWarning("account monthly dividend preview unavailable", failure);
+      return Optional.empty();
+    }
+  }
+
   static String holdingPercentText(long heldUnits, long sharesOutstandingUnits) {
     if (heldUnits <= 0L || sharesOutstandingUnits <= 0L) {
       return "0%";

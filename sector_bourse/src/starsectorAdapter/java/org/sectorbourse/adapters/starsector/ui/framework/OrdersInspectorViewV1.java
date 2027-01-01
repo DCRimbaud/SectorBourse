@@ -516,12 +516,13 @@ public final class OrdersInspectorViewV1 extends UiContainer implements Retained
     priceTitle.draw(context, priceRect.x() + 14f, priceRect.y() + 8f, 110f, 24f, colors.text(), 1f);
     UiRect badge = UiRect.of(priceRect.right() - 104f, priceRect.y() + 9f, 90f, 23f);
     AccountDashboardUiSupportV1.paintSoftChip(context, badge, UiSemanticToneV1.ACCENT, 8f);
+    int badgeInset = UiBoxes.ARMOR_TEXT_INSET_COMPACT;
     priceBadge.draw(
         context,
-        badge.x() + 4f,
-        badge.y() + 4f,
-        badge.width() - 8f,
-        badge.height() - 8f,
+        badge.x() + badgeInset,
+        badge.y(),
+        badge.width() - badgeInset * 2f,
+        badge.height(),
         AccountDashboardUiSupportV1.softChipText(colors, UiSemanticToneV1.ACCENT),
         1f);
     // 价格路径绘制区采用独立浅凹底和双向细网格，让折线与限价虚线有明确图面，

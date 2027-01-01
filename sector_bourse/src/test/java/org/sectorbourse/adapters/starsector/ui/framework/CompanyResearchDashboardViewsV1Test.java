@@ -85,8 +85,10 @@ class CompanyResearchDashboardViewsV1Test {
                 "Bullish 92%",
                 "Bearish 8%",
                 Collections.singletonList(progress("Operating flash", "+171.00M", 0.82f)),
-                Collections.singletonList(progress("Q1", "128", 0.75f)),
-                "Quarterly operating profit",
+                Collections.singletonList(
+                    new CompanyResearchContentV1.QuarterRowV1(
+                        "206 Q1", "171.00M", "+10.3%", CompanyResearchContentV1.ToneV1.POSITIVE)),
+                "Quarter snapshot",
                 "Coverage 92.4%"),
             new CompanyResearchContentV1.CoveragePanelV1(
                 "Operating coverage",
@@ -118,7 +120,14 @@ class CompanyResearchDashboardViewsV1Test {
     assertTrue(painted.contains("1,367.70"));
     assertTrue(painted.contains("Operating & valuation signal"));
     assertTrue(painted.contains("Operating coverage"));
-    assertTrue(painted.contains("Quarterly operating profit"));
+    // 四季柱状图已按玩家反馈删除：归一化柱高既不等于真实金额，也解释不了利润来源。
+    // 同一批事实改为可核对的周期/结果/环比文本表，避免面板空出一大块。
+    assertFalse(painted.contains("Quarterly operating profit"));
+    assertTrue(painted.contains("Quarter snapshot"));
+    assertTrue(painted.contains("206 Q1"));
+    assertTrue(painted.contains("171.00M"));
+    assertTrue(painted.contains("+10.3%"));
+    assertTrue(painted.contains("Coverage 92.4%"));
     assertTrue(painted.contains("Quarterly brief"));
     assertTrue(view.focusTargets().size() >= 2);
     assertNotNull(view.newsActionButtonForRow("q1"));
