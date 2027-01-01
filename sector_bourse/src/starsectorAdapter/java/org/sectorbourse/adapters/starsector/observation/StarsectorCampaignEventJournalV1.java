@@ -65,22 +65,45 @@ public final class StarsectorCampaignEventJournalV1 {
    */
   public boolean record(
       long gameDay, boolean signalEligible, GamePublicEventObservation observation) {
-    if (closed) {
+    RecordOutcomeV1 result = recordOutcome(gameDay, signalEligible, observation);
+    if (result == null) {
       return false;
+    }
+    return "ADDED".equals(result.outcome())
+        || "UPDATED_FIRST_OBSERVED_DAY".equals(result.outcome());
+  }
+
+  /**
+   * 将一条事件交给 Rust，并报告该来源哈希是否已被本轮调用确认。
+   *
+   * <p>“确认”不仅包含新增/日前移，也包含 Rust 返回 DUPLICATE：重复态已经证明事实存在于持久存储，
+   * 调用方可以安全写入本轮会话缓存，避免长期事件的来源哈希超过两日读窗口后每个游戏日重复跨 JNI 写入。 端口关闭、无 authority 或未知结果返回 false，调用方必须保留重试机会。
+   */
+  boolean recordHandled(
+      long gameDay, boolean signalEligible, GamePublicEventObservation observation) {
+    RecordOutcomeV1 result = recordOutcome(gameDay, signalEligible, observation);
+    if (result == null) {
+      return false;
+    }
+    String outcome = result.outcome();
+    return "ADDED".equals(outcome)
+        || "UPDATED_FIRST_OBSERVED_DAY".equals(outcome)
+        || "DUPLICATE".equals(outcome);
+  }
+
+  private RecordOutcomeV1 recordOutcome(
+      long gameDay, boolean signalEligible, GamePublicEventObservation observation) {
+    if (closed) {
+      return null;
     }
     if (gameDay < 0L) {
       throw new IllegalArgumentException("gameDay must be non-negative");
     }
     Objects.requireNonNull(observation, "observation");
     if (!signalEligible) {
-      return false;
+      return null;
     }
-    RecordOutcomeV1 result = port.record(request(gameDay, signalEligible, observation));
-    if (result == null) {
-      return false;
-    }
-    return "ADDED".equals(result.outcome())
-        || "UPDATED_FIRST_OBSERVED_DAY".equals(result.outcome());
+    return port.record(request(gameDay, signalEligible, observation));
   }
 
   /**

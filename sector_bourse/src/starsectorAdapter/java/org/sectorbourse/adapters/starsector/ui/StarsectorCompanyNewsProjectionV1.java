@@ -170,6 +170,7 @@ final class StarsectorCompanyNewsProjectionV1 {
       SxbCompanyNewsProjectionArchiveRequestV1T item =
           new SxbCompanyNewsProjectionArchiveRequestV1T();
       item.setEntryId(source.entryId());
+      item.setSourceId(source.sourceId());
       item.setCompanyId(source.companyId());
       item.setGameDay(source.gameDay());
       item.setKind(source.kind().name());

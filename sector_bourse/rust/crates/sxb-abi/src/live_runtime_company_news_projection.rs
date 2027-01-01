@@ -73,6 +73,7 @@ struct SignalRequest {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ArchiveRequest {
     entry_id: String,
+    source_id: String,
     company_id: String,
     game_day: i64,
     kind: String,
@@ -338,6 +339,7 @@ fn archive_inputs(requests: Vec<ArchiveRequest>) -> Vec<CompanyNewsArchiveInputV
         .into_iter()
         .map(|entry| CompanyNewsArchiveInputV1 {
             entry_id: entry.entry_id,
+            source_id: entry.source_id,
             company_id: entry.company_id,
             game_day: entry.game_day,
             kind: entry.kind,

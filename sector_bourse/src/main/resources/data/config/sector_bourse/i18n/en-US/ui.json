@@ -4228,6 +4228,102 @@
       "text": "n/a",
       "maxLength": 16
     },
+    "sxb.ui.company.news_actor_unknown": {
+      "text": "An unidentified fleet",
+      "maxLength": 48
+    },
+    "sxb.ui.company.news_event.takeover": {
+      "text": "takeover operation",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_event.punitive": {
+      "text": "punitive expedition",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_event.blockade": {
+      "text": "blockade operation",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_event.raid": {
+      "text": "raid operation",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_event.expedition": {
+      "text": "expeditionary operation",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_event.hostility": {
+      "text": "faction hostility",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_event.pirate": {
+      "text": "pirate activity",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_event.luddic": {
+      "text": "Luddic Path activity",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_event.general": {
+      "text": "military development",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.dormant": {
+      "text": "dormant network",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.entrenched": {
+      "text": "established base",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.preparing": {
+      "text": "preparing to deploy",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.enroute": {
+      "text": "en route",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.blockade": {
+      "text": "imposing the blockade",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.raid": {
+      "text": "conducting raids",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.bombardment": {
+      "text": "orbital pressure",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.ground": {
+      "text": "ground operations",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.securing": {
+      "text": "securing control",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.withdrawing": {
+      "text": "withdrawing",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.complete": {
+      "text": "operation completed",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.active": {
+      "text": "operation underway",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_filter.market": {
+      "text": "Market",
+      "maxLength": 24
+    },
+    "sxb.ui.company.news_filter.report": {
+      "text": "Reports",
+      "maxLength": 24
+    },
     "sxb.ui.company.news_category.operations": {
       "text": "Operations",
       "maxLength": 16
@@ -4324,6 +4420,10 @@
       "text": "As of %s; unaudited snapshot.",
       "maxLength": 112
     },
+    "sxb.ui.company.report.note_closed": {
+      "text": "Operating data as of %s; scale, shares, and market coverage use the latest available projection and are unaudited.",
+      "maxLength": 208
+    },
     "sxb.ui.company.report.compare.qoq": {
       "text": "QoQ {value}",
       "params": {"value": "string"},
@@ -4411,64 +4511,184 @@
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 220
     },
+    "sxb.ui.company.news_template.headline.12": {
+      "text": "{company} reviews {event} impact as {market} operations stay under watch",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.headline.13": {
+      "text": "{market} tracks {event} as {company} supply and orders draw scrutiny",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.headline.14": {
+      "text": "{event} impact unverified; {company} stresses operating continuity",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.headline.15": {
+      "text": "Analysis: how {event} could travel to {company} and {market}",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.headline.16": {
+      "text": "{company} joins watch list as {market} awaits details on {event}",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.headline.17": {
+      "text": "Latest on {event}: risks and opportunities for {company}",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.headline.18": {
+      "text": "{market} industry watch: {company}'s exposure to {event}",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.headline.19": {
+      "text": "{company} and {event}: three signals {market} investors are watching",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.headline.20": {
+      "text": "Brief: {event} stirs {market}, {company} reports no verified material impact",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.headline.21": {
+      "text": "{event} remains in focus as {company} outlook draws attention",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.headline.22": {
+      "text": "{market} watches {company} as data on {event} remains pending",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.headline.23": {
+      "text": "{company} updates {event} review; {market} awaits further disclosure",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 260
+    },
     "sxb.ui.company.news_template.body.0": {
-      "text": "New disclosures from {market} have brought {event} into focus as a fresh factor shaping expectations for {company}. The current directional read is {bias}, while modelled pressure stands at {pressure}. Market participants caution that the first move in prices reflects positioning and sentiment as much as fundamentals; it does not yet establish whether the development will reach orders, costs, or cash flow. Investors will compare later notices, trading activity, and operating updates to see whether the evidence builds in one direction. If it does, the market may give the event greater weight in valuation; if the signal fades, it is more likely to be treated as a temporary disruption.",
+      "text": "Public information from {market} indicates that {event} is shaping expectations around {company}. Confirmed details remain limited, and the market is waiting for notices that clarify the scope, duration, and whether the development touches the company's facilities, orders, or supply arrangements. {company} has not disclosed a measurable operating impact, so early price moves mainly reflect changing expectations. Investors will compare official updates, trading activity, and company disclosures to judge whether this is a brief swing or a change that lasts across several reporting periods.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.1": {
-      "text": "The latest information from {market} shows that discussion around {event} is beginning to affect the business outlook for {company}. The prevailing directional call is {bias}, with pressure measured at {pressure}. Attention is shifting from the headline itself to the operating effects that can be verified: whether orders rise, supply tightens, costs increase, or management changes its plans. Price movement immediately after a notice reveals how capital is interpreting the news, but the durability of any trend will depend on follow-up disclosures and trading data. Until that confirmation arrives, the market is likely to revise its view quickly as new facts emerge.",
+      "text": "After {event} was reported in {market}, {company} quickly moved into the investor spotlight. The first reaction in prices reflects quotes, trading activity, and position adjustments rather than proof of a change in fundamentals. Institutions are more focused on whether orders, costs, or deliveries are affected, and they are waiting for later notices to provide a clearer timetable. Until facts settle, the shares may swing with each update; only operating data can show whether the event deserves a lasting place in valuation.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.2": {
-      "text": "A new disclosure from {market} has returned {event} and {company} to the same watch list. At this stage, the directional reading is {bias} and modelled pressure is {pressure}. Investors are separating the near-term and medium-term effects: the first usually appears in quotes and trading activity, while the second depends on capacity use, inventory turnover, delivery schedules, and profit margins. If several public data points continue to tell the same story, expectations may move steadily in one direction. If the evidence conflicts, many participants are likely to wait for clearer confirmation rather than commit to a single interpretation.",
+      "text": "Discussion around {event} is shifting from headlines to operations. For {company}, the central question is whether the development changes production plans, input purchases, inventories, or customer deliveries. Firms across {market} have begun reviewing supply and logistics arrangements, but public information is not yet sufficient to quantify losses. If the company can absorb the shock through alternative suppliers and scheduling changes, the earnings effect may stay limited. If disruption persists and spreads across more links, cost and revenue pressure will become more visible.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.3": {
-      "text": "Attention around {event} is spreading through {market}, bringing the related operations of {company} into the investor spotlight. The current public signal is {bias}, with pressure at {pressure}. Analysts note that headlines affect valuation mainly when they translate into operating figures. The market will keep comparing supply and demand changes, contract execution, cost structure, and cash generation. If the effect remains confined to sentiment, expectations could recover quickly. If it continues to appear in orders and earnings, the issue may begin to carry more weight in longer-term pricing and investment decisions.",
+      "text": "The emergence of {event} is prompting {market} to reassess supply-chain dependencies. Direct exposure for {company} depends on where its facilities sit, how concentrated its suppliers and customers are, and whether alternative transport and inventory buffers are adequate. There is no public evidence yet of a full supply interruption, but companies often adjust purchasing and delivery plans early. Later comparisons of peer inventories, freight rates, and arrival times will show whether the effect remains localized or spreads into broader industry delays.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.4": {
-      "text": "Public records from {market} identify {event} as a new variable affecting the outlook for {company}. The current direction is {bias}, with pressure at {pressure}. Institutional and retail investors are waiting for additional details to determine whether this is a local disturbance or an event capable of changing the earnings path. Points to watch include whether later notices provide measurable figures, whether related costs remain controlled, whether trading activity confirms the move, and whether peers report similar effects. The market is unlikely to adjust valuation assumptions materially until several independent pieces of evidence line up.",
+      "text": "Discussion of {event} in {market} is still developing, and {company} has not released enough data to define the full impact. Existing reports are sufficient to prompt a review of near-term risk, but details on facility status, contract performance, and loss size still need verification. Clear disclosure of scope and countermeasures would help stabilize expectations. If information remains vague, prices are more likely to be driven by sentiment and rumor than by durable operating evidence.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.5": {
-      "text": "{company} is back in focus after new developments around {event} emerged in {market}. The current directional reading is {bias}, with pressure at {pressure}. On the trading desk, the initial reaction is being attributed mainly to changing expectations and position adjustments rather than a completed reassessment of fundamentals. Investors will now watch order flow, inventory levels, shipping and procurement arrangements, and the next operating update for measurable detail. If later evidence supports the present direction, volatility may persist; if the information remains thin, prices could return quickly toward the prior range.",
+      "text": "Following {event}, management at {company} has been asked whether operating plans will change. Public information suggests the company is still assessing the situation, with no evidence yet of major facility shutdowns or long-term contract breaks. The market will watch inventories, purchasing, staffing, and delivery schedules for consecutive changes. If those indicators stay stable, the event may prove to be a short disruption. If the company is forced to alter capital spending or supply strategy, the effect could last longer.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.6": {
-      "text": "The latest notice from {market} makes {event} an important item in the operating review of {company}. The market currently reads the development as {bias}, with a pressure indicator of {pressure}. Unlike pure headline trading, institutional investors are more concerned with whether the matter can alter revenue timing, the cost curve, or capital spending plans. Over the coming sessions, trading structure, price strength, and company disclosures will jointly shape expectations. Before hard data arrives, any single indicator offers only limited guidance, and the market is likely to keep room for another round of repricing.",
+      "text": "The scope of {event} in {market} is still becoming clearer. For {company}, what matters is not the volume of headlines but how long the development lasts, whether critical facilities are involved, and whether rerouting or substitute supply can resolve it. Current disclosures do not support a definitive conclusion. Investors are separating confirmed facts from forward-looking speculation while waiting for official notices and operating data to provide a firmer timetable.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.7": {
-      "text": "After {event} entered the market view through {market}, the related risks and opportunities for {company} became a central topic. The current model direction is {bias}, with pressure at {pressure}. Some funds have already adjusted positions around the news, while a broader group of investors is waiting for confirmation about the scope, duration, and the company's ability to absorb the effect through operating measures. If later data shows the impact is manageable, the market may lower its risk premium. If disruption spreads to supply chains or deliveries, both valuation and short-term volatility could adjust further.",
+      "text": "Reports about {event} are circulating through {market}, but some details remain unverified. Investors in {company} need to separate formal notices and checkable operating data from unconfirmed claims. If later evidence shows the effect is confined to security or sentiment, valuation pressure may ease. If facilities, logistics, or contract performance are genuinely affected, earnings forecasts will need a fresh review. At this stage, steady fact-checking is more useful than treating every report as a final long-term conclusion.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.8": {
-      "text": "Market participants are assessing the chain of effects from {event} across {market} and {company}. The current public reading is {bias}, with pressure at {pressure}. Initial reactions tend to concentrate in quotes, trading activity, and sentiment indicators, while operating changes appear later. Investors will compare inventory, shipping, procurement costs, capacity plans, and cash conversion against historical norms. If several measures move away from their usual levels at the same time, the event is more likely to be persistent. If the change remains localized, expectations may settle again once the data confirm the limited scope.",
+      "text": "Whether {event} will prove persistent has become a key question for how {market} values {company}. If several peers begin adjusting inventories, purchasing, or deliveries, regional supply, demand, and prices may move together. If only one or two firms are affected, the problem is more likely company-specific. No unified conclusion has formed yet, and the next step is to compare company disclosures with peer data to see whether pressure comes from shared industry factors or a single corporate exposure.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.9": {
-      "text": "A new item from {market} has placed {event} on the tracking list for {company}. The current directional call is {bias}, with pressure at {pressure}. Market observers say the priority is to separate known facts, possible management responses, and investor speculation. If later notices provide a clear timetable or quantified impact, expectations can converge more quickly. If the language remains general, traders may continue to treat the issue as a short-term story while waiting for operating data to show whether it is a one-off disturbance or a medium-term change.",
+      "text": "The ultimate effect of {event} on {company} depends on whether it changes revenue recognition, cost payments, and cash collection. Short-term headlines may only move quotes; what reaches financial statements depends on delayed orders, inventory buildup, and whether customers pay on time. Later trading activity, freight rates, and company operating data in {market} will reveal whether the issue stays in the news cycle or gradually creates cash-flow pressure. Until then, the market is likely to price the risk cautiously.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.10": {
-      "text": "News from {market} has made {event} a development that {company} now needs to explain. The immediate direction is {bias}, with pressure at {pressure}. The market is watching price strength, trading activity, and supply-chain feedback at the same time to see whether the signals point to the same conclusion. If later disclosures confirm changes in orders, costs, or capacity, the event may gain more weight in valuation. If public statements diverge from price behavior, investors may reduce exposure first and wait for cleaner evidence.",
+      "text": "There is a clear time gap in how {event} is interpreted. Short-term traders focus on headline intensity, liquidity, and positioning, while long-term owners care whether {company}'s facilities, customer ties, and supply contracts are damaged. If the effect is limited to a few days or weeks of sentiment, valuation may recover relatively quickly. If the event changes the cost structure or delivery capacity, its impact will span multiple reporting periods and gradually feed into long-term earnings expectations.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1800
     },
     "sxb.ui.company.news_template.body.11": {
-      "text": "A new report from {market} is bringing {event} into the core discussion around {company}. Direction currently reads {bias}, with pressure at {pressure}. The market has not yet formed a consensus on magnitude, so attention is focused on measurable evidence: whether supply is constrained, orders are shifting, costs are rising, or the company is changing its operating plans. The more specific follow-up disclosures are, the more stable the pricing response is likely to become. Without further confirmation, the effect may remain concentrated in short-term expectations.",
+      "text": "Information about {event} from {market} is still unfolding, and the operating impact on {company} remains to be confirmed. The current market response reflects a shift in risk appetite more than realized losses. The next checks are company notices, regional operating status, and whether orders and inventories corroborate each other. Until new facts arrive, investors should keep several scenarios open rather than treating a single report as a permanent conclusion.",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.body.12": {
+      "text": "{company} is assessing how {event} may affect operations in {market}. No complete conclusion has been published, and public information indicates that facilities, orders, and logistics are still being checked. Management must balance reliable delivery against new costs; modest inventory and scheduling adjustments could handle a limited impact, while a wider disruption could also alter purchasing and capital spending. For now, investors are focusing on verifiable operating data rather than unconfirmed loss estimates.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.body.13": {
+      "text": "The emergence of {event} has sharpened {market}'s focus on {company}'s supply chain and order stability. Investors are checking where critical inputs come from, whether alternative routes exist, and how concentrated the customer base may be. Public records do not yet prove a broad interruption, though some firms have begun reviewing safety stock and contract terms. If later disclosures show longer purchasing or shipping cycles, the market may reassess both costs and revenue timing.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.body.14": {
+      "text": "In response to {event}, {company} says it continues to evaluate operating arrangements in {market}; available public information is not enough to confirm a material interruption. The company is watching personnel safety, equipment maintenance, customer deliveries, and backups for critical roles. Analysts noted that maintaining normal service and updating the market promptly could ease concerns over a short disruption. If shutdowns, delivery delays, or clear cost increases emerge later, the effect would begin to enter earnings forecasts.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.body.15": {
+      "text": "Analysts expect {event} to reach {company} through several channels at once: orders affect revenue, freight, insurance, and input prices affect costs, while inventories and payment cycles affect cash flow. Over time, the development could also influence capital spending and competition across {market}. Current public information confirms the news itself but is not enough to quantify every link. Investors should track company notices and industry indicators to see whether the effect stays in short-term expectations or becomes a medium-term operating variable.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.body.16": {
+      "text": "With details on {event} still incomplete, {company} has entered the watch list for investors across {market}. What can be confirmed is that the event is changing perceptions of risk, while direct evidence about facilities, contracts, or orders remains limited. Clear disclosure of the affected scope and contingency plans would help reduce uncertainty. Before that arrives, trading is likely to remain sensitive to each new report, and valuation may swing as scenarios shift.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.body.17": {
+      "text": "{event} could bring both cost and delivery pressure for {company}, while also creating opportunities if supply and demand shift in {market}. A company able to adjust purchasing, logistics, and customer communication quickly may contain the impact. If peers face similar constraints, firms with spare capacity or inventories could win additional orders. No clear advantage has been established yet; later notices and operating data will show which scenario is taking shape.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.body.18": {
+      "text": "At the {market} industry level, {event} is prompting investors to compare exposure across companies. Differences between {company} and its peers come down to facility locations, customer mix, input sources, and cash reserves. If most peers begin making similar adjustments, the issue may become a shared industry pressure; if only a few are affected, it is more likely a local problem. Public data remains incomplete, so later notices, freight rates, and inventories will show where risk is concentrated.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.body.19": {
+      "text": "Around {company} and {event}, investors in {market} are focusing on three questions: whether orders can be delivered as planned, whether purchasing and transport costs are rising, and whether financing conditions are tightening. Those indicators map to revenue, margins, and cash flow, and together they say more than a single price move. No full quantified guidance has been released; if company notices and operating data weaken together, expectations may be cut, while stable metrics could calm current concerns.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.body.20": {
+      "text": "Brief: {event} is affecting sentiment in {market}, while {company} says no material operating impact has been confirmed. Public information indicates that facilities and major contracts remain under review, although some logistics and purchasing arrangements may be adjusted as the situation develops. Investors will watch for delivery delays, added security spending, or rising inventories. Existing evidence is not enough for a long-term conclusion, and the market is waiting for more formal disclosures.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.body.21": {
+      "text": "{event} continues to attract attention in {market}, with the outlook for {company} at the center of discussion. Short-term funds focus on headlines and liquidity, while long-term holders care whether demand, cost structure, and asset plans are changing. Current evidence is not enough to measure the effect, so prices are adjusting to shifting scenario probabilities. Confirmation that operations remain stable could lower uncertainty; evidence of spreading risk would increase valuation pressure.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.body.22": {
+      "text": "{market} is waiting for more data to verify how {event} affects {company}. Available information comes mainly from public briefings and limited market feedback, and does not yet confirm changes in orders, costs, or cash flow. Investors are building scenarios ranging from limited impact to prolonged disruption and clear operating pressure. Each scenario implies different earnings and valuation outcomes, so later company disclosures and industry statistics will determine which view the market adopts.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.body.23": {
+      "text": "{company} has updated its review of {event}, saying it continues to track the operating environment in {market}. The company has not released quantified data sufficient to change full-year guidance, but said purchasing, inventories, and delivery plans will be adjusted as needed. Analysts said the next tests are whether the event lasts longer, whether costs keep rising, and whether customers postpone orders. Those indicators will decide if the impact stays in headlines or enters financial forecasts.",
+      "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 1800
     },
     "sxb.ui.company.news_template.context.0": {
@@ -4507,12 +4727,12 @@
       "maxLength": 1300
     },
     "sxb.ui.company.news_template.context.7": {
-      "text": "The next round of evidence should come from prices, trading activity, and company notices tied to {event}. Directional expectations for {company} can move quickly before fundamentals in {market} catch up, so confirmation is essential. If later information supports the current reading, the theme could stay in focus. If the evidence is insufficient, the market will usually reduce how much weight it assigns to the story.",
+      "text": "The next question is whether {event} moves from headlines into contracts, freight rates, and inventory data across {market}. For {company}, only verifiable changes in customer behavior, purchasing costs, or delivery cycles can turn the story from a short-term theme into a medium-term variable. Until then, the market will reassess each new report.",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 1300
     },
     "sxb.ui.company.news_template.context.8": {
-      "text": "Market participants are watching {event} for signs of persistence. If later reports support the current reading for {company}, the theme could remain important across {market}. If the evidence falls short, capital is likely to move on to other leads. The timing, frequency, and level of detail in follow-up disclosures will shape how quickly expectations are revised.",
+      "text": "Market participants are watching {event} for signs of persistence. If later notices continue to point to changes in orders, costs, or deliveries at {company}, the theme may remain active across {market}. If evidence stays thin, capital is likely to move elsewhere. The timing, frequency, and specificity of disclosures will shape how quickly expectations change.",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 1300
     },
@@ -4530,6 +4750,486 @@
       "text": "So far, information about {event} is still developing. Further public notices and operating data from {market} will show whether it remains a one-off item for {company} or becomes part of the broader investment case. Until then, the signal should be treated as provisional rather than final, with room to adjust as new evidence arrives.",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 1300
+    },
+    "sxb.ui.company.news_template.context.12": {
+      "text": "For {company}, the test is whether operating plans truly change. If purchasing, inventories, and deliveries continue on schedule, near-term concern may remain mostly in valuation. If the company has to alter investment or supply arrangements, the effect will last longer. Later notices and operating data from {market} are the items to check.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1100
+    },
+    "sxb.ui.company.news_template.context.13": {
+      "text": "Supply-chain resilience depends on backup routes and buffers being available when needed. If {company} can keep deliveries moving through changes in {market}, order stability may even improve. If shipping cycles lengthen, both costs and customer patience will feel pressure. Watch freight rates, arrival times, and inventory turnover.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1100
+    },
+    "sxb.ui.company.news_template.context.14": {
+      "text": "Operating continuity is not cost-free. Maintaining staff, equipment, and delivery schedules may require extra security, shifts, or maintenance spending, but those outlays are usually easier to absorb than a prolonged shutdown. Watch whether the added expense is temporary or becomes part of the fixed cost base at {company}.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1100
+    },
+    "sxb.ui.company.news_template.context.15": {
+      "text": "Analyzing {event} requires separating revenue, costs, assets, and cash flow. Each link moves at a different speed, with markets trading expectations before {company} reports actual data. Keeping those channels distinct helps investors avoid mistaking short-term price movement for permanent damage.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1100
+    },
+    "sxb.ui.company.news_template.context.16": {
+      "text": "A watch-list entry is not a realized loss. For {company}, the real test is whether {event} produces verifiable changes in orders, costs, or deliveries. If later information stays thin, attention may fade. If notices quantify the effect, valuation will adjust accordingly.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1100
+    },
+    "sxb.ui.company.news_template.context.17": {
+      "text": "Risk and opportunity can arrive together. If {company} is prepared and customer ties remain strong, industry disruption from {event} may create replacement orders. If its own facilities and supply lines are already tight, added pressure will be amplified. Compare utilization and peer performance to judge the direction.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1100
+    },
+    "sxb.ui.company.news_template.context.18": {
+      "text": "Peer comparison shows whether {event} is local or industry-wide. If several firms in {market} adjust inventories or schedules together, regional supply and demand will shift. If only {company} and a few others come under pressure, company-specific exposure is more likely. Keep comparing notices and operating data.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1100
+    },
+    "sxb.ui.company.news_template.context.19": {
+      "text": "Orders, costs, and financing must be read together. A single weak indicator may be temporary, while deterioration across all three would show that {event} is creating substantial pressure on {company}. Later data from {market} will clarify that relationship.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1100
+    },
+    "sxb.ui.company.news_template.context.20": {
+      "text": "A brief report does not end the story. Direct impact on {company} from {event} remains unconfirmed, but the market will keep watching facilities, transport, and orders. More evidence of limited impact could ease concerns; new confirmed details would increase the story's weight and length.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1100
+    },
+    "sxb.ui.company.news_template.context.21": {
+      "text": "The gap between sentiment and fundamentals is a useful guide. {market} may cut {company}'s valuation on concern before later notices determine whether the move was justified. Watch whether capital returns and whether operating indicators support a steadier outlook.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1100
+    },
+    "sxb.ui.company.news_template.context.22": {
+      "text": "When data is scarce, keeping multiple scenarios is safer than betting on one conclusion. If {company} sustains deliveries and cash flow, concern over {event} may fade. If later data show weaker orders or higher costs, valuation will adjust. Announcements and industry statistics are the next verification points.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1100
+    },
+    "sxb.ui.company.news_template.context.23": {
+      "text": "{company}'s latest review does not deliver a final verdict, so the effect of {event} remains open to revision. Stable operating data could reduce attention; persistent changes in costs, orders, or cash flow may lead the company to adjust plans again. Investors should keep updating their view with facts.",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1100
+    },
+    "sxb.ui.company.news_template.war.headline.0": {
+      "text": "Breaking: {actor} advances {event}, putting {market} and {company} on watch",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.0": {
+      "text": "Public notices from {market} indicate that a military development involving {actor} has entered the “{stage}” phase, putting {company} and its surrounding supply chain under close scrutiny. Early accounts do not establish the full scope, target set, or expected duration of the {event}. {company} has not reported confirmed damage to facilities, staffing changes, or interrupted orders, leaving investors to assess whether local production, shipping, and inventory plans may be affected. Analysts cautioned that the first market reaction is driven by expectations rather than realized operating losses. Until official briefings and verifiable data arrive, traders are weighing both escalation and de-escalation scenarios instead of treating every unconfirmed report as fact.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.0": {
+      "text": "The immediate question is whether the {event} will remain limited or broaden across {market}. If {actor} continues through the current phase and disrupts shipping, utilities, or public infrastructure, risks for {company} could move from sentiment into actual costs. If the operation stalls or shifts toward talks, the discount on local assets may narrow quickly. Official updates, port and route status, and company disclosures will determine how long the risk premium lasts.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.1": {
+      "text": "{market} tracks {actor} as {event} develops; {company} continuity in focus",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.1": {
+      "text": "Trading desks and industry groups across {market} are monitoring the {event} involving {actor}, which public updates currently place at the “{stage}” stage. Details on the operation's final reach remain incomplete. As a participant in the local business chain, {company} faces questions about contingency plans, alternative logistics routes, and precautionary inventories. Some traders said the initial price move reflects concern over supply continuity rather than confirmed capacity loss, but they warned that transport, insurance, and procurement costs could rise if the action extends over time. Industry sources advised against converting every unverified report into a direct loss estimate for the company before clearer facts emerge.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.1": {
+      "text": "For {company}, the turning point will be whether the {event} forces management to alter production and delivery schedules. A single incident may cause only temporary freight delays, while a persistent threat can raise inventory, security, and insurance costs and change when customers place orders. Shipping notices from {market}, facility status, and company announcements will help distinguish a one-off disruption from a longer risk premium.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.2": {
+      "text": "Industry watch: how {actor} and {event} could affect {market} supply chains",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.2": {
+      "text": "The {event} involving {actor} is reshaping how {market} assesses supply-chain security. Public information places the operation at the “{stage}” stage, with possible effects on personnel movement, freight schedules, and facility operations in the affected area. The scale of any hit to {company} will depend on how heavily it relies on local inputs, components, or regional orders. Analysts noted that extended shipping times typically drain inventories first and raise restocking costs later, whereas disruption confined to one route may ease through rerouting and substitute suppliers. There is not yet enough evidence to conclude that supply chains have been broken; much of the current market move reflects precautionary risk pricing.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.2": {
+      "text": "Supply-chain risk rarely appears in financial statements all at once. {company} will usually adjust delivery sequencing, inventories, and purchasing before the effects reach reported results, while customers in {market} may delay orders or seek alternatives. Watching transit recovery, inventory coverage, and procurement prices will show whether the {event} creates a lasting cost or only a short disruption.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.3": {
+      "text": "{company} assesses {actor} {event} as {market} industry risk draws attention",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.3": {
+      "text": "With {actor} associated with a {event} now reported at the “{stage}” stage, {company} has joined the watch list for {market} industry risk. Public records suggest that warehouses, transport links, and supporting production sites could lie near the affected area, but it is still unclear which facilities are directly involved. The company has not provided a quantified loss estimate, and investors are comparing scenarios: a rapid conclusion may require only modest order and inventory adjustments, while prolonged confrontation could pressure personnel safety, maintenance, and supplier performance. Institutions stressed the need to separate confirmed facts from rumors and forward-looking speculation so that risk warnings are not mistaken for an actual production shutdown.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.3": {
+      "text": "Assessing the effect of the {event} on {company} requires looking beyond a single site to shared upstream and downstream dependencies. If peers across {market} change schedules or purchasing at the same time, supply tightness could widen; alternative capacity and existing inventories may cushion the blow. The next test is whether the operation escalates and whether the company can disclose facility status and contract performance promptly.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.4": {
+      "text": "{market} update: {actor} {event} adds uncertainty for {company} supply chain",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.4": {
+      "text": "An update from {market} says the {event} involving {actor} has reached the “{stage}” stage. The notice does not provide every operational detail, but it is enough for customers, suppliers, and investors to revisit near-term plans around {company}. Markets may see price volatility first, while companies focus on whether sailing schedules hold, insurance terms change, staff need relocation, or critical inputs run short. Industry participants said many effects arrive in financial reports days or weeks later, so early price moves mostly reflect shifting risk appetite. If later notices confirm a wider conflict, risk discounts could increase; if the situation is contained, part of the initial reaction may unwind.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.4": {
+      "text": "The next information chain will center on verifiable milestones: whether {actor} remains in the “{stage}” phase, whether {market} issues shipping or security restrictions, and whether {company} adjusts production, inventory, and delivery plans. Each confirmed data point will bring duration and scope estimates for the {event} closer to reality and reduce volatility driven purely by sentiment.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.5": {
+      "text": "Risk rises around {market} as {actor} and {event} prompt {company} review",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.5": {
+      "text": "{market} is assessing potential effects from the {event} involving {actor}, which is currently described as “{stage}”. People familiar with local operations said firms have begun checking personnel safety, equipment status, input inventories, and transport contracts, but no public evidence yet shows direct losses at {company}. The market is focused on whether a security or military development will spill into commercial activity through slower port turnover, higher insurance rates, delayed customer signings, or shorter payment terms from suppliers. Analysts argued that scenario analysis is more useful than reacting to any single headline; if the confrontation does not spread, some of the risk premium may still fade.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.5": {
+      "text": "Past episodes suggest that the ultimate effect of an {event} depends more on duration than on the volume of the first report. If {actor} changes deployment quickly, {company} may face only short-term logistics and security costs. If the action persists, contract performance, financing conditions, and customer confidence across {market} could all face longer-lasting pressure. Official notices and operating data matter more than social-media-style rumors.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.6": {
+      "text": "Explainer: {actor} {event} at {stage}; {company} impact still unverified",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.6": {
+      "text": "A military development involving {actor} and classified as a {event} is currently at the “{stage}” stage and has become a major topic in {market}. {company} has been asked whether operating plans will change, but public information does not yet confirm whether its facilities sit in the directly affected area. Experts said military actions usually alter expectations for shipping safety, staff attendance, and asset integrity before those effects reach insurance, inventories, and procurement costs. If the operation remains limited, rerouting or substitute supply can reduce the impact; if several corridors come under pressure together, regional delivery delays may become more pronounced. The available evidence is not enough to quantify losses, leaving the market in information-gathering mode.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.6": {
+      "text": "Judging whether the {event} will affect {company} over the long term means pairing the stage of {actor}'s operation with actual logistics data from {market}. Looking only at the headline can magnify fear, while looking only at short-term operations can understate delay risk. A confirmed de-escalation could lower the risk premium; sustained disruption to transport or supporting services would be needed to turn the threat into a lasting cost.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.7": {
+      "text": "{market} compares exposure as {actor} {event} reaches {stage}",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.7": {
+      "text": "As the {event} involving {actor} reaches the “{stage}” phase, firms across {market} are comparing their exposure. For {company} and its peers, the key questions include whether critical facilities cluster in the same area, whether inputs and finished goods can switch to alternative routes, how long existing inventories can last through a prolonged disruption, and whether insurance and security contracts cover the new risk. Public data does not show a broad industry shutdown, and the impact is likely to differ sharply between companies. Some observers expect diversified supply chains to hold up better, while firms dependent on a single node may face earlier cost pressure.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.7": {
+      "text": "Peer behavior is itself important information for {company}. If several companies in {market} simultaneously reroute cargo, build inventories, or pause purchases, regional supply and demand and prices may shift in tandem. If only a few adjust, the problem is more likely localized. Comparing peer notices, inventory policies, and freight rates will show whether risk is concentrated in one firm or across the industry.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.8": {
+      "text": "{actor} {event} persists as {market} firms revisit security and inventories",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.8": {
+      "text": "With {actor} associated with a {event} reported at the “{stage}” stage, companies across {market} are rewriting their risk checklists. {company} and other local operators are weighing whether to raise critical inventories, adjust staffing, postpone nonessential shipments, or spend more on security. Those steps can cushion a short disruption, but they also tie up cash and raise operating costs. Observers said the market is less focused on isolated rumors than on whether shared infrastructure such as ports, roads, power, or communications is affected; damage to those nodes can travel outward through the supply chain. No unified assessment is available yet, and investors should watch for clearer timelines and scope in later notices.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.8": {
+      "text": "Inventory and security spending are the most direct defenses against the {event}, but neither is unlimited. If {company} keeps building stock, it carries more financing and write-down risk; if it spends more on protection and insurance, fixed costs rise. The next question is whether shared infrastructure in {market} keeps operating and whether these measures remain temporary or become permanent parts of the cost base.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.9": {
+      "text": "Market weighs spillover from {actor} {event} to {company}",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.9": {
+      "text": "News around {actor} and the {event} continues to reach {market}, with public updates placing the action at the “{stage}” stage. Shares and bonds of {company} may react before operating data change, but the fundamental impact will depend on whether the action touches its actual production and sales regions. Analysts recommend watching three lines of evidence: the safety of facilities and staff, delays among upstream suppliers or downstream customers, and whether insurance and transport costs are repriced in new contracts. Until those points are clearer, sensitivity to headlines is likely to stay high, and any credible signal of escalation or de-escalation could trigger rapid repricing.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.9": {
+      "text": "The effect of an {event} does not automatically equal a loss. For {company}, the issue to verify is whether revenue recognition, delivery timing, and cash collection actually change. If alternative routes, buffer inventories, or contract terms absorb the shock, the earnings impact may be smaller than the first market reaction implied. If costs and delays accumulate, valuation will face more visible pressure. Later reports and company notices are the key cross-checks.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.10": {
+      "text": "From headlines to earnings: how {actor} {event} could reach {company}",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.10": {
+      "text": "With {actor} and the {event} at the “{stage}” stage, {market} is moving from headline reaction to scenario analysis for local companies. In the short term, traders adjust positions as news escalates or cools; over the medium term, the impact on {company} depends on delayed orders, input shortages, higher insurance costs, or maintenance difficulties. If the incident is contained quickly, the company may absorb only modest logistics and security expenses. If the operation lasts and changes the regional business environment, cost pressure could appear across several reporting periods. Industry participants warn that a gap usually separates dramatic headlines from realized financial losses, making continuous verification with notices and operating data essential.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.10": {
+      "text": "Short-term trading and long-term ownership look at different horizons around the {event}. Capital in {market} may react first to the “{stage}” status, while the lasting value of {company} depends on whether facilities, supply contracts, and customer relationships are damaged. As the phase changes, markets will gradually replace speculation with verifiable orders, costs, and cash-flow data, revealing differences in resilience among companies.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.11": {
+      "text": "Live update: {actor} {event} and the latest from {market}",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.11": {
+      "text": "Information from {market} about {actor} and the {event} is still developing, and the confirmed status is currently “{stage}”. {company} has not released complete data sufficient to quantify the operating impact, so market judgment remains highly uncertain. Known facts center on the phase of the operation and the regional security picture; they do not yet prove damage to specific facilities or a prolonged shutdown. Analysts said the next checks should focus on official releases, port and route recovery, supplier deliveries, and company announcements. If later facts support de-escalation, sentiment may improve quickly; if the conflict spreads, higher insurance and logistics costs could gradually appear in near-term results.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.11": {
+      "text": "This is a developing story, and the final impact of the {event} will be determined by later facts. For {company}, the priority is not to overreact to every unverified report but to track facility status, contract performance, and cash-flow changes that can be confirmed. The more complete public information from {market} becomes, the more risk pricing will return to operating fundamentals rather than remain driven by headlines.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.12": {
+      "text": "{actor} {event} stirs {market} expectations as {company} risk premium awaits repricing",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.12": {
+      "text": "{actor}'s {event} is currently marked “{stage}”, and as the news reaches {market}, risk pricing for {company} has become a focus. Traders said early moves are driven mainly by insurance rates, safe-haven positioning, and liquidity rather than proof of halted production or canceled orders. Some institutions are feeding the operation's reach, duration, and alternative shipping arrangements into scenario models alongside {company}'s inventory days and supplier footprint. If later reports confirm a limited area of impact, the risk premium could ease; if more routes or facilities are drawn in, cost pressure may begin to enter operating forecasts.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.12": {
+      "text": "Prices reflect risk appetite before they reflect a loss statement. For {company}, the next test is whether insurance rates, freight quotes, and contract terms truly change, and whether the company can pass added costs to customers. Public updates from {market} that remain limited to security notices may not sustain a valuation move; a lasting risk premium requires actual changes in operating costs or delivery capability.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.13": {
+      "text": "{actor} {event} tests {market} logistics as {company} prepares backup supply",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.13": {
+      "text": "With {actor} advancing a {event} now at the “{stage}” stage, logistics and purchasing rhythms across {market} are under review. {company} has been asked whether it will activate alternative suppliers, change sailing schedules, or raise critical inventories, but no complete contingency plan has been made public. Industry sources said supply chains usually absorb shocks first through rerouting and buffer stock, while the hit to earnings comes from prolonged delays, restocking premiums, and customer penalties. If only one route is affected, the impact may be digested over time; if several nodes come under pressure together, delivery cycles across the region could lengthen more visibly.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.13": {
+      "text": "Alternative suppliers and inventory buffers work only when freight, storage, and cash flow allow. If {company} builds too much stock, it ties up capital; if it relies on a single backup route, a new bottleneck can appear quickly. Watch freight rates, arrival times, and inventory turnover in {market} rather than extrapolating long-term effects from one day's shipping report.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.14": {
+      "text": "{company} maintains continuity as {market} monitors {actor} {event}",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.14": {
+      "text": "The {event} involving {actor} has reached the “{stage}” stage, prompting companies across {market} to check attendance, shift schedules, and backups for critical roles. {company} has not reported a facility shutdown, but the market is concerned that security precautions could slow maintenance, loading, or customer service. Analysts noted that personnel and equipment risks often show up first as lower efficiency, then as higher costs and delivery delays. If the company can sustain operations through shift changes or remote coordination, the real impact may be much smaller than initial fears. Company disclosures and operating data will show whether those buffers are holding.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.14": {
+      "text": "Business continuity depends on people and critical equipment remaining available. If {company} spends more on security or reshuffles shifts, costs rise, but that is usually better than an extended outage. Later staffing, attendance, and maintenance data from {market} will indicate whether the {event} is genuinely reducing output or mainly adding short-term administrative expense.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.15": {
+      "text": "Briefing update: {actor} {event} at {stage}, {company} waits for verified facts",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.15": {
+      "text": "The latest public update from {market} says the {event} involving {actor} remains at the “{stage}” phase. The notice does not provide enough detail to confirm damage at specific facilities or companies, so {company} is keeping its public response cautious. Investors are trying to separate the operation itself from its commercial effects: some risks appear only in security alerts and insurance reviews, while others turn into port closures, blocked land routes, or supply delays. Observers advised against feeding unverified claims directly into earnings forecasts while also preparing for a range of scenarios as the situation changes.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.15": {
+      "text": "Incomplete information is itself a source of risk. For {company}, the question is whether later notices clearly describe facility status, staffing, and delivery plans; that clarity will shape market confidence. If {actor}'s operation stabilizes, the uncertainty discount may shrink. If reports remain vague, customers and investors are more likely to postpone decisions than commit to a long-term view.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.16": {
+      "text": "{market} peer comparison: who relies most on a single node as {actor} {event} unfolds",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.16": {
+      "text": "As {actor}'s {event} enters the “{stage}” phase, investors across {market} are comparing corporate footprints. Differences between {company} and its peers cluster around facility distribution, alternative routes, inventory coverage, and customer concentration. Analysts said diversified supply chains and larger buffers can absorb short disruptions better, while firms tied to a single region or a few large customers face earlier delivery pressure. Diversification also carries higher everyday costs, so scale alone does not guarantee safety. The market is waiting for company-specific risk disclosures and contingency arrangements before drawing firmer conclusions.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.16": {
+      "text": "Peer differences provide a benchmark for {company}'s resilience. If most firms in {market} maintain deliveries while one company reports interruptions, the issue may lie in its own footprint. If several firms come under pressure at once, shared infrastructure or transport networks are more likely the source. Comparing inventories, freight rates, and notices across peers will clarify that divide.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.17": {
+      "text": "Timeline: what to watch after {actor} {event} reaches {stage}",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.17": {
+      "text": "{actor}'s {event} is currently labeled “{stage}”, meaning the situation can still evolve. {market} and {company} are not facing a static result but a sequence of disclosures: whether the operating area expands, whether targets shift toward critical facilities, whether shipping restrictions change, and whether outside actors intervene. Analysts noted that each phase carries different implications, starting with expectations and insurance, moving into orders and inventories, and only later affecting capital spending and contract terms. Tracking that timeline is more useful than repeatedly trading the same unchanged headline.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.17": {
+      "text": "For {company}, each phase change creates a different verification checkpoint. If the operation moves closer to production sites, safety and logistics risks rise. If it shifts toward withdrawal or talks, the risk premium may fall. Public actions by {actor} should be checked against actual operating data in {market} rather than judged by the phase label alone.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.18": {
+      "text": "{actor} {event} reaches financing channels as {company} credit terms draw scrutiny",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.18": {
+      "text": "With {actor}'s {event} at the “{stage}” stage, some investors in {market} are turning to {company}'s financing and credit conditions. When risk rises, lenders may demand more collateral or stricter covenants, and suppliers may shorten payment terms; even a company with stable cash flow can face higher funding costs early. Analysts said asset-light firms or those with large cash reserves have more room to wait, while highly leveraged companies with assets concentrated in sensitive areas are more exposed. There is no public evidence yet of a funding disruption at the company; debt terms and operating cash flow are the next items to watch.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.18": {
+      "text": "Credit conditions usually change more slowly than share prices, but their effects last longer. If {company} keeps steady cash inflows and available credit lines, it can wait for clarity. If financing channels narrow, even undamaged facilities may force inventory cuts or delayed investment. Watch credit pricing in {market}, debt maturities, and cash reserves.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.19": {
+      "text": "Customer ties tested as {actor} {event} may alter {company} delivery terms",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.19": {
+      "text": "{actor} and the {event} are at the “{stage}” stage, and customers in {market} are re-examining delivery arrangements with {company}. Firms can often preserve contracts by changing sailing schedules, splitting shipments, or drawing on buffer stock, but prolonged uncertainty may push customers to request looser delivery terms, added penalties, or a second supplier. Industry sources said such contract changes do not always hit revenue immediately, yet they can weaken future order stability and pricing power. Transparent communication and reliable execution will determine how much customer confidence survives.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.19": {
+      "text": "Customer relationships heal more slowly than share prices rebound. For {company}, a one-off delay may be managed through compensation or rescheduling; repeated delivery failures can push buyers permanently toward alternatives. Later contract renewals, order backlogs, and complaint levels will show whether the {event} has done lasting commercial damage.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.20": {
+      "text": "{actor} {event} touches shared infrastructure, straining {market} regional economy",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.20": {
+      "text": "As {actor}'s {event} remains at the “{stage}” stage, concern is rising across {market} over shared infrastructure such as ports, roads, power, and communications. Even if its own sites are untouched, {company} could see operations slow because regional logistics or public services are disrupted. Observers noted that infrastructure risk hits many firms at once, lifting local inventory demand and freight costs while making labor movement harder. There is not enough public evidence of a broad shutdown yet; the market is assessing duration and repair difficulty, and regional operating notices will matter more than any single company headline.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.20": {
+      "text": "When shared infrastructure is affected, {company} can struggle even without direct damage. Watch how quickly power, transport, and communications recover in {market}, and whether firms share backup corridors. If public systems remain stable, the {event} is more likely to stay localized; if several nodes fail together, cost and delivery pressure can spread across the industry.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.21": {
+      "text": "{company} reviews strategic asset security as {actor} {event} adds long-term variable",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.21": {
+      "text": "With {actor} advancing a {event} at the “{stage}” stage, {company} is taking a fresh look at long-term asset placement and security redundancy. Facility locations, backup equipment, and contract durations in {market} may have been chosen mainly for efficiency and cost, but security now enters the calculation. Analysts said such adjustments rarely change earnings immediately, though they can shape capital spending and expansion for years. The market has not yet seen a major new investment decision from the company; management's comments on asset safety and contingency planning will be the next signal.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.21": {
+      "text": "Security redundancy usually costs money and reduces short-term efficiency, so {company} must balance resilience against returns. If the {event} proves short-lived, a sweeping redesign of assets may be wasteful. If the threat persists, backup facilities and dispersed supply become necessary. Watch whether management actually changes capital spending plans rather than merely discussing the idea.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.22": {
+      "text": "{company} launches continuity review as {actor} {event} risk awaits quantification",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.22": {
+      "text": "{actor}'s {event} is now at the “{stage}” stage, and {company} is reportedly reviewing business continuity arrangements covering critical-role backups, minimum inventory levels, transport alternatives, and customer communication. The steps are described as precautionary, with no public evidence yet of a major operating interruption. Analysts said proactive drills can reduce confusion during a shock, though they may add short-term expense. The market will want to know whether these measures are routine risk management or a response to a clear deterioration in security across {market}. Later disclosures and delivery data should provide a clearer answer.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.22": {
+      "text": "A continuity plan matters through execution, not paperwork. For {company}, the real test is whether it can switch suppliers within days, keep critical roles staffed, and notify customers on time. Watch whether the measures add costs, whether orders slip, and whether conditions in {market} force temporary arrangements to become permanent.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.war.headline.23": {
+      "text": "Latest briefing: {actor} {event} unclear as {market} and {company} await confirmation",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 260
+    },
+    "sxb.ui.company.news_template.war.body.23": {
+      "text": "The {event} involving {actor} is currently at the “{stage}” stage, while many key details for {market} and {company} remain unconfirmed. Public channels establish that the operation is moving forward, but not its precise targets, expected duration, or the extent of damage to facilities. Investors are splitting into competing interpretations: some see rising risk, while others think the impact is still confined to security and transport. Analysts recommend holding several scenarios open until authoritative notices and field data arrive, checking supply chains, orders, and financing rather than letting unverified reports drive long-term conclusions.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 2200
+    },
+    "sxb.ui.company.news_template.war.context.23": {
+      "text": "For {company}, the priority during uncertainty is steady disclosure and prudent liquidity. If it keeps deliveries moving, controls costs, and communicates promptly in {market}, confidence may recover quickly. If information is missing or disruption widens, valuation discounts can become entrenched. Match the changing phase of {actor}'s operation against verified company announcements rather than speculation.",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.background.0": {
+      "text": "For {company}, the first task is to separate confirmed facts, unverified reports, and possible management responses. A news event is only a starting point; any hit to operations must travel through orders, costs, inventories, and cash flow before it reaches financial statements. Investors should keep a short list of verifiable indicators, such as whether facilities keep running, whether shipping times lengthen, whether customers postpone deliveries, and whether company notices provide a clear timetable. Only when several independent pieces of evidence line up should the event gain lasting weight in valuation.",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.1": {
+      "text": "News affects {company} through several channels at once. Revenue depends on orders and delivery schedules; costs respond to freight, insurance, security, and input prices; assets may need repair or write-downs; and cash flow depends on collection speed and inventory use. These channels move at different speeds, with prices often adjusting before reported results. Keeping temporary market swings separate from realized losses makes it easier to update the assessment as later notices and operating data arrive, rather than treating every early move as a permanent change.",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.2": {
+      "text": "The same development means different things to short-term traders and long-term owners. Fast money reacts to changes in expectations, trading activity, and position limits when uncertainty rises. Long-term holders focus instead on whether {company}'s customer relationships, supply contracts, and asset base have suffered real damage. If the issue remains mostly in sentiment, valuation can recover relatively quickly. If it changes the cost structure or delivery capacity for several periods, the effect will gradually appear in earnings expectations and long-term valuation.",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.3": {
+      "text": "Assessing the impact on {company} requires checking sources that can be verified: formal company notices, port and market operating status, supplier delivery records, and later financial disclosures. Isolated accounts can point to a risk direction, but they are not a loss estimate. A more reliable method is to sort information into what has happened, what is happening now, and what may happen next, then test each claim against later facts. That discipline reduces emotional trading and prevents rumors from being treated as settled outcomes.",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.4": {
+      "text": "Looking at one company in isolation can overstate or understate an event. If peers, suppliers, and customers around {company} make similar adjustments, regional supply and demand, freight rates, and inventory cycles can amplify the effect through the supply chain. If only one firm is touched, the problem is more likely local. Comparing peer notices, shipping costs, purchasing plans, and inventory policies helps separate company-specific weaknesses from shared industry pressure and shows whether markets have already priced the risk.",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.5": {
+      "text": "From a capital-allocation view, {company} must balance liquidity, inventories, and long-term investment when uncertainty rises. Building safety stock or paying for extra insurance can cushion a short shock, but it consumes cash and slows turnover. Delaying capital spending preserves liquidity while potentially hurting future capacity and competitiveness. Markets watch financing terms, debt schedules, and capex plans because those choices often reveal more about management's view of duration than any single day's headlines.",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.6": {
+      "text": "Scenario analysis is more useful than a single-point forecast. Around {company}, investors can frame a base case with limited disruption and flexible logistics, a stress case with higher costs and delivery delays, and a relief case where tensions ease or substitute routes open quickly. Revenue, margins, and cash flow behave differently in each case, so the right response is to shift probabilities as evidence changes rather than treating the worst outcome as inevitable or assuming the best will arrive automatically.",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.7": {
+      "text": "Market prices reflect the gap between expectations and facts. For {company}, a widely discussed development may already be reflected in valuation before formal confirmation, producing little further move when it arrives. A surprise that clearly exceeds prior assumptions is more likely to trigger sharp repricing. Judging the remaining room requires weighing severity, expected duration, direct exposure, and how much risk discount was already embedded in the share or bond price, not merely reading the latest headline.",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.8": {
+      "text": "Management's speed and execution can materially change the final effect on {company}. Prompt disclosure of facility status, adjusted delivery plans, qualified backup suppliers, and tight cost control can limit customer attrition and financing pressure. Slow or inconsistent communication tends to amplify uncertainty. If later notices provide clear responsibilities, timelines, and quantified effects, the market can incorporate the event into comparable valuation models instead of trading on vague fear.",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.9": {
+      "text": "Many operating effects become clear only after several reporting periods. If {company} shows rising inventories, weaker margins, or delayed deliveries for multiple quarters, the shock may be persistent. If the next data set normalizes quickly, it was more likely temporary. Combining the current news with historical cycles, peer performance, and later financial statements prevents over-extrapolating from one quarter or one announcement and helps identify changes that truly alter long-term earning power.",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.10": {
+      "text": "A news event spreads through many parties around {company}. Customers care about reliable delivery, suppliers care about payment and order stability, employees care about safety and job security, and financiers care about collateral and cash-flow coverage. Their responses can feed back through contracts, payment terms, and staffing. Watching whether customers delay orders, suppliers tighten credit, or the company changes hiring and purchasing often reveals operating pressure earlier than any single market indicator.",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.11": {
+      "text": "This is a developing factual record, and any conclusion about {company} should remain open to revision. Treat the story as a starting point rather than a final verdict: when new notices, trades, or financial data appear, revisit the earlier assumptions. Evidence that supports the initial view can raise the weight given to the risk or opportunity; clear facts that weaken it should lower that weight. Keeping changes in facts separate from changes in price is what makes news useful for decisions.",
+      "params": {"company": "string"},
+      "maxLength": 1000
     },
     "sxb.ui.company.news_template.report.headline.0": {
       "text": "{company} {period} operating report: {status}",

@@ -1465,7 +1465,8 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
             session().navigation.current() == WorkspaceId.INSTRUMENT
                 && session().displaySettings.showParticipantAttribution(),
             shouldShowMarketWatch(session().navigation.current()),
-            shouldShowInspector());
+            shouldShowInspector(),
+            shouldShowQuoteStrip());
     workstationInspectorBounds = shouldShowInspector() ? workstationLayout.ticket() : null;
     workstationHeaderLayout =
         TradingWorkstationHeaderLayoutV1.resolve(
@@ -1497,8 +1498,14 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
       workstationMarketChangeLabels.clear();
     }
     session().marketRegionRebuildRequested = false;
-    beginWorkstationRegion(WorkstationRegionId.QUOTE);
-    buildWorkstationQuoteRegion(quote.x(), quote.y(), quote.width(), quote.height());
+    if (quote.width() > 0f && quote.height() > 0f) {
+      beginWorkstationRegion(WorkstationRegionId.QUOTE);
+      buildWorkstationQuoteRegion(quote.x(), quote.y(), quote.width(), quote.height());
+    } else {
+      // 行情页不创建顶部概览区域；主动清理 retained 头引用，避免切换工作区后残留旧组件。
+      clearContextHeaderView();
+      quotePanelState = null;
+    }
     if (session().navigation.current() == WorkspaceId.INSTRUMENT) {
       beginWorkstationRegion(WorkstationRegionId.CHART);
       try {

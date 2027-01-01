@@ -164,6 +164,27 @@ public final class TradingWorkstationLayoutV1 {
       boolean detailedQuote,
       boolean showMarketWatch,
       boolean showInspector) {
+    return resolve(
+        width, height, legacyExpandedBlotter, detailedQuote, showMarketWatch, showInspector, true);
+  }
+
+  /**
+   * 将逻辑视口解析为工作台区域，并分别控制右侧检查器和顶部上下文条的占位。
+   *
+   * <p>行情页不再保留顶部概览条与右侧市场信息栏：关闭 {@code showQuoteStrip} 后， 中央主区直接贴着全局命令栏下沿并回收原本被信息条与纵向 gutter 占据的高度；
+   * 其他工作区继续调用六参数重载，保持原有报价条、图表高度和检查器轨道不变。
+   *
+   * @param showInspector 是否显示右侧票据或上下文检查器
+   * @param showQuoteStrip 是否保留顶部上下文条；关闭时主区从 body 顶边开始，quote 返回零高矩形
+   */
+  public static TradingWorkstationLayoutV1 resolve(
+      float width,
+      float height,
+      boolean legacyExpandedBlotter,
+      boolean detailedQuote,
+      boolean showMarketWatch,
+      boolean showInspector,
+      boolean showQuoteStrip) {
     if (!Float.isFinite(width) || !Float.isFinite(height)) {
       throw new IllegalArgumentException("width and height must be finite");
     }
@@ -202,8 +223,13 @@ public final class TradingWorkstationLayoutV1 {
     }
 
     // 报价、中文名称和盘口摘要合并成两行信息条；参与归因只多留 4px。
-    float quoteHeight = detailedQuote ? DETAILED_INFO_STRIP_HEIGHT : INFO_STRIP_HEIGHT;
-    float chartHeight = bodyHeight - quoteHeight - GUTTER;
+    // 行情页显式关闭时返回零高 quote，且不保留它与 chart 之间的纵向 gutter，
+    // 让热力图/舷窗主区真正吃满释放出来的顶部空间。
+    float quoteHeight =
+        showQuoteStrip ? (detailedQuote ? DETAILED_INFO_STRIP_HEIGHT : INFO_STRIP_HEIGHT) : 0f;
+    float quoteGutter = showQuoteStrip ? GUTTER : 0f;
+    float chartY = bodyY + quoteHeight + quoteGutter;
+    float chartHeight = bodyHeight - quoteHeight - quoteGutter;
     float ticketX = width - ticketWidth;
 
     return new TradingWorkstationLayoutV1(
@@ -211,7 +237,7 @@ public final class TradingWorkstationLayoutV1 {
         headerSegments.navigation(),
         new Bounds(0f, bodyY, marketWidth, bodyHeight),
         new Bounds(centerX, bodyY, centerWidth, quoteHeight),
-        new Bounds(centerX, bodyY + quoteHeight + GUTTER, centerWidth, chartHeight),
+        new Bounds(centerX, chartY, centerWidth, chartHeight),
         new Bounds(ticketX, bodyY, ticketWidth, bodyHeight),
         height);
   }

@@ -1154,6 +1154,7 @@ table SxbCompanyNewsProjectionArchiveRequestV1 {
   signal_kind: string;
   market_id: string;
   lifecycle_reason: string;
+  source_id: string;
 }
 
 table SxbCompanyNewsProjectionCommodityRequestV1 {

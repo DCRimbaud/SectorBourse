@@ -182,13 +182,16 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       drawWorkstationPanelOutline(marketWatch, alpha);
     }
     TradingWorkstationLayoutV1.Bounds quote = workstationLayout.quote();
-    drawRoundedBounds(
-        WORKSTATION_PANEL_ALT,
-        quote,
-        TradingWorkstationSurfaceV1.INFO_STRIP * alpha,
-        TradingWorkstationChromeV1.PANEL_RADIUS,
-        animationTimeNanos);
-    drawWorkstationPanelOutline(quote, alpha);
+    if (quote.width() > 0f && quote.height() > 0f) {
+      // 行情页删除顶部概览条后 quote 是零高矩形；其他工作区仍沿用原信息条背板。
+      drawRoundedBounds(
+          WORKSTATION_PANEL_ALT,
+          quote,
+          TradingWorkstationSurfaceV1.INFO_STRIP * alpha,
+          TradingWorkstationChromeV1.PANEL_RADIUS,
+          animationTimeNanos);
+      drawWorkstationPanelOutline(quote, alpha);
+    }
     TradingWorkstationLayoutV1.Bounds chart = workstationLayout.chart();
     if (chartPortholeCount == 1 && mainPortholes[0].isPositive()) {
       UiRect chartPorthole = mainPortholes[0];
@@ -291,6 +294,15 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
    * <p>首次进入交易页仍由完整布局创建标签；后续只更新稳定的单行文本。切换工作区或布局失效时 才走区域重建，避免宿主保留旧 Tooltip 后形成肉眼可见的双层文字。
    */
   void refreshWorkstationQuoteRegion() {
+    if (workstationLayout == null
+        || workstationLayout.quote().width() <= 0f
+        || workstationLayout.quote().height() <= 0f) {
+      // 行情页没有顶部上下文条；清掉上一工作区可能残留的 retained 头视图，
+      // 后续固定刷新调用也不能把文字重新挂到不存在的区域上。
+      clearContextHeaderView();
+      quotePanelState = null;
+      return;
+    }
     TradingWorkstationLayoutV1.Bounds quote = workstationLayout.quote();
     if (usesRetainedStockContextHeader()) {
       if (contextHeaderView != null
@@ -453,6 +465,11 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
         break;
       case QUOTE:
         TradingWorkstationLayoutV1.Bounds quote = workstationLayout.quote();
+        if (quote.width() <= 0f || quote.height() <= 0f) {
+          clearContextHeaderView();
+          quotePanelState = null;
+          break;
+        }
         if (!usesRetainedStockContextHeader()
             && session().navigation.current() == WorkspaceId.INSTRUMENT
             && quotePanelState != null
@@ -828,9 +845,16 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
   }
 
   boolean shouldShowInspector() {
-    // 观景台需要尽可能大的连续透明开口，不保留右侧业务检查器占位。
+    // 观景台需要尽可能大的连续透明开口；行情页整体删除右侧市场信息栏。
+    // 两者都不保留右侧检查器占位，其余交易/订单/账户/公司页维持原规则。
     return session().workstationInspectorOpen
-        && session().navigation.current() != WorkspaceId.PORTHOLE;
+        && session().navigation.current() != WorkspaceId.PORTHOLE
+        && session().navigation.current() != WorkspaceId.MARKETS;
+  }
+
+  /** 行情页不显示顶部概览条；其他工作区继续保留同一布局契约下的上下文信息条。 */
+  boolean shouldShowQuoteStrip() {
+    return session().navigation.current() != WorkspaceId.MARKETS;
   }
 
   /** 左栏在市场、交易和公司研究页承载当前工作区需要的上下文列表。 */
@@ -880,8 +904,10 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       addWorkstationRegion(
           WorkstationRegionId.MARKET, market.x(), market.y(), market.width(), market.height());
     }
-    addWorkstationRegion(
-        WorkstationRegionId.QUOTE, quote.x(), quote.y(), quote.width(), quote.height());
+    if (quote.width() > 0f && quote.height() > 0f) {
+      addWorkstationRegion(
+          WorkstationRegionId.QUOTE, quote.x(), quote.y(), quote.width(), quote.height());
+    }
     addWorkstationRegion(
         WorkstationRegionId.CHART, chart.x(), chart.y(), chart.width(), chart.height());
     if (workstationShowInspector && workstationInspectorBounds != null) {
@@ -1557,6 +1583,11 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
 
   /** 按当前页面选择共享 retained 上下文条。 */
   void buildWorkstationQuoteRegion(float x, float y, float width, float height) {
+    if (width <= 0f || height <= 0f) {
+      clearContextHeaderView();
+      quotePanelState = null;
+      return;
+    }
     if (usesRetainedStockContextHeader()) {
       installContextHeaderView(
           Math.max(1, Math.round(width)),

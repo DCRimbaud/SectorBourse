@@ -56,7 +56,9 @@ public final class CompanyResearchContentV1 {
     ALL("all"),
     OPERATIONS("operations"),
     RISK("risk"),
-    CORPORATE("corporate");
+    MARKET("market"),
+    CORPORATE("corporate"),
+    REPORT("report");
 
     private final String id;
 

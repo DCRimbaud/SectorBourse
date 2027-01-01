@@ -4228,6 +4228,102 @@
       "text": "不适用",
       "maxLength": 16
     },
+    "sxb.ui.company.news_actor_unknown": {
+      "text": "一支身份尚未确认的舰队",
+      "maxLength": 40
+    },
+    "sxb.ui.company.news_event.takeover": {
+      "text": "接管行动",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_event.punitive": {
+      "text": "惩戒远征",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_event.blockade": {
+      "text": "封锁行动",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_event.raid": {
+      "text": "突袭行动",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_event.expedition": {
+      "text": "远征行动",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_event.hostility": {
+      "text": "势力敌对行动",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_event.pirate": {
+      "text": "海盗活动",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_event.luddic": {
+      "text": "卢德教派活动",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_event.general": {
+      "text": "军事动态",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.dormant": {
+      "text": "潜伏网络",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.entrenched": {
+      "text": "基地已成形",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.preparing": {
+      "text": "准备部署",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.enroute": {
+      "text": "航行途中",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.blockade": {
+      "text": "实施封锁",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.raid": {
+      "text": "展开突袭",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.bombardment": {
+      "text": "轨道施压",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.ground": {
+      "text": "地面行动",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.securing": {
+      "text": "控制占领区",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.withdrawing": {
+      "text": "撤离阶段",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.complete": {
+      "text": "行动结束",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_stage.active": {
+      "text": "行动进行中",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_filter.market": {
+      "text": "行情",
+      "maxLength": 24
+    },
+    "sxb.ui.company.news_filter.report": {
+      "text": "经营报告",
+      "maxLength": 24
+    },
     "sxb.ui.company.news_category.operations": {
       "text": "经营",
       "maxLength": 16
@@ -4324,6 +4420,10 @@
       "text": "截至 %s；未经审计的快照。",
       "maxLength": 96
     },
+    "sxb.ui.company.report.note_closed": {
+      "text": "经营数据截至 %s；资产规模、股本与市场覆盖采用当前可用投影，未经审计。",
+      "maxLength": 160
+    },
     "sxb.ui.company.report.compare.qoq": {
       "text": "环比 {value}",
       "params": {"value": "string"},
@@ -4411,65 +4511,185 @@
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 192
     },
+    "sxb.ui.company.news_template.headline.12": {
+      "text": "{company}回应{event}：{market}业务保持评估",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 220
+    },
+    "sxb.ui.company.news_template.headline.13": {
+      "text": "{market}追踪{event}：{company}供应链与订单受关注",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 220
+    },
+    "sxb.ui.company.news_template.headline.14": {
+      "text": "{event}影响待核实，{company}强调运营连续性",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 220
+    },
+    "sxb.ui.company.news_template.headline.15": {
+      "text": "分析：{event}如何传导至{company}与{market}",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 220
+    },
+    "sxb.ui.company.news_template.headline.16": {
+      "text": "{company}列入观察名单，{market}等待{event}更多细节",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 220
+    },
+    "sxb.ui.company.news_template.headline.17": {
+      "text": "{event}最新进展：{company}风险与机会并重",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 220
+    },
+    "sxb.ui.company.news_template.headline.18": {
+      "text": "{market}行业观察：{event}下{company}的敞口",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 220
+    },
+    "sxb.ui.company.news_template.headline.19": {
+      "text": "{company}与{event}：{market}投资者关注三大线索",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 220
+    },
+    "sxb.ui.company.news_template.headline.20": {
+      "text": "简讯：{event}牵动{market}，{company}暂未披露实质影响",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 220
+    },
+    "sxb.ui.company.news_template.headline.21": {
+      "text": "{event}持续发酵，{company}经营预期受关注",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 220
+    },
+    "sxb.ui.company.news_template.headline.22": {
+      "text": "{market}关注{company}：{event}影响仍待数据验证",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 220
+    },
+    "sxb.ui.company.news_template.headline.23": {
+      "text": "{company}更新{event}评估，{market}等待后续披露",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 220
+    },
     "sxb.ui.company.news_template.body.0": {
-      "text": "据{market}公开消息，{event}已成为影响{company}经营预期的一项新变化。当前方向读数显示为{bias}，模型压力读数为{pressure}。多位市场观察人士指出，消息公布后的第一轮价格反应更多体现情绪与仓位调整，尚不足以判断事件能否进入公司的订单、成本或现金流。接下来需要对照后续公告、实际成交与经营披露；若证据沿着同一方向累积，市场可能上调该事件在估值中的权重，若数据很快回落，则更可能被视为短期扰动。",
+      "text": "据{market}公开信息，{event}正在影响{company}的经营预期。已确认的信息仍然有限，市场正在等待更多公告说明事件的范围、持续时间以及是否涉及公司的设施、订单或供应安排。{company}尚未披露可量化的经营影响，短期价格变化更多来自预期调整。接下来需要把正式通报、实际成交和公司披露放在一起核对，判断这只是短暂波动，还是会改变未来几个周期的经营节奏。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.1": {
-      "text": "来自{market}的最新信息表明，围绕{event}的讨论正在影响{company}的业务预期。目前市场给出的方向判断为{bias}，压力读数为{pressure}。交易员关注的焦点已经从事项本身转向可验证的经营影响：订单是否增加、供应是否收紧、成本是否抬升，以及管理层是否调整安排。公告后的短线波动只能说明资金如何理解消息，真正的趋势仍要等待后续披露与成交数据确认；在此之前，市场对任何新增信息都可能快速修正。",
+      "text": "{event}在{market}公布后，{company}迅速进入投资者视野。交易层面的第一反应集中在报价、成交和仓位变化，尚不足以证明公司基本面已经改变。机构更关注事件能否影响订单、成本或交付，并等待后续公告提供更具体的时间表。在事实逐渐清晰前，股价可能随消息反复波动；只有经营数据确认影响，市场才会把这一事件纳入更长期的价值判断。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.2": {
-      "text": "{market}披露的新线索把{event}与{company}重新放到同一张观察表上。现阶段方向读数为{bias}，模型压力为{pressure}。市场参与者正在拆分该事件的短期影响与中期影响：前者通常先反映在报价和成交活跃度上，后者则取决于产能利用率、库存周转、交付节奏和利润空间。若接下来几轮公开数据保持一致，相关预期可能逐步上移或下移；若证据彼此矛盾，资金更可能选择暂时观望。",
+      "text": "围绕{event}的讨论正在从消息面转向经营层面。对{company}而言，关键问题是该事件会否改变生产计划、原料采购、库存水平或客户交付。{market}相关企业已开始检查供应与物流安排，但公开信息尚不足以量化损失。若公司能通过替代供应和排期调整吸收冲击，业绩影响可能有限；若问题持续并扩散到更多环节，成本与收入压力才会逐步显现。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.3": {
-      "text": "围绕{event}的关注正在{market}扩散，{company}相关业务因此进入投资者视野。当前公开信号为{bias}，压力读数为{pressure}。分析人士提醒，消息面对估值的作用往往取决于能否落实到经营数字。市场会继续比对供需变化、合同执行、成本结构和现金流表现；如果影响仅停留在情绪层面，预期可能很快恢复，如果持续体现在订单和利润中，该事项才可能被纳入更长期的价格判断。",
+      "text": "{event}的出现使{market}重新审视产业链依赖关系。{company}的直接风险取决于其设施分布、关键供应商和客户集中度，也取决于替代运输与库存缓冲是否充足。目前没有公开证据证明供应已经中断，但企业通常会提前调整采购和交付安排。后续需要比较同业库存、运价和到港时间，判断影响只是局部扰动，还是会在整个行业形成更广泛的交付延迟。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.4": {
-      "text": "{market}的公开记录显示，{event}正在成为影响{company}前景的新变量。现阶段方向为{bias}，压力读数为{pressure}。机构与个人投资者都在等待更多细节，以确认这一变化是局部扰动还是足以改变盈利路径的事件。观察重点包括后续公告是否给出明确数量、相关成本是否可控、成交是否配合，以及同业公司是否出现类似变化。只有多项证据形成闭环，市场才会明显调整对公司的估值假设。",
+      "text": "{market}围绕{event}的讨论仍在更新，{company}尚未发布足以确定全部影响的数据。现有信息已经足以促使投资者重新评估近期风险，但关于设施状态、合同履约和损失规模的细节仍需核实。公司若能在后续公告中明确影响范围与应对措施，市场预期会更稳定；如果信息继续模糊，价格可能更多受情绪和传闻驱动。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.5": {
-      "text": "{company}因{event}在{market}出现新进展而再次受到关注。当前方向读数显示为{bias}，压力读数为{pressure}。从盘面看，首轮反应主要由预期变化和仓位调整推动，尚不能代表基本面已经完成重估。投资者接下来会关注订单流向、库存水平、运输与采购安排，以及下一份经营更新能否给出量化说明。若后续证据支持当前方向，波动可能延续；若信息不足，价格也可能迅速回到原有区间。",
+      "text": "{event}发生后，{company}的管理层被问及是否调整运营计划。公开信息显示公司仍在评估阶段，尚无证据表明主要设施停摆或长期合同中断。市场将关注库存、采购、人员和交付安排是否出现连续变化；若这些指标保持稳定，事件可能只是一次短期扰动，若公司被迫改变资本开支或供应策略，影响才会延续更久。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.6": {
-      "text": "{market}的最新通报使{event}成为{company}经营评估中的一项重要议题。市场目前将其解读为{bias}，压力指标为{pressure}。与单纯的消息交易不同，机构更关心该事项能否改变收入节奏、成本曲线或资本开支计划。未来几个交易日，成交结构、价格强弱与公司披露将共同决定预期方向；在硬数据出现之前，任何单一指标都只能提供有限参考，市场仍会保留重新定价的空间。",
+      "text": "{event}在{market}的影响范围仍在逐步明确。对{company}来说，需要关注的不是单条消息的声量，而是事件会持续多久、是否涉及关键设施以及能否通过改道和替代供应解决。当前公开资料不足以支持确定性结论，投资者正在区分已经发生的事实与对后续的推测，等待官方公告和经营数据给出更清晰的时间表。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.7": {
-      "text": "{event}经{market}进入市场视野后，{company}的相关风险与机会成为讨论重点。当前模型方向为{bias}，压力读数为{pressure}。部分资金已经围绕消息调整仓位，但更广泛的投资者仍在等待确认，包括事件涉及的范围、持续时间以及公司能否通过经营安排消化影响。若后续数据证明冲击可控，市场可能降低风险溢价；若影响扩散到供应链或交付端，估值和短期波动都可能继续调整。",
+      "text": "关于{event}的消息正在{market}传播，但其中部分细节尚未得到确认。{company}的投资者需要把正式公告、可核查的运行数据和未经证实的说法分开。若后续证据表明影响局限于安全或情绪层面，估值压力可能缓解；若设施、物流或合同履约确实受到波及，才需要重新评估盈利预测。当前阶段更适合持续核对事实，而不是对每一条消息立即作出长期判断。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.8": {
-      "text": "市场参与者正在评估{event}对{market}及{company}的连锁影响。现阶段公开读数为{bias}，压力读数为{pressure}。初步反应通常集中在报价、成交和情绪指标上，而经营层面的变化会稍晚显现。投资者将重点核对库存、运输、采购成本、产能安排与现金回笼速度，并与历史情况作比较。若多项指标同步偏离原有水平，说明事件具备持续性；若只是局部波动，市场可能在确认后迅速收敛。",
+      "text": "围绕{event}的影响是否持续，已成为{market}评估{company}的重点。如果多家同业都开始调整库存、采购或交付，区域供需和价格可能发生联动；如果只有个别企业受到影响，问题更可能来自自身布局。现阶段尚未形成统一结论，后续应把公司披露与同业数据放在一起比较，确认压力来自行业共同因素还是单一企业风险。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.9": {
-      "text": "{market}的新条目让{event}进入{company}的跟踪清单。当前方向判断为{bias}，压力读数为{pressure}。市场人士指出，现在更需要区分已知事实、管理层的可能应对与投资者的主观推演。后续公告若提供明确时间表或量化影响，预期会更快形成一致；若信息仍停留在原则性表述，交易端可能继续以短线思路处理，并等待经营数据验证这一事项究竟属于一次性扰动还是中长期变化。",
+      "text": "{event}对{company}的最终影响，需要看它是否改变收入确认、成本支付与现金回笼。短期消息可能只带来报价波动，真正进入报表则取决于订单是否延期、库存是否积压以及客户是否按时付款。{market}后续的成交、运价和公司经营数据将决定事件是停留在新闻层面，还是逐步形成现金流压力；在此之前，市场会保持谨慎定价。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.10": {
-      "text": "{market}传来的新消息使{event}成为{company}当前需要解释的一项变化。即时方向为{bias}，压力读数为{pressure}。市场正在同时观察价格强弱、成交活跃度和产业链反馈，希望确认各条线索是否指向同一结论。若公司后续披露能够印证订单、成本或产能方面的变化，事件在估值中的权重可能提高；若公告内容与盘面表现出现分歧，投资者可能先降低仓位，再等待更清晰的数据。",
+      "text": "对{event}的解读存在明显的时间差。短期交易者关注消息强度、流动性和仓位变化，长期投资者则更在意{company}的设施、客户关系与供应合同是否受损。若影响只体现在几天或几周的情绪波动，估值可能较快修复；若事件改变成本结构或交付能力，影响将跨越多个报告期，并逐步反映到长期盈利预期中。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1400
     },
     "sxb.ui.company.news_template.body.11": {
-      "text": "一条来自{market}的新信息正在把{event}带入{company}的核心讨论范围。目前方向为{bias}，压力读数为{pressure}。市场尚未就影响幅度形成一致判断，因此更关注可以量化的证据，例如供给是否受限、订单是否转移、成本是否上升，以及公司是否调整经营计划。后续披露越具体，资金对事件的定价就越稳定；若缺少进一步确认，消息带来的变化更可能停留在短期预期层面。",
+      "text": "{market}关于{event}的信息仍在展开，{company}的经营影响尚待进一步确认。当前市场反应更多体现风险偏好变化，而非已经实现的损失。接下来应关注公司公告、区域运行状态以及订单与库存数据是否相互印证；在新事实出现前，应保留多种情景，并避免把单一消息直接等同于长期结果。",
       "params": {"company": "string", "market": "string", "event": "string", "bias": "string", "pressure": "string"},
       "maxLength": 1400
+    },
+    "sxb.ui.company.news_template.body.12": {
+      "text": "{company}正在评估{event}对{market}业务的潜在影响。公司尚未公布完整结论，但公开信息显示其设施、订单与物流安排仍在核查之中。管理层需要在保持交付与控制新增成本之间取得平衡；若事件影响有限，短期库存与排班调整可能足以应对，若范围扩大，采购和资本开支计划也可能随之变化。市场目前更关注可验证的经营数据，而不是未经证实的损失传闻。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.body.13": {
+      "text": "{event}使{market}对{company}的供应链与订单稳定性更加关注。投资者正在核对关键原料来源、替代运输路线和客户集中度，希望判断公司能否在扰动中维持交付。公开资料尚未证明出现全面中断，但部分企业已开始检查安全库存与合同条款。后续披露若显示采购或发货周期延长，市场可能重新评估成本与收入节奏。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.body.14": {
+      "text": "针对{event}，{company}表示正持续评估{market}运营安排，目前公开信息尚不足以确认实质性中断。公司关注的重点包括人员安全、设备维护、客户交付和关键岗位备份。分析人士指出，企业若能维持日常运转并及时披露进展，市场对短期扰动的担忧可能缓解；若后续出现停机、延迟交付或成本明显上升，影响才会进入盈利预测。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.body.15": {
+      "text": "分析人士认为，{event}对{company}的影响会沿多条路径传导：订单变化影响收入，运输、保险和原料价格影响成本，库存与付款周期影响现金流，长期则可能改变{market}的资本开支和竞争格局。当前公开数据只能确认消息本身，尚不足以量化每一环节。投资者应跟踪公司公告与行业运行指标，判断影响是停留在短期预期，还是逐步成为中期经营变量。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.body.16": {
+      "text": "{event}的更多细节尚未公布，{company}已被{market}投资者列入观察名单。当前可以确认的是事件正在影响风险判断，但涉及设施、合同或订单的直接证据仍然有限。公司若能在后续公告中说明影响范围和应对安排，将有助于减少不确定性；在此之前，交易可能对每条新增消息保持高敏感度，估值也容易随情景变化而波动。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.body.17": {
+      "text": "{event}对{company}既可能带来成本与交付压力，也可能在{market}供需变化中形成新的机会。若公司能够快速调整采购、物流和客户沟通，冲击可能被控制在有限范围；若同业的供应同时受限，具备备用产能或库存的企业反而可能获得订单。现阶段尚不能确定哪一方占优，市场将根据后续公告与经营数据逐步修正判断。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.body.18": {
+      "text": "在{market}行业层面，{event}让投资者重新比较各家公司的风险敞口。{company}与同业的差异主要来自设施分布、客户结构、供应来源和现金储备。若多数同行都出现类似调整，事件可能演变为行业共同压力；若只有少数企业受到波及，则更可能是局部问题。公开数据仍不完整，后续需要结合各家公告、运价与库存变化判断风险所在。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.body.19": {
+      "text": "围绕{company}与{event}，{market}投资者正集中关注三条线索：订单能否按计划交付、采购与运输成本是否上升，以及融资条件会否收紧。这三项指标分别对应收入、利润与现金流，比单一价格波动更能说明实际影响。公司尚未给出完整量化指引，后续公告与经营数据若同步转弱，市场可能下调预期；若各项指标保持稳定，当前担忧可能逐步缓解。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.body.20": {
+      "text": "简讯：{event}正在影响{market}市场情绪，{company}表示尚未确认实质性经营冲击。公开信息显示，公司设施与主要合同仍在正常评估中，但部分物流和采购安排可能根据后续情况调整。市场将在意公司是否出现交付延迟、额外安保支出或库存上升；目前证据不足以支持长期结论，投资者正等待更多正式公告。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.body.21": {
+      "text": "{event}持续受到{market}关注，{company}的经营预期成为讨论焦点。短线资金关注消息变化和流动性，长期投资者更关心事件会否改变客户需求、成本结构与资产安排。当前市场仍缺少足够数据来量化影响，价格波动更多体现情景概率调整。后续公告若能确认经营保持稳定，不确定性可能下降；若风险扩散，估值压力才会进一步体现。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.body.22": {
+      "text": "{market}正在等待更多数据来验证{event}对{company}的实际影响。现有信息主要来自公开通报和有限的市场反馈，尚不足以确认订单、成本或现金流已经发生变化。投资者开始建立不同情景：影响有限、短期扰动延续、或生产经营明显承压。每种情景对应的盈利与估值差异较大，后续公司披露和行业数据将决定市场向哪一种情景靠拢。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1500
+    },
+    "sxb.ui.company.news_template.body.23": {
+      "text": "{company}更新了对{event}的评估，表示仍在持续跟踪{market}经营环境。公司尚未公布足以改变全年指引的量化数据，但强调会按实际情况调整采购、库存和交付安排。分析人士认为，接下来需要观察事件是否延长、成本是否持续上升以及客户订单是否延后；这些指标将决定当前影响停留在消息层面，还是逐步进入财务预测。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1500
     },
     "sxb.ui.company.news_template.context.0": {
       "text": "接下来首先要看影响能否延续。若价格、成交和{company}的经营数据继续指向同一方向，{event}对{market}的影响可能扩散；若证据很快减弱，预期也会迅速调整。市场通常不会只凭一条消息完成重估，而是等待连续确认。",
@@ -4507,12 +4727,12 @@
       "maxLength": 1000
     },
     "sxb.ui.company.news_template.context.7": {
-      "text": "下一批证据预计来自与{event}相关的价格、成交和公司公告。{company}的方向预期可能先于{market}基本面变化，因此确认非常重要。若后续信息支持当前判断，主题可能保持关注；若证据不足，市场通常会快速降低其定价权重。",
+      "text": "后续需要观察的是{event}会否从消息面进入{market}的合同、运价和库存数据。对{company}而言，只有当客户行为、采购成本或交付周期出现可验证变化时，事件才可能从短线题材变成中期变量；在此之前，市场会对每条新增信息重新权衡。",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 1000
     },
     "sxb.ui.company.news_template.context.8": {
-      "text": "市场正在观察{event}是否具有持续性。若后续报告支持{company}当前读数，这一主题在{market}可能继续受到关注；若证据不足，资金也会转向其他线索。后续披露的时间、频率和量化程度，将决定预期修正的速度。",
+      "text": "市场正在观察{event}是否具有持续性。若后续公告和数据继续指向{company}的订单、成本或交付变化，这一主题在{market}可能保持热度；若证据不足，资金也会转向其他线索。后续披露的时间、频率和具体程度，将决定预期修正的速度。",
       "params": {"company": "string", "market": "string", "event": "string"},
       "maxLength": 1000
     },
@@ -4529,6 +4749,486 @@
     "sxb.ui.company.news_template.context.11": {
       "text": "目前关于{event}的信息仍在逐步展开。{market}后续的公告和经营数据，将说明它对{company}只是单次事项，还是会成为投资逻辑的一部分。在这些证据出现前，当前信号应按待验证处理，并保留随新信息调整判断的余地。",
       "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.context.12": {
+      "text": "对{company}来说，评估{event}的关键在于经营计划是否真的改变。若采购、库存与客户交付仍按原节奏推进，短期担忧多半集中在估值层面；若公司被迫调整投资或供应安排，影响才会延续。{market}后续公告与实际运行数据值得持续核对。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 900
+    },
+    "sxb.ui.company.news_template.context.13": {
+      "text": "供应链的韧性取决于备用路线和库存能否及时启用。{company}若能在{market}局势变化中维持交付，订单稳定性反而可能增强；若物流周期持续拉长，成本和客户耐心都会承压。后续需观察运价、到港时间与库存周转。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 900
+    },
+    "sxb.ui.company.news_template.context.14": {
+      "text": "运营连续性并不等于没有成本。{company}为维持人员、设备和交付正常运转，可能增加安保、排班或维护支出；但只要核心业务未中断，这类投入通常比长期停产更容易消化。后续要看费用是否只是一次性增加。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 900
+    },
+    "sxb.ui.company.news_template.context.15": {
+      "text": "分析{event}的影响时，要把收入、成本、资产和现金流分开看。不同环节变化速度不同，市场往往先交易预期，再等待{company}披露真实数据。只要这种区分仍然清晰，投资者就不容易把短期波动误当成长期损失。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 900
+    },
+    "sxb.ui.company.news_template.context.16": {
+      "text": "列入观察名单不等于风险已经兑现。对{company}而言，真正的考验是{event}会否带来可核实的订单、成本或交付变化。若后续信息有限，市场热度可能下降；若公告给出明确影响，估值才会重新调整。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 900
+    },
+    "sxb.ui.company.news_template.context.17": {
+      "text": "风险和机会往往同时出现。若{company}准备充分、客户关系稳定，{event}造成的行业扰动可能带来替代订单；若自身设施和供应本就紧张，新增压力则会被放大。后续要对比公司产能利用与同业表现才能判断方向。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 900
+    },
+    "sxb.ui.company.news_template.context.18": {
+      "text": "同业比较能帮助判断{event}是局部问题还是行业冲击。如果{market}多家公司同时调整库存或船期，区域供需会发生变化；若只有{company}等少数企业承压，更可能是自身布局所致。后续应持续对比各家公告与经营数据。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 900
+    },
+    "sxb.ui.company.news_template.context.19": {
+      "text": "订单、成本和融资三项指标需要一起看。任何一项单独恶化都可能只是短期扰动，若三项同时朝不利方向变化，才说明{event}正在对{company}形成更实质的压力。{market}后续数据会帮助确认这一关系。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 900
+    },
+    "sxb.ui.company.news_template.context.20": {
+      "text": "简讯不意味着可以忽略后续。{event}目前对{company}的直接冲击尚未确认，但市场会继续观察设施、运输和订单是否变化。若更多细节显示影响有限，相关担忧可能逐步消退；若出现新证据，篇幅和关注度也会随之上升。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 900
+    },
+    "sxb.ui.company.news_template.context.21": {
+      "text": "情绪与基本面的时间差，是判断{event}影响的重要线索。{market}可能先因担忧压低{company}估值，随后再依据公告决定是否修正。后续应关注资金是否回流，以及公司经营指标能否支撑更稳定的预期。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 900
+    },
+    "sxb.ui.company.news_template.context.22": {
+      "text": "在数据不足时，保留情景比押注单一结论更稳妥。{company}若能够维持交付和现金流，市场对{event}的担忧可能减弱；若后续数据表明成本或订单承压，估值才会相应调整。公告和行业统计将是下一阶段的验证依据。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 900
+    },
+    "sxb.ui.company.news_template.context.23": {
+      "text": "{company}的最新评估没有给出永久结论，这意味着{event}的影响仍可修正。后续若经营数据保持稳定，市场关注度可能回落；若成本、订单或现金流出现持续变化，公司可能进一步调整计划。投资者应继续以事实更新判断。",
+      "params": {"company": "string", "market": "string", "event": "string"},
+      "maxLength": 900
+    },
+    "sxb.ui.company.news_template.war.headline.0": {
+      "text": "突发：{actor}推进{event}，{market}与{company}进入观察名单",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.0": {
+      "text": "据{market}方面公开信息，涉及{actor}的{event}出现新进展，当前进展标记为“{stage}”。消息传出后，{company}及其周边供应链企业迅速成为市场讨论焦点。初步信息显示，相关行动仍处在变化之中，具体目标、规模和持续时间有待更多公开记录确认。{company}方面暂未披露设施受损、人员变动或订单中断的细节，因此投资者更关注行动是否会影响当地生产、航运和库存安排。多位观察人士提醒，军事动态对资产价格的第一轮影响通常来自预期变化，而不是已经兑现的经营损失；在权威公告和可核验数据出现前，市场会同时评估事件升级与缓和两种可能。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.0": {
+      "text": "接下来最需要核实的是{event}是否会扩大范围。若{actor}继续推进并影响{market}的航运、供给或公共设施，{company}的经营风险可能从情绪层面向实际成本传导；若行动停滞或转入谈判，市场对相关资产的折价也可能迅速收窄。后续公开通报、港口与航线状态以及公司披露，将决定这一事件在估值中的持续时间。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.1": {
+      "text": "{market}市场紧盯{actor}{event}：{company}业务连续性受关注",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.1": {
+      "text": "{market}的交易与产业圈正在密切关注{actor}发起的{event}。当前公开状态显示，该行动处于“{stage}”，尚未有完整细节说明其最终范围。{company}作为当地业务链条中的一环，被问及是否已启动应急预案、调整物流路线或提高关键库存。部分交易员表示，短线波动更多反映对供应稳定性的担忧，而非已经确认的产能损失；但若封锁、袭击或占领行动延长，保险、运输和原料采购成本可能逐步上升。业内人士建议，在更多事实公布前，不宜把每一条未经证实的战场消息都直接换算为公司损失，而应持续核对公开通报。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.1": {
+      "text": "对{company}来说，真正的转折点在于{event}是否迫使管理层改变生产与交付计划。单次事件可能只带来短暂的物流延误，持续存在的风险则会提高库存、安保与保险开支，并改变客户下单节奏。{market}后续的航运通告、设施运行情况和公司公告，将帮助投资者判断这次行动属于一次性扰动还是更长期的风险溢价来源。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.2": {
+      "text": "行业观察：{actor}的{event}如何影响{market}供应链",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.2": {
+      "text": "围绕{actor}展开的{event}正在影响{market}对供应链安全的判断。公开信息显示行动目前处于“{stage}”，相关区域的人员流动、货运安排和设施运行可能受到不同程度影响。{company}对关键原料、零部件或区域订单的依赖程度，将决定其受到冲击的先后和强弱。分析人士指出，若物流周期延长，企业往往先消耗库存，再面对补货成本上升；若影响局限于单条航线，压力可能通过改道和替代供应逐步缓解。现阶段尚无足够数据证明供应链已经中断，市场更多是在为不确定性预留风险空间。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.2": {
+      "text": "供应链风险往往不会在第一时间完整体现在财务数字中。{company}通常会先调整交付顺序、库存和采购节奏，{market}的下游客户也可能推迟订单或寻找替代来源。后续需要观察运输恢复时间、库存覆盖天数及采购价格变化，才能判断{event}对企业利润的影响是短期扰动还是持续成本。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.3": {
+      "text": "{company}评估{actor}{event}影响，{market}产业风险受关注",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.3": {
+      "text": "在{actor}推进{event}、当前状态为“{stage}”的背景下，{company}已进入{market}产业观察名单。公开资料显示，受影响区域可能涉及仓储、运输与生产配套环节，但具体哪些设施直接卷入仍缺少完整披露。公司尚未给出可量化的损失估算，市场则开始比较不同情景：如果行动很快结束，订单与库存可能只需小幅调整；如果对立持续，人员安全、设备维护和关键供应商履约都可能面临更大压力。多家机构强调，当前应区分已确认事实、传闻与对后续发展的推演，避免把风险预警误读成已经发生的停产。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.3": {
+      "text": "评估{event}对{company}的影响，不能只看单一设施是否停摆，还要看其上下游是否依赖同一区域。{market}的同行企业若同步调整船期或采购，可能放大供给紧张；反之，替代产能和现有库存也能缓冲冲击。接下来的风险判断将取决于行动是否升级，以及公司能否及时披露设施状态和合同履约安排。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.4": {
+      "text": "{market}通报{actor}{event}新进展：{company}供应链面临不确定性",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.4": {
+      "text": "来自{market}的公开通报显示，涉及{actor}的{event}已进入“{stage}”。这份信息没有给出全部细节，但足以让{company}的客户、供应商和投资者重新审视近期安排。交易层面，相关资产可能出现波动；经营层面，企业更关心的是船期能否维持、保险费用是否调整、人员是否需要疏散，以及关键原料是否出现短缺。业内人士表示，很多影响会滞后数日甚至数周才会反映到报表中，短期价格更多体现风险偏好变化。若后续通报证实冲突扩大，市场可能重新提高风险折价；若行动得到控制，前期反应也可能逐步回吐。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.4": {
+      "text": "后续信息链将围绕几个可核对节点展开：{actor}是否继续保持“{stage}”状态，{market}是否发布航运或安全限制，以及{company}是否调整生产、库存与交付安排。每增加一项确认信息，市场对{event}持续时间和影响范围的估计都会更接近实际，也能减少纯粹情绪交易带来的过度波动。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.5": {
+      "text": "风险升温：{actor}与{event}牵动{market}，{company}启动评估",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.5": {
+      "text": "{market}正在评估{actor}相关{event}带来的潜在影响，当前行动状态为“{stage}”。消息人士称，当地企业已开始检查人员安全、设备运行、原料库存与运输合同，但尚无公开证据表明{company}已经遭受直接损失。市场关注的焦点，是行动会否从军事或安全层面的变化传导到商业活动：比如港口周转变慢、保险费率上调、客户延后签约，或者供应商要求更短付款周期。分析人士认为，当前阶段更适合按情景而非单点消息判断，若冲突没有进一步扩散，部分风险溢价仍可能回落。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.5": {
+      "text": "从历史经验看，{event}对企业的最终影响取决于持续时间，而不是最初一条消息的声势。若{actor}很快改变部署，{company}可能只需承担短期物流和安保成本；若行动持续，{market}的合同履行、融资条件和客户信心都可能受到更长久的影响。接下来需要跟进官方通报和公司经营数据，而不是仅凭零散传言下结论。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.6": {
+      "text": "解读：{actor}{event}处于{stage}，{company}影响仍需核实",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.6": {
+      "text": "涉及{actor}的{event}目前处于“{stage}”状态，已成为{market}市场追踪的重要议题。{company}被问及是否调整运营计划，但公开信息仍未说明其设施是否位于直接受影响区域。专家表示，军事行动通常会先改变市场对航运安全、人员出勤和资产完整性的预期，再通过保险、库存和采购价格进入企业成本。若行动规模有限，企业能够通过改道或替代供应降低影响；若多条通道同时承压，区域产业可能面临更明显的交付延迟。当前证据不足以量化损失，市场仍处在信息收集与风险定价阶段。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.6": {
+      "text": "判断{event}是否会长期影响{company}，需要把{actor}的行动阶段与{market}的实际物流数据放在一起看。单看行动标题容易放大恐慌，单看企业短期运行又可能低估延迟风险。后续通告若确认行动降温，相关风险溢价可能回落；若运输或生产配套持续受阻，成本压力才会真正进入公司经营预期。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.7": {
+      "text": "{market}市场关注{actor}{event}：{company}与同业如何应对",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.7": {
+      "text": "随着{actor}的{event}进入“{stage}”状态，{market}多家企业开始比较各自的敞口。{company}及其同业被关注的问题包括：关键设施是否集中在同一区域、原料和成品能否改走替代航线、现有库存在冲击持续时能支撑多久，以及保险和安保合同是否覆盖新的风险。公开数据尚未证明行业出现全面停摆，不同企业受到的影响也可能差异明显。部分观察人士认为，规模较大、供应链更分散的企业抗压能力更强；而高度依赖单一节点的公司可能更早承受成本压力。市场仍在等待更清晰的事实清单。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.7": {
+      "text": "对{company}而言，同业的应对方式本身就是重要信息。如果{market}内多家公司同时改变航线、提高库存或暂停采购，区域供需和价格可能出现连锁变化；若只有少数企业调整，则更像局部事件。后续可对比同业的公告、库存策略与运费变化，以判断风险集中在单家公司还是整个行业。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.8": {
+      "text": "{actor}{event}持续，{market}企业重新评估安全与库存",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.8": {
+      "text": "在{actor}推进{event}、状态显示为“{stage}”之际，{market}企业的风险清单重新排定。{company}及其他本地经营者正在权衡是否提高关键物资库存、调整人员部署、延后非必要运输或增加安保投入。这些措施能够缓冲短期冲击，但也会占用现金并抬高运营成本。观察人士指出，市场目前最关心的不是单一传闻，而是行动是否影响港口、道路、能源或通信等共享基础设施；一旦这些节点受阻，影响会沿着产业链向外扩散。现阶段尚无统一评估，投资者应留意后续公告中更具体的时间表和范围说明。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.8": {
+      "text": "库存与安保支出是企业应对{event}最直接的两条防线，但都不是无限资源。{company}若持续提高库存，可能面临资金占用与跌价风险；若投入安保与保险，则会抬高固定成本。后续要观察{market}共享设施是否保持运行，以及这些措施是临时安排还是长期变化，才能判断对利润的影响程度。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.9": {
+      "text": "市场审视{actor}{event}对{company}的连带影响",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.9": {
+      "text": "围绕{actor}与{event}的消息持续进入{market}视野，当前公开状态为“{stage}”。{company}的股价与债券表现可能先于经营数据反应，但基本面影响仍取决于行动是否触及其实际生产与销售区域。分析人士建议关注三类证据：一是企业设施和人员是否安全，二是上游原料与下游客户是否出现延迟，三是保险、运输等附加成本是否被新合同重新定价。在这些信息明确前，市场对消息的敏感度会保持较高，任何升级或缓和的公开信号都可能带来快速重新定价。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.9": {
+      "text": "{event}的影响并不会自动等同于损失。对{company}来说，真正需要验证的是收入确认、交付节奏和现金回笼是否发生变化。如果企业能通过替代航线、备用库存或合同条款吸收冲击，盈利影响可能低于市场第一反应；若成本与延迟持续累积，估值才会承受更明显压力。后续公告与经营数据是最重要的核对依据。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.10": {
+      "text": "从短讯到财报：{actor}{event}可能如何传导至{company}",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.10": {
+      "text": "{actor}与{event}目前处于“{stage}”，{market}市场正在把这一动态从新闻事件转化为对企业的情景分析。短期内，交易者通常根据消息升级或缓和调整仓位；中期影响则取决于{company}是否出现订单延误、原料短缺、保险成本上升或设备维护困难。若事件很快受控，企业可能只需消化少量物流与安保费用；若行动持续并改变区域商业环境，成本压力可能进入后续多个报告期。业内人士提醒，新闻标题与实际财务损失之间通常存在时间差，需要持续用公告和经营数据校验。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.10": {
+      "text": "短期交易与长期经营对{event}的关注点不同。{market}的资金可能先对“{stage}”状态作出反应，而{company}的长期价值取决于其设施、供应合同和客户关系是否受损。随着行动阶段变化，市场会逐步把猜测转换为可核验的订单、成本和现金流数据，届时不同公司的实际抗风险能力也会显现出来。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.11": {
+      "text": "持续更新：{actor}{event}与{market}最新动向",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.11": {
+      "text": "{market}方面关于{actor}与{event}的信息仍在持续补充，目前可确认的行动状态为“{stage}”。{company}尚未披露足以量化经营影响的完整数据，因此当前市场判断仍带有较大不确定性。已知信息主要涉及行动阶段和区域安全形势，尚不能证明具体设施受损或长期停产。分析人士指出，后续应重点核对官方通报、航线与港口恢复情况、供应商交付以及公司自身公告。若后续事实支持风险缓解，市场情绪可能迅速改善；若冲突范围扩大，保险与物流成本上升可能逐渐体现在企业中短期业绩中。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.11": {
+      "text": "这是一条仍在发展的新闻，{event}的最终影响需要由后续事实决定。对{company}而言，当前最重要的不是对每一条未经核实的消息作出过度反应，而是追踪可验证的设施状态、合同履约和现金流变化。{market}后续公开信息越充分，市场对风险的定价就越可能回归经营基本面，而不是停留在消息驱动。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.12": {
+      "text": "{actor}{event}搅动{market}预期：{company}风险溢价待重估",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.12": {
+      "text": "{actor}的{event}目前标记为“{stage}”，消息传到{market}后，{company}的风险定价成为焦点。交易员表示，短期波动主要由保险费率、避险仓位和流动性变化推动，尚不能说明公司已经出现实际停产或订单取消。一些机构正在把行动范围、持续时间和替代运输安排放入情景模型，并对照{company}的库存天数与关键供应商分布。若后续证实冲突局限于有限区域，风险溢价可能回落；若更多航线或设施被卷入，成本压力才有机会进入经营预测。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.12": {
+      "text": "价格最先反映的是风险偏好，而不是损失清单。对{company}来说，后续要看保险费率、运输报价和合同条款是否真正调整，以及公司能否将新增成本转嫁给客户。{market}的公开信息若只停留在安全通报，估值波动未必持久；只有经营成本或交付能力发生改变，风险溢价才会稳定下来。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.13": {
+      "text": "{actor}{event}考验{market}物流：{company}筹备替代供应",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.13": {
+      "text": "在{actor}推进{event}、当前状态为“{stage}”的情况下，{market}的物流与采购节奏正在接受检验。{company}被问及是否启用替代供应、调整船期或提高关键库存，但公司尚未公开完整预案。业内人士表示，供应链通常会先通过改道和库存缓冲吸收冲击，真正影响利润的是延误时间拉长后带来的补货溢价与客户违约风险。若行动只影响单一路段，影响可能在一段时间内被消化；若多个节点同时承压，区域内的交付周期可能出现更明显变化。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.13": {
+      "text": "替代供应和库存策略只有在运力、仓储与现金流允许时才会有效。{company}如果过度备货，会面临资金占用；如果只依赖单一替代路线，新的拥堵也可能迅速出现。后续应关注{market}的运价、到港时间和公司库存周转，而不是只根据某一天的航线消息推断长期影响。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.14": {
+      "text": "{company}维持运营连续性，{market}监测{actor}{event}",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.14": {
+      "text": "围绕{actor}的{event}已经进入“{stage}”，{market}的多家企业开始检查人员出勤、班次安排与关键岗位备份。{company}尚未报告设施停摆，但市场担心安全担忧会拖慢检修、装卸或客户服务。分析人士指出，人员与设备的风险往往先表现为效率下降，再逐步反映到成本和交付；如果企业能够通过轮班调整或远程协调维持运转，实际冲击可能远低于最初担忧。后续要看公司披露和现场运行数据是否支持这一判断。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.14": {
+      "text": "运营连续性的核心是人员和关键设备能否持续到位。{company}若临时提高安保或调整班次，成本会有所上升，但通常好于长时间停机。{market}后续的招聘、出勤和设施维护信息，将帮助判断{event}是否真正影响产出，还是只带来短期管理费用。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.15": {
+      "text": "通报更新：{actor}{event}处于{stage}，{company}等待更多事实",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.15": {
+      "text": "{market}最新公开信息显示，{actor}相关{event}仍处在“{stage}”阶段。通报没有提供足以确认具体设施或企业受损的细节，因此{company}对市场的回应仍较谨慎。投资者正试图区分行动本身与对商业活动的实际影响：有些风险只体现在安全警戒和保险审核上，有些则会转化为港口关闭、陆路受阻或供应延迟。多位观察人士建议，在更多可核验数据出现前，应避免把未经证实的消息直接计入盈利预测，同时也要为局势变化保留情景准备。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.15": {
+      "text": "信息不完整本身就是风险来源。对{company}而言，后续公告是否明确说明设施状态、人员安排和交付计划，将直接影响市场信心。若{actor}的行动趋于稳定，不确定性折价可能下降；若消息持续模糊，客户和投资者通常会选择推迟决策，而不是立即作出长期判断。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.16": {
+      "text": "{market}同业对比：{actor}{event}下谁更依赖单一节点",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.16": {
+      "text": "随着{actor}的{event}进入“{stage}”，{market}投资者开始比较各家企业的供应布局。{company}与同业的差异主要集中在设施分布、替代航道、库存覆盖和客户集中度上。分析人士认为，供应链分散、库存充足的公司更能承受短期扰动，而依赖单一区域或少数大客户的公司更容易出现交付压力。不过，分散布局也意味着更高的日常成本，不能简单认定规模越大越安全。市场正在等待各家公司给出更具体的风险披露与应对安排。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.16": {
+      "text": "同行之间的差异会成为判断{company}韧性的参照。如果{market}大多数企业都能维持交付，而个别公司出现中断，问题可能更多来自自身布局；若多家公司同时承压，则说明区域公共设施或运输网络存在系统性风险。后续可将各家的库存、运价和公告放在一起比较。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.17": {
+      "text": "时间线解读：{actor}{event}进入{stage}后还需看什么",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.17": {
+      "text": "{actor}的{event}目前被标记为“{stage}”，这意味着行动仍可能继续演变。{market}与{company}面对的不是一个静态结果，而是一连串会逐步公开的阶段：行动范围是否扩大、目标是否转向关键设施、航运限制会否调整，以及外部力量是否介入。分析师指出，不同阶段对企业的含义差异很大，早期更多影响预期和保险，中期才可能触及订单与库存，后期才会反映到资本开支与合同条款。跟踪时间线比反复交易同一条未变的消息更有价值。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.17": {
+      "text": "对{company}而言，阶段变化会带来不同的验证节点。若行动进入更接近生产设施的阶段，安全与物流风险会上升；若转向撤离或谈判，风险溢价可能回落。后续应把{actor}的公开动作与{market}的实际运行数据对照，避免仅凭阶段名称提前下结论。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.18": {
+      "text": "{actor}{event}影响扩散至融资端，{company}信用条件受关注",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.18": {
+      "text": "在{actor}的{event}处于“{stage}”的背景下，{market}部分投资者开始关注{company}的融资与信用条件。风险上升时，贷款方可能要求更高抵押或更严格条款，供应商也可能缩短账期；即便企业当前现金流稳定，融资成本仍可能提前变化。分析人士认为，轻资产或现金储备充足的公司更有缓冲空间，而负债较高、资产集中在敏感区域的企业更容易受到影响。目前尚无公开证据显示公司融资受阻，后续应观察债务安排与经营活动现金流。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.18": {
+      "text": "信用条件变化通常比股价波动缓慢，但影响更持久。{company}若能维持稳定现金流入和可用授信，就有能力等待局势明朗；若融资渠道收窄，即使设施未受损也可能被迫压缩库存或延后投资。后续应关注{market}的信用定价、公司债务期限和现金储备。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.19": {
+      "text": "客户关系承压：{actor}{event}或改变{company}交付条款",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.19": {
+      "text": "{actor}与{event}的行动状态为“{stage}”，{market}客户开始重新审视与{company}的交付安排。企业通常可以通过调整船期、分批交货或调用备用库存维持合同，但若不确定性持续，客户可能要求更宽松的交付条款、增加违约保护，甚至寻找第二供应商。业内人士表示，这类合同变化不一定立刻反映在收入上，却会影响未来订单稳定性和议价能力。公司能否保持沟通透明、按时履约，将决定客户信心流失的程度。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.19": {
+      "text": "客户关系的修复速度通常慢于价格反弹。对{company}来说，若{event}只带来一次性延误，通过补偿或调整排期仍可维持合作；若交付反复受阻，客户可能永久转向替代供应商。后续应看合同续签、订单积压和客户投诉是否增加。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.20": {
+      "text": "{actor}{event}波及共享设施，{market}区域经济承压",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.20": {
+      "text": "随着{actor}的{event}处于“{stage}”阶段，{market}对港口、道路、能源和通信等共享设施的担忧升温。{company}即使自身厂区未受影响，也可能因为区域物流或公共服务中断而放慢经营节奏。观察人士指出，基础设施风险会同时作用于多家企业，推高当地库存需求与运费，并可能让劳动力流动变慢。目前没有足够公开证据证明设施已经大面积停摆，市场更多是在评估持续时间和修复难度；后续区域运行通报将比单一企业消息更具参考价值。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.20": {
+      "text": "区域基础设施一旦受到波及，{company}即使没有直接损失也难独善其身。后续要看{market}的电力、运输和通信恢复速度，以及企业是否共享替代通道。若公共系统保持稳定，冲击更容易局部化；若多个节点同时受限，成本和交付压力会扩散到整个产业。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.21": {
+      "text": "{company}审视战略资产安全，{actor}{event}带来长期变量",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.21": {
+      "text": "在{actor}推进{event}、状态为“{stage}”的情况下，{company}开始重新审视长期资产布局与安全冗余。企业在{market}的设施选址、关键设备备份和供应合同期限，过去可能以效率和成本为优先，如今也需要纳入安全因素。分析人士表示，这种调整通常不会立即改变盈利，却可能影响未来数年的资本开支和扩张节奏。目前市场尚未看到公司公布新的重大投资决定，后续管理层对资产安全的表述值得关注。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.21": {
+      "text": "安全冗余往往意味着更高成本与更低短期效率，因此{company}需要在韧性与回报之间权衡。如果{event}只是一个短期事件，大规模改变资产布局可能得不偿失；若风险长期存在，增加备份设施与分散供应则会成为必要投入。后续应关注管理层资本开支计划是否真的调整。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.22": {
+      "text": "{company}启动业务连续性评估，{actor}{event}风险待量化",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.22": {
+      "text": "{actor}的{event}已处于“{stage}”阶段，{company}据称正在评估业务连续性安排，包括关键岗位备份、库存下限、运输替代和客户沟通方案。相关措施仍处于审慎检查阶段，没有公开证据表明已经造成重大经营中断。分析人士指出，企业主动演练和提前协调能够降低突发事件中的混乱，但也可能带来短期费用上升。市场将关注这些安排是否只是常规风控，还是因为{market}安全形势已经明显恶化。后续公司披露和实际交付数据会给出更清晰答案。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.22": {
+      "text": "业务连续性计划的价值取决于执行，而不是文件本身。对{company}来说，是否能在数日内切换供应商、维持关键岗位并按时通知客户，比应急预案的名义更关键。后续应观察措施是否带来额外费用、是否出现订单延迟，以及{market}局势是否迫使这些临时安排长期化。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.war.headline.23": {
+      "text": "最新简报：{actor}{event}未明，{market}与{company}等待确认",
+      "params": {"actor": "string", "market": "string", "company": "string", "event": "string", "stage": "string"},
+      "maxLength": 240
+    },
+    "sxb.ui.company.news_template.war.body.23": {
+      "text": "涉及{actor}的{event}目前处于“{stage}”阶段，围绕{market}与{company}的许多关键细节仍未得到确认。公开渠道可以证明行动正在推进，却不足以说明具体目标、持续时间和设施受损范围。市场因此出现不同解读：部分资金担心风险升级，另一些观点则认为影响仍局限于安全与运输环节。分析人士建议，在权威公告和现场数据出现前，应保留多种情景，并持续核对供应链、订单与融资情况，避免让未经证实的消息主导长期判断。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1800
+    },
+    "sxb.ui.company.news_template.war.context.23": {
+      "text": "对{company}来说，不确定性阶段最重要的是持续披露和稳健的资金安排。若公司能够在{market}保持交付、控制成本并及时沟通，市场信心可能较快恢复；若信息缺位或经营中断扩大，估值折价会逐步固化。后续应以实际数据替代猜测，观察{actor}的阶段变化与公司公告是否同步。",
+      "params": {"company": "string", "market": "string", "event": "string", "actor": "string", "stage": "string"},
+      "maxLength": 1200
+    },
+    "sxb.ui.company.news_template.background.0": {
+      "text": "对{company}而言，阅读这类消息首先要把已经确认的事实、尚未证实的传闻和管理层可能作出的反应分开。新闻本身只提供起点，真正的经营影响需要经过订单、成本、库存和现金流等环节才能落到报表。投资者在评估时，应保留一组可验证指标，例如设施是否正常运转、运输周期是否拉长、客户是否推迟交付，以及公司公告是否给出明确时间表；只有多项证据相互印证，事件的权重才会稳定上升。",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.1": {
+      "text": "消息对{company}的影响通常沿着几条路径传导：收入端看订单和交付是否推迟，成本端看运费、保险、安保与原料采购是否上涨，资产端看设施是否需要维修或减值，现金流则取决于回款速度和库存占用。不同路径的时滞并不相同，价格往往先动，报表后变。因此应把短期波动与已经兑现的损失分开记录，随着后续公告和经营数据逐步更新判断。",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.2": {
+      "text": "同一消息在短线交易和长期持有视角下含义不同。短线资金关注预期变化、成交活跃度和仓位调整，容易在不确定性上升时迅速压低风险敞口；长期投资者更关心{company}的客户关系、供应合同和资产基础是否受到实质破坏。若事件只在情绪层面发酵，估值可能较快恢复；若持续改变成本结构或交付能力，影响才会逐步反映到盈利预期和长期估值中。",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.3": {
+      "text": "评估{company}受到的影响时，需要追踪可核验的信息来源，包括公司正式公告、市场与港口运行状态、供应商交付记录以及后续财务披露。未经证实的零散消息可以提示风险方向，却不能直接当成损失金额。更稳妥的做法，是把公开信息按“已经发生、正在发生、可能发生”三类归档，并观察后续事实是否支持最初判断，这样可以减少情绪化交易和过度反应。",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.4": {
+      "text": "单独观察一家公司容易高估或低估事件影响。{company}的同行、上游供应商和下游客户如果采取相似调整，区域供需、运输价格和库存周期都会发生变化，影响可能通过产业链放大；若只有个别企业受到波及，则更可能是局部问题。比较同业的公告、运价、采购和库存策略，有助于区分公司自身脆弱性与行业共同冲击，也能帮助判断风险是否已经被价格充分反映。",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.5": {
+      "text": "从资本配置角度看，{company}面对不确定性时需要在流动性、库存和长期投资之间取舍。提高安全库存或增加保险支出可以缓冲短期扰动，却会占用现金并压低周转；延后资本开支能保留现金，却可能影响未来产能和竞争力。市场会观察融资条件、债务安排和资本支出计划是否发生变化，因为这些选择往往比单日新闻更能说明管理层对风险持续时间的判断。",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.6": {
+      "text": "情景分析比单点预测更有意义。围绕{company}可以同时设定基准、压力与缓和三类情景：基准情景假设影响有限且物流能够调整，压力情景考虑成本与交付同时恶化，缓和情景则对应冲突降级或替代路线迅速生效。不同情景下收入、利润率和现金流的方向并不相同，投资者应随着新证据变化调整概率，而不是把最坏情况直接当成必然结果。",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.7": {
+      "text": "市场价格反映的是预期与事实之间的差距。对于{company}，如果消息早已被交易者讨论，正式确认时反而可能出现“利好兑现”或“利空出尽”；如果突发事件明显超出预期，价格才会出现更剧烈的重新定价。判断后续空间需要同时参考事件严重程度、持续时间、公司直接敞口以及原有估值中已经包含多少风险折扣，不能只看新闻标题本身。",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.8": {
+      "text": "管理层的应对速度和执行质量会显著改变事件对{company}的最终影响。及时披露设施状态、调整交付计划、启用备用供应商并控制新增成本，可以降低客户流失和融资成本上升的风险；反之，信息不透明或计划反复会放大不确定性。后续公告若能给出明确的责任安排、时间表和量化影响，市场就更容易把事件纳入可比较的估值模型。",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.9": {
+      "text": "许多经营影响只有在多个周期后才能看清。{company}若连续数季出现库存上升、毛利承压或交付延期，说明冲击可能具有持续性；若下一期数据迅速恢复正常，则更可能属于一次性扰动。把当前消息与历史周期、同行表现和后续财报连起来看，能避免对单个季度或单条公告作出过度外推，也能识别哪些变化真正改变了长期盈利能力。",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.10": {
+      "text": "新闻的影响会扩散到{company}的不同相关方。客户关心交付是否可靠，供应商关心付款与订单稳定性，员工关心安全和岗位安排，融资方关心抵押资产与现金流覆盖。各方的反应可能通过合同条款、账期和人员流动反过来影响企业。因而，观察客户是否延迟下单、供应商是否收紧账期以及公司是否调整用工与采购，往往能比单一价格指标更早揭示经营压力的方向。",
+      "params": {"company": "string"},
+      "maxLength": 1000
+    },
+    "sxb.ui.company.news_template.background.11": {
+      "text": "这是一条需要持续更新的事实线索，对{company}的任何结论都应保持可修正。读者可以把它当作观察企业的起点，而不是一次性的判断终局：当新的公告、成交或财务数据出现时，应重新核对先前假设。如果证据支持原有判断，风险或机会的权重可以提高；如果关键事实被澄清，则应及时下调。只有在事实变化与价格变化之间保持区分，新闻才真正有助于决策。",
+      "params": {"company": "string"},
       "maxLength": 1000
     },
     "sxb.ui.company.news_template.report.headline.0": {

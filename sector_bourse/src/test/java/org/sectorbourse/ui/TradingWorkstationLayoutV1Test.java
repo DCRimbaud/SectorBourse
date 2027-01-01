@@ -103,6 +103,25 @@ class TradingWorkstationLayoutV1Test {
   }
 
   @Test
+  void marketLayoutWithoutOverviewAndInspectorGivesWholeCenterToHeatmap() {
+    TradingWorkstationLayoutV1 layout =
+        TradingWorkstationLayoutV1.resolve(1920f, 1080f, false, false, true, false, false);
+
+    assertEquals(0f, layout.quote().height(), 0.001f);
+    assertEquals(0f, layout.ticket().width(), 0.001f);
+    assertEquals(
+        TradingWorkstationLayoutV1.HEADER_HEIGHT + TradingWorkstationLayoutV1.GUTTER,
+        layout.chart().y(),
+        0.001f);
+    assertEquals(layout.marketWatch().bottom(), layout.chart().bottom(), 0.001f);
+    assertEquals(
+        layout.header().width() - layout.marketWatch().width() - TradingWorkstationLayoutV1.GUTTER,
+        layout.chart().width(),
+        0.001f);
+    assertTrue(layout.marketWatch().right() <= layout.chart().x());
+  }
+
+  @Test
   void compactInspectorCanCollapseWithoutOverlappingTheExpandedCenter() {
     TradingWorkstationLayoutV1 open =
         TradingWorkstationLayoutV1.resolve(1366f, 768f, false, false, true, true);

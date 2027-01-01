@@ -128,8 +128,15 @@ class StarsectorCampaignEventListenerLifecycleV1Test {
         new StarsectorCampaignEventJournalV1.RecordOutcomeV1(
             "DUPLICATE", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     assertFalse(journal.record(10L, true, event));
+    assertTrue(journal.recordHandled(10L, true, event));
+    port.recordOutcome = null;
+    assertFalse(journal.recordHandled(10L, true, event));
+    port.recordOutcome =
+        new StarsectorCampaignEventJournalV1.RecordOutcomeV1(
+            "DUPLICATE", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     int callsBeforeDiagnostic = port.recordCalls;
     assertFalse(journal.record(10L, false, event));
+    assertFalse(journal.recordHandled(10L, false, event));
     assertEquals(callsBeforeDiagnostic, port.recordCalls);
 
     port.recordOutcome =

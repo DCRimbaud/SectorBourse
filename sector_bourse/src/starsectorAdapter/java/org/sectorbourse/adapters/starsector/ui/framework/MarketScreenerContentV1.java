@@ -378,6 +378,8 @@ public final class MarketScreenerContentV1 {
     private final int nameColorArgb;
     private final String subtitle;
     private final List<CardMetricV1> metrics;
+    private final String detailTitle;
+    private final List<CardMetricV1> detailRows;
     private final String enterTradeLabel;
     private final Runnable enterTradeAction;
     private final String watchlistLabel;
@@ -405,6 +407,50 @@ public final class MarketScreenerContentV1 {
         float normalizedX,
         float normalizedY,
         CardPositionListenerV1 positionListener) {
+      this(
+          instrumentId,
+          name,
+          nameColorArgb,
+          subtitle,
+          metrics,
+          "",
+          Collections.<CardMetricV1>emptyList(),
+          enterTradeLabel,
+          enterTradeAction,
+          watchlistLabel,
+          watchlistSelected,
+          watchlistAction,
+          closeLabel,
+          closeAction,
+          normalizedX,
+          normalizedY,
+          positionListener);
+    }
+
+    /**
+     * 创建带详情分区的公司浮卡规格。
+     *
+     * <p>primary metrics 继续承载价格/涨跌/规模/状态四宫格；detailRows 用于把右栏删除后的 “公司与持仓”逐行迁入同一暂留浮卡，所有值仍由 Presenter
+     * 统一格式化并通过 tone 着色。 行数与文案上限在这里闭合校验，避免原地刷新时因结构变化悄悄越界。
+     */
+    public CompanyCardV1(
+        String instrumentId,
+        String name,
+        int nameColorArgb,
+        String subtitle,
+        List<CardMetricV1> metrics,
+        String detailTitle,
+        List<CardMetricV1> detailRows,
+        String enterTradeLabel,
+        Runnable enterTradeAction,
+        String watchlistLabel,
+        boolean watchlistSelected,
+        Runnable watchlistAction,
+        String closeLabel,
+        Runnable closeAction,
+        float normalizedX,
+        float normalizedY,
+        CardPositionListenerV1 positionListener) {
       this.instrumentId = requireText(instrumentId, "company card instrument id");
       this.name = requireText(name, "company card name");
       this.nameColorArgb = nameColorArgb;
@@ -417,6 +463,21 @@ public final class MarketScreenerContentV1 {
         copiedMetrics.add(Objects.requireNonNull(metric, "metric"));
       }
       this.metrics = Collections.unmodifiableList(copiedMetrics);
+      this.detailTitle = detailTitle == null ? "" : detailTitle.trim();
+      if (this.detailTitle.length() > 160) {
+        throw new IllegalArgumentException("company card detail title is too long");
+      }
+      if (detailRows == null || detailRows.size() > 8) {
+        throw new IllegalArgumentException("company card accepts at most 8 detail rows");
+      }
+      List<CardMetricV1> copiedDetails = new ArrayList<CardMetricV1>(detailRows.size());
+      for (CardMetricV1 row : detailRows) {
+        copiedDetails.add(Objects.requireNonNull(row, "detail row"));
+      }
+      if (!copiedDetails.isEmpty() && this.detailTitle.isEmpty()) {
+        throw new IllegalArgumentException("company card detail rows require a section title");
+      }
+      this.detailRows = Collections.unmodifiableList(copiedDetails);
       this.enterTradeLabel = requireText(enterTradeLabel, "company card enter-trade label");
       this.enterTradeAction = Objects.requireNonNull(enterTradeAction, "enterTradeAction");
       this.watchlistLabel = requireText(watchlistLabel, "company card watchlist label");
@@ -455,6 +516,14 @@ public final class MarketScreenerContentV1 {
 
     public List<CardMetricV1> metrics() {
       return metrics;
+    }
+
+    public String detailTitle() {
+      return detailTitle;
+    }
+
+    public List<CardMetricV1> detailRows() {
+      return detailRows;
     }
 
     public String enterTradeLabel() {

@@ -29,7 +29,7 @@ sector_bourse/src/main/resources/data/config/sector_bourse/i18n/catalog.json
 
 1. 复制 `i18n/en-US/` 为 `i18n/<locale>/`。
 2. 修改 `manifest.json`、`common.json`、`ui.json`、`errors.json` 中的 `locale` 字段为新标签；保留 `fallbackLocale = "en-US"`、片段集合和与英文一致的 `sourceRevision`。
-3. 翻译每条消息的 `text`，保留键名、占位符、`params` 类型、格式符和 `maxLength`。不要增加英文 canonical 中不存在的键。
+3. 翻译每条消息的 `text`，保留键名、`params` 参数名与类型、格式符和 `maxLength`。正文可以按语言习惯省略未使用的可选参数，也可以多次使用同一占位符，但只能使用 `params` 已声明的占位符，不能保留未替换的大括号字段。不要增加英文 canonical 中不存在的键。
 4. 在 `catalog.json` 的 `locales` 数组中加入新标签。
 5. 新建 `mod/metadata/locales/<locale>.json`，至少提供非空的 `name` 和 `description`，其余字段按 [Mod 元数据与多语言安装包](mod-metadata.md) 处理。
 6. 运行：

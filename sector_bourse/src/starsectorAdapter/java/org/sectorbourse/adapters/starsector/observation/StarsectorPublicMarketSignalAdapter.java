@@ -3,7 +3,8 @@
  * 边界与不变量：Java 只复制宿主观察与已持久化事件原始事实；来源合并、筛选、匹配、优先级、权重、
  * 有效期、规范哈希和稳定排序全部由 Rust 持有。
  * 失败语义：已持久化事件读取失败时标记缺失来源；协议或领域错误全部 fail closed。
- * 线程与生命周期：所有调用在战役主线程完成；实例不保存业务状态或游戏对象，每次返回不可变 TreeMap。
+ * 线程与生命周期：所有调用在战役主线程完成；实例只缓存当前仍活动的管理事件来源哈希，
+ * 用于避免重复写入持久事件日志，不保存业务权威状态或游戏对象；每次返回不可变 TreeMap。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
@@ -11,11 +12,13 @@ import com.fs.starfarer.api.campaign.SectorAPI;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.LongFunction;
 import org.apache.log4j.Logger;
@@ -76,6 +79,10 @@ public final class StarsectorPublicMarketSignalAdapter {
   private final StarsectorCampaignEventJournalV1 campaignEventJournal;
   private final SourceDelivery sourceDelivery;
   private final ProductionDelivery productionDelivery;
+  // 只缓存当前仍活动的管理事件来源哈希，避免每个游戏日对同一持续事件重复做 ABI132 幂等写入；
+  // 每轮 observe 用当前管理事件集合裁剪，规模受同时存在的战役事件与 Intel 数量约束。
+  private final Set<String> recordedManagedEventHashes = new LinkedHashSet<String>();
+  private final Set<String> activeManagedEventHashes = new LinkedHashSet<String>();
 
   /** 生产无参构造，固定经 handle 0 调用无状态 ABI131/ABI139。 */
   public StarsectorPublicMarketSignalAdapter() {
@@ -180,6 +187,7 @@ public final class StarsectorPublicMarketSignalAdapter {
       long currentDay) {
     Objects.requireNonNull(sector, "sector");
     List<GamePublicEventObservation> managedEvents = eventObserver.observe(sector);
+    recordManagedEvents(currentDay, managedEvents);
     return observeCaptured(
         snapshot,
         projections,
@@ -201,10 +209,15 @@ public final class StarsectorPublicMarketSignalAdapter {
     List<GamePublicEventObservation> persistedEvents = null;
     boolean persistedAvailable = false;
     try {
-      persistedEvents =
+      List<GamePublicEventObservation> loadedPersistedEvents =
           Objects.requireNonNull(persistedEventReader.apply(currentDay), "persistedEvents");
+      rememberPersistedManagedEvents(loadedPersistedEvents);
+      persistedEvents = loadedPersistedEvents;
       persistedAvailable = true;
     } catch (RuntimeException | LinkageError failure) {
+      // 回填缓存也可能抛出；此时整组持久来源按不可用降级，不能一边声明可用一边继续使用半校验列表。
+      persistedEvents = null;
+      persistedAvailable = false;
       LOG.warn("Sector Bourse skipped persisted public events because the read failed.", failure);
     }
     SxbOp139AssembleProductionPublicMarketSignalsRequestV1T request =
@@ -224,6 +237,58 @@ public final class StarsectorPublicMarketSignalAdapter {
           "production public signal assembly native call failed", failure);
     }
     return parseProductionResponse(response, persistedAvailable);
+  }
+
+  /**
+   * 把当前仍活动的 Campaign/Intel 观察写入 Rust 持久事件存储，避免原版事件只停留在瞬时信号层。
+   *
+   * <p>只有完整来源哈希已进入缓存的管理事件才跳过写入；`record` 返回 true 表示 Rust 首次记录或 前移观察日，此时缓存命中。读档后缓存为空，首轮可能幂等重发一次，随后
+   * `observationsForSignal` 返回的已持久事件会回填缓存。写入失败不加入缓存，下一游戏日仍会重试，不能因为一次异常永久丢新闻。
+   */
+  private void recordManagedEvents(
+      long currentDay, List<GamePublicEventObservation> managedEvents) {
+    Set<String> liveHashes = new LinkedHashSet<String>();
+    for (GamePublicEventObservation event : managedEvents) {
+      if (event == null) {
+        continue;
+      }
+      // sourceHash() 只对已由 Rust ABI138/ABI133 投影的事件返回 64 位身份；
+      // 未投影观察会直接失败，不能用空哈希绕过持久化或重复写新闻。
+      String hash = event.sourceHash();
+      liveHashes.add(hash);
+    }
+    recordedManagedEventHashes.retainAll(liveHashes);
+    activeManagedEventHashes.clear();
+    activeManagedEventHashes.addAll(liveHashes);
+    for (GamePublicEventObservation event : managedEvents) {
+      if (event == null) {
+        continue;
+      }
+      String hash = event.sourceHash();
+      if (recordedManagedEventHashes.contains(hash)) {
+        continue;
+      }
+      if (campaignEventJournal.recordHandled(currentDay, true, event)) {
+        recordedManagedEventHashes.add(hash);
+      }
+    }
+  }
+
+  /** 用 Rust 已返回的持久事实回填当前活动集合的写入缓存，避免读档后每轮重复发送同一事件。 */
+  private void rememberPersistedManagedEvents(List<GamePublicEventObservation> persistedEvents) {
+    if (persistedEvents == null || activeManagedEventHashes.isEmpty()) {
+      return;
+    }
+    for (GamePublicEventObservation event : persistedEvents) {
+      if (event == null) {
+        continue;
+      }
+      // 持久事件也必须带有 Rust 投影身份；缺失来源应暴露异常，而不是静默跳过缓存回填。
+      String hash = event.sourceHash();
+      if (activeManagedEventHashes.contains(hash)) {
+        recordedManagedEventHashes.add(hash);
+      }
+    }
   }
 
   static SxbOp131AdaptPublicMarketSignalSourcesRequestV1T encodeSourceRequest(

@@ -65940,6 +65940,7 @@ pub mod sxb {
             pub const VT_SIGNAL_KIND: ::flatbuffers::VOffsetT = 14;
             pub const VT_MARKET_ID: ::flatbuffers::VOffsetT = 16;
             pub const VT_LIFECYCLE_REASON: ::flatbuffers::VOffsetT = 18;
+            pub const VT_SOURCE_ID: ::flatbuffers::VOffsetT = 20;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -65953,6 +65954,7 @@ pub mod sxb {
             ) -> ::flatbuffers::WIPOffset<SxbCompanyNewsProjectionArchiveRequestV1<'bldr>> {
                 let mut builder = SxbCompanyNewsProjectionArchiveRequestV1Builder::new(_fbb);
                 builder.add_game_day(args.game_day);
+                if let Some(x) = args.source_id { builder.add_source_id(x); }
                 if let Some(x) = args.lifecycle_reason { builder.add_lifecycle_reason(x); }
                 if let Some(x) = args.market_id { builder.add_market_id(x); }
                 if let Some(x) = args.signal_kind { builder.add_signal_kind(x); }
@@ -65986,6 +65988,9 @@ pub mod sxb {
                 let lifecycle_reason = self.lifecycle_reason().map(|x| {
                     alloc::string::ToString::to_string(x)
                 });
+                let source_id = self.source_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
                 SxbCompanyNewsProjectionArchiveRequestV1T {
                     entry_id,
                     company_id,
@@ -65995,6 +66000,7 @@ pub mod sxb {
                     signal_kind,
                     market_id,
                     lifecycle_reason,
+                    source_id,
                 }
             }
 
@@ -66061,6 +66067,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyNewsProjectionArchiveRequestV1::VT_LIFECYCLE_REASON, None)}
             }
+
+            #[inline]
+            pub fn source_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbCompanyNewsProjectionArchiveRequestV1::VT_SOURCE_ID, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbCompanyNewsProjectionArchiveRequestV1<'_> {
@@ -66077,6 +66091,7 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("signal_kind", Self::VT_SIGNAL_KIND, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_id", Self::VT_MARKET_ID, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("lifecycle_reason", Self::VT_LIFECYCLE_REASON, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("source_id", Self::VT_SOURCE_ID, false)?
                     .finish();
                 Ok(())
             }
@@ -66091,6 +66106,7 @@ pub mod sxb {
             pub signal_kind: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub market_id: Option<::flatbuffers::WIPOffset<&'a str>>,
             pub lifecycle_reason: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub source_id: Option<::flatbuffers::WIPOffset<&'a str>>,
         }
 
         impl<'a> Default for SxbCompanyNewsProjectionArchiveRequestV1Args<'a> {
@@ -66105,6 +66121,7 @@ pub mod sxb {
                     signal_kind: None,
                     market_id: None,
                     lifecycle_reason: None,
+                    source_id: None,
                 }
             }
         }
@@ -66156,6 +66173,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_source_id(&mut self, source_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbCompanyNewsProjectionArchiveRequestV1::VT_SOURCE_ID, source_id);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbCompanyNewsProjectionArchiveRequestV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbCompanyNewsProjectionArchiveRequestV1Builder {
@@ -66182,6 +66204,7 @@ pub mod sxb {
                 ds.field("signal_kind", &self.signal_kind());
                 ds.field("market_id", &self.market_id());
                 ds.field("lifecycle_reason", &self.lifecycle_reason());
+                ds.field("source_id", &self.source_id());
                 ds.finish()
             }
         }
@@ -66197,6 +66220,7 @@ pub mod sxb {
             pub signal_kind: Option<alloc::string::String>,
             pub market_id: Option<alloc::string::String>,
             pub lifecycle_reason: Option<alloc::string::String>,
+            pub source_id: Option<alloc::string::String>,
         }
 
         impl Default for SxbCompanyNewsProjectionArchiveRequestV1T {
@@ -66210,6 +66234,7 @@ pub mod sxb {
                     signal_kind: None,
                     market_id: None,
                     lifecycle_reason: None,
+                    source_id: None,
                 }
             }
         }
@@ -66241,6 +66266,9 @@ pub mod sxb {
                 let lifecycle_reason = self.lifecycle_reason.as_ref().map(|x|{
                     _fbb.create_string(x)
                 });
+                let source_id = self.source_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
                 SxbCompanyNewsProjectionArchiveRequestV1::create(_fbb, &SxbCompanyNewsProjectionArchiveRequestV1Args{
                     entry_id,
                     company_id,
@@ -66250,6 +66278,7 @@ pub mod sxb {
                     signal_kind,
                     market_id,
                     lifecycle_reason,
+                    source_id,
                 })
             }
         }

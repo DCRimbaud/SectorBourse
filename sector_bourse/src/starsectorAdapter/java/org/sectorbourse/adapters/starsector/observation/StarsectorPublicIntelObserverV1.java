@@ -7,11 +7,17 @@
  */
 package org.sectorbourse.adapters.starsector.observation;
 
+import com.fs.starfarer.api.campaign.FactionAPI;
 import com.fs.starfarer.api.campaign.SectorAPI;
 import com.fs.starfarer.api.campaign.SectorEntityToken;
+import com.fs.starfarer.api.campaign.StarSystemAPI;
 import com.fs.starfarer.api.campaign.comm.IntelInfoPlugin;
 import com.fs.starfarer.api.campaign.comm.IntelManagerAPI;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
+import com.fs.starfarer.api.impl.campaign.intel.FactionHostilityIntel;
+import com.fs.starfarer.api.impl.campaign.intel.bases.LuddicPathBaseIntel;
+import com.fs.starfarer.api.impl.campaign.intel.bases.LuddicPathCellsIntel;
+import com.fs.starfarer.api.impl.campaign.intel.bases.PirateBaseIntel;
 import com.fs.starfarer.api.impl.campaign.intel.group.FGAction;
 import com.fs.starfarer.api.impl.campaign.intel.group.FGBlockadeAction;
 import com.fs.starfarer.api.impl.campaign.intel.group.FGRaidAction;
@@ -42,6 +48,10 @@ class StarsectorPublicIntelObserverV1 {
     // 不扫描包含大量历史任务、勘测和事件报告的完整 Intel 列表，避免长局随历史条目增长而变慢。
     collect(manager, FleetGroupIntel.class, output);
     collect(manager, PunitiveExpeditionIntel.class, output);
+    collect(manager, FactionHostilityIntel.class, output);
+    collect(manager, PirateBaseIntel.class, output);
+    collect(manager, LuddicPathBaseIntel.class, output);
+    collect(manager, LuddicPathCellsIntel.class, output);
     return Collections.unmodifiableList(output);
   }
 
@@ -68,6 +78,14 @@ class StarsectorPublicIntelObserverV1 {
           addPunitiveObservation(output, (PunitiveExpeditionIntel) entry);
         } else if (entry instanceof FleetGroupIntel) {
           addFleetGroupObservation(output, (FleetGroupIntel) entry);
+        } else if (entry instanceof FactionHostilityIntel) {
+          addFactionHostilityObservations(output, (FactionHostilityIntel) entry);
+        } else if (entry instanceof PirateBaseIntel) {
+          addPirateBaseObservations(output, (PirateBaseIntel) entry);
+        } else if (entry instanceof LuddicPathCellsIntel) {
+          addLuddicPathCellsObservation(output, (LuddicPathCellsIntel) entry);
+        } else if (entry instanceof LuddicPathBaseIntel) {
+          addLuddicPathBaseObservation(output, (LuddicPathBaseIntel) entry);
         }
       } catch (RuntimeException | LinkageError failure) {
         LOG.warn("Sector Bourse skipped an unreadable fleet Intel entry.", failure);
@@ -94,13 +112,129 @@ class StarsectorPublicIntelObserverV1 {
               + visibleTimestamp(intel);
     }
     String stage = "stage_" + Math.max(0, intel.getCurrentStage());
+    String factionId = factionId(intel.getFaction());
     output.add(
         new GamePublicEventObservation(
             "intel_invasion_punitive",
             "intel_punitive:" + identity + ":" + marketId,
             stage,
             marketId,
+            factionId,
+            Collections.<String>emptyList()));
+  }
+
+  /** 原版势力敌对 Intel 同时给两个当事势力各发一条市场范围敌对观察。 */
+  private static void addFactionHostilityObservations(
+      List<GamePublicEventObservation> output, FactionHostilityIntel intel) {
+    String first = factionId(intel.getOne());
+    String second = factionId(intel.getTwo());
+    if (first.isEmpty() && second.isEmpty()) {
+      return;
+    }
+    String baseId =
+        "intel_faction_hostility:" + first + ":" + second + ":" + visibleTimestamp(intel);
+    addFactionHostilitySide(output, baseId, first);
+    if (!second.equals(first)) {
+      addFactionHostilitySide(output, baseId, second);
+    }
+  }
+
+  private static void addFactionHostilitySide(
+      List<GamePublicEventObservation> output, String baseId, String faction) {
+    if (faction.isEmpty()) {
+      return;
+    }
+    output.add(
+        new GamePublicEventObservation(
+            "intel_faction_hostility",
+            baseId + ":" + faction,
+            "active",
             "",
+            faction,
+            Collections.<String>emptyList()));
+  }
+
+  /** 原版海盗基地 Intel 的直接经济影响面是其所在星系的可交易市场。 */
+  private static void addPirateBaseObservations(
+      List<GamePublicEventObservation> output, PirateBaseIntel intel) {
+    StarSystemAPI system = intel.getSystem();
+    if (system == null) {
+      return;
+    }
+    String baseId = optional(system.getId());
+    if (intel.getEntity() != null && !optional(intel.getEntity().getId()).isEmpty()) {
+      baseId = optional(intel.getEntity().getId());
+    }
+    if (baseId.isEmpty()) {
+      return;
+    }
+    String faction = factionId(intel.getFactionForUIColors());
+    String stage =
+        intel.getTier() == null ? "active" : intel.getTier().name().toLowerCase(Locale.ROOT);
+    Set<String> marketIds = new LinkedHashSet<String>();
+    List<MarketAPI> affected = intel.getAffectedMarkets(system);
+    if (affected != null) {
+      for (MarketAPI market : affected) {
+        addMarketId(marketIds, market);
+      }
+    }
+    for (String marketId : marketIds) {
+      output.add(
+          new GamePublicEventObservation(
+              "intel_pirate_activity",
+              "intel_pirate:" + baseId + ":" + marketId,
+              stage,
+              marketId,
+              faction,
+              Collections.<String>emptyList()));
+    }
+  }
+
+  /** 原版卢德细胞 Intel 直接附着于被渗透市场；潜伏与爆发阶段分开成两条稳定事实。 */
+  private static void addLuddicPathCellsObservation(
+      List<GamePublicEventObservation> output, LuddicPathCellsIntel intel) {
+    MarketAPI market = intel.getMarket();
+    if (market == null) {
+      return;
+    }
+    String marketId = optional(market.getId());
+    if (marketId.isEmpty()) {
+      return;
+    }
+    String identity = optional(intel.getRouteSourceId());
+    if (identity.isEmpty()) {
+      identity = marketId;
+    }
+    String stage = intel.isSleeper() ? "sleeper" : "active";
+    output.add(
+        new GamePublicEventObservation(
+            "intel_luddic_path_cells",
+            "intel_luddic_cells:" + identity + ":" + marketId + ":" + stage,
+            stage,
+            marketId,
+            factionId(intel.getFactionForUIColors()),
+            Collections.<String>emptyList()));
+  }
+
+  /** 原版卢德基地 Intel 映射到基地所在或直接关联的市场；隐藏基地已由 collect 过滤。 */
+  private static void addLuddicPathBaseObservation(
+      List<GamePublicEventObservation> output, LuddicPathBaseIntel intel) {
+    MarketAPI market = intel.getMarket();
+    if (market == null) {
+      return;
+    }
+    String marketId = optional(market.getId());
+    if (marketId.isEmpty()) {
+      return;
+    }
+    String stage = intel.isLarge() ? "large" : "active";
+    output.add(
+        new GamePublicEventObservation(
+            "intel_luddic_path_activity",
+            "intel_luddic_base:" + marketId + ":" + visibleTimestamp(intel) + ":" + stage,
+            stage,
+            marketId,
+            factionId(intel.getFactionForUIColors()),
             Collections.<String>emptyList()));
   }
 
@@ -158,6 +292,7 @@ class StarsectorPublicIntelObserverV1 {
       return;
     }
     String eventType = fleetGroupEventType(takeover, blockade, raid);
+    String factionId = factionId(intel.getFaction());
     String identity = "";
     if (intel instanceof GenericRaidFGI) {
       GenericRaidFGI.GenericRaidParams params = ((GenericRaidFGI) intel).getParams();
@@ -166,7 +301,6 @@ class StarsectorPublicIntelObserverV1 {
       }
     }
     if (identity.isEmpty()) {
-      String factionId = intel.getFaction() == null ? "" : optional(intel.getFaction().getId());
       identity = intel.getClass().getSimpleName() + ":" + factionId + ":" + visibleTimestamp(intel);
     }
     FGAction current = intel.getCurrentAction();
@@ -181,7 +315,7 @@ class StarsectorPublicIntelObserverV1 {
               "intel_fleet_group:" + identity + ":" + marketId,
               stage,
               marketId,
-              "",
+              factionId,
               Collections.<String>emptyList()));
     }
   }
@@ -203,6 +337,10 @@ class StarsectorPublicIntelObserverV1 {
 
   private static String optional(String value) {
     return value == null ? "" : value.trim();
+  }
+
+  private static String factionId(FactionAPI faction) {
+    return faction == null ? "" : optional(faction.getId()).toLowerCase(Locale.ROOT);
   }
 
   /** 将结构化的行动类型映射为 Rust 已识别的入侵类事件名，供纯逻辑测试固定语义。 */

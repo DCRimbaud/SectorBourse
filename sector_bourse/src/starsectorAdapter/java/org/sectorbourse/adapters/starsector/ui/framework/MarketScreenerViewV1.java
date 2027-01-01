@@ -1,7 +1,8 @@
 /*
  * 职责：把行情规格组合为左侧筛选轨、右侧单一正文、“列表 / 板块热度”页签、公司浮卡和分页。
  * 输入/输出：不可变 MarketScreenerContentV1 输出版本化 retained 节点、真实表格/热力图和焦点顺序。
- * 不变量：正文只有一个 ScrollView；工具栏只在筛选轨内排布；公司浮卡只拦截自身矩形；身份唯一且不重叠。
+ * 不变量：正文只有一个 ScrollView；行业热力图占满正方形，公司热力图吃满整块主区；工具栏只在筛选轨内排布；
+ *         行业模式右侧剩余矩形才暴露舷窗，列表/公司模式不保留旧开口；公司浮卡只拦截自身矩形；身份唯一且不重叠。
  * 边界：不读取运行时、不格式化业务数值、不执行交易；选择与翻页只调用内容规格注入的回调。
  * 失败语义：非正尺寸、重复动作 ID 或非法内容由构造期拒绝。
  */
@@ -57,7 +58,7 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
   private UiRect mainContentRect = UiRect.EMPTY;
   private UiRect companyCardRegionRect = UiRect.EMPTY;
 
-  /** 行业热力图下方由真实内容测量得到的渲染挖空开口；列表与公司热力图保持空矩形。 */
+  /** 行业热力图正方形右侧由真实布局计算出的渲染挖空开口；列表与公司热力图保持空矩形。 */
   private UiRect portholeBounds = UiRect.EMPTY;
 
   /** 布局期预扩出的窗框安全带与圆角，绘制热路径不再逐帧分配或重算。 */
@@ -144,16 +145,20 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
                 checked.breadthAdvancing(), checked.breadthDeclining(), checked.breadthUnchanged())
             : null;
     boolean listView = checked.selectedView() == MarketScreenerContentV1.ViewV1.LIST;
-    boolean fixedHeatmapViewport =
-        checked.selectedView() == MarketScreenerContentV1.ViewV1.HEATMAP
-            && checked.heatmapFitsViewport()
-            && !checked.heatTiles().isEmpty();
+    boolean heatmapView = checked.selectedView() == MarketScreenerContentV1.ViewV1.HEATMAP;
+    boolean companyHeatmapViewport =
+        heatmapView && checked.heatmapFitsViewport() && !checked.heatTiles().isEmpty();
+    boolean industryHeatmapViewport =
+        heatmapView && !checked.heatmapFitsViewport() && !checked.heatTiles().isEmpty();
+    // 两种热力图都让 ScrollView 锁定到父级分配的真实视口：公司模式占满整块主区，
+    // 行业模式占满左侧正方形，避免树图按名义行高撑出滚动条而挤占舷窗。
+    boolean fitHeatmapViewport = companyHeatmapViewport || industryHeatmapViewport;
     // 热力图视图不保留标题或摘要卡，正文几乎贴齐右侧主区域；列表仍保留内边距让摘要和表头有呼吸空间。
     UiStyle bodyStyle =
         UiStyle.of().fillWidth(true).padding(listView ? 10 : 2).gap(listView ? 8 : 0);
-    if (fixedHeatmapViewport) {
+    if (fitHeatmapViewport) {
       // 固定视口热力图没有摘要和标题占位，正文列吃满 ScrollView 分配的精确高度；
-      // 唯一带权重的树图子节点再接管全部剩余区域，保证公司数量增加时仍停留在红框内。
+      // 唯一带权重的树图子节点再接管全部剩余区域，保证公司数量增加时仍停留在主区内。
       bodyStyle = bodyStyle.fillHeight(true);
     }
     Column body = new Column(bodyStyle);
@@ -205,11 +210,11 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
               theme.colors().mutedText(),
               1f));
     }
-    // 列表和行业热力图沿用普通纵向滚动；公司热力图启用固定视口，把全部公司压进可用高度，
-    // 只改变视口高度约束，不裁剪公司集合，也不改写由权重决定的色块面积顺序。
+    // 列表沿用普通纵向滚动；公司热力图把全部公司压进整块主区，行业热力图把固定数量的行业
+    // 压进左侧正方形，两者只改变视口尺寸约束，不裁剪 tile，也不改写由权重决定的面积顺序。
     scrollView =
         new ScrollView(
-            UiStyle.of().fillWidth(true).padding(BODY_PADDING), body, fixedHeatmapViewport);
+            UiStyle.of().fillWidth(true).padding(BODY_PADDING), body, fitHeatmapViewport);
     addChild(tabs);
     for (Button button : toolbarButtons) {
       addChild(button);
@@ -353,9 +358,9 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
   }
 
   /**
-   * 返回行业热力图下方由真实正文高度推导出的舷窗开口。
+   * 返回行业热力图正方形右侧由真实布局推导出的舷窗开口。
    *
-   * <p>开口只在该页展示行业热力图且正文未填满滚动视口时存在；切换到公司热力图或列表后， 正文高度与模式条件立即使其变为空矩形，宿主不会残留旧舷窗或误挖空新页面。
+   * <p>开口只在行业热力图展示时为右侧剩余区域生成；切换到公司热力图或列表后立即变为空矩形， 宿主不会残留旧舷窗或误挖空新页面。坐标相对于本视图，由宿主统一平移到工作站局部空间。
    */
   @Override
   public UiRect portholeBounds() {
@@ -398,7 +403,12 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
         paintBand(context, filterRailRect, colors, colors.surfaceAlternate(), 0.80f, 0.44f, 14f);
       }
       if (scrollFrameRect.isPositive()) {
-        // 正文带本身也是不透明面板；只有它与外层同时挖空，底层 Campaign 星图才能从剩余区域透出。
+        // 正文带本身也是不透明面板。行业模式的开口在正方形右侧，不与正文带相交时不能把外部
+        // 洞传进圆角环带绘制，否则会生成无效的反向环；只有真实相交才同时挖空。
+        UiRect frameCutout =
+            portholeCutout.isPositive() && scrollFrameRect.intersects(portholeCutout)
+                ? portholeCutout
+                : UiRect.EMPTY;
         paintBand(
             context,
             scrollFrameRect,
@@ -407,7 +417,7 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
             1f,
             0.38f,
             14f,
-            portholeCutout,
+            frameCutout,
             portholeCutoutRadius);
       }
       if (footerBandRect.isPositive()) {
@@ -567,9 +577,17 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
     int mainHeight = Math.max(1, viewHeight - CONTENT_MARGIN * 2);
     mainContentRect = UiRect.of(mainX, mainY, mainWidth, mainHeight);
     int footerHeight = pager == null ? 0 : PAGER_HEIGHT;
+    int scrollWidth = mainWidth;
     int scrollHeight = Math.max(0, mainHeight - footerHeight);
+    if (industryHeatmapVisible()) {
+      // 行业热力图始终占主内容区左侧的正方形：边长取当前可用宽、高的较小值，
+      // 这样右侧剩余条带完整连续，可由共享舷窗几何一次挖通，不会出现 L 形开口。
+      int squareSide = Math.max(1, Math.min(mainWidth, Math.max(1, mainHeight - footerHeight)));
+      scrollWidth = squareSide;
+      scrollHeight = squareSide;
+    }
     scrollFrameRect =
-        scrollHeight > 0 ? UiRect.of(mainX, mainY, mainWidth, scrollHeight) : UiRect.EMPTY;
+        scrollHeight > 0 ? UiRect.of(mainX, mainY, scrollWidth, scrollHeight) : UiRect.EMPTY;
     if (scrollHeight <= 0) {
       UiLayoutPass.layoutChild(scrollView, UiRect.EMPTY, context);
     } else {
@@ -607,34 +625,33 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
     layoutCompanyCard(context);
   }
 
+  /** 当前数据是否应由“正方形行业热力图 + 右侧舷窗”布局承载。 */
+  private boolean industryHeatmapVisible() {
+    return content.selectedView() == MarketScreenerContentV1.ViewV1.HEATMAP
+        && !content.heatmapFitsViewport()
+        && heatmap != null
+        && heatmap.tileCount() > 0;
+  }
+
   /**
-   * 从真实布局后的 ScrollView 正文高度推导行业热力图下的舷窗。
+   * 从行业热力图正方形的真实右边界推导右侧舷窗。
    *
-   * <p>这里只允许行业热力图使用：公司热力图必须把全部色块压进固定视口，不能再为舷窗留白；列表页则由分页与表格占满。
-   * 行业热力图下方的空白与所有内嵌舷窗共用同一套几何：只以真实正文底部为起点，在共享安全边距内吃满全部剩余区域； 正文增多时可用高度自然缩小，低于共享最小可见尺寸即整体隐藏。
+   * <p>只允许行业热力图使用：公司热力图吃满整块主区且必须保持完整矩形，列表页则由表格与分页占据。 正方形与舷窗共用 {@link
+   * TradingWorkstationPortholeV1#remainingBeside} 的纯几何规则， 空间低于共享最小值时直接返回空矩形，由宿主隐藏旧窗框，绝不留下压扁窗条。
    */
   private UiRect resolvePortholeBounds() {
-    if (content.selectedView() != MarketScreenerContentV1.ViewV1.HEATMAP
-        || content.heatmapFitsViewport()
-        || heatmap == null
-        || heatmap.tileCount() <= 0) {
+    if (!industryHeatmapVisible()
+        || !mainContentRect.isPositive()
+        || !scrollFrameRect.isPositive()) {
       return UiRect.EMPTY;
     }
-    // ScrollView 尚未完成首轮布局时没有可用的视口矩形，必须先返回空，不能在 0 尺寸上生成假开口。
-    UiRect viewport = scrollView.contentViewport();
-    if (!viewport.isPositive()) {
-      return UiRect.EMPTY;
-    }
-    // 内容枚举不区分行业与公司热力图，因此把真实滚动内容总高度交给共享几何：
-    // 行业色块稀少时吃满下方空白；公司色块增多、填满视口后共享几何自动返回 null。
     TradingWorkstationLayoutV1.Bounds remaining =
-        TradingWorkstationPortholeV1.remainingInViewport(
-            viewport.x(),
-            viewport.y(),
-            viewport.width(),
-            viewport.height(),
-            scrollView.contentHeight(),
-            BODY_PADDING);
+        TradingWorkstationPortholeV1.remainingBeside(
+            mainContentRect.x(),
+            mainContentRect.y(),
+            mainContentRect.width(),
+            mainContentRect.height(),
+            scrollFrameRect.right());
     return remaining == null
         ? UiRect.EMPTY
         : UiRect.of(remaining.x(), remaining.y(), remaining.width(), remaining.height());
@@ -693,7 +710,8 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
       MeasureResult measured =
           button.measure(
               MeasureSpec.unspecified(), MeasureSpec.exactly(TOOLBAR_BUTTON_HEIGHT), context);
-      preferred.add(Integer.valueOf(Math.max(1, (int) Math.ceil(measured.width()))));
+      // 测量宽度已经是整数逻辑像素，只需保底 1px；转 double 再 ceil 只会让读者误以为存在小数。
+      preferred.add(Integer.valueOf(Math.max(1, measured.width())));
     }
     int index = 0;
     while (index < toolbarButtons.size()) {
@@ -941,12 +959,9 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
         || content.heatTiles().isEmpty()) {
       return null;
     }
-    UiStyle heatmapStyle = UiStyle.of().fillWidth(true);
-    if (content.heatmapFitsViewport()) {
-      // 在 Column 主轴上抢占剩余高度；ScrollView 的固定视口模式同时给了精确高度，
-      // 因而树图会始终按当前面板大小重排，而不是按名义 TILE_HEIGHT 生成超长内容。
-      heatmapStyle = heatmapStyle.fillHeight(true).withWeight(1f);
-    }
+    // 在 Column 主轴上抢占剩余高度；ScrollView 的固定视口模式同时给了精确高度，
+    // 因而公司整块主区与行业正方形都会按当前视口重排，而不是按名义 TILE_HEIGHT 生成超长内容。
+    UiStyle heatmapStyle = UiStyle.of().fillWidth(true).fillHeight(true).withWeight(1f);
     SectorHeatmapV1 heatmap =
         new SectorHeatmapV1(heatmapStyle, content.heatTiles(), content.heatmapListener());
     UiProductionDataChainV1.bindControl(heatmap, "@market-screener-heat-select");

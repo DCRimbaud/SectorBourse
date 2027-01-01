@@ -682,10 +682,12 @@ class LocalizationValidator {
         }
       }
     }
-    if (params.keySet() != placeholders) {
+    // params 描述该键允许调用方传入的参数契约；具体成稿可按措辞省略部分可选事实，
+    // 但正文出现的每个占位符都必须已声明类型，不能把未声明字段带进运行期替换。
+    if (!params.keySet().containsAll(placeholders)) {
       errors.add(
-        "Message ${locale}/${fragmentName}:${key} placeholders ${placeholders.sort()} " +
-          "do not match params ${params.keySet().sort()}"
+        "Message ${locale}/${fragmentName}:${key} has undeclared placeholders " +
+          "${(placeholders - params.keySet()).sort()} (params ${params.keySet().sort()})"
       )
     }
     return [placeholders: placeholders, params: params, formatTypes: orderedFormatTypes]
@@ -736,19 +738,12 @@ class LocalizationValidator {
       errors.add("Message ${locale}/${fragmentName}:${key} contains forbidden markup")
     }
     Set<String> names = new LinkedHashSet<>()
-    List<String> duplicates = []
     Matcher matcher = PLACEHOLDER_PATTERN.matcher(text)
     while (matcher.find()) {
       String name = matcher.group(1)
-      if (!names.add(name)) {
-        duplicates.add(name)
-      }
+      names.add(name)
     }
-    if (!duplicates.isEmpty()) {
-      errors.add(
-        "Message ${locale}/${fragmentName}:${key} repeats placeholders ${duplicates.sort()}"
-      )
-    }
+    // 运行期替换会命中所有出现位置；新闻等自然文本可能多次提及同一主体，不算参数错误。
     String remainder = PLACEHOLDER_PATTERN.matcher(text).replaceAll('')
     if (remainder.contains('{') || remainder.contains('}')) {
       errors.add(
@@ -825,14 +820,14 @@ class LocalizationValidator {
       canonical.each { String key, Map<String, Object> canonicalMessage ->
         Map<String, Object> translatedMessage = translated.get(key)
         if (translatedMessage != null) {
-          Set<String> canonicalPlaceholders =
-            (Set<String>) canonicalMessage.get('placeholders')
-          Set<String> translatedPlaceholders =
-            (Set<String>) translatedMessage.get('placeholders')
-          if (canonicalPlaceholders != translatedPlaceholders) {
+          Map<String, Object> canonicalParams =
+            (Map<String, Object>) canonicalMessage.get('params')
+          Map<String, Object> translatedParams =
+            (Map<String, Object>) translatedMessage.get('params')
+          if (canonicalParams != translatedParams) {
             errors.add(
-              "Placeholder mismatch for ${locale}:${key}; canonical " +
-                "${canonicalPlaceholders.sort()} translated ${translatedPlaceholders.sort()}"
+              "Parameter schema mismatch for ${locale}:${key}; canonical " +
+                "${canonicalParams} translated ${translatedParams}"
             )
           }
           List<String> canonicalFormatTypes = (List<String>) canonicalMessage.get('formatTypes')

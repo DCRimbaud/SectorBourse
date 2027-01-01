@@ -721,6 +721,7 @@ struct HistoricalNewsSignalCandidate {
     instrument_id: String,
     game_day: i64,
     market_id: String,
+    related_commodity_id: Option<String>,
     signal_kind: String,
     source_id: String,
     source_hash: String,
@@ -778,6 +779,7 @@ fn collect_historical_news_signal_candidates(
                     instrument_id: instrument_id.clone(),
                     game_day,
                     market_id: signal.market_id.clone(),
+                    related_commodity_id: signal.related_commodity_id.clone(),
                     signal_kind: signal.kind.persisted_name().to_owned(),
                     source_id: signal.source_id.clone(),
                     source_hash: signal.source_hash.clone(),
@@ -827,6 +829,7 @@ fn record_historical_company_news(
             .record_historical_company_news_signal(
                 company_id,
                 &candidate.market_id,
+                candidate.related_commodity_id.as_deref(),
                 candidate.game_day,
                 &candidate.signal_kind,
                 &candidate.source_id,

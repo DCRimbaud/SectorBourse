@@ -373,7 +373,9 @@ public final class CompanyResearchFixtureContentV1 {
             newsFilter("all", t("全部"), 0),
             newsFilter("operations", t("经营"), 0),
             newsFilter("risk", t("风险"), 0),
-            newsFilter("corporate", t("公司行动"), 0));
+            newsFilter("market", t("行情"), 0),
+            newsFilter("corporate", t("公司行动"), 0),
+            newsFilter("report", t("报告"), 0));
     List<CompanyResearchContentV1.NewsCardV1> all = newsCards(true);
     CompanyResearchContentV1.NewsBoardBlockV1 board =
         CompanyResearchContentV1.newsBoard(t("公司资讯"), filters, t("全部历史"), all, t("当前分类没有可显示的资讯。"));
@@ -383,7 +385,12 @@ public final class CompanyResearchFixtureContentV1 {
 
   private CompanyResearchContentV1.NewsFilterV1 newsFilter(
       String id, String label, int selectedIndex) {
-    int index = id.equals("all") ? 0 : id.equals("operations") ? 1 : id.equals("risk") ? 2 : 3;
+    int index =
+        id.equals("all")
+            ? 0
+            : id.equals("operations")
+                ? 1
+                : id.equals("risk") ? 2 : id.equals("market") ? 3 : id.equals("corporate") ? 4 : 5;
     return new CompanyResearchContentV1.NewsFilterV1(
         id,
         label,
@@ -400,7 +407,7 @@ public final class CompanyResearchFixtureContentV1 {
             "q1",
             "03-26",
             t("经营报告"),
-            CompanyResearchContentV1.NewsCategoryV1.CORPORATE,
+            CompanyResearchContentV1.NewsCategoryV1.REPORT,
             t("科尔文材料集团2026年第一季度经营快报：盈利"),
             t("公司目前覆盖 6 个市场，整体数据覆盖率 92.4%；经营收入与产能利用率同步改善。"),
             t("经营收入保持增长，资产基础与总股本数据已更新。"),
@@ -465,8 +472,8 @@ public final class CompanyResearchFixtureContentV1 {
           newsCard(
               "ops-2",
               "03-15",
-              t("经营"),
-              CompanyResearchContentV1.NewsCategoryV1.OPERATIONS,
+              t("行情"),
+              CompanyResearchContentV1.NewsCategoryV1.MARKET,
               t("深锚站至阿克斯尼亚航线恢复"),
               t("航线恢复缩短运输周期并带动补库需求，沿线市场的供给预期随之改善。"),
               t("航线恢复缩短运输周期并带动补库需求，沿线市场的供给预期随之改善。市场将观察实际成交能否维持，以及库存回补是否转化为持续订单。"),

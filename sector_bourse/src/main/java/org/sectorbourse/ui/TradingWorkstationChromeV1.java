@@ -163,29 +163,29 @@ public final class TradingWorkstationChromeV1 {
   private TradingWorkstationChromeV1() {}
 
   /**
-   * 计算外圈、亮带或暗槽等非最终面层的共线内缩切角。
+   * 计算装甲环带在斜切边上的平行内缩切角。
    *
-   * <p>这些装饰环带在斜边处保持与原切角同一条直线，后绘制的内层会覆盖旧层，因此浅色亮带只停在 水平/竖直边末端，不会沿倒角绕过去。负内缩按零处理，避免缩放反转折点。
+   * <p>外框向内收 {@code horizontalInset} / {@code verticalInset} 后，若直接减掉两者之和，斜切边会与 外层完全共线；OpenGL 固定管线与
+   * Java2D 先后对两条同线边做抗锯齿时，两层覆盖率相乘会让底层背景 从斜边透出，浅色主题就表现为按钮所有倒角上的白色细缝。这里按平均法向内缩推导平行线： {@code cut' = cut
+   * + normal * sqrt(2) - horizontal - vertical}，其中 {@code normal = (horizontal + vertical) /
+   * 2}。这样环带沿水平、竖直和 45° 斜边都拥有连续厚度， 上层斜边落在下层已完全不透明的区域内，只发生颜色混合而不会重新露出背景。
    */
   public static float insetArmorRingCut(float cut, float horizontalInset, float verticalInset) {
     float safeCut = Float.isFinite(cut) ? Math.max(0f, cut) : 0f;
     float horizontal = Float.isFinite(horizontalInset) ? Math.max(0f, horizontalInset) : 0f;
     float vertical = Float.isFinite(verticalInset) ? Math.max(0f, verticalInset) : 0f;
-    return Math.max(0f, safeCut - horizontal - vertical);
+    float normalOffset = (horizontal + vertical) * 0.5f;
+    float parallelCut = safeCut + normalOffset * (float) Math.sqrt(2.0) - horizontal - vertical;
+    return Math.max(0f, parallelCut);
   }
 
   /**
-   * 计算最终面层相对暗槽边界的切角内缩，用来露出深色内线绕角连接。
+   * 计算最终面层相对暗槽边界的平行切角内缩。
    *
-   * <p>若面层也沿用 {@link #insetArmorRingCut}，它的斜边会与暗槽斜边重合，倒角处只剩白色面层，
-   * 深蓝内线会断开；若所有层一起内移，浅色亮带又会错误绕角。这里仅让最终面层沿 45° 法向后退平均 带厚，暗槽因此成为唯一连续过角的深色结构线，其余亮带保持分段。
+   * <p>面层与环带共用同一平行内缩公式，任一层若在倒角处重新与下层共线，覆盖率抗锯齿仍会叠加出 背景缝。保留独立命名只用于表达“最终面层”的职责，不再维护另一套几何公式。
    */
   public static float insetArmorFaceCut(float cut, float horizontalInset, float verticalInset) {
-    float safeCut = Float.isFinite(cut) ? Math.max(0f, cut) : 0f;
-    float horizontal = Float.isFinite(horizontalInset) ? Math.max(0f, horizontalInset) : 0f;
-    float vertical = Float.isFinite(verticalInset) ? Math.max(0f, verticalInset) : 0f;
-    float reduction = (horizontal + vertical) * (1f - 1f / (float) Math.sqrt(2.0));
-    return Math.max(0f, safeCut - reduction);
+    return insetArmorRingCut(cut, horizontalInset, verticalInset);
   }
 
   /**
@@ -578,6 +578,10 @@ public final class TradingWorkstationChromeV1 {
   }
 
   private static boolean inHorizontalGutter(TradingWorkstationLayoutV1 layout, float y, float x) {
+    if (layout.quote().width() <= 0f || layout.quote().height() <= 0f) {
+      // 行情页已移除顶部信息条，不存在其下方的水平 gutter；不能把 chart 顶边误判成装饰带。
+      return false;
+    }
     float half = TradingWorkstationLayoutV1.GUTTER * 0.5f;
     return x >= layout.quote().x()
         && x <= layout.quote().right()

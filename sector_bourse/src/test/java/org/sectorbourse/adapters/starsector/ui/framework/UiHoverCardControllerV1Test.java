@@ -128,7 +128,10 @@ class UiHoverCardControllerV1Test {
     String expectedToken = ":" + Integer.toHexString(expected) + ":";
     return !context.lineSegments().isEmpty()
         && context.lineSegments().stream()
-            .allMatch(segment -> segment.x1() != segment.x2() || segment.y1() != segment.y2())
+            .allMatch(
+                segment ->
+                    Math.abs(segment.x1() - segment.x2()) > 0.001f
+                        || Math.abs(segment.y1() - segment.y2()) > 0.001f)
         && context.lines().stream().allMatch(line -> line.contains(expectedToken));
   }
 }

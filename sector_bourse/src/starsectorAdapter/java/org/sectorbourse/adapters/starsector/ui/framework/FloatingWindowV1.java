@@ -6,6 +6,7 @@
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.util.Objects;
 
 /** 所有可拖动非模态信息浮窗共用的 retained 框架。 */
@@ -15,6 +16,7 @@ abstract class FloatingWindowV1 extends UiContainer {
   static final int HEADER_GAP = 4;
   static final int CLOSE_WIDTH = 66;
   static final int CLOSE_HEIGHT = 28;
+  private static final Runnable NO_CLOSE_ACTION = () -> {};
 
   /** 父视图接收拖动中的期望绝对坐标，并负责按自身内容区夹紧。 */
   @FunctionalInterface
@@ -24,11 +26,15 @@ abstract class FloatingWindowV1 extends UiContainer {
 
   private final Text title;
   private final Button closeButton;
+  private Runnable closeAction = NO_CLOSE_ACTION;
   private MoveHandlerV1 moveHandler;
   private boolean dragging;
   private float dragOffsetX;
   private float dragOffsetY;
 
+  @SuppressFBWarnings(
+      value = "CT_CONSTRUCTOR_THROW",
+      justification = "抽象浮窗只在构造阶段校验标题和关闭文案；失败实例不会逃逸，且类不提供 finalizer。")
   protected FloatingWindowV1(
       String titleText, String closeLabel, String closeControlId, MoveHandlerV1 moveHandler) {
     super(UiStyle.of().fillWidth(true));
@@ -43,6 +49,7 @@ abstract class FloatingWindowV1 extends UiContainer {
             UiTextStyle.singleLine("insignia15LTaa", 16).wrap(true, 2).ellipsize(false).lineGap(1),
             colors.text(),
             1f);
+    // 关闭按钮只转发现有会话动作；基类构造阶段不能虚调用尚未初始化的子类字段。
     closeButton =
         new Button(
             UiStyle.of(),
@@ -53,7 +60,7 @@ abstract class FloatingWindowV1 extends UiContainer {
                 .ellipsize(false),
             colors.mutedText(),
             ignored -> {
-              requestClose();
+              closeAction.run();
               return true;
             });
     UiProductionDataChainV1.bindControl(closeButton, closeControlId);
@@ -61,8 +68,10 @@ abstract class FloatingWindowV1 extends UiContainer {
     addChild(closeButton);
   }
 
-  /** 子类收到关闭按钮后触发当前内容对应的会话动作。 */
-  protected abstract void requestClose();
+  /** 在子类完成字段初始化后绑定当前会话的关闭动作；空动作直接拒绝，避免出现无法关闭的浮窗。 */
+  protected final void setCloseAction(Runnable action) {
+    closeAction = Objects.requireNonNull(action, "closeAction");
+  }
 
   /** 返回包括内边距、标题栏和正文在内的完整首选高度。 */
   protected abstract int preferredHeight();

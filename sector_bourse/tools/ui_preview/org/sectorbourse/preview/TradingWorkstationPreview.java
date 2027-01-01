@@ -267,9 +267,13 @@ public final class TradingWorkstationPreview {
         workspace == Workspace.EXIT_PLAN || isCompanyMigrationWorkspace(workspace)
             ? Workspace.TRADING
             : workspace;
-    // 观景台运行时由 TradingTerminalWorkstationLayoutV1.shouldShowInspector() 隐藏右侧检查器，
-    // 把整个剩余宽度让给舷窗。预览必须采用同一可见性规则，否则会预览出实机不存在的侧栏占位。
-    boolean inspectorVisible = !drawerClosed && shellWorkspace != Workspace.PORTHOLE;
+    // 观景台与行情页运行时由 TradingTerminalWorkstationLayoutV1.shouldShowInspector() 隐藏右侧检查器，
+    // 把整个剩余宽度让给舷窗或热力图。预览必须采用同一可见性规则，否则会预览出实机不存在的侧栏占位。
+    boolean inspectorVisible =
+        !drawerClosed
+            && shellWorkspace != Workspace.PORTHOLE
+            && shellWorkspace != Workspace.MARKETS;
+    boolean quoteStripVisible = shellWorkspace != Workspace.MARKETS;
     TradingWorkstationLayoutV1 layout;
     TradingWorkstationLayoutV1.Bounds inspectorBounds;
     try {
@@ -284,7 +288,8 @@ public final class TradingWorkstationPreview {
                   || shellWorkspace == Workspace.INPUT
                   || shellWorkspace == Workspace.MARKETS
                   || isCompanyWorkspace(shellWorkspace),
-              inspectorVisible);
+              inspectorVisible,
+              quoteStripVisible);
       inspectorBounds = inspectorVisible ? layout.ticket() : null;
       Graphics2D shell = (Graphics2D) graphics.create();
       try {
@@ -449,7 +454,10 @@ public final class TradingWorkstationPreview {
     if (layout.marketWatch().width() > 0f) {
       drawChromePanel(graphics, layout.marketWatch(), PreviewWorkstationChromeAdapterV1.CARD);
     }
-    drawChromePanel(graphics, layout.quote(), PreviewWorkstationChromeAdapterV1.CARD_ALT);
+    if (layout.quote().width() > 0f && layout.quote().height() > 0f) {
+      // 行情页移除顶部概览条后 quote 为零高矩形，不再绘制一块空壳体。
+      drawChromePanel(graphics, layout.quote(), PreviewWorkstationChromeAdapterV1.CARD_ALT);
+    }
     // 图表底色使用生产 TradingWorkstationPaletteV1.CHART，而不是内容面板色，保证深浅主题一致。
     drawChromePanel(graphics, layout.chart(), PreviewWorkstationChromeAdapterV1.CHART);
     if (decorations && hoverChart) {
@@ -487,12 +495,14 @@ public final class TradingWorkstationPreview {
         PreviewTradingControlsV1.drawNumericInputModal(graphics, layout, frameTimeNanos);
       }
     } else {
-      ContextHeaderContentV1 secondaryHeader =
-          workspace == Workspace.ACCOUNT && previewAccountCalendarActive()
-              ? AccountFixtureContentV1.calendarHeader(
-                  previewAccountCalendarYear(), previewAccountCalendarPercent())
-              : PreviewContextHeaderV1.contentFor(workspace.name(), orderHistory);
-      PreviewContextHeaderV1.draw(graphics, layout.quote(), secondaryHeader, frameTimeNanos);
+      if (layout.quote().width() > 0f && layout.quote().height() > 0f) {
+        ContextHeaderContentV1 secondaryHeader =
+            workspace == Workspace.ACCOUNT && previewAccountCalendarActive()
+                ? AccountFixtureContentV1.calendarHeader(
+                    previewAccountCalendarYear(), previewAccountCalendarPercent())
+                : PreviewContextHeaderV1.contentFor(workspace.name(), orderHistory);
+        PreviewContextHeaderV1.draw(graphics, layout.quote(), secondaryHeader, frameTimeNanos);
+      }
       drawSecondaryMain(
           graphics, workspace, layout.chart(), inspectorBounds, orderHistory, frameTimeNanos);
       if (inspectorVisible && inspectorBounds != null) {

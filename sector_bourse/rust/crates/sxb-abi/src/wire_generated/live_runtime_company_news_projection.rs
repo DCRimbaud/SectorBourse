@@ -170,6 +170,8 @@ mod _wire_generated_bindings {
     ) -> Result<ArchiveRequest, String> {
         let field_entry_id_wire = source.entry_id.as_ref().ok_or_else(|| "missing required field entry_id".to_owned())?;
         let field_entry_id = field_entry_id_wire.clone();
+        let field_source_id_wire = source.source_id.as_ref().ok_or_else(|| "missing required field source_id".to_owned())?;
+        let field_source_id = field_source_id_wire.clone();
         let field_company_id_wire = source.company_id.as_ref().ok_or_else(|| "missing required field company_id".to_owned())?;
         let field_company_id = field_company_id_wire.clone();
         let field_game_day = source.game_day;
@@ -191,6 +193,7 @@ mod _wire_generated_bindings {
         } else { None };
         Ok(ArchiveRequest {
             entry_id: field_entry_id,
+            source_id: field_source_id,
             company_id: field_company_id,
             game_day: field_game_day,
             kind: field_kind,

@@ -1,7 +1,7 @@
 /*
- * 职责：按真实内容测量结果计算非滚动摘要区剩余的“飞船舷窗”观察区，不读取业务状态或像素。
- * 输入/输出：可用区域与已测量内容底部输出可绘制舷窗边界；空间不足返回 null。
- * 不变量：舷窗始终位于已测量内容下方，在共享安全边距内吃满全部剩余宽高；空间不足时整体隐藏。
+ * 职责：按真实内容测量结果计算“飞船舷窗”可用的剩余观察区，不读取业务状态或像素。
+ * 输入/输出：可用区域与已测量内容边界输出可绘制舷窗边界；空间不足返回 null。
+ * 不变量：舷窗只占据内容外部的共享安全区域，吃满剩余宽高；空间不足时整体隐藏。
  * 边界：只做纯几何计算，不绘制、不持有节点、不缓存运行时状态。
  * 失败语义：非有限坐标或负内容高度立即拒绝；非正可用区域返回 null。
  */
@@ -514,6 +514,42 @@ public final class TradingWorkstationPortholeV1 {
     // 所有宿主都使用同一规则：已测量内容占据真实高度，剩余的安全区域就是观察窗。
     // 这里不再额外限制宽度或高度，否则内容稀少时会在窗框下方留下一条无意义的大空白；
     // 左右和底部仍保留共享安全边距，避免窗框贴住宿主边缘或侵入滚动条与 GL 底边填充带。
+    return TradingWorkstationLayoutV1.Bounds.overlay(left, top, availableWidth, availableHeight);
+  }
+
+  /**
+   * 返回可用区域内、已测量内容右侧的剩余舷窗。
+   *
+   * <p>行业热力图改为正方形后不再向纵向滚动堆叠，而是占据主内容区左侧的正方形； 右侧剩余条带通过本方法换算成唯一观察窗。左边界只留 {@link #CONTENT_GAP}，因为正方形
+   * 自身已与面板左/上边缘保持安全距离；右侧与底部分别沿用 {@link #SIDE_MARGIN}、 {@link #BOTTOM_MARGIN}，避免窗框贴住宿主边缘或侵入底层 GL
+   * 填充带。空间不足时返回 {@code null}，宿主必须整体隐藏舷窗而不是压扁成细条。
+   *
+   * @param areaX 可用区域左边界
+   * @param areaY 可用区域上边界
+   * @param areaWidth 可用区域宽度
+   * @param areaHeight 可用区域高度
+   * @param measuredContentRight 已测量真实内容的右边界
+   * @return 足够显示时的舷窗边界；空间不足时返回 {@code null}
+   */
+  public static TradingWorkstationLayoutV1.Bounds remainingBeside(
+      float areaX, float areaY, float areaWidth, float areaHeight, float measuredContentRight) {
+    requireFinite(areaX, "areaX");
+    requireFinite(areaY, "areaY");
+    requireFinite(areaWidth, "areaWidth");
+    requireFinite(areaHeight, "areaHeight");
+    requireFinite(measuredContentRight, "measuredContentRight");
+    if (areaWidth <= 0f || areaHeight <= 0f) {
+      return null;
+    }
+    float left = measuredContentRight + CONTENT_GAP;
+    float right = areaX + areaWidth - SIDE_MARGIN;
+    float top = areaY + CONTENT_GAP;
+    float bottom = areaY + areaHeight - BOTTOM_MARGIN;
+    float availableWidth = right - left;
+    float availableHeight = bottom - top;
+    if (availableWidth < MIN_VISIBLE_WIDTH || availableHeight < MIN_VISIBLE_HEIGHT) {
+      return null;
+    }
     return TradingWorkstationLayoutV1.Bounds.overlay(left, top, availableWidth, availableHeight);
   }
 

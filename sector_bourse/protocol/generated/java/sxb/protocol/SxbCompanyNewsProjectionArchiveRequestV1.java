@@ -48,6 +48,9 @@ public final class SxbCompanyNewsProjectionArchiveRequestV1 extends com.google.f
   public String lifecycleReason() { int o = __offset(18); return o != 0 ? __string(o + bb_pos) : null; }
   public ByteBuffer lifecycleReasonAsByteBuffer() { return __vector_as_bytebuffer(18, 1); }
   public ByteBuffer lifecycleReasonInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 18, 1); }
+  public String sourceId() { int o = __offset(20); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer sourceIdAsByteBuffer() { return __vector_as_bytebuffer(20, 1); }
+  public ByteBuffer sourceIdInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 20, 1); }
 
   public static int createSxbCompanyNewsProjectionArchiveRequestV1(FlatBufferBuilder builder,
       int entryIdOffset,
@@ -57,9 +60,11 @@ public final class SxbCompanyNewsProjectionArchiveRequestV1 extends com.google.f
       int sourceHashOffset,
       int signalKindOffset,
       int marketIdOffset,
-      int lifecycleReasonOffset) {
-    builder.startTable(8);
+      int lifecycleReasonOffset,
+      int sourceIdOffset) {
+    builder.startTable(9);
     SxbCompanyNewsProjectionArchiveRequestV1.addGameDay(builder, gameDay);
+    SxbCompanyNewsProjectionArchiveRequestV1.addSourceId(builder, sourceIdOffset);
     SxbCompanyNewsProjectionArchiveRequestV1.addLifecycleReason(builder, lifecycleReasonOffset);
     SxbCompanyNewsProjectionArchiveRequestV1.addMarketId(builder, marketIdOffset);
     SxbCompanyNewsProjectionArchiveRequestV1.addSignalKind(builder, signalKindOffset);
@@ -70,7 +75,7 @@ public final class SxbCompanyNewsProjectionArchiveRequestV1 extends com.google.f
     return SxbCompanyNewsProjectionArchiveRequestV1.endSxbCompanyNewsProjectionArchiveRequestV1(builder);
   }
 
-  public static void startSxbCompanyNewsProjectionArchiveRequestV1(FlatBufferBuilder builder) { builder.startTable(8); }
+  public static void startSxbCompanyNewsProjectionArchiveRequestV1(FlatBufferBuilder builder) { builder.startTable(9); }
   public static void addEntryId(FlatBufferBuilder builder, int entryIdOffset) { builder.addOffset(0, entryIdOffset, 0); }
   public static void addCompanyId(FlatBufferBuilder builder, int companyIdOffset) { builder.addOffset(1, companyIdOffset, 0); }
   public static void addGameDay(FlatBufferBuilder builder, long gameDay) { builder.addLong(2, gameDay, 0L); }
@@ -79,6 +84,7 @@ public final class SxbCompanyNewsProjectionArchiveRequestV1 extends com.google.f
   public static void addSignalKind(FlatBufferBuilder builder, int signalKindOffset) { builder.addOffset(5, signalKindOffset, 0); }
   public static void addMarketId(FlatBufferBuilder builder, int marketIdOffset) { builder.addOffset(6, marketIdOffset, 0); }
   public static void addLifecycleReason(FlatBufferBuilder builder, int lifecycleReasonOffset) { builder.addOffset(7, lifecycleReasonOffset, 0); }
+  public static void addSourceId(FlatBufferBuilder builder, int sourceIdOffset) { builder.addOffset(8, sourceIdOffset, 0); }
   public static int endSxbCompanyNewsProjectionArchiveRequestV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -112,6 +118,8 @@ public final class SxbCompanyNewsProjectionArchiveRequestV1 extends com.google.f
     _o.setMarketId(_oMarketId);
     String _oLifecycleReason = lifecycleReason();
     _o.setLifecycleReason(_oLifecycleReason);
+    String _oSourceId = sourceId();
+    _o.setSourceId(_oSourceId);
   }
   public static int pack(FlatBufferBuilder builder, SxbCompanyNewsProjectionArchiveRequestV1T _o) {
     if (_o == null) return 0;
@@ -122,6 +130,7 @@ public final class SxbCompanyNewsProjectionArchiveRequestV1 extends com.google.f
     int _signalKind = _o.getSignalKind() == null ? 0 : builder.createString(_o.getSignalKind());
     int _marketId = _o.getMarketId() == null ? 0 : builder.createString(_o.getMarketId());
     int _lifecycleReason = _o.getLifecycleReason() == null ? 0 : builder.createString(_o.getLifecycleReason());
+    int _sourceId = _o.getSourceId() == null ? 0 : builder.createString(_o.getSourceId());
     return createSxbCompanyNewsProjectionArchiveRequestV1(
       builder,
       _entryId,
@@ -131,6 +140,7 @@ public final class SxbCompanyNewsProjectionArchiveRequestV1 extends com.google.f
       _sourceHash,
       _signalKind,
       _marketId,
-      _lifecycleReason);
+      _lifecycleReason,
+      _sourceId);
   }
 }

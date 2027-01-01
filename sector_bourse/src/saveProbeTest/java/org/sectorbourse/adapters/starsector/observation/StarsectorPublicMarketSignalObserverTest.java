@@ -138,7 +138,13 @@ class StarsectorPublicMarketSignalObserverTest {
 
     assertTrue(observed.isEmpty());
     assertEquals(
-        Arrays.<Class<?>>asList(FleetGroupIntel.class, PunitiveExpeditionIntel.class),
+        Arrays.<Class<?>>asList(
+            FleetGroupIntel.class,
+            PunitiveExpeditionIntel.class,
+            com.fs.starfarer.api.impl.campaign.intel.FactionHostilityIntel.class,
+            com.fs.starfarer.api.impl.campaign.intel.bases.PirateBaseIntel.class,
+            com.fs.starfarer.api.impl.campaign.intel.bases.LuddicPathBaseIntel.class,
+            com.fs.starfarer.api.impl.campaign.intel.bases.LuddicPathCellsIntel.class),
         requestedClasses);
     assertEquals(0, fullScanCount[0]);
     assertEquals(

@@ -190,6 +190,16 @@ class MarketScreenerViewTest {
 
     FloatingCompanyCardV1 card = view.companyCard();
     assertNotNull(card);
+    assertEquals(5, card.detailRowCount());
+    assertTrue(
+        context.texts().stream().anyMatch(text -> text.contains("公司与持仓")),
+        "company card must render the migrated company and position section title");
+    assertTrue(
+        context.texts().stream().anyMatch(text -> text.contains("当前市值")),
+        "company card must render market cap from the removed market inspector");
+    assertTrue(
+        context.texts().stream().anyMatch(text -> text.contains("活动委托")),
+        "company card must render active order count from the removed market inspector");
     assertTrue(card.bounds().isPositive());
     assertTrue(card.bounds().x() >= view.scrollView().bounds().x());
     assertTrue(card.bounds().bottom() <= view.scrollView().bounds().bottom() + 0.5f);
@@ -672,7 +682,7 @@ class MarketScreenerViewTest {
   }
 
   @Test
-  void sparseIndustryHeatmapFillsRemainingSafeAreaBelowMeasuredTiles() {
+  void industryHeatmapFillsSquareAndLeavesRightStripForPorthole() {
     List<MarketScreenerContentV1.HeatmapTileV1> tiles =
         Arrays.asList(
             tile("sector-a", "采矿", "+0.70%", true),
@@ -687,45 +697,59 @@ class MarketScreenerViewTest {
             .summary("82 家上市公司", "观察周期 周涨跌")
             .heatmap("行业热力图", tiles, sectorId -> {})
             .build();
-    MarketScreenerViewV1 view = new MarketScreenerViewV1(1100, 760, content);
+    MarketScreenerViewV1 view = new MarketScreenerViewV1(1400, 760, content);
     UiRoot root = new UiRoot(view);
     for (UiNode target : view.focusTargets()) {
       root.registerFocusTarget(target);
     }
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
-    root.layout(UiRect.viewport(1100f, 760f), context);
+    root.layout(UiRect.viewport(1400f, 760f), context);
     root.paint(context);
 
+    ScrollView scroll = view.scrollView();
+    SectorHeatmapV1 heatmap = view.heatmap();
     UiRect hole = view.portholeBounds();
-    UiRect viewport = view.scrollView().contentViewport();
+    assertNotNull(heatmap);
+    assertEquals(
+        heatmap.bounds().width(),
+        heatmap.bounds().height(),
+        0.01f,
+        "industry heatmap must fill a true square instead of a wide shallow strip");
+    assertEquals(
+        scroll.bounds().width(),
+        scroll.bounds().height(),
+        0.01f,
+        "the fixed heatmap viewport itself must remain square");
     assertTrue(
         hole.isPositive(),
-        "sparse industry heatmap should expose the remaining observation window");
+        "industry heatmap must expose the remaining right-side observation window");
     assertEquals(
-        viewport.width() - TradingWorkstationPortholeV1.SIDE_MARGIN * 2f,
-        hole.width(),
+        scroll.bounds().right() + TradingWorkstationPortholeV1.CONTENT_GAP,
+        hole.x(),
         0.01f,
-        "heatmap porthole must use the full safe width instead of a fixed cap");
-    assertTrue(
-        hole.y() > view.heatmap().bounds().bottom(), "porthole must stay below measured heatmap");
+        "porthole left edge must follow the square with the shared content gap");
     assertEquals(
-        viewport.bottom() - TradingWorkstationPortholeV1.BOTTOM_MARGIN,
+        1400f - 6f - TradingWorkstationPortholeV1.SIDE_MARGIN,
+        hole.right(),
+        0.01f,
+        "porthole must consume the full safe remainder to the right");
+    assertEquals(
+        760f - 6f - TradingWorkstationPortholeV1.BOTTOM_MARGIN,
         hole.bottom(),
         0.01f,
-        "heatmap porthole must consume all remaining safe height below sparse tiles");
-    assertEquals(viewport.x() + TradingWorkstationPortholeV1.SIDE_MARGIN, hole.x(), 0.01f);
-    assertEquals(hole.bottom() - hole.y(), hole.height(), 0.01f);
-    for (int index = 0; index < view.heatmap().tileCount(); index++) {
+        "porthole must consume the full safe height beside the square");
+    assertEquals(6f + TradingWorkstationPortholeV1.CONTENT_GAP, hole.y(), 0.01f);
+    for (int index = 0; index < heatmap.tileCount(); index++) {
       assertFalse(
-          overlaps(view.heatmap().tileBounds(index), hole),
-          "porthole must never cover a heatmap tile when the content is sparse");
+          overlaps(heatmap.tileBounds(index), hole),
+          "porthole must never cover an industry heatmap tile");
     }
     assertEquals(
-        10,
+        5,
         context.chamferedRoundedHoleFills().size(),
-        "outer panel and scroll-frame band must each cut the porthole through outer rim, "
-            + "shaded/lit bevel, inner channel, and face layers");
+        "only the outer market surface must cut the right-side porthole; the square heatmap "
+            + "panel does not overlap the hole and must stay a clean rounded plate");
   }
 
   @Test
@@ -1231,6 +1255,18 @@ class MarketScreenerViewTest {
                 "资产规模", "8.20B", MarketScreenerContentV1.ToneV1.TEXT),
             new MarketScreenerContentV1.CardMetricV1(
                 "状态", "正常交易", MarketScreenerContentV1.ToneV1.MUTED)),
+        "公司与持仓",
+        Arrays.asList(
+            new MarketScreenerContentV1.CardMetricV1(
+                "当前市值", "9.15M cr", MarketScreenerContentV1.ToneV1.TEXT),
+            new MarketScreenerContentV1.CardMetricV1(
+                "覆盖市场", "6", MarketScreenerContentV1.ToneV1.TEXT),
+            new MarketScreenerContentV1.CardMetricV1(
+                "最近更新", "206-03-05", MarketScreenerContentV1.ToneV1.MUTED),
+            new MarketScreenerContentV1.CardMetricV1(
+                "当前持仓", "0", MarketScreenerContentV1.ToneV1.TEXT),
+            new MarketScreenerContentV1.CardMetricV1(
+                "活动委托", "0", MarketScreenerContentV1.ToneV1.TEXT)),
         "进入交易",
         enterTrade,
         "加入自选",

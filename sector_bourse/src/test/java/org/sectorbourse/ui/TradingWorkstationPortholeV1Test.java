@@ -150,6 +150,33 @@ class TradingWorkstationPortholeV1Test {
   }
 
   @Test
+  void squareHeatmapLeavesRightSideForTheSingleObservationWindow() {
+    // 行业热力图占据 600×600 正方形后，右侧全部安全区域应成为唯一舷窗；
+    // 左边只隔共享内容缝，右边与底部沿用宿主安全边距，不能人为截短成一枚小窗。
+    TradingWorkstationLayoutV1.Bounds porthole =
+        TradingWorkstationPortholeV1.remainingBeside(0f, 0f, 1000f, 600f, 600f);
+    assertNotNull(porthole);
+    float expectedWidth =
+        1000f
+            - 600f
+            - TradingWorkstationPortholeV1.CONTENT_GAP
+            - TradingWorkstationPortholeV1.SIDE_MARGIN;
+    float expectedHeight =
+        600f
+            - TradingWorkstationPortholeV1.CONTENT_GAP
+            - TradingWorkstationPortholeV1.BOTTOM_MARGIN;
+    assertEquals(600f + TradingWorkstationPortholeV1.CONTENT_GAP, porthole.x(), 0.001f);
+    assertEquals(TradingWorkstationPortholeV1.CONTENT_GAP, porthole.y(), 0.001f);
+    assertEquals(expectedWidth, porthole.width(), 0.001f);
+    assertEquals(expectedHeight, porthole.height(), 0.001f);
+    assertEquals(1000f - TradingWorkstationPortholeV1.SIDE_MARGIN, porthole.right(), 0.001f);
+    assertEquals(600f - TradingWorkstationPortholeV1.BOTTOM_MARGIN, porthole.bottom(), 0.001f);
+
+    assertNull(TradingWorkstationPortholeV1.remainingBeside(0f, 0f, 620f, 600f, 600f));
+    assertNull(TradingWorkstationPortholeV1.remainingBeside(0f, 0f, 1000f, 0f, 600f));
+  }
+
+  @Test
   void denseContentHidesPortholeBelowMinimumVisibleHeight() {
     float bottom = 600f - TradingWorkstationPortholeV1.BOTTOM_MARGIN;
     float exactTop = bottom - TradingWorkstationPortholeV1.MIN_VISIBLE_HEIGHT;
@@ -187,6 +214,9 @@ class TradingWorkstationPortholeV1Test {
     assertThrows(
         IllegalArgumentException.class,
         () -> TradingWorkstationPortholeV1.remainingInViewport(0f, 0f, 800f, 600f, -1f, 5f));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> TradingWorkstationPortholeV1.remainingBeside(Float.NaN, 0f, 1000f, 600f, 600f));
     assertNull(TradingWorkstationPortholeV1.remainingBelow(0f, 0f, 0f, 600f, 200f));
   }
 }

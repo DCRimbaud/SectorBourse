@@ -15,6 +15,7 @@ use sxb_canonical::{
 
 use crate::company_news_archive::CompanyNewsArchiveEntryV1;
 use crate::game_observation_source_projection::encode_price_update_source_hash_v1;
+use crate::public_market_signal_sources::public_event_signal_source_id;
 
 /// 旧版公开事件事实快照 schema 版本；空历史新闻档案继续使用该版本，保持旧档哈希与字节稳定。
 pub const PUBLIC_EVENT_STORE_SCHEMA_VERSION: u32 = 1;
@@ -25,8 +26,12 @@ const HISTORICAL_NEWS_ENTRY_HASH_DOMAIN: &str = "SXB_PUBLIC_EVENT_COMPANY_NEWS_E
 const HISTORICAL_NEWS_LOG_DOMAIN: &str = "SXB_PUBLIC_EVENT_COMPANY_NEWS_LOG_V1";
 const EMPTY_HISTORICAL_NEWS_LOG_HASH: &str =
     "0000000000000000000000000000000000000000000000000000000000000000";
-/// 同一稳定来源持续存在时至少间隔 30 天才允许再次进入公司新闻档案，避免日更噪声。
-const HISTORICAL_NEWS_STORY_COOLDOWN_DAYS: i64 = 30;
+/// 同一持续状态发生方向反转或明显幅度变化后，仍需间隔 90 天才能再次进入新闻档案。
+const HISTORICAL_NEWS_MATERIAL_CHANGE_MIN_DAYS: i64 = 90;
+/// 状态完全未变的持续信号至少间隔一年才允许重复提醒，避免按月循环刷出同一条新闻。
+const HISTORICAL_NEWS_UNCHANGED_REPEAT_DAYS: i64 = 360;
+/// 压力变化达到 5,000 基点（典型压力常量的四分之一）才视为明显恶化/改善。
+const HISTORICAL_NEWS_MATERIAL_PRESSURE_CHANGE_BPS: i64 = 5_000;
 /// 公司新闻档案最多保留当前游戏日往前两年的条目，防止长期存档无限膨胀。
 const HISTORICAL_NEWS_RETENTION_DAYS: i64 = 720;
 const MAX_EVENT_TEXT_UTF16_UNITS: usize = 256;
@@ -389,6 +394,12 @@ pub enum PublicEventRecordOutcomeV1 {
     Duplicate,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct HistoricalNewsStoryCursorV1 {
+    latest_day: i64,
+    effective_pressure_delta_bps: i64,
+}
+
 /// 一个战役内的持久公开事件事实集合。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PublicEventStoreV1 {
@@ -396,7 +407,7 @@ pub struct PublicEventStoreV1 {
     // 公开事件事实只保留两日信号窗口；公司新闻历史必须跨月保留，因此单独存一份
     // 经结构校验的公开信号档案。索引 map 不进入规范哈希，只由档案条目确定性重建。
     historical_company_news: BTreeMap<String, CompanyNewsArchiveEntryV1>,
-    historical_company_news_story_latest_day: BTreeMap<String, i64>,
+    historical_company_news_story_cursors: BTreeMap<String, HistoricalNewsStoryCursorV1>,
     historical_company_news_log_hash: String,
     state_hash: String,
 }
@@ -409,7 +420,7 @@ impl PublicEventStoreV1 {
         Ok(Self {
             facts,
             historical_company_news: BTreeMap::new(),
-            historical_company_news_story_latest_day: BTreeMap::new(),
+            historical_company_news_story_cursors: BTreeMap::new(),
             historical_company_news_log_hash: EMPTY_HISTORICAL_NEWS_LOG_HASH.to_owned(),
             state_hash,
         })
@@ -427,7 +438,7 @@ impl PublicEventStoreV1 {
         Ok(Self {
             facts: merged,
             historical_company_news: BTreeMap::new(),
-            historical_company_news_story_latest_day: BTreeMap::new(),
+            historical_company_news_story_cursors: BTreeMap::new(),
             historical_company_news_log_hash: EMPTY_HISTORICAL_NEWS_LOG_HASH.to_owned(),
             state_hash,
         })
@@ -456,26 +467,45 @@ impl PublicEventStoreV1 {
     ///
     /// <p>调用方负责把标的映射到稳定公司身份，并传入原始信号事实；这里重新通过
     /// `CompanyNewsArchiveEntryV1::new` 校验枚举、日期、哈希与字段闭合。同一公司同一
-    /// 稳定事件来源在 30 天内重复出现会被编辑去重，避免“持续压力/持续缺货”每天生成一篇
-    /// 相同新闻；超过冷却期后的再次出现仍会形成新的历史条目。
+    /// 稳定来源不会因时间流逝机械重复：持续状态未变化时至少一年才允许再次提醒，
+    /// 方向反转或压力幅度显著变化后仍需跨过 90 天编辑冷却；Intel 行动按粗粒度重大阶段分组，
+    /// 细粒度 `stage_n` 前进不会在同一战役里连续刷稿。
     #[allow(clippy::too_many_arguments)]
     pub fn record_historical_company_news_signal(
         &mut self,
         company_id: &str,
         market_id: &str,
+        related_commodity_id: Option<&str>,
         game_day: i64,
         signal_kind: &str,
         source_id: &str,
         source_hash: &str,
         effective_pressure_delta_bps: i64,
     ) -> Result<bool, PublicEventStoreErrorV1> {
+        // 原始公开事件在信号层只留下由 eventId、市场和商品派生的 sourceId。这里用共享公式
+        // 反查两日事实窗口中的结构化事件；只有带行动阶段与发起势力的 Intel 行动才把事件类型、
+        // 阶段和发起势力编成演示层稳定的 editorial key。经营类事件继续保留原始 sourceId，避免
+        // 展示层把 industry_online 等字段误当成军事行动。entryId 所用的 sourceHash 保持不变。
+        let origin_fact = self.facts.values().find(|fact| {
+            public_event_signal_source_id(fact.event_id(), market_id, related_commodity_id)
+                == source_id
+        });
+        // 玩家开市、买卖、跳跃等个人 attention 事件不是公司新闻；继续允许其进入参与者压力模型，
+        // 但不写入长期新闻档案，避免公司页被大量无经营意义的日志式短讯淹没。
+        if origin_fact.is_some_and(|fact| fact.event_type().starts_with("listener.player_")) {
+            return Ok(false);
+        }
+        let archive_source_id = origin_fact
+            .filter(|fact| historical_news_is_intel_event(fact.event_type()))
+            .map(historical_news_editorial_source_id)
+            .unwrap_or_else(|| source_id.to_owned());
         let entry = CompanyNewsArchiveEntryV1::new(
             company_id.to_owned(),
             Some(market_id.to_owned()),
             game_day,
             0,
             "PUBLIC_SIGNAL",
-            source_id.to_owned(),
+            archive_source_id,
             source_hash.to_owned(),
             Some(signal_kind.to_owned()),
             Some(effective_pressure_delta_bps),
@@ -497,14 +527,24 @@ impl PublicEventStoreV1 {
             ));
         }
         let story_key = historical_news_story_key(&entry);
-        if let Some(last_day) = self
-            .historical_company_news_story_latest_day
+        if let Some(previous) = self
+            .historical_company_news_story_cursors
             .get(&story_key)
+            .copied()
         {
             let distance = game_day
-                .max(*last_day)
-                .saturating_sub(game_day.min(*last_day));
-            if distance < HISTORICAL_NEWS_STORY_COOLDOWN_DAYS {
+                .max(previous.latest_day)
+                .saturating_sub(game_day.min(previous.latest_day));
+            let materially_changed = historical_news_pressure_changed_materially(
+                previous.effective_pressure_delta_bps,
+                effective_pressure_delta_bps,
+            );
+            let minimum_days = if materially_changed {
+                HISTORICAL_NEWS_MATERIAL_CHANGE_MIN_DAYS
+            } else {
+                HISTORICAL_NEWS_UNCHANGED_REPEAT_DAYS
+            };
+            if distance < minimum_days {
                 return Ok(false);
             }
         }
@@ -512,16 +552,14 @@ impl PublicEventStoreV1 {
         let next_log_hash =
             xor_historical_news_log(&self.historical_company_news_log_hash, &entry_hash)?;
         let next_state_hash = compute_state_hash(&self.facts, Some(&next_log_hash))?;
-        let previous_latest = self
-            .historical_company_news_story_latest_day
-            .get(&story_key)
-            .copied();
+        let inserted_entry = entry.clone();
         self.historical_company_news.insert(entry_id, entry);
         self.historical_company_news_log_hash = next_log_hash;
-        if previous_latest.is_none_or(|last| game_day > last) {
-            self.historical_company_news_story_latest_day
-                .insert(story_key, game_day);
-        }
+        update_historical_news_story_cursor(
+            &mut self.historical_company_news_story_cursors,
+            story_key,
+            &inserted_entry,
+        );
         self.state_hash = next_state_hash;
         Ok(true)
     }
@@ -618,7 +656,7 @@ impl PublicEventStoreV1 {
             return Ok(false);
         }
         let mut kept = BTreeMap::new();
-        let mut story_latest = BTreeMap::new();
+        let mut story_cursors = BTreeMap::new();
         let mut log_hash = EMPTY_HISTORICAL_NEWS_LOG_HASH.to_owned();
         for (entry_id, entry) in &self.historical_company_news {
             if entry.game_day() < cutoff {
@@ -627,17 +665,13 @@ impl PublicEventStoreV1 {
             let entry_hash = historical_news_entry_hash(entry)?;
             log_hash = xor_historical_news_log(&log_hash, &entry_hash)?;
             let story_key = historical_news_story_key(entry);
-            let day = entry.game_day();
-            story_latest
-                .entry(story_key)
-                .and_modify(|latest: &mut i64| *latest = (*latest).max(day))
-                .or_insert(day);
+            update_historical_news_story_cursor(&mut story_cursors, story_key, entry);
             kept.insert(entry_id.clone(), entry.clone());
         }
         let state_hash =
             compute_state_hash(&self.facts, (!kept.is_empty()).then_some(log_hash.as_str()))?;
         self.historical_company_news = kept;
-        self.historical_company_news_story_latest_day = story_latest;
+        self.historical_company_news_story_cursors = story_cursors;
         self.historical_company_news_log_hash = log_hash;
         self.state_hash = state_hash;
         Ok(true)
@@ -861,7 +895,7 @@ impl PublicEventStoreV1 {
             merge_fact(&mut fact_map, row)?;
         }
         let mut historical = BTreeMap::new();
-        let mut story_latest = BTreeMap::new();
+        let mut story_cursors = BTreeMap::new();
         let mut log_hash = EMPTY_HISTORICAL_NEWS_LOG_HASH.to_owned();
         let mut previous_entry_id: Option<String> = None;
         for row in document.historical_company_news {
@@ -885,11 +919,7 @@ impl PublicEventStoreV1 {
             let entry_hash = historical_news_entry_hash(&entry)?;
             log_hash = xor_historical_news_log(&log_hash, &entry_hash)?;
             let story_key = historical_news_story_key(&entry);
-            let day = entry.game_day();
-            story_latest
-                .entry(story_key)
-                .and_modify(|latest: &mut i64| *latest = (*latest).max(day))
-                .or_insert(day);
+            update_historical_news_story_cursor(&mut story_cursors, story_key, &entry);
         }
         if log_hash != document.historical_company_news_log_hash {
             return Err(error(
@@ -907,7 +937,7 @@ impl PublicEventStoreV1 {
         Ok(Self {
             facts: fact_map,
             historical_company_news: historical,
-            historical_company_news_story_latest_day: story_latest,
+            historical_company_news_story_cursors: story_cursors,
             historical_company_news_log_hash: log_hash,
             state_hash,
         })
@@ -1057,15 +1087,139 @@ fn decode_event_facts(
 }
 
 fn historical_news_story_key(entry: &CompanyNewsArchiveEntryV1) -> String {
-    // sourceId 已由信号生成器包含稳定实例身份（如市场、事件、商品）；这里再拼上公司、
-    // 类别和市场，避免同名来源在不同公司或不同信号类别间相互压制。
+    // 普通信号按原 sourceId 分组；Intel 演示键去掉细粒度阶段号，只按“集结/进行/控制/结束”
+    // 这类重大阶段分组，防止同一场远征因内部 stage 前进而在几天内连发多篇。
+    let source_key = historical_news_cooldown_source_id(entry.source_id());
     format!(
         "{}|{}|{}|{}",
         entry.company_id(),
-        entry.source_id(),
+        source_key,
         entry.signal_kind().unwrap_or(""),
         entry.market_id().unwrap_or("")
     )
+}
+
+fn historical_news_cooldown_source_id(source_id: &str) -> String {
+    let Some(rest) = source_id.strip_prefix("editorial.v1.") else {
+        return source_id.to_owned();
+    };
+    let mut parts = rest.split('.');
+    let (Some(event_type), Some(stage), Some(faction), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return source_id.to_owned();
+    };
+    format!(
+        "editorial.v1.{}.{}.{}",
+        event_type,
+        historical_news_editorial_cooldown_phase(stage),
+        faction
+    )
+}
+
+fn historical_news_editorial_cooldown_phase(stage: &str) -> &'static str {
+    let value = stage.to_ascii_lowercase();
+    if value.contains("sleeper") || value.contains("dormant") || value.contains("latent") {
+        return "dormant";
+    }
+    if value.contains("prepare")
+        || value.contains("spawn")
+        || value.contains("assemble")
+        || value.contains("travel")
+        || value.contains("approach")
+        || value.contains("enroute")
+        || value.contains("inbound")
+        || value.contains("outbound")
+        || matches!(value.as_str(), "stage_0" | "stage_1")
+    {
+        return "approach";
+    }
+    if value.contains("large") || value.contains("tier") || value.contains("fortified") {
+        return "established";
+    }
+    if value.contains("occupy")
+        || value.contains("capture")
+        || value.contains("secure")
+        || value == "stage_6"
+    {
+        return "securing";
+    }
+    if value.contains("return")
+        || value.contains("withdraw")
+        || value.contains("complete")
+        || value.contains("succeed")
+        || matches!(value.as_str(), "stage_7" | "stage_8")
+    {
+        return "resolved";
+    }
+    "active"
+}
+
+fn historical_news_pressure_changed_materially(previous: i64, next: i64) -> bool {
+    if previous == next {
+        return false;
+    }
+    previous.signum() != next.signum()
+        || previous.unsigned_abs().abs_diff(next.unsigned_abs())
+            >= HISTORICAL_NEWS_MATERIAL_PRESSURE_CHANGE_BPS as u64
+}
+
+fn update_historical_news_story_cursor(
+    cursors: &mut BTreeMap<String, HistoricalNewsStoryCursorV1>,
+    story_key: String,
+    entry: &CompanyNewsArchiveEntryV1,
+) {
+    let next = HistoricalNewsStoryCursorV1 {
+        latest_day: entry.game_day(),
+        effective_pressure_delta_bps: entry.effective_pressure_delta_bps().unwrap_or(0),
+    };
+    if cursors
+        .get(&story_key)
+        .is_none_or(|current| next.latest_day > current.latest_day)
+    {
+        cursors.insert(story_key, next);
+    }
+}
+
+/**
+ * 把结构化公开事件压缩成稳定、可持久化的新闻演示键。
+ *
+ * <p>现有档案只保留 `sourceId` 作为开放稳定标识，因此把事件类型、行动阶段和发起势力编码为
+ * `editorial.v1.<eventType>.<stage>.<faction>`。三段都限制为小写 ASCII 字母数字、下划线和连字符，
+ * 避免不同语言或任意事件文本污染选槽哈希；总长度受各段上限约束，始终不超过档案 160 字节上限。
+ * 该键只用于展示与冷却分组，不承担身份：归档身份仍由公司、`PUBLIC_SIGNAL` 与 `sourceHash` 决定。
+ */
+fn historical_news_editorial_source_id(fact: &PublicEventFactV1) -> String {
+    format!(
+        "editorial.v1.{}.{}.{}",
+        historical_news_token(fact.event_type(), 56, "event"),
+        historical_news_token(fact.stage(), 28, "stage"),
+        historical_news_token(fact.faction_id(), 32, "unknown")
+    )
+}
+
+fn historical_news_is_intel_event(event_type: &str) -> bool {
+    event_type.trim().to_ascii_lowercase().starts_with("intel_")
+}
+
+fn historical_news_token(value: &str, max_length: usize, fallback: &str) -> String {
+    let mut output = String::new();
+    for character in value.chars() {
+        let lower = character.to_ascii_lowercase();
+        if lower.is_ascii_alphanumeric() || lower == '_' || lower == '-' {
+            if output.len() + lower.len_utf8() <= max_length {
+                output.push(lower);
+            }
+        } else if !output.ends_with('_') && output.len() < max_length {
+            output.push('_');
+        }
+    }
+    let trimmed = output.trim_matches('_');
+    if trimmed.is_empty() {
+        fallback.to_owned()
+    } else {
+        trimmed.to_owned()
+    }
 }
 
 fn historical_news_entry_hash(
@@ -1482,6 +1636,7 @@ impl PriceUpdateDocument {
 #[cfg(test)]
 mod tests {
     use super::{
+        historical_news_cooldown_source_id, historical_news_pressure_changed_materially,
         PublicEventFactV1, PublicEventRecordOutcomeV1, PublicEventStoreErrorCodeV1,
         PublicEventStoreV1, PublicPriceUpdateFactV1, PublicPriceUpdateStateV1,
     };
@@ -2018,6 +2173,7 @@ mod tests {
         assert!(store.record_historical_company_news_signal(
             "company-a",
             "market-a",
+            None,
             10,
             "MARKET_STRESS",
             "market-stress-market-a",
@@ -2027,6 +2183,7 @@ mod tests {
         assert!(!store.record_historical_company_news_signal(
             "company-a",
             "market-a",
+            None,
             11,
             "MARKET_STRESS",
             "market-stress-market-a",
@@ -2036,15 +2193,17 @@ mod tests {
         assert!(!store.record_historical_company_news_signal(
             "company-a",
             "market-a",
+            None,
             20,
             "MARKET_STRESS",
             "market-stress-market-a",
             &"3".repeat(64),
             -2_500,
         )?);
-        assert!(store.record_historical_company_news_signal(
+        assert!(!store.record_historical_company_news_signal(
             "company-a",
             "market-a",
+            None,
             40,
             "MARKET_STRESS",
             "market-stress-market-a",
@@ -2052,15 +2211,46 @@ mod tests {
             -2_500,
         )?);
         assert!(store.record_historical_company_news_signal(
-            "company-b",
-            "market-b",
-            10,
+            "company-a",
+            "market-a",
+            None,
+            100,
             "MARKET_STRESS",
             "market-stress-market-a",
             &"5".repeat(64),
+            -9_000,
+        )?);
+        assert!(!store.record_historical_company_news_signal(
+            "company-a",
+            "market-a",
+            None,
+            150,
+            "MARKET_STRESS",
+            "market-stress-market-a",
+            &"6".repeat(64),
+            -9_000,
+        )?);
+        assert!(store.record_historical_company_news_signal(
+            "company-a",
+            "market-a",
+            None,
+            460,
+            "MARKET_STRESS",
+            "market-stress-market-a",
+            &"7".repeat(64),
+            -9_000,
+        )?);
+        assert!(store.record_historical_company_news_signal(
+            "company-b",
+            "market-b",
+            None,
+            10,
+            "MARKET_STRESS",
+            "market-stress-market-a",
+            &"8".repeat(64),
             -2_500,
         )?);
-        assert_eq!(store.historical_company_news_len(), 3);
+        assert_eq!(store.historical_company_news_len(), 4);
         assert_ne!(store.state_hash(), empty_state_hash);
         let json = store.encode_snapshot()?;
         assert!(json.contains("\"schemaVersion\":2"));
@@ -2071,6 +2261,7 @@ mod tests {
         assert!(retention.record_historical_company_news_signal(
             "company-a",
             "market-a",
+            None,
             0,
             "MARKET_STRESS",
             "market-stress-old",
@@ -2080,6 +2271,7 @@ mod tests {
         assert!(retention.record_historical_company_news_signal(
             "company-a",
             "market-b",
+            None,
             720,
             "COMMODITY_DEFICIT",
             "commodity-deficit-new",
@@ -2094,6 +2286,177 @@ mod tests {
             720
         );
         Ok(())
+    }
+
+    #[test]
+    fn historical_news_archives_editorial_key_for_structured_public_event(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut store = PublicEventStoreV1::empty()?;
+        let fact = PublicEventFactV1::new(
+            12,
+            true,
+            "intel_invasion_takeover",
+            "intel_fleet_group:test:market-a",
+            "stage_1",
+            "market-a",
+            "pirates",
+            &["food".to_owned()],
+            Vec::new(),
+        )?;
+        let source_id = crate::public_market_signal_sources::public_event_signal_source_id(
+            fact.event_id(),
+            "market-a",
+            Some("vanilla:food"),
+        );
+        store.record_fact(fact)?;
+        assert!(store.record_historical_company_news_signal(
+            "company-a",
+            "market-a",
+            Some("vanilla:food"),
+            12,
+            "CAMPAIGN_EVENT",
+            &source_id,
+            &"a".repeat(64),
+            -25_000,
+        )?);
+        let entries = store.historical_company_news_entries();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(
+            entries[0].source_id(),
+            "editorial.v1.intel_invasion_takeover.stage_1.pirates"
+        );
+        // 同一原始事件的另一商品信号共享编辑冷却键，不会在同一天为同公司重复生成第二条。
+        let second_source = crate::public_market_signal_sources::public_event_signal_source_id(
+            "intel_fleet_group:test:market-a",
+            "market-a",
+            Some("vanilla:fuel"),
+        );
+        assert!(!store.record_historical_company_news_signal(
+            "company-a",
+            "market-a",
+            Some("vanilla:fuel"),
+            12,
+            "CAMPAIGN_EVENT",
+            &second_source,
+            &"b".repeat(64),
+            -25_000,
+        )?);
+        Ok(())
+    }
+
+    #[test]
+    fn historical_news_skips_player_attention_events() -> Result<(), Box<dyn std::error::Error>> {
+        let mut store = PublicEventStoreV1::empty()?;
+        let fact = PublicEventFactV1::new(
+            12,
+            true,
+            "listener.player_market_transaction",
+            "listener.player_market_transaction:12:market-a",
+            "signal_attention",
+            "market-a",
+            "hegemony",
+            &[],
+            Vec::new(),
+        )?;
+        let source_id = crate::public_market_signal_sources::public_event_signal_source_id(
+            fact.event_id(),
+            "market-a",
+            None,
+        );
+        store.record_fact(fact)?;
+        assert!(!store.record_historical_company_news_signal(
+            "company-a",
+            "market-a",
+            None,
+            12,
+            "CAMPAIGN_EVENT",
+            &source_id,
+            &"c".repeat(64),
+            0,
+        )?);
+        assert!(store.historical_company_news_entries().is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn historical_news_preserves_source_id_for_economic_fact(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut store = PublicEventStoreV1::empty()?;
+        let fact = PublicEventFactV1::new(
+            12,
+            true,
+            "industry_online",
+            "industry_online:test:market-a:heavy_industry",
+            "online",
+            "market-a",
+            "hegemony",
+            &[],
+            Vec::new(),
+        )?;
+        let source_id = crate::public_market_signal_sources::public_event_signal_source_id(
+            fact.event_id(),
+            "market-a",
+            None,
+        );
+        store.record_fact(fact)?;
+        assert!(store.record_historical_company_news_signal(
+            "company-a",
+            "market-a",
+            None,
+            12,
+            "INDUSTRY_ONLINE",
+            &source_id,
+            &"d".repeat(64),
+            12_500,
+        )?);
+        let entries = store.historical_company_news_entries();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].source_id(), source_id.as_str());
+        Ok(())
+    }
+
+    #[test]
+    fn historical_news_collapses_fine_intel_stages_into_major_phases() {
+        assert_eq!(
+            historical_news_cooldown_source_id(
+                "editorial.v1.intel_invasion_takeover.stage_0.pirates"
+            ),
+            "editorial.v1.intel_invasion_takeover.approach.pirates"
+        );
+        assert_eq!(
+            historical_news_cooldown_source_id(
+                "editorial.v1.intel_invasion_takeover.stage_1.pirates"
+            ),
+            "editorial.v1.intel_invasion_takeover.approach.pirates"
+        );
+        assert_eq!(
+            historical_news_cooldown_source_id(
+                "editorial.v1.intel_invasion_takeover.stage_4.pirates"
+            ),
+            "editorial.v1.intel_invasion_takeover.active.pirates"
+        );
+        assert_eq!(
+            historical_news_cooldown_source_id(
+                "editorial.v1.intel_invasion_takeover.stage_6.pirates"
+            ),
+            "editorial.v1.intel_invasion_takeover.securing.pirates"
+        );
+        assert_eq!(
+            historical_news_cooldown_source_id(
+                "editorial.v1.intel_invasion_takeover.stage_8.pirates"
+            ),
+            "editorial.v1.intel_invasion_takeover.resolved.pirates"
+        );
+        assert!(!historical_news_pressure_changed_materially(
+            -20_000, -20_000
+        ));
+        assert!(!historical_news_pressure_changed_materially(
+            -20_000, -22_000
+        ));
+        assert!(historical_news_pressure_changed_materially(
+            -20_000, -30_000
+        ));
+        assert!(historical_news_pressure_changed_materially(-20_000, 20_000));
     }
 
     #[test]

@@ -1587,7 +1587,8 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
             channelSmall);
         drawScratchPolygonFill(WORKSTATION_ARMOR_SHADE, channelAlpha);
       }
-      // 仅最终面层按法向后退：浅色外沿与亮带不在倒角上相连，深色暗槽则成为连续绕角的内线。
+      // 外圈、亮带、暗槽和面层统一按平均法向厚度平行内缩；每一层都位于下层实色内部，
+      // 倒角连续而没有共线抗锯齿造成的白缝。
       float channelBand = TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_BAND;
       float faceLarge =
           TradingWorkstationChromeV1.insetArmorFaceCut(channelLarge, channelBand, channelBand);

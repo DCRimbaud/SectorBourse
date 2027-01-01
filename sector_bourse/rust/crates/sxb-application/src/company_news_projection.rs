@@ -67,6 +67,8 @@ pub struct CompanyNewsSignalInputV1 {
 pub struct CompanyNewsArchiveInputV1 {
     /// 稳定档案条目 ID。
     pub entry_id: String,
+    /// 档案内保存的来源展示键；公开事件命中时为 `editorial.v1.*`，否则为原始稳定来源 ID。
+    pub source_id: String,
     /// 公司稳定 ID。
     pub company_id: String,
     /// 事件游戏日。
@@ -300,11 +302,20 @@ fn project_validated_company_news_feed(
             active_by_hash.insert(signal.source_hash.as_str(), signal);
         }
     }
+    let mut editorial_by_signal_hash = BTreeMap::new();
+    for entry in archive.unwrap_or(&[]) {
+        if entry.kind == "PUBLIC_SIGNAL" && is_editorial_source_id(&entry.source_id) {
+            editorial_by_signal_hash.insert(entry.source_hash.as_str(), entry.source_id.as_str());
+        }
+    }
     for signal in active_by_hash.values() {
+        let event_text = editorial_by_signal_hash
+            .get(signal.source_hash.as_str())
+            .map_or_else(|| signal.source_id.clone(), |value| (*value).to_owned());
         rows.push(CompanyNewsFeedRowV1 {
             kind: CompanyNewsRowKindV1::PublicSignal,
             day: signal.source_day,
-            event_text: signal.source_id.clone(),
+            event_text,
             market_name: market_names
                 .get(signal.market_id.as_str())
                 .map_or_else(|| signal.market_id.clone(), |name| (*name).to_owned()),
@@ -326,10 +337,14 @@ fn project_validated_company_news_feed(
         let (kind, event_text, market_name) = match entry.kind.as_str() {
             "PUBLIC_SIGNAL" => (
                 CompanyNewsRowKindV1::ArchivedSignal,
-                entry
-                    .signal_kind
-                    .clone()
-                    .ok_or(CompanyNewsProjectionErrorV1::InvalidArchive)?,
+                if is_editorial_source_id(&entry.source_id) {
+                    entry.source_id.clone()
+                } else {
+                    entry
+                        .signal_kind
+                        .clone()
+                        .ok_or(CompanyNewsProjectionErrorV1::InvalidArchive)?
+                },
                 entry.market_id.clone().unwrap_or_default(),
             ),
             "LIFECYCLE_EVENT" => (
@@ -469,6 +484,7 @@ fn validate_archive(
 ) -> Result<(), CompanyNewsProjectionErrorV1> {
     for entry in entries {
         if entry.entry_id.trim().is_empty()
+            || !is_stable_id(&entry.source_id)
             || entry.company_id.trim().is_empty()
             || entry.game_day < 0
             || !is_lower_hash(&entry.source_hash)
@@ -626,6 +642,26 @@ fn is_lower_hash(value: &str) -> bool {
         && value
             .bytes()
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+fn is_stable_id(value: &str) -> bool {
+    // 与 CompanyNewsArchiveEntryV1::new 的稳定 ID 契约保持一致；投影层不能重新收紧
+    // 归档层已经接受的字符集，否则合法持久条目会在只读投影时被误拒。
+    value.len() <= 160
+        && !value.is_empty()
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b':' | b'-'))
+}
+
+fn is_editorial_source_id(value: &str) -> bool {
+    let mut parts = value.split('.');
+    parts.next() == Some("editorial")
+        && parts.next() == Some("v1")
+        && parts.next().is_some_and(|token| !token.is_empty())
+        && parts.next().is_some_and(|token| !token.is_empty())
+        && parts.next().is_some_and(|token| !token.is_empty())
+        && parts.next().is_none()
 }
 
 const ECONOMIC_DAYS_MAX: i64 = 30;
@@ -916,6 +952,43 @@ mod tests {
         );
     }
 
+    #[test]
+    fn editorial_archive_key_enriches_active_and_archived_signal_rows() {
+        let signal = signal("event-source", 40, 5, 7);
+        let mut archived = archive(
+            "a",
+            "PUBLIC_SIGNAL",
+            Some("CAMPAIGN_EVENT"),
+            Some("market-a"),
+            None,
+            7,
+        );
+        archived.source_id = "editorial.v1.intel_invasion_takeover.stage_1.pirates".to_owned();
+        let active = project_company_news_feed(
+            &[],
+            std::slice::from_ref(&signal),
+            40,
+            Some(std::slice::from_ref(&archived)),
+        )
+        .expect("active feed");
+        assert_eq!(active.len(), 1);
+        assert_eq!(active[0].kind.as_str(), "PUBLIC_SIGNAL");
+        assert_eq!(
+            active[0].event_text,
+            "editorial.v1.intel_invasion_takeover.stage_1.pirates"
+        );
+
+        let expired =
+            project_company_news_feed(&[], &[signal], 60, Some(std::slice::from_ref(&archived)))
+                .expect("archived feed");
+        assert_eq!(expired.len(), 1);
+        assert_eq!(expired[0].kind.as_str(), "ARCHIVED_SIGNAL");
+        assert_eq!(
+            expired[0].event_text,
+            "editorial.v1.intel_invasion_takeover.stage_1.pirates"
+        );
+    }
+
     fn signal(
         source_id: &str,
         source_day: i64,
@@ -942,6 +1015,7 @@ mod tests {
         let source_hash = format!("{:064x}", hash_seed);
         CompanyNewsArchiveInputV1 {
             entry_id: format!("company-a:{kind}:{source_hash}"),
+            source_id: format!("source-{hash_seed}"),
             company_id: "company-a".to_owned(),
             game_day: 40,
             kind: kind.to_owned(),

@@ -320,6 +320,20 @@ public final class MarketScreenerFixtureContentV1 {
                     "资产规模", cells.get(4), MarketScreenerContentV1.ToneV1.TEXT),
                 new MarketScreenerContentV1.CardMetricV1(
                     "状态", cells.get(5), MarketScreenerContentV1.ToneV1.MUTED));
+        // 公司热力浮卡承接原右侧“公司与持仓”表；预览样本与真实 Presenter
+        // 使用同一详情分区结构，避免截图只展示主指标却漏掉持仓与覆盖信息。
+        List<MarketScreenerContentV1.CardMetricV1> companyDetails =
+            Arrays.asList(
+                new MarketScreenerContentV1.CardMetricV1(
+                    "当前市值", "9.15M cr", MarketScreenerContentV1.ToneV1.TEXT),
+                new MarketScreenerContentV1.CardMetricV1(
+                    "覆盖市场", "6", MarketScreenerContentV1.ToneV1.TEXT),
+                new MarketScreenerContentV1.CardMetricV1(
+                    "最近更新", "206-03-05", MarketScreenerContentV1.ToneV1.MUTED),
+                new MarketScreenerContentV1.CardMetricV1(
+                    "当前持仓", "0", MarketScreenerContentV1.ToneV1.TEXT),
+                new MarketScreenerContentV1.CardMetricV1(
+                    "活动委托", "0", MarketScreenerContentV1.ToneV1.TEXT));
         companyCard =
             new MarketScreenerContentV1.CompanyCardV1(
                 selected.rowId(),
@@ -327,6 +341,8 @@ public final class MarketScreenerFixtureContentV1 {
                 nameColor,
                 cells.get(1),
                 metrics,
+                "公司与持仓",
+                companyDetails,
                 "进入交易",
                 () -> actionsPort.accept("sxb.select-market:" + selected.rowId()),
                 "加入自选",

@@ -120,6 +120,7 @@ import org.sectorbourse.ui.AccountCalendarScopeV1;
 import org.sectorbourse.ui.AccountCalendarWindowV1;
 import org.sectorbourse.ui.AccountPositionFilterV1;
 import org.sectorbourse.ui.CompanyNewsCopyV1;
+import org.sectorbourse.ui.CompanyNewsEditorialKeyV1;
 import org.sectorbourse.ui.CompanyResearchSectionV1;
 import org.sectorbourse.ui.OrdersViewFilterV1;
 import org.sectorbourse.ui.PortholeVisualSettingsV1;
@@ -2040,7 +2041,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       // 不按页截断公司，也不以最小面积抬高小公司权重。极小色块只省略文字，缩放查看留待后续批次。
       tiles = session().marketCompanyHeatTiles(snapshot, screened);
       rows = session().marketScreenerRows(snapshot, screened);
-      companyCard = marketCompanyCardContent(rows);
+      companyCard = marketCompanyCardContent(snapshot, rows);
     } else {
       // 行业数量天然有限，仍与公司模式共享“全量单页 + 外层滚动”的数据流。
       tiles =
@@ -2110,13 +2111,17 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   /**
    * 把当前热力图选中公司投影成非模态浮卡规格。
    *
-   * <p>这里只复用已经由 Rust 会话投影整理好的行情行：公司名、行业、最新价、周期涨跌、资产规模与状态
-   * 必须与列表页保持同一口径，卡片不再自行读取或重新格式化业务数据。选中公司不在当前筛选结果中时 立即关闭浮卡意图，避免刷新后浮卡还挂在不可见的旧标的上。
+   * <p>这里复用已经由 Rust 会话投影整理好的行情行：公司名、行业、最新价、周期涨跌、资产规模与状态 必须与列表页保持同一口径。行情页右栏删除后，原“公司与持仓”五行也在这里从同一
+   * committed snapshot、公司生命周期投影和持仓投影取值，再作为浮卡详情区渲染，不能在 View 层二次构造
+   * 第二套业务事实。选中公司不在当前筛选结果中或快照缺失时立即关闭浮卡意图，避免刷新后浮卡 仍挂在不可见的旧标的上。
    */
   MarketScreenerContentV1.CompanyCardV1 marketCompanyCardContent(
-      List<MarketScreenerContentV1.RowV1> rows) {
+      CommittedSnapshotV1 snapshot, List<MarketScreenerContentV1.RowV1> rows) {
     String instrumentId = session().selectedInstrumentId;
-    if (!session().marketCompanyCardOpen || instrumentId == null || rows == null) {
+    if (!session().marketCompanyCardOpen
+        || snapshot == null
+        || instrumentId == null
+        || rows == null) {
       return null;
     }
     MarketScreenerContentV1.RowV1 selected = null;
@@ -2156,6 +2161,54 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 session().label("sxb.ui.market.column.status", "状态"),
                 cells.get(5),
                 MarketScreenerContentV1.ToneV1.MUTED));
+    // 右侧市场信息栏已从行情页删除，“公司与持仓”数据不能跟着丢失：
+    // 这里沿用检查器的同一快照投影与格式化口径，把五行迁入选中公司的非模态浮卡。
+    SessionPresenterProjectionV1 presenter = session().sessionPresenterProjection(snapshot);
+    CompanyLifecycleStateV1 company = session().companyForInstrumentPresentation(instrumentId);
+    Optional<FillStagedCommitMarketStateV1> selectedMarket = session().selectedMarket(snapshot);
+    String notAvailable = session().label("sxb.ui.company.not_available", "不可用");
+    String marketCap =
+        company != null && selectedMarket.isPresent()
+            ? session().companyMarketCapText(instrumentId, selectedMarket.get())
+            : notAvailable;
+    String coveredMarkets =
+        company == null ? notAvailable : Integer.toString(company.coveredMarketIds().size());
+    String lastUpdated =
+        company == null || company.lastValidObservationGameDay() < 0L
+            ? notAvailable
+            : StarsectorCampaignTime.gameDate(company.lastValidObservationGameDay());
+    PositionAggregateV1 position = presenter.positionAggregatesById.get(instrumentId);
+    String unitsText =
+        position == null ? "0" : position.overflow ? "-" : Long.toString(position.signedUnits);
+    String activeOrders = Integer.toString(presenter.selectedActiveOrderCount);
+    List<MarketScreenerContentV1.CardMetricV1> companyDetails =
+        Arrays.asList(
+            new MarketScreenerContentV1.CardMetricV1(
+                session().label("sxb.ui.company.market_cap", "当前市值"),
+                marketCap,
+                notAvailable.equals(marketCap)
+                    ? MarketScreenerContentV1.ToneV1.MUTED
+                    : MarketScreenerContentV1.ToneV1.TEXT),
+            new MarketScreenerContentV1.CardMetricV1(
+                session().label("sxb.ui.company.covered_markets", "覆盖市场"),
+                coveredMarkets,
+                notAvailable.equals(coveredMarkets)
+                    ? MarketScreenerContentV1.ToneV1.MUTED
+                    : MarketScreenerContentV1.ToneV1.TEXT),
+            new MarketScreenerContentV1.CardMetricV1(
+                session().label("sxb.ui.company.last_observation", "最近更新"),
+                lastUpdated,
+                notAvailable.equals(lastUpdated)
+                    ? MarketScreenerContentV1.ToneV1.MUTED
+                    : MarketScreenerContentV1.ToneV1.TEXT),
+            new MarketScreenerContentV1.CardMetricV1(
+                session().label("sxb.ui.company.player_holding_coverage", "当前持仓"),
+                unitsText,
+                MarketScreenerContentV1.ToneV1.TEXT),
+            new MarketScreenerContentV1.CardMetricV1(
+                session().label("sxb.ui.company.active_orders", "活动委托"),
+                activeOrders,
+                MarketScreenerContentV1.ToneV1.TEXT));
     String watchlistLabel =
         session().watchlistInstrumentIds.contains(instrumentId)
             ? session().label("sxb.ui.watchlist.remove", "移除自选")
@@ -2166,6 +2219,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         session().companyNameColor(instrumentId),
         subtitle,
         metrics,
+        session().label("sxb.ui.market.inspector.profile", "公司与持仓"),
+        companyDetails,
         session().label("sxb.ui.market.enter_trade", "进入交易"),
         () ->
             buttonPressed(
@@ -3258,8 +3313,16 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 session().productLabel("sxb.ui.company.news_filter.risk", "Risk", "风险"),
                 false),
             catalogNewsFilter(
+                "market",
+                session().productLabel("sxb.ui.company.news_filter.market", "Market", "行情"),
+                false),
+            catalogNewsFilter(
                 "corporate",
                 session().productLabel("sxb.ui.company.news_filter.corporate", "Corporate", "公司行动"),
+                false),
+            catalogNewsFilter(
+                "report",
+                session().productLabel("sxb.ui.company.news_filter.report", "Reports", "经营报告"),
                 false));
     return companyResearchContent(
         Collections.<CompanyResearchContentV1.BlockV1>singletonList(
@@ -3781,6 +3844,86 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         false,
         null,
         0L,
+        comparisonKey);
+  }
+
+  /**
+   * 从已关闭季度窗口构造正式报告的经营快照与可比上期。
+   *
+   * <p>季度报表只使用当季一条；半年/年度分别取连续 2/4 个季末快照的平均值，与紧邻的 前 2/4 个连续季度比较。任一窗口缺口都返回空比较且不推高 tone，避免跨过缺失季度
+   * 伪造同比或环比；上游已经保证正式报告的季度柱全部处于季末，因此这里只需要校验窗口连续。
+   */
+  private PeriodFinancials periodFinancialsFromBars(
+      List<CompanyFinancialProjectionReadViewV1.QuarterBarV1> bars,
+      int endExclusive,
+      CompanyNewsCopyV1.ReportPeriodV1 periodType) {
+    String comparisonKey =
+        periodType == CompanyNewsCopyV1.ReportPeriodV1.QUARTER
+            ? "qoq"
+            : periodType == CompanyNewsCopyV1.ReportPeriodV1.HALF_YEAR ? "half" : "yoy";
+    int window =
+        periodType == CompanyNewsCopyV1.ReportPeriodV1.QUARTER
+            ? 1
+            : periodType == CompanyNewsCopyV1.ReportPeriodV1.HALF_YEAR ? 2 : 4;
+    if (bars == null || endExclusive < window || endExclusive > bars.size()) {
+      return new PeriodFinancials(
+          false, false, false, false, false, 0L, 0L, 0L, false, null, 0L, comparisonKey);
+    }
+    List<CompanyFinancialProjectionReadViewV1.QuarterBarV1> current =
+        new ArrayList<CompanyFinancialProjectionReadViewV1.QuarterBarV1>(
+            bars.subList(endExclusive - window, endExclusive));
+    if (!consecutiveQuarters(current)) {
+      return new PeriodFinancials(
+          false, false, false, false, false, 0L, 0L, 0L, false, null, 0L, comparisonKey);
+    }
+    Long income =
+        averageQuarterField(
+            current,
+            CompanyFinancialProjectionReadViewV1.QuarterBarV1::incomeCompleteSumMinorUnits);
+    Long upkeep =
+        averageQuarterField(
+            current,
+            CompanyFinancialProjectionReadViewV1.QuarterBarV1::upkeepCompleteSumMinorUnits);
+    Long result =
+        averageQuarterField(
+            current, CompanyFinancialProjectionReadViewV1.QuarterBarV1::operatingResultMinorUnits);
+    if (income == null || upkeep == null || result == null) {
+      return new PeriodFinancials(
+          false, false, false, false, false, 0L, 0L, 0L, false, null, 0L, comparisonKey);
+    }
+    boolean hasComparison = false;
+    Double growth = null;
+    long previousResult = 0L;
+    int previousEnd = endExclusive - window;
+    if (previousEnd >= window) {
+      List<CompanyFinancialProjectionReadViewV1.QuarterBarV1> previous =
+          new ArrayList<CompanyFinancialProjectionReadViewV1.QuarterBarV1>(
+              bars.subList(previousEnd - window, previousEnd));
+      if (consecutiveQuarters(previous)
+          && previous.get(0).quarterIndex() + window == current.get(0).quarterIndex()) {
+        Long prior =
+            averageQuarterField(
+                previous,
+                CompanyFinancialProjectionReadViewV1.QuarterBarV1::operatingResultMinorUnits);
+        if (prior != null) {
+          previousResult = prior;
+          growth = periodGrowthPercent(result, previousResult);
+          hasComparison = true;
+        }
+      }
+    }
+    return new PeriodFinancials(
+        true,
+        true,
+        true,
+        true,
+        true,
+        income,
+        upkeep,
+        result,
+        hasComparison,
+        growth,
+        previousResult,
         comparisonKey);
   }
 
@@ -4615,8 +4758,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   /**
    * 完整资讯页：分类筛选、报告卡和单列表滚动都先作用于同一份已投影新闻流。
    *
-   * <p>季度/半年/年度报告只注入“全部/公司行动”视图，不写回新闻档案，也不改变 Rust 排序。 新闻卡改由 {@link CompanyNewsBoardViewV1} 的唯一纵向
-   * ScrollView 承载，不再使用底部翻页器： 历史信号按事件去重后条目数量有限，单滚动条比几十页翻页更容易浏览，也不会在筛选后出现 页码与真实卡片数量错位。
+   * <p>季度/半年/年度正式报告只注入“全部/经营报告”视图，不写回新闻档案，也不改变 Rust 对实时与历史信号的排序；市场行情拥有独立筛选入口。新闻卡改由 {@link
+   * CompanyNewsBoardViewV1} 的唯一纵向 ScrollView 承载，不再使用底部翻页器： 历史信号按事件去重后条目数量有限，单滚动条比几十页翻页更容易浏览，也不会在筛选后
+   * 出现页码与真实卡片数量错位。
    */
   CompanyResearchContentV1 companyNewsBoardContent(
       FillStagedCommitMarketStateV1 market, int viewportHeight) {
@@ -4634,7 +4778,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     }
     boolean reportsAvailable =
         selectedFilter == CompanyResearchContentV1.NewsCategoryV1.ALL
-            || selectedFilter == CompanyResearchContentV1.NewsCategoryV1.CORPORATE;
+            || selectedFilter == CompanyResearchContentV1.NewsCategoryV1.REPORT;
     CompanyResearchContentV1.NewsFeedBlockV1 builtCards =
         companyNewsFeedBlock(
             filteredRows, market.snapshot().instrumentId(), market, reportsAvailable);
@@ -4653,8 +4797,16 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 session().productLabel("sxb.ui.company.news_filter.risk", "Risk", "风险"),
                 selectedFilter),
             companyNewsFilter(
+                CompanyResearchContentV1.NewsCategoryV1.MARKET,
+                session().productLabel("sxb.ui.company.news_filter.market", "Market", "行情"),
+                selectedFilter),
+            companyNewsFilter(
                 CompanyResearchContentV1.NewsCategoryV1.CORPORATE,
                 session().productLabel("sxb.ui.company.news_filter.corporate", "Corporate", "公司行动"),
+                selectedFilter),
+            companyNewsFilter(
+                CompanyResearchContentV1.NewsCategoryV1.REPORT,
+                session().productLabel("sxb.ui.company.news_filter.report", "Reports", "经营报告"),
                 selectedFilter));
     CompanyResearchContentV1.NewsBoardBlockV1 board =
         CompanyResearchContentV1.newsBoard(
@@ -4716,11 +4868,53 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       case RISK:
         return CompanyResearchContentV1.NewsCategoryV1.RISK;
       case MARKET:
+        return CompanyResearchContentV1.NewsCategoryV1.MARKET;
       case CORPORATE:
+        return CompanyResearchContentV1.NewsCategoryV1.CORPORATE;
       case REPORT:
+        return CompanyResearchContentV1.NewsCategoryV1.REPORT;
       default:
         return CompanyResearchContentV1.NewsCategoryV1.CORPORATE;
     }
+  }
+
+  /**
+   * 按事件性质决定新闻篇幅层级。
+   *
+   * <p>军事行动、直接市场中断与明显风险默认按重大新闻生成两段背景解读；常规经营变化 使用一段背景；仅商品过剩、市场恢复、产能重新上线等低冲击例行更新使用简讯。该层级
+   * 只影响背景解释段数量，不改变事实、排序或新闻筛选归属。
+   */
+  private static CompanyNewsCopyV1.ImportanceV1 companyNewsImportance(
+      CompanyNewsCopyV1.CategoryV1 category,
+      PublicMarketSignalKindV1 kind,
+      CompanyNewsEditorialKeyV1 editorial) {
+    // 只有 Intel 行动会生成 editorial key；未知行动族也必须按重大军事动态处理，
+    // 不能因为模板族尚未登记就退化成普通例行简讯。
+    if (editorial != null) {
+      return CompanyNewsCopyV1.ImportanceV1.MAJOR;
+    }
+    if (kind != null) {
+      switch (kind) {
+        case COMMODITY_EXCESS:
+        case MARKET_RECOVERY:
+        case INDUSTRY_ONLINE:
+          return CompanyNewsCopyV1.ImportanceV1.BRIEF;
+        case MARKET_STRESS:
+        case INDUSTRY_DISRUPTION:
+        case INDUSTRY_OFFLINE:
+        case CAMPAIGN_EVENT:
+        case FACTION_HOSTILITY:
+        case COLONY_LOST:
+        case MARKET_DOWNGRADED:
+        case STATION_REMOVED:
+          return CompanyNewsCopyV1.ImportanceV1.MAJOR;
+        default:
+          return CompanyNewsCopyV1.ImportanceV1.NORMAL;
+      }
+    }
+    return category == CompanyNewsCopyV1.CategoryV1.RISK
+        ? CompanyNewsCopyV1.ImportanceV1.MAJOR
+        : CompanyNewsCopyV1.ImportanceV1.NORMAL;
   }
 
   private Runnable companyNewsOpenAction(String rowId) {
@@ -4768,7 +4962,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
    * 把 Rust 已筛选、排序并去重的新闻行转换为本地化卡片组。
    *
    * <p>本方法不重算新闻聚合或排序；每行只解析展示所需的公司名、市场名、方向与压力文本。 标题和正文由 `CompanyNewsCopyV1` 按稳定事件身份从 `ui.json`
-   * 选择模板，因此同一条新闻 在重绘、翻页、切换语言或读档后保持同一槽位，不会出现随机跳变或中英文硬编码。
+   * 选择同一编号的完整成稿，因此同一条新闻在重绘、翻页、切换语言或读档后保持同一 标题、正文和背景组合，不会跨编号混搭或出现中英文硬编码；周期报告按官方期末日 与普通新闻统一倒序交错。
    */
   CompanyResearchContentV1.NewsFeedBlockV1 companyNewsFeedBlock(
       List<CompanyNewsFeedV1.RowV1> feedRows,
@@ -4789,14 +4983,22 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         cards.add(card);
       }
     }
+    if (includePeriodicReports && cards.size() > 1) {
+      // Rust 新闻流已经按时间倒序；历史正式报告按各自期末日插入其中，不能全部堆在
+      // 当前新闻最上方。日期解析失败时回退到最早位置，保留稳定顺序而不制造未来时间。
+      cards.sort(
+          (left, right) ->
+              Long.compare(newsCardGameDay(right.date()), newsCardGameDay(left.date())));
+    }
     return CompanyResearchContentV1.newsFeed(cards);
   }
 
   /**
-   * 为资讯首页补充季度、半年和年度经营报告卡片。
+   * 把已关闭季度的真实财务快照展开为季度、半年和年度正式经营报告。
    *
-   * <p>报告直接读取 Rust 已投影的公司生命周期状态与财务快照，只展示当前已提交事实；它不是历史 归档事件，因此不会写入公司新闻档案、不会伪造过去某一天的数值。文案明确标注数据截至日与
-   * “未审计快照”，并在每个报告周期使用稳定身份选择模板槽位。
+   * <p>只接受 {@code quarterlyBars} 中 {@code asOfGameDay == quarterIndex * 90 + 89} 的
+   * 已结算季度，并遵循一年四个披露点的现实节奏：Q1 季报、上半年 H1 报告、Q3 季报和年度报告。 连续两个季度才形成半年报，连续四个季度才形成年报；窗口不完整时退化为当季季报，不在同一季末
+   * 同时叠加季度、半年和年度三张卡。当前仍在进行中的季度柱只用于公司页趋势与实时摘要，绝不冒充 已经披露的正式报告；半年/年报的经营结果按对应季度快照平均，并只与紧邻的前一同窗长度周期比较。
    */
   void appendCompanyReportCards(
       List<CompanyResearchContentV1.NewsCardV1> cards,
@@ -4807,76 +5009,157 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     if (company == null) {
       return;
     }
-    long gameDay = market.snapshot().dayId();
+    long currentGameDay = market.snapshot().dayId();
     Optional<CompanyFinancialProjectionReadViewV1> financial =
         session().companyFinancialForDisplay(instrumentId, market);
+    List<CompanyFinancialProjectionReadViewV1.QuarterBarV1> closedBars =
+        closedQuarterBars(financial.orElse(null), currentGameDay);
+    if (closedBars.isEmpty()) {
+      return;
+    }
     int companyColorArgb = session().companyNameColor(instrumentId);
-    long cycle = gameDay / 360L;
-    int month = (int) ((gameDay % 360L) / 30L) + 1;
-    int quarter = Math.max(1, Math.min(4, (month - 1) / 3 + 1));
-    int half = month <= 6 ? 1 : 2;
     String periodFormat = session().label("sxb.ui.company.report.period.format", "%s %s");
-    String cycleText = Long.toString(cycle);
-    String quarterPeriodKey =
-        switch (quarter) {
-          case 1 -> "sxb.ui.company.report.period.quarter_1";
-          case 2 -> "sxb.ui.company.report.period.quarter_2";
-          case 3 -> "sxb.ui.company.report.period.quarter_3";
-          case 4 -> "sxb.ui.company.report.period.quarter_4";
-          default -> throw new IllegalStateException("unsupported calendar quarter: " + quarter);
-        };
-    String halfPeriodKey =
-        half == 1 ? "sxb.ui.company.report.period.half_1" : "sxb.ui.company.report.period.half_2";
-    String quarterLabel =
-        String.format(
-            Locale.ROOT, periodFormat, cycleText, session().label(quarterPeriodKey, "Q" + quarter));
-    String halfLabel =
-        String.format(
-            Locale.ROOT,
-            periodFormat,
-            cycleText,
-            session().label(halfPeriodKey, half == 1 ? "H1" : "H2"));
-    String annualLabel =
-        String.format(
-            Locale.ROOT,
-            session().label("sxb.ui.company.report.period.annual_format", "FY %s"),
-            cycleText);
-    cards.add(
-        companyReportCard(
-            CompanyNewsCopyV1.ReportPeriodV1.QUARTER,
-            cycle + "Q" + quarter,
-            quarterLabel,
-            company,
-            companyName,
-            companyColorArgb,
-            financial,
-            periodFinancials(
-                financial.orElse(null), CompanyNewsCopyV1.ReportPeriodV1.QUARTER, gameDay),
-            gameDay));
-    cards.add(
-        companyReportCard(
-            CompanyNewsCopyV1.ReportPeriodV1.HALF_YEAR,
-            cycle + "H" + half,
-            halfLabel,
-            company,
-            companyName,
-            companyColorArgb,
-            financial,
-            periodFinancials(
-                financial.orElse(null), CompanyNewsCopyV1.ReportPeriodV1.HALF_YEAR, gameDay),
-            gameDay));
-    cards.add(
-        companyReportCard(
-            CompanyNewsCopyV1.ReportPeriodV1.ANNUAL,
-            cycle + "FY",
-            annualLabel,
-            company,
-            companyName,
-            companyColorArgb,
-            financial,
-            periodFinancials(
-                financial.orElse(null), CompanyNewsCopyV1.ReportPeriodV1.ANNUAL, gameDay),
-            gameDay));
+    for (int index = closedBars.size() - 1; index >= 0; index--) {
+      CompanyFinancialProjectionReadViewV1.QuarterBarV1 bar = closedBars.get(index);
+      int quarter = bar.calendarQuarterNumber();
+      String cycleText = Long.toString(bar.calendarCycleNumber());
+      String quarterPeriodKey =
+          switch (quarter) {
+            case 1 -> "sxb.ui.company.report.period.quarter_1";
+            case 2 -> "sxb.ui.company.report.period.quarter_2";
+            case 3 -> "sxb.ui.company.report.period.quarter_3";
+            case 4 -> "sxb.ui.company.report.period.quarter_4";
+            default -> throw new IllegalStateException("unsupported calendar quarter: " + quarter);
+          };
+      String quarterLabel =
+          String.format(
+              Locale.ROOT,
+              periodFormat,
+              cycleText,
+              session().label(quarterPeriodKey, "Q" + quarter));
+      // 每个季末最多生成一张正式报告：Q2 用半年报替代 Q2 季报，Q4 用年报替代 Q4 季报；
+      // 只有累计窗口不完整时才退回当季季报，避免同一日期堆叠多份重复口径的披露。
+      boolean addedCombinedReport = false;
+      if (quarter == 4
+          && index >= 3
+          && consecutiveQuarters(closedBars.subList(index - 3, index + 1))) {
+        String annualLabel =
+            String.format(
+                Locale.ROOT,
+                session().label("sxb.ui.company.report.period.annual_format", "FY %s"),
+                cycleText);
+        cards.add(
+            companyReportCard(
+                CompanyNewsCopyV1.ReportPeriodV1.ANNUAL,
+                cycleText + "FY",
+                annualLabel,
+                company,
+                companyName,
+                companyColorArgb,
+                financial,
+                periodFinancialsFromBars(
+                    closedBars, index + 1, CompanyNewsCopyV1.ReportPeriodV1.ANNUAL),
+                bar.asOfGameDay()));
+        addedCombinedReport = true;
+      }
+      if (!addedCombinedReport
+          && quarter == 2
+          && index >= 1
+          && closedBars.get(index - 1).quarterIndex() == bar.quarterIndex() - 1L) {
+        String halfLabel =
+            String.format(
+                Locale.ROOT,
+                periodFormat,
+                cycleText,
+                session().label("sxb.ui.company.report.period.half_1", "H1"));
+        cards.add(
+            companyReportCard(
+                CompanyNewsCopyV1.ReportPeriodV1.HALF_YEAR,
+                cycleText + "H1",
+                halfLabel,
+                company,
+                companyName,
+                companyColorArgb,
+                financial,
+                periodFinancialsFromBars(
+                    closedBars, index + 1, CompanyNewsCopyV1.ReportPeriodV1.HALF_YEAR),
+                bar.asOfGameDay()));
+        addedCombinedReport = true;
+      }
+      if (!addedCombinedReport) {
+        cards.add(
+            companyReportCard(
+                CompanyNewsCopyV1.ReportPeriodV1.QUARTER,
+                cycleText + "Q" + quarter,
+                quarterLabel,
+                company,
+                companyName,
+                companyColorArgb,
+                financial,
+                periodFinancialsFromBars(
+                    closedBars, index + 1, CompanyNewsCopyV1.ReportPeriodV1.QUARTER),
+                bar.asOfGameDay()));
+      }
+    }
+  }
+
+  /**
+   * 从 Rust 季度投影中只保留已经真正结算的季末柱。
+   *
+   * <p>契约固定每个游戏季度 90 天，季度索引 q 的结算日为 {@code q * 90 + 89}； 当前进行中季度的柱虽然可用于趋势图和实时摘要，但 {@code
+   * asOfGameDay} 尚未到季末， 因此不能生成正式报告。历史条目的日期必须严格等于理论结算日，缺失或异常日期直接跳过。
+   */
+  private static List<CompanyFinancialProjectionReadViewV1.QuarterBarV1> closedQuarterBars(
+      CompanyFinancialProjectionReadViewV1 financial, long currentGameDay) {
+    if (financial == null || financial.quarterlyBars().isEmpty()) {
+      return Collections.emptyList();
+    }
+    List<CompanyFinancialProjectionReadViewV1.QuarterBarV1> closed =
+        new ArrayList<CompanyFinancialProjectionReadViewV1.QuarterBarV1>();
+    for (CompanyFinancialProjectionReadViewV1.QuarterBarV1 bar : financial.quarterlyBars()) {
+      if (bar == null) {
+        continue;
+      }
+      long closeDay = quarterCloseGameDay(bar.quarterIndex());
+      if (closeDay >= 0L && bar.asOfGameDay() == closeDay && closeDay <= currentGameDay) {
+        closed.add(bar);
+      }
+    }
+    return closed;
+  }
+
+  /** 返回全局季度索引对应的季末游戏日；索引溢出时返回 -1，绝不回绕成过去日期。 */
+  static long quarterCloseGameDay(long quarterIndex) {
+    if (quarterIndex < 0L || quarterIndex > (Long.MAX_VALUE - 89L) / 90L) {
+      return -1L;
+    }
+    return quarterIndex * 90L + 89L;
+  }
+
+  /**
+   * 把玩家可读的 {@code cycle-MM-dd} 新闻日期还原为游戏日序号供稳定排序。
+   *
+   * <p>正式报告使用季末日，历史新闻使用事件发生日；两者同列展示时必须按真实游戏日 倒序交错，不能把全部历史报告固定堆到当前新闻上方。格式不合法时按最早日期处理。
+   */
+  private static long newsCardGameDay(String date) {
+    if (date == null) {
+      return Long.MIN_VALUE;
+    }
+    String[] parts = date.split("-", 3);
+    if (parts.length != 3) {
+      return Long.MIN_VALUE;
+    }
+    try {
+      long cycle = Long.parseLong(parts[0]);
+      int month = Integer.parseInt(parts[1]);
+      int day = Integer.parseInt(parts[2]);
+      if (cycle < 0L || month < 1 || month > 12 || day < 1 || day > 30) {
+        return Long.MIN_VALUE;
+      }
+      return Math.addExact(Math.multiplyExact(cycle, 360L), (month - 1L) * 30L + day - 1L);
+    } catch (NumberFormatException | ArithmeticException failure) {
+      return Long.MIN_VALUE;
+    }
   }
 
   /**
@@ -5001,7 +5284,11 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     String note =
         String.format(
             Locale.ROOT,
-            session().label("sxb.ui.company.report.note", "As of %s; unaudited snapshot."),
+            session()
+                .label(
+                    "sxb.ui.company.report.note_closed",
+                    "Operating data as of %s; scale, shares, and market coverage use the latest "
+                        + "available projection and are unaudited."),
             StarsectorCampaignTime.gameDate(gameDay));
     CompanyNewsCopyV1.CopyV1 copy =
         CompanyNewsCopyV1.resolveReport(
@@ -5031,7 +5318,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         rowId,
         StarsectorCampaignTime.gameDate(gameDay),
         copy.category(),
-        CompanyResearchContentV1.NewsCategoryV1.CORPORATE,
+        CompanyResearchContentV1.NewsCategoryV1.REPORT,
         copy.title(),
         copy.summary(),
         copy.body(),
@@ -5056,8 +5343,13 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     String eventLabel;
     String biasText;
     String pressureText;
+    String actorText = "";
+    String stageText = "";
     CompanyNewsCopyV1.CategoryV1 category;
     CompanyResearchContentV1.ToneV1 tone;
+    PublicMarketSignalKindV1 signalKindForImportance = null;
+    CompanyNewsEditorialKeyV1 editorial =
+        CompanyNewsEditorialKeyV1.parse(feedRow.eventText()).orElse(null);
 
     if (feedRow.kind() == CompanyNewsFeedV1.RowV1.KindV1.CURRENT_CONDITION) {
       Optional<PublicMarketSignalV1> signal = feedRow.signal();
@@ -5076,11 +5368,14 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
               + signal.get().sourceHash();
       dayText = StarsectorCampaignTime.gameDate(feedRow.day());
       marketName = feedRow.marketName();
-      eventLabel = feedRow.eventText();
+      // 活动信号的 eventText 默认是稳定来源哈希；没有 editorial key 时必须用信号类别
+      // 生成可读事件名，不能把 64 位哈希直接塞进新闻标题。
+      eventLabel = companySignalKindText(signal.get().kind());
       biasText = companySignalDirectionText(pressure);
       pressureText = archivedSignalPressureText(pressure);
       category = companyNewsCategory(signal.get().kind());
       tone = companyDirectionTone(pressure);
+      signalKindForImportance = signal.get().kind();
     } else if (feedRow.kind() == CompanyNewsFeedV1.RowV1.KindV1.ARCHIVED_SIGNAL) {
       CompanyNewsArchiveEntryV1 entry = feedRow.archiveEntry().get();
       long pressure = entry.effectivePressureDeltaBps().getAsLong();
@@ -5092,6 +5387,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       pressureText = archivedSignalPressureText(pressure);
       category = companyNewsCategory(entry.signalKind().get());
       tone = companyDirectionTone(pressure);
+      signalKindForImportance = entry.signalKind().get();
     } else if (feedRow.kind() == CompanyNewsFeedV1.RowV1.KindV1.LIFECYCLE_EVENT) {
       CompanyNewsArchiveEntryV1 entry = feedRow.archiveEntry().get();
       stableIdentity = entry.entryId();
@@ -5113,13 +5409,25 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       pressureText = companySignalPressureText(signal);
       category = companyNewsCategory(signal.kind());
       tone = companyDirectionTone(pressure);
+      signalKindForImportance = signal.kind();
     }
 
+    if (editorial != null) {
+      eventLabel = companyMilitaryEventText(editorial.eventType());
+      actorText = companyNewsActorText(editorial.factionId());
+      stageText = companyMilitaryStageText(editorial.stage());
+    }
     // 生命周期事件没有模型压力值；正文使用自然语言占位，底部元信息仍保持简洁的短横线。
     String pressureForCopy =
         "-".equals(pressureText)
             ? session().label("sxb.ui.company.news_pressure_na", "n/a")
             : pressureText;
+    String metaText =
+        actorText.isEmpty()
+            ? biasText + (("-".equals(pressureText)) ? "" : " " + pressureText)
+            : actorText + " · " + stageText;
+    CompanyNewsCopyV1.ImportanceV1 importance =
+        companyNewsImportance(category, signalKindForImportance, editorial);
     CompanyNewsCopyV1.CopyV1 copy =
         CompanyNewsCopyV1.resolve(
             new CompanyNewsCopyV1.RequestV1(
@@ -5129,7 +5437,11 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 marketName,
                 eventLabel,
                 biasText,
-                pressureForCopy),
+                pressureForCopy,
+                editorial == null ? "" : editorial.eventType(),
+                actorText,
+                stageText,
+                importance),
             session()::label);
     List<CompanyResearchContentV1.NewsHighlightV1> highlights =
         new ArrayList<CompanyResearchContentV1.NewsHighlightV1>();
@@ -5137,6 +5449,8 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     addNewsHighlight(highlights, marketName, CompanyResearchContentV1.ToneV1.INFO);
     addNewsHighlight(highlights, eventLabel, CompanyResearchContentV1.ToneV1.TEXT);
     addNewsHighlight(highlights, biasText, tone);
+    addNewsHighlight(highlights, actorText, CompanyResearchContentV1.ToneV1.WARNING);
+    addNewsHighlight(highlights, stageText, CompanyResearchContentV1.ToneV1.INFO);
     if (!"-".equals(pressureText)) {
       addNewsHighlight(highlights, pressureText, tone);
     }
@@ -5150,7 +5464,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         copy.summary(),
         copy.body(),
         marketName,
-        biasText + (("-".equals(pressureText)) ? "" : " " + pressureText),
+        metaText,
         tone,
         highlights,
         companyNewsOpenAction(rowId));
@@ -5243,6 +5557,110 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       throw new IllegalStateException(
           "unsupported persisted public market signal kind: " + persistedKind, failure);
     }
+  }
+
+  /**
+   * 把 Rust editorial key 中的事件类型转为新闻事件名。
+   *
+   * <p>事件类型是结构化的稳定英文 token，不直接展示给玩家；这里只按明确关键词归入已批准的 行动族，未知事件统一回退“军事动态”，不能把调试字段或原始类名塞进标题和正文。
+   */
+  private String companyMilitaryEventText(String eventType) {
+    String value = eventType == null ? "" : eventType.toLowerCase(Locale.ROOT);
+    if (value.contains("takeover") || value.contains("capture")) {
+      return session().label("sxb.ui.company.news_event.takeover", "Takeover operation");
+    }
+    if (value.contains("punitive")) {
+      return session().label("sxb.ui.company.news_event.punitive", "Punitive expedition");
+    }
+    if (value.contains("blockade")) {
+      return session().label("sxb.ui.company.news_event.blockade", "Blockade operation");
+    }
+    if (value.contains("raid")) {
+      return session().label("sxb.ui.company.news_event.raid", "Raid operation");
+    }
+    if (value.contains("expedition") || value.contains("invasion")) {
+      return session().label("sxb.ui.company.news_event.expedition", "Expeditionary operation");
+    }
+    if (value.contains("pirate")) {
+      return session().label("sxb.ui.company.news_event.pirate", "Pirate activity");
+    }
+    if (value.contains("luddic")) {
+      return session().label("sxb.ui.company.news_event.luddic", "Luddic Path activity");
+    }
+    if (value.contains("hostility") || value.contains("war")) {
+      return session().label("sxb.ui.company.news_event.hostility", "Faction hostility");
+    }
+    return session().label("sxb.ui.company.news_event.general", "Military development");
+  }
+
+  /**
+   * 把原版 Intel 与 Campaign 事件的阶段 token 归一为读者能理解的进展阶段。
+   *
+   * <p>不同事件源使用数字阶段或动作 ID；这里按稳定关键词归纳，无法识别的阶段不原样泄露动作 类名，只回退“行动进行中”，避免新闻正文出现开发字段。
+   */
+  private String companyMilitaryStageText(String stage) {
+    String value = stage == null ? "" : stage.toLowerCase(Locale.ROOT).replace('-', '_');
+    if (value.contains("sleeper") || value.contains("dormant") || value.contains("latent")) {
+      return session().label("sxb.ui.company.news_stage.dormant", "Dormant network");
+    }
+    if (value.contains("large") || value.contains("tier") || value.contains("fortified")) {
+      return session().label("sxb.ui.company.news_stage.entrenched", "Established base");
+    }
+    if (value.contains("prepare")
+        || value.contains("spawn")
+        || value.contains("assemble")
+        || value.equals("stage_0")) {
+      return session().label("sxb.ui.company.news_stage.preparing", "Preparing to deploy");
+    }
+    if (value.contains("travel")
+        || value.contains("approach")
+        || value.contains("enroute")
+        || value.contains("inbound")
+        || value.contains("outbound")
+        || value.equals("stage_1")) {
+      return session().label("sxb.ui.company.news_stage.enroute", "En route");
+    }
+    if (value.contains("blockade") || value.equals("stage_2")) {
+      return session().label("sxb.ui.company.news_stage.blockade", "Imposing the blockade");
+    }
+    if (value.contains("raid") || value.equals("stage_3")) {
+      return session().label("sxb.ui.company.news_stage.raid", "Conducting raids");
+    }
+    if (value.contains("bombard") || value.equals("stage_4")) {
+      return session().label("sxb.ui.company.news_stage.bombardment", "Orbital pressure");
+    }
+    if (value.contains("assault")
+        || value.contains("landing")
+        || value.contains("ground")
+        || value.equals("stage_5")) {
+      return session().label("sxb.ui.company.news_stage.ground", "Ground operations");
+    }
+    if (value.contains("occupy")
+        || value.contains("capture")
+        || value.contains("secure")
+        || value.equals("stage_6")) {
+      return session().label("sxb.ui.company.news_stage.securing", "Securing control");
+    }
+    if (value.contains("return") || value.contains("withdraw") || value.equals("stage_7")) {
+      return session().label("sxb.ui.company.news_stage.withdrawing", "Withdrawing");
+    }
+    if (value.contains("complete") || value.contains("succeed") || value.equals("stage_8")) {
+      return session().label("sxb.ui.company.news_stage.complete", "Operation completed");
+    }
+    return session().label("sxb.ui.company.news_stage.active", "Operation underway");
+  }
+
+  /** 把事件发起势力 ID 转为本地化名称；未知或被宿主原样回传的 ID 不冒充真实势力名。 */
+  private String companyNewsActorText(String factionId) {
+    String raw = factionId == null ? "" : factionId.trim();
+    if (raw.isEmpty()) {
+      return session().label("sxb.ui.company.news_actor_unknown", "An unidentified fleet");
+    }
+    String display = session().factionDisplayName(raw);
+    if (display == null || display.trim().isEmpty() || display.trim().equalsIgnoreCase(raw)) {
+      return session().label("sxb.ui.company.news_actor_unknown", "An unidentified fleet");
+    }
+    return display.trim();
   }
 
   CompanyResearchContentV1 companyUnavailableContent(String message) {

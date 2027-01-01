@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 class UiRoundedGlassPaintContractTest {
   @Test
@@ -70,7 +71,7 @@ class UiRoundedGlassPaintContractTest {
   }
 
   @Test
-  void layeredArmorJoinsOnlyDarkChannelAtChamferWithoutJoiningLightRings() {
+  void layeredArmorKeepsEveryBandContinuousAroundChamferWithoutOverlap() {
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
     UiRect bounds = UiRect.hostBounds(0f, 0f, 420f, 260f);
@@ -82,16 +83,18 @@ class UiRoundedGlassPaintContractTest {
     float highlightDiagonal = bottomRightDiagonal(context, 1);
     float channelDiagonal = bottomRightDiagonal(context, 2);
     float faceDiagonal = bottomRightDiagonal(context, 3);
-    assertEquals(outerDiagonal, highlightDiagonal, 0.05f);
-    assertEquals(outerDiagonal, channelDiagonal, 0.05f);
     assertTrue(
-        faceDiagonal < channelDiagonal - 2.5f,
-        "only the final face moves inward so the dark channel alone turns through the chamfer");
-    assertEquals(
-        0f,
-        cutAt(context.chamferedFills().get(1), 1),
-        0.001f,
-        "light highlight band must not continue around the small chamfer");
+        outerDiagonal > highlightDiagonal + 2.5f,
+        "outer rim must remain a real opaque band around the chamfer");
+    assertTrue(
+        highlightDiagonal > channelDiagonal + 1.2f,
+        "light highlight band must continue around the chamfer instead of sharing its edge");
+    assertTrue(
+        channelDiagonal > faceDiagonal + 2.5f,
+        "final face must stay inside the dark channel without reusing its anti-aliased edge");
+    assertTrue(
+        cutAt(context.chamferedFills().get(1), 1) > 0.5f,
+        "small chamfer of the highlight layer must remain a real parallel bevel");
   }
 
   @Test
@@ -131,7 +134,9 @@ class UiRoundedGlassPaintContractTest {
     assertTrue(
         !context.chamferedFills().get(2).equals(context.chamferedFills().get(3)),
         "inner channel must be visibly darker than the lit metal bevel");
-    assertEquals(bottomRightDiagonal(context, 0), bottomRightDiagonal(context, 3), 0.05f);
+    assertTrue(bottomRightDiagonal(context, 0) > bottomRightDiagonal(context, 1) + 0.6f);
+    assertTrue(bottomRightDiagonal(context, 1) > bottomRightDiagonal(context, 3) + 0.6f);
+    assertEquals(bottomRightDiagonal(context, 2), bottomRightDiagonal(context, 3), 0.05f);
     assertTrue(bottomRightDiagonal(context, 4) < bottomRightDiagonal(context, 3) - 0.5f);
   }
 
@@ -189,8 +194,41 @@ class UiRoundedGlassPaintContractTest {
         context.chamferedFillBounds().get(0).height()
             > context.chamferedFillBounds().get(4).height() + 6f,
         "32px buttons need a real multi-pixel bevel, not a one-pixel chamfer hairline");
-    assertEquals(bottomRightDiagonal(context, 0), bottomRightDiagonal(context, 3), 0.05f);
+    assertTrue(bottomRightDiagonal(context, 0) > bottomRightDiagonal(context, 1) + 0.8f);
+    assertTrue(bottomRightDiagonal(context, 1) > bottomRightDiagonal(context, 3) + 0.8f);
+    assertEquals(bottomRightDiagonal(context, 2), bottomRightDiagonal(context, 3), 0.05f);
     assertTrue(bottomRightDiagonal(context, 4) < bottomRightDiagonal(context, 3) - 0.5f);
+  }
+
+  @Test
+  void selectedDarkButtonBevelStaysInCyanMaterialFamilyInsteadOfTurningWhite() {
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    UiRect bounds = UiRect.hostBounds(4f, 6f, 120f, 32f);
+    int selectedFace = 0xff1f5e70;
+
+    UiRoundedGlassPaintV1.fillArmorControl(
+        context, bounds, 7f, 2.4f, 7f, 2.4f, selectedFace, 1f, 0xff1f5e70, 0.20f);
+
+    // 若把选中深青面的高光向 72% 白色混合，实机就会形成一圈近白亮边。当前配色要求
+    // 外圈/暗槽比面更暗、受光倒角只比面略亮，并保持明显低于白色的亮度。
+    int rim = fillColor(context, 0);
+    int litBevel = fillColor(context, 2);
+    int channel = fillColor(context, 3);
+    double faceLuminance = TradingWorkstationPaletteV1.relativeLuminance(selectedFace);
+    double bevelLuminance = TradingWorkstationPaletteV1.relativeLuminance(litBevel);
+    assertTrue(
+        TradingWorkstationPaletteV1.relativeLuminance(rim) < faceLuminance,
+        "selected button rim must darken the deep teal face");
+    assertTrue(
+        bevelLuminance > faceLuminance,
+        "selected button highlight must still read as a lit bevel over the face");
+    assertTrue(
+        bevelLuminance < 0.34d,
+        "deep-face button bevel must stay in the dark cyan family instead of approaching white");
+    assertTrue(
+        TradingWorkstationPaletteV1.relativeLuminance(channel) < faceLuminance,
+        "inner channel must remain darker than the selected face");
   }
 
   @Test
@@ -286,6 +324,13 @@ class UiRoundedGlassPaintContractTest {
     int valueEnd = fillDescription.indexOf(':', valueStart);
     String[] cuts = fillDescription.substring(valueStart, valueEnd).split("/");
     return Float.parseFloat(cuts[index]);
+  }
+
+  private static int fillColor(UiFrameworkTestSupport.RecordingRenderContext context, int index) {
+    String description = context.chamferedFills().get(index);
+    int opacitySeparator = description.lastIndexOf(':');
+    int colorSeparator = description.lastIndexOf(':', opacitySeparator - 1);
+    return (int) Long.parseLong(description.substring(colorSeparator + 1, opacitySeparator), 16);
   }
 
   private static float bottomRightDiagonal(

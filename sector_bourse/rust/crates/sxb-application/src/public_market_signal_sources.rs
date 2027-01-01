@@ -1121,8 +1121,7 @@ fn add_event_signal(
         0
     };
     let expires = event_expiry(kind);
-    let source_id = stable_source_id(
-        "event",
+    let source_id = public_event_signal_source_id(
         &matched.event.event_id,
         context.market_id,
         matched.commodity_id.as_deref(),
@@ -1817,6 +1816,18 @@ fn clamp_ppm(value: i64) -> i64 {
 
 fn clamp_unit(value: i64) -> i64 {
     value.clamp(0, RATE_UNIT_MAX)
+}
+
+/// 返回结构化公开事件在给定市场与商品作用域下生成的规范信号来源 ID。
+///
+/// <p>历史新闻归档拿到的是信号层的 `sourceId`，而原始事件事实只保存事件实例、市场和商品。
+/// 该函数供信号生成与新闻归档共用同一稳定 ID 公式，避免在两个模块各复制一份哈希域或字段顺序。
+pub fn public_event_signal_source_id(
+    event_id: &str,
+    market_id: &str,
+    related_commodity_id: Option<&str>,
+) -> String {
+    stable_source_id("event", event_id, market_id, related_commodity_id)
 }
 
 fn stable_source_id(

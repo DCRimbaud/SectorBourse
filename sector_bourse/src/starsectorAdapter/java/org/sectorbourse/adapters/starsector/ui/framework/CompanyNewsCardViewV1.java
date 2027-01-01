@@ -237,6 +237,8 @@ final class CompanyNewsCardViewV1 extends UiContainer {
       case RISK:
         return CompanyResearchContentV1.ToneV1.WARNING;
       case OPERATIONS:
+      case MARKET:
+      case REPORT:
         return CompanyResearchContentV1.ToneV1.INFO;
       case CORPORATE:
       case ALL:

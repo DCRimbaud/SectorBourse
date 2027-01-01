@@ -409,6 +409,7 @@ final class PreviewCopyV1 {
     put(map, "行业筛选", "Industry filter");
     put(map, "状态", "Status");
     put(map, "全部", "All");
+    put(map, "报告", "Reports");
     put(map, "全部势力", "All factions");
     put(map, "全部行业", "All industries");
     put(map, "清除", "Clear");
@@ -596,7 +597,7 @@ final class PreviewCopyV1 {
     put(map, "五", "Fri");
     put(map, "六", "Sat");
 
-    put(map, "活动委托", "Orders");
+    put(map, "活动委托", "Active orders");
     put(map, "今日成交", "Today's Fills");
     put(map, "需要关注", "Needs Attention");
     put(map, "搜索公司 / 类型", "Search company / type");
@@ -906,6 +907,10 @@ final class PreviewCopyV1 {
         "1W · Consumer -2.10% · Defense +1.40% · Mining +0.70% · Services -0.70% · Energy -0.60% ·"
             + " Heavy Ind. -0.59%");
     put(map, "市场信息", "Market info");
+    put(map, "公司与持仓", "Company & position");
+    put(map, "当前市值", "Market cap");
+    put(map, "最近更新", "Updated");
+    put(map, "当前持仓", "Current position");
     put(map, "加入自选", "Add to Watchlist");
     put(map, "晶格材料集团 - 采矿 - 有机物、矿石", "Lattice Materials - Mining - Organics, Ore");
     put(map, " - 采矿 - 有机物、矿石", " - Mining - Organics, Ore");

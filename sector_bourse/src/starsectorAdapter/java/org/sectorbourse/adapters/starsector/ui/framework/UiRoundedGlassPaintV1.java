@@ -1,7 +1,7 @@
 /*
  * 职责：提供共享的圆角/装甲切角填充与描边原语，并集中实现按钮、卡片、凹槽和输入框的实体装甲边缘。
  * 输入/输出：逻辑矩形、语义色、透明度和角部尺度输出单层数据面、双层凹槽或带实心厚度的组件装甲面。
- * 不变量：外圈亮带在切角处保持断开，只有最终面层法向收紧露出深色暗槽沿倒角连续；颜色全部来自主题 token。
+ * 不变量：外圈、亮带、暗槽和面层都沿切角平行内缩并保持实体厚度；上层斜边只叠加在下层实色内，颜色全部来自主题 token。
  * 边界：只调用共享 UiRenderContext，不读取业务状态、字体、游戏对象或宿主实现。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
@@ -674,8 +674,8 @@ final class UiRoundedGlassPaintV1 {
             TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND);
     fillArmorLayer(context, channelBounds, channelLarge, channelSmall, channelArgb, 0.98f);
     UiRect faceBounds = inset(bounds, TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND);
-    // 外圈、亮带和暗槽沿用同一条共线斜边，避免浅色外线绕角；仅最终面层再按法向内移，
-    // 把暗槽留在倒角上形成连续的深蓝内线。
+    // 外圈、亮带、暗槽和面层都按同一平均法向厚度平行内缩；各层斜边落在下层实色内部，
+    // 既不会因共线抗锯齿露出背景白缝，也能让倒角处的装甲层次连续绕角。
     float faceLarge =
         insetFaceCut(
             channelLarge,
@@ -705,8 +705,8 @@ final class UiRoundedGlassPaintV1 {
   /**
    * 把外轮廓、方向性金属倒角、压暗内槽和真实面层依次向内缩进，生成有实体厚度的切角装甲板。
    *
-   * <p>倒角缩进量必须按相邻两条边的实际内缩量同时扣减，否则斜切角会越嵌越尖甚至自交。 因此左上角扣 {@code side + top}，右下角扣 {@code side +
-   * bottom}，四角允许分别退化到直角。 当倒角带厚度为零时，只提交外圈和面层两段，供凹槽与输入框复用而没有多余的一层薄膜。
+   * <p>倒角缩进量按相邻两条边的平均法向厚度推导平行切角，避免外层与内层在斜边上共线；四角允许分别退化到直角，
+   * 但任何仍有切角的层都必须落在下层实色内部，防止覆盖率抗锯齿叠出背景白缝。当倒角带厚度为零时，只提交外圈 和面层两段，供凹槽与输入框复用而没有多余的一层薄膜。
    */
   private static void fillBeveledChamfered(
       UiRenderContext context,
@@ -762,7 +762,7 @@ final class UiRoundedGlassPaintV1 {
     float bevelBottomLeft = insetCut(bottomLeftCut, safeOuterSide, safeOuterBottom);
     if (safeBevelSide <= 0f && safeBevelTop <= 0f && safeBevelBottom <= 0f) {
       // 凹槽只需要“暗结构圈 + 内面”两段；直接把真实面铺满已经缩进的内框，避免额外叠第三层。
-      // 内面只做面层法向内缩，让外圈较深的结构边仍能连续绕过切角，而不会把整段亮边走成斜杠。
+      // 内面仍按同一平行内缩公式收进，避免与外圈共线后在斜边抗锯齿时露出背景白缝。
       context.fillChamfered(
           bevelBounds,
           insetFaceCut(topLeftCut, safeOuterSide, safeOuterTop),
@@ -1189,16 +1189,23 @@ final class UiRoundedGlassPaintV1 {
 
   /** 倒角受光色只从现有装甲高光 token 派生，不读取涨跌、警告或装饰语义色。 */
   private static int directionalBevelHighlightArgb(UiTheme.Colors colors, int bevelArgb) {
-    // 深色主题只允许约 24% 白色混入，受光面应是低亮度钢蓝；早期 64% 混白会在黑底上形成
-    // 整圈刺眼白边。浅色主题需要更高比例，才能把白色面层从冷蓝外沿中抬出来。
+    // 深色主题只允许约 24% 高光混入，受光面应是低亮度钢蓝；浅色主题的浅色面层约用 58%
+    // 高光拉出层级。浅色主题深色面（选中青色按钮）只加约 14% 高光，让倒角保持同色系冷青台阶，
+    // 不能再把内圈拉成近白亮边。
+    boolean darkFace =
+        !colors.isDarkMode() && TradingWorkstationPaletteV1.relativeLuminance(bevelArgb) < 0.34d;
+    float highlightMix = colors.isDarkMode() ? 0.24f : darkFace ? 0.14f : 0.58f;
     return TradingWorkstationPaletteV1.mixRgb(
-        bevelArgb,
-        TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT,
-        colors.isDarkMode() ? 0.24f : 0.72f);
+        bevelArgb, TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT, highlightMix);
   }
 
   /** 倒角压暗色只从装甲阴影 token 派生，浅色保持蓝灰层级，深色压向石墨黑而不变成霓虹边。 */
   private static int directionalBevelShadowArgb(UiTheme.Colors colors, int bevelArgb) {
+    if (!colors.isDarkMode() && TradingWorkstationPaletteV1.relativeLuminance(bevelArgb) < 0.34d) {
+      // 浅色主题的 ARMOR_SHADE 比深青面更亮，不能充当深色面的阴影；
+      // 向主题暗墨色收口才能在深色面上形成真正的暗倒角台阶。
+      return TradingWorkstationPaletteV1.mixRgb(bevelArgb, colors.text(), 0.46f);
+    }
     return TradingWorkstationPaletteV1.mixRgb(
         bevelArgb, TradingWorkstationPaletteV1.ARMOR_SHADE, colors.isDarkMode() ? 0.78f : 0.68f);
   }
@@ -1209,6 +1216,10 @@ final class UiRoundedGlassPaintV1 {
    * <p>如果继续使用同一条蓝色外沿或金属倒角色，暗槽在浅色主题下会和面板面层糊平，玩家看到的仍只是 “一根较粗的蓝线”。这里只混合现有装甲阴影 token，不读取警告或涨跌语义色。
    */
   private static int directionalBevelChannelArgb(UiTheme.Colors colors, int bevelArgb) {
+    if (!colors.isDarkMode() && TradingWorkstationPaletteV1.relativeLuminance(bevelArgb) < 0.34d) {
+      // 深青选中面的暗槽继续向暗墨色收口，保持面层最深、倒角较浅的凸起关系。
+      return TradingWorkstationPaletteV1.mixRgb(bevelArgb, colors.text(), 0.66f);
+    }
     return TradingWorkstationPaletteV1.mixRgb(
         bevelArgb, TradingWorkstationPaletteV1.ARMOR_SHADE, colors.isDarkMode() ? 0.90f : 0.82f);
   }
@@ -1285,8 +1296,12 @@ final class UiRoundedGlassPaintV1 {
   private static int controlRimColor(UiTheme.Colors colors, int faceArgb) {
     double luminance = TradingWorkstationPaletteV1.relativeLuminance(faceArgb);
     if (luminance < 0.34d) {
+      // 深色按钮面（含浅色主题中的选中青色面）必须向暗墨色压出外圈；
+      // 浅色主题的 ARMOR_SHADE 本身是中灰蓝，直接混入会把外圈抬亮并与深色面打架。
+      int shadeTarget =
+          colors.isDarkMode() ? TradingWorkstationPaletteV1.ARMOR_SHADE : colors.text();
       return TradingWorkstationPaletteV1.mixRgb(
-          faceArgb, TradingWorkstationPaletteV1.ARMOR_SHADE, colors.isDarkMode() ? 0.42f : 0.46f);
+          faceArgb, shadeTarget, colors.isDarkMode() ? 0.42f : 0.34f);
     }
     if (isChromatic(faceArgb)) {
       return TradingWorkstationPaletteV1.mixRgb(
@@ -1304,8 +1319,12 @@ final class UiRoundedGlassPaintV1 {
   private static int controlBevelColor(UiTheme.Colors colors, int faceArgb) {
     double luminance = TradingWorkstationPaletteV1.relativeLuminance(faceArgb);
     if (luminance < 0.34d) {
+      // 深色面只做低比例同色系提亮；浅色主题若混入 38% 白色，选中按钮的倒角会
+      // 变成近白浅环，与中央深青面形成刺眼反差。深色主题继续用焦点蓝轻提亮。
       return TradingWorkstationPaletteV1.mixRgb(
-          faceArgb, colors.isDarkMode() ? colors.focus() : colors.surface(), 0.38f);
+          faceArgb,
+          colors.isDarkMode() ? colors.focus() : colors.surface(),
+          colors.isDarkMode() ? 0.38f : 0.16f);
     }
     return TradingWorkstationPaletteV1.mixRgb(
         panelBevelColor(colors), faceArgb, colors.isDarkMode() ? 0.18f : 0.22f);

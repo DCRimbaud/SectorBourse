@@ -1651,12 +1651,20 @@ class GameEntryContractTest {
 
     assertTrue(feedBlockMethod.contains("CompanyResearchContentV1.NewsCardV1"));
     assertTrue(feedBlockMethod.contains("CompanyResearchContentV1.newsFeed("));
+    assertTrue(feedBlockMethod.contains("newsCardGameDay("));
     assertTrue(reportMethod.contains("CompanyNewsCopyV1.resolveReport("));
     assertTrue(reportAppendMethod.contains("companyFinancialForDisplay("));
+    assertTrue(reportAppendMethod.contains("closedQuarterBars("));
+    assertTrue(reportAppendMethod.contains("periodFinancialsFromBars("));
+    assertTrue(reportAppendMethod.contains("addedCombinedReport"));
+    assertFalse(reportAppendMethod.contains("half_2"));
+    assertTrue(cardMethod.contains("companyNewsImportance("));
     assertTrue(newsFeed.contains("StarsectorCompanyNewsProjectionV1.INSTANCE.project("));
     assertTrue(pressure.contains("signal.effectivePressureDeltaBps().minorUnits()"));
     assertTrue(pressure.contains("archivedSignalPressureText("));
     assertTrue(archivedPressure.contains("BigDecimal.valueOf(effectiveMinorUnits, 6)"));
+    assertTrue(cardMethod.contains("companySignalKindText(signal.get().kind())"));
+    assertTrue(cardMethod.contains("if (editorial != null)"));
     assertTrue(newsFeed.contains("StarsectorCompanyNewsProjectionV1.INSTANCE.projectWithHistory("));
     assertFalse(newsFeed.contains("Collections.sort"));
     assertFalse(newsFeed.contains("signal.sourceDay()"));
@@ -2699,7 +2707,9 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
                 + "MarketScreenerViewV1.java");
-    assertTrue(market.contains("TradingWorkstationPortholeV1.remainingInViewport("));
+    assertTrue(
+        market.contains("TradingWorkstationPortholeV1.remainingBeside("),
+        "industry heatmap porthole must come from the square's measured right edge");
     String rail =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
@@ -2896,6 +2906,26 @@ class GameEntryContractTest {
     assertFalse(marketFixture.contains("\"MKT\""));
     assertFalse(marketFixture.contains("\"BUY\""));
     assertFalse(marketFixture.contains("\"SELL\""));
+  }
+
+  @Test
+  void marketWorkspaceOmitsOverviewAndInspectorInRuntimeAndPreview() throws IOException {
+    String layout =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationLayoutV1.java");
+    String input =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalWorkstationInputV1.java");
+    String preview =
+        read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
+
+    assertTrue(layout.contains("boolean shouldShowQuoteStrip()"));
+    assertTrue(layout.contains("session().navigation.current() != WorkspaceId.MARKETS"));
+    assertTrue(input.contains("shouldShowQuoteStrip()"));
+    assertTrue(preview.contains("shellWorkspace != Workspace.MARKETS"));
+    assertTrue(preview.contains("quoteStripVisible"));
   }
 
   @Test

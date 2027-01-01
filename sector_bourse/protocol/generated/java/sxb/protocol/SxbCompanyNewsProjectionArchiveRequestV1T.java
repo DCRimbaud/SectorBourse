@@ -27,6 +27,7 @@ public class SxbCompanyNewsProjectionArchiveRequestV1T {
   private String signalKind;
   private String marketId;
   private String lifecycleReason;
+  private String sourceId;
 
   public String getEntryId() { return entryId; }
 
@@ -60,6 +61,10 @@ public class SxbCompanyNewsProjectionArchiveRequestV1T {
 
   public void setLifecycleReason(String lifecycleReason) { this.lifecycleReason = lifecycleReason; }
 
+  public String getSourceId() { return sourceId; }
+
+  public void setSourceId(String sourceId) { this.sourceId = sourceId; }
+
 
   public SxbCompanyNewsProjectionArchiveRequestV1T() {
     this.entryId = null;
@@ -70,5 +75,6 @@ public class SxbCompanyNewsProjectionArchiveRequestV1T {
     this.signalKind = null;
     this.marketId = null;
     this.lifecycleReason = null;
+    this.sourceId = null;
   }
 }
