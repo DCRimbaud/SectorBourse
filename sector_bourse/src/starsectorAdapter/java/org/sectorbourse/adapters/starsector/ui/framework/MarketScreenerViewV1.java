@@ -375,28 +375,16 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
   public void paint(UiRenderContext context) {
     if (bounds().isPositive()) {
       UiTheme.Colors colors = context.theme().colors();
-      // 外层先铺一整块不透明的白色工作面，阻止父级面板的流光从文字和色块间透成零散竖线；
-      // 内缩 2px 保留父面板真实边框，圆角同时跟随主题深浅模式。
-      UiRect surface =
-          UiRect.of(
-              bounds().x() + 2f,
-              bounds().y() + 2f,
-              Math.max(1f, bounds().width() - 4f),
-              Math.max(1f, bounds().height() - 4f));
-      float surfaceRadius = Math.max(0f, UiRoundedGlassPaintV1.panelRadius(context) - 2f);
-      if (portholeCutout.isPositive()) {
-        // 外层面板先在真实开口及窗框安全带处挖空；否则 ScrollView 的透明区域仍会被白色底板盖住。
-        UiRoundedGlassPaintV1.fillPanelWithRoundedHole(
-            context,
-            surface,
-            colors.surface(),
-            1f,
-            surfaceRadius,
-            portholeCutout,
-            portholeCutoutRadius);
-      } else {
-        UiRoundedGlassPaintV1.fillPanel(context, surface, colors.surface(), 1f, surfaceRadius);
-      }
+      // 宿主存在舷窗时只铺单色圆环；这里复用页面级四段装甲并沿同一安全带开孔，
+      // 同时覆盖宿主底环。早期在根区域再内缩 2px 画卡片级 fillPanel，实机会出现
+      // “外圈白线 + 内圈蓝线”的框套框，因此一级工作面不能再使用卡片级底板。
+      UiRoundedGlassPaintV1.fillArmorLayeredWithPortholeOpening(
+          context,
+          bounds(),
+          colors.surface(),
+          1f,
+          UiRoundedGlassPaintV1.panelRadius(context),
+          portholeBounds);
       // 中间面板按“左侧筛选轨 / 右侧主内容 / 列表分页带”三层铺底：外层仍是工作台白色面板，
       // 筛选轨使用略深的轻冷色内衬，右侧热力图与表格保持高亮可读的工作面。
       if (filterRailRect.isPositive()) {

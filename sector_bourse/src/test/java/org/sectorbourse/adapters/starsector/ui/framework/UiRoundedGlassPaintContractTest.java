@@ -98,6 +98,29 @@ class UiRoundedGlassPaintContractTest {
   }
 
   @Test
+  void layeredArmorWithPortholeKeepsFourHostThicknessBandsAndRoundedCutout() {
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    UiRect bounds = UiRect.hostBounds(0f, 0f, 420f, 320f);
+    UiRect opening = UiRect.hostBounds(250f, 110f, 130f, 170f);
+
+    UiRoundedGlassPaintV1.fillArmorLayeredWithPortholeOpening(
+        context, bounds, 0xffffffff, 1f, 18f, opening);
+
+    // 一级面板遇到舷窗时仍必须保留外圈、亮带、暗槽、面层四层实心厚度；
+    // 只画宿主单色圆环或卡片级 fillPanelWithPortholeOpening 都会让实机外框层级失真。
+    assertEquals(4, context.chamferedRoundedHoleFills().size());
+    assertEquals(4, context.chamferedFillBounds().size());
+    assertEquals(bounds, context.chamferedFillBounds().get(0));
+    assertTrue(
+        context.chamferedFillBounds().get(0).width() - context.chamferedFillBounds().get(3).width()
+            > 10f,
+        "page-level armor must preserve the host 5.6px inset instead of card thickness");
+    assertTrue(context.chamferedStrokes().isEmpty());
+    assertTrue(context.roundedStrokes().isEmpty());
+  }
+
+  @Test
   void panelSurfaceBuildsThreeSolidArmorBandsWithoutRepeatedOutlineStroke() {
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());

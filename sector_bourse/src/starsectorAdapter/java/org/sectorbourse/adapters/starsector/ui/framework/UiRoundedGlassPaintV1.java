@@ -689,6 +689,196 @@ final class UiRoundedGlassPaintV1 {
     fillArmorLayer(context, faceBounds, faceLarge, faceSmall, faceArgb, clamp01(faceOpacity));
   }
 
+  /**
+   * 绘制带真实舷窗开口的一级页面装甲，并与宿主壳层保持同一厚度和切角。
+   *
+   * <p>宿主在存在舷窗时只能用单色圆环给底层腾出透明区，无法同时画出四段厚度；如果 retained 页面再调用 {@link
+   * #fillPanelWithPortholeOpening}，卡片级环带会覆盖页面级装甲，实机就会变成 细边或“框套框”。这里显式复用 {@link
+   * TradingWorkstationChromeV1} 的页面级宽度与切角，外圈、 倒角、暗槽和面层统一内缩并对同一个舷窗安全带扩孔，使实机、预览和宿主壳层只呈现一套一级边框。
+   *
+   * <p>无开口时退化为页面级无孔装甲；开口越过边界、尺寸不足或任一层无法在边界内保持孔形时关闭 开孔并完整绘制面板，宁可暂时遮住舷窗也不向面板外裁出透明缺口。
+   */
+  static void fillArmorLayeredWithPortholeOpening(
+      UiRenderContext context,
+      UiRect bounds,
+      int faceArgb,
+      float faceOpacity,
+      float radius,
+      UiRect openingHole) {
+    if (!canPaint(context, bounds) || !(faceOpacity > 0f)) {
+      return;
+    }
+    if (openingHole == null || !openingHole.isPositive()) {
+      fillHostLayeredArmor(context, bounds, faceArgb, faceOpacity, radius, null, 0f);
+      return;
+    }
+    float clearance = TradingWorkstationPortholeV1.FRAME_OUTER_OFFSET + 0.5f;
+    UiRect cutout =
+        UiRect.of(
+            openingHole.x() - clearance,
+            openingHole.y() - clearance,
+            openingHole.width() + clearance * 2f,
+            openingHole.height() + clearance * 2f);
+    if (cutout.x() < bounds.x()
+        || cutout.y() < bounds.y()
+        || cutout.right() > bounds.right()
+        || cutout.bottom() > bounds.bottom()) {
+      // 开口越界时不能把透明区切到一级面板外轮廓之外；完整面板优先于坏孔。
+      fillHostLayeredArmor(context, bounds, faceArgb, faceOpacity, radius, null, 0f);
+      return;
+    }
+    float cutoutRadius =
+        TradingWorkstationPortholeV1.openingRadius(openingHole.width(), openingHole.height())
+            + clearance;
+    fillHostLayeredArmor(context, bounds, faceArgb, faceOpacity, radius, cutout, cutoutRadius);
+  }
+
+  /**
+   * 用宿主工作台的一级几何绘制四层实体装甲，并可选裁出圆角舷窗。
+   *
+   * <p>几何必须读取 {@link TradingWorkstationChromeV1#panelLargeCut}，不能用卡片原语的 {@link
+   * #armorLargeCut}；两者在大面板上分别产生 12px 与 18px 切角，混用会在角落露出旧壳层。
+   * 所有层都在同一坐标系内按法向厚度平行内缩，孔也按同样厚度逐层外扩，避免共线抗锯齿白缝。
+   */
+  private static void fillHostLayeredArmor(
+      UiRenderContext context,
+      UiRect bounds,
+      int faceArgb,
+      float faceOpacity,
+      float radius,
+      UiRect hole,
+      float holeRadius) {
+    UiTheme.Colors colors = context.theme().colors();
+    int outerArgb = colors.isDarkMode() ? colors.focus() : panelRimColor(colors);
+    int highlightArgb =
+        colors.isDarkMode()
+            ? TradingWorkstationPaletteV1.mixRgb(
+                outerArgb, TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT, 0.34f)
+            : TradingWorkstationPaletteV1.ARMOR_HIGHLIGHT;
+    int channelArgb =
+        TradingWorkstationPaletteV1.mixRgb(
+            TradingWorkstationPaletteV1.ARMOR_SHADE,
+            outerArgb,
+            colors.isDarkMode() ? 0.42f : 0.32f);
+    float width = bounds.width();
+    float height = bounds.height();
+    float large = TradingWorkstationChromeV1.panelLargeCut(width, height, radius);
+    if (large <= 0.5f) {
+      // 极小面板无法形成有效切角，退化为圆角面层且仍遵守同一开口规则。
+      if (hole != null && hole.isPositive()) {
+        context.fillRoundedWithHole(
+            bounds, Math.max(0f, radius), hole, holeRadius, faceArgb, clamp01(faceOpacity));
+      } else {
+        context.fillRounded(bounds, Math.max(0f, radius), faceArgb, clamp01(faceOpacity));
+      }
+      return;
+    }
+    float small = TradingWorkstationChromeV1.panelSmallCut(large, 0f);
+    float outerBand = TradingWorkstationChromeV1.PANEL_ARMOR_OUTER_BAND;
+    float highlightBand = TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_BAND;
+    float channelBand = TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_BAND;
+    float totalBand = TradingWorkstationChromeV1.PANEL_ARMOR_TOTAL_BAND;
+    UiRect highlightBounds = inset(bounds, outerBand);
+    float highlightLarge =
+        TradingWorkstationChromeV1.insetArmorRingCut(large, outerBand, outerBand);
+    float highlightSmall =
+        TradingWorkstationChromeV1.insetArmorRingCut(small, outerBand, outerBand);
+    float channelInset = outerBand + highlightBand;
+    UiRect channelBounds = inset(bounds, channelInset);
+    float channelLarge =
+        TradingWorkstationChromeV1.insetArmorRingCut(highlightLarge, highlightBand, highlightBand);
+    float channelSmall =
+        TradingWorkstationChromeV1.insetArmorRingCut(highlightSmall, highlightBand, highlightBand);
+    UiRect faceBounds = inset(bounds, totalBand);
+    float faceLarge =
+        TradingWorkstationChromeV1.insetArmorFaceCut(channelLarge, channelBand, channelBand);
+    float faceSmall =
+        TradingWorkstationChromeV1.insetArmorFaceCut(channelSmall, channelBand, channelBand);
+
+    UiRect highlightHole = null;
+    UiRect channelHole = null;
+    UiRect faceHole = null;
+    if (hole != null && hole.isPositive()) {
+      highlightHole = expandHoleWithin(hole, outerBand, outerBand, outerBand, highlightBounds);
+      channelHole =
+          highlightHole == null
+              ? null
+              : expandHoleWithin(
+                  highlightHole, highlightBand, highlightBand, highlightBand, channelBounds);
+      faceHole =
+          channelHole == null
+              ? null
+              : expandHoleWithin(channelHole, channelBand, channelBand, channelBand, faceBounds);
+      if (highlightHole == null || channelHole == null || faceHole == null) {
+        // 任何一层不能保持孔形时就关闭整块开孔，禁止外圈已挖空而面层重新盖死。
+        hole = null;
+      }
+    }
+    fillHostLayeredArmorLayer(context, bounds, large, small, outerArgb, 1f, hole, holeRadius);
+    fillHostLayeredArmorLayer(
+        context,
+        highlightBounds,
+        highlightLarge,
+        highlightSmall,
+        highlightArgb,
+        colors.isDarkMode()
+            ? TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_ALPHA_DARK
+            : TradingWorkstationChromeV1.PANEL_ARMOR_HIGHLIGHT_ALPHA_LIGHT,
+        hole == null ? null : highlightHole,
+        holeRadius + outerBand);
+    fillHostLayeredArmorLayer(
+        context,
+        channelBounds,
+        channelLarge,
+        channelSmall,
+        channelArgb,
+        TradingWorkstationChromeV1.PANEL_ARMOR_CHANNEL_ALPHA,
+        hole == null ? null : channelHole,
+        holeRadius + channelInset);
+    fillHostLayeredArmorLayer(
+        context,
+        faceBounds,
+        faceLarge,
+        faceSmall,
+        faceArgb,
+        clamp01(faceOpacity),
+        hole == null ? null : faceHole,
+        holeRadius + totalBand);
+  }
+
+  /** 提交一级装甲的一层实心轮廓；有孔时使用共享圆角孔原语并夹紧切角避免自交。 */
+  private static void fillHostLayeredArmorLayer(
+      UiRenderContext context,
+      UiRect bounds,
+      float large,
+      float small,
+      int argb,
+      float opacity,
+      UiRect hole,
+      float holeRadius) {
+    if (!canPaint(context, bounds) || !(opacity > 0f)) {
+      return;
+    }
+    float limit = Math.min(bounds.width(), bounds.height());
+    float safeLarge = Math.max(0f, Math.min(large, limit * 0.45f));
+    float safeSmall = Math.max(0f, Math.min(small, limit * 0.30f));
+    if (hole != null && hole.isPositive()) {
+      context.fillChamferedWithRoundedHole(
+          bounds,
+          safeLarge,
+          safeSmall,
+          safeLarge,
+          safeSmall,
+          hole,
+          Math.max(0f, holeRadius),
+          argb,
+          clamp01(opacity));
+      return;
+    }
+    context.fillChamfered(
+        bounds, safeLarge, safeSmall, safeLarge, safeSmall, argb, clamp01(opacity));
+  }
+
   /** 按给定切角提交一层实色装甲环带，负切角在内部层退化为直边而不产生自交。 */
   private static void fillArmorLayer(
       UiRenderContext context, UiRect bounds, float large, float small, int argb, float opacity) {

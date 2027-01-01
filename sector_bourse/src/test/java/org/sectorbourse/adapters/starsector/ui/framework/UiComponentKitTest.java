@@ -1388,8 +1388,12 @@ class UiComponentKitTest {
     assertTrue(view.positionCard().bounds().isPositive());
     assertTrue(!context.fills().isEmpty());
     assertFalse(context.texts().isEmpty());
-    assertEquals(
-        view.bounds(), context.chamferedFillBounds().get(0), "下单票据根面板必须先绘制自己的实体装甲底板，不能继续依赖宿主旧壳层细线");
+    assertTrue(context.chamferedFillBounds().size() >= 4, "下单票据必须先提交页面级四段装甲，而不是只画卡片级边框");
+    assertEquals(view.bounds(), context.chamferedFillBounds().get(0), "下单票据最外层轮廓必须与宿主检查器使用同一矩形");
+    assertTrue(
+        context.chamferedFillBounds().get(0).width() - context.chamferedFillBounds().get(3).width()
+            > 10f,
+        "一级票据装甲应包含 5.6px 环带；卡片级细框会重新造成与公司页不一致的细外框");
 
     Button buy = view.action("buy");
     root.requestFocus(buy);
@@ -1499,7 +1503,12 @@ class UiComponentKitTest {
     root.paint(context);
 
     TradingTextFieldV1 field = panel.textField("quantity");
-    assertEquals(panel.bounds(), context.chamferedFillBounds().get(0), "共享交易面板根视图必须绘制自己的实体装甲底板");
+    assertTrue(context.chamferedFillBounds().size() >= 4, "共享交易面板必须先提交页面级四段装甲");
+    assertEquals(panel.bounds(), context.chamferedFillBounds().get(0), "共享交易面板根视图必须与宿主区域共用外轮廓");
+    assertTrue(
+        context.chamferedFillBounds().get(0).width() - context.chamferedFillBounds().get(3).width()
+            > 10f,
+        "共享交易面板不能退回卡片级细框，否则带舷窗实机会只显示薄边");
     assertTrue(panel.hasTextField("quantity"));
     assertFalse(field.isFocused());
     assertTrue(field.bounds().width() >= 120f);

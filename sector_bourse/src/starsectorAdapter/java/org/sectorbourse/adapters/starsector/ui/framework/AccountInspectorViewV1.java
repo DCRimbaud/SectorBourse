@@ -328,6 +328,16 @@ public final class AccountInspectorViewV1 extends UiContainer implements Retaine
     if (!bounds().isPositive()) {
       return;
     }
+    // 账户检查器内嵌交易日历舷窗后，宿主只能画单色圆环让出透明区，无法保留一级装甲厚度。
+    // 这里先按宿主同一切角和开口补齐整块检查器装甲，再绘制三张内部卡片；否则实机外框
+    // 会比预览和公司页检查器更薄，用户会看到完全不一致的右侧面板层级。
+    UiRoundedGlassPaintV1.fillArmorLayeredWithPortholeOpening(
+        context,
+        bounds(),
+        context.theme().colors().surface(),
+        1f,
+        UiRoundedGlassPaintV1.panelRadius(context),
+        portholeBounds);
     AccountDashboardUiSupportV1.paintPanel(context, transferRect, 12f, true);
     // 交易日历卡在布局阶段已经预留真实舷窗区域；绘制面层必须按同一孔位裁空，
     // 否则父壳层虽然已经透出 Campaign，后面的不透明卡片仍会把它完整盖成白块。

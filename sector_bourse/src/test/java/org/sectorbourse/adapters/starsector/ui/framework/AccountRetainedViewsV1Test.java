@@ -79,6 +79,12 @@ class AccountRetainedViewsV1Test {
         cutoutCount >= 4L,
         "all four calendar armor layers must cut around the reserved porthole: "
             + context.chamferedRoundedHoleFills());
+    assertEquals(
+        view.bounds(), context.chamferedFillBounds().get(0), "账户检查器必须先用页面级四段装甲覆盖宿主舷窗单色环，再绘制内部三张卡片");
+    assertTrue(
+        context.chamferedFillBounds().get(0).width() - context.chamferedFillBounds().get(3).width()
+            > 10f,
+        "账户检查器外框不能借用卡片级细框，否则实机外框会比预览和公司页检查器更薄");
   }
 
   @Test
@@ -275,6 +281,28 @@ class AccountRetainedViewsV1Test {
           "account fixture emitted unregistered action: " + action);
     }
     assertFalse(UiProductionDataChainV1.handlesAction("sxb.account.activity.period.toggle"));
+  }
+
+  @Test
+  void fullCalendarBodiesDoNotPaintASecondPageSurfaceInsideHostArmor() {
+    for (boolean year : new boolean[] {false, true}) {
+      AccountCalendarViewV1 view =
+          new AccountCalendarViewV1(
+              1100, 760, AccountFixtureContentV1.calendar(year, false, ignored -> {}));
+      UiRoot root = new UiRoot(view);
+      UiFrameworkTestSupport.RecordingRenderContext context =
+          new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+      root.layout(UiRect.viewport(1100f, 760f), context);
+      root.paint(context);
+
+      UiNode body = nodeBySimpleName(view, year ? "YearBody" : "MonthBody");
+      assertTrue(body != null && body.bounds().isPositive());
+      // 宿主 chart 区域已经绘制一级大面板；正文只负责内部月份/图表卡片。
+      // 这里锁定“不能再用整个正文 bounds 画一块内框”，防止日历页再次出现框中框。
+      assertTrue(
+          context.chamferedFillBounds().stream().noneMatch(rect -> rect.equals(body.bounds())),
+          (year ? "year" : "month") + " body must not repaint a full-size panel: " + body.bounds());
+    }
   }
 
   @Test

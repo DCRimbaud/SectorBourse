@@ -748,8 +748,13 @@ class MarketScreenerViewTest {
     assertEquals(
         4,
         context.chamferedRoundedHoleFills().size(),
-        "only the outer market surface must cut the right-side porthole; the square heatmap "
-            + "panel does not overlap the hole and must stay a clean rounded plate");
+        "the page-level market armor must cut all four solid bands around the right-side "
+            + "porthole; the square heatmap panel does not overlap the hole and stays intact");
+    assertEquals(
+        view.bounds(),
+        context.chamferedFillBounds().get(0),
+        "market page armor must use the host panel outer bounds exactly once instead of "
+            + "insetting a second card-level panel inside it");
   }
 
   @Test

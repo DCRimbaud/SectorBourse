@@ -241,7 +241,8 @@ final class AccountCalendarBodyViewsV1 {
         return;
       }
       UiTheme.Colors colors = context.theme().colors();
-      AccountDashboardUiSupportV1.paintPanel(context, bounds(), 11f, false);
+      // 月历正文位于宿主一级面板内部；这里只画月历、走势和归因卡片，不能再次铺整块底板，
+      // 否则宿主外框与正文内框之间会露出 8px 空白，形成预览和实机都出现过的框中框。
       AccountDashboardUiSupportV1.paintPanel(context, leftCardRect, 11f, true);
       paintChartCards(context, colors);
       for (int index = 0; index < 30; index++) {
@@ -603,7 +604,8 @@ final class AccountCalendarBodyViewsV1 {
         return;
       }
       UiTheme.Colors colors = context.theme().colors();
-      AccountDashboardUiSupportV1.paintPanel(context, bounds(), 11f, true);
+      // 年历正文同样由宿主 chart 区域提供一级装甲底板，只保留月份与指标卡片自身层级，
+      // 避免在整页外框内再套一块同尺寸面板。
       float metricWidth = (summaryRect.width() - 8f * 3f) / 4f;
       for (int index = 0; index < 4; index++) {
         UiRect card =

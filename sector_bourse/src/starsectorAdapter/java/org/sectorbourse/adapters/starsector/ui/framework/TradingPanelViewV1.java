@@ -4,7 +4,7 @@
  * 不变量：只有一个滚动 owner；视口外不命中；焦点先进入滚动区再到内部动作和滑杆。
  * 边界：不读取业务状态、不重复表单布局、不拥有 Modal 或业务写入。
  * 失败语义：非正尺寸在构造期拒绝；空动作 ID 由 TradingFormViewV1 拒绝。
- * 最近修改：2026-12-31。
+ * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
@@ -52,14 +52,14 @@ public final class TradingPanelViewV1 extends UiContainer {
   @Override
   public void paint(UiRenderContext context) {
     Objects.requireNonNull(context, "context");
-    // 根面板必须先提交完整装甲底板，再画滚动表单；使用一级面板半径与页面其它主板一致，
-    // 不能继续依赖外层旧细线框，否则未选中时整块面板会退回平涂。
-    UiRoundedGlassPaintV1.fillPanelWithPortholeOpening(
+    // 共享交易面板与交易票据同属宿主一级区域；使用页面级厚度而非卡片级边框，
+    // 才能覆盖宿主为舷窗让出的单色圆环，又不会在实机叠出第二道细框。
+    UiRoundedGlassPaintV1.fillArmorLayeredWithPortholeOpening(
         context,
         bounds(),
-        UiRoundedGlassPaintV1.panelRadius(context),
         context.theme().colors().surface(),
         1f,
+        UiRoundedGlassPaintV1.panelRadius(context),
         portholeBounds());
     super.paint(context);
   }
