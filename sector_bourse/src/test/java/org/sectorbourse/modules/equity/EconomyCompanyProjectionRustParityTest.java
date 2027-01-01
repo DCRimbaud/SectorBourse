@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -19,6 +20,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Properties;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
@@ -474,6 +477,28 @@ class EconomyCompanyProjectionRustParityTest {
                             OptionalLong.of(0L),
                             OptionalLong.of(0L)))),
                 12L));
+  }
+
+  @Test
+  void exclusionReasonEnumMatchesRustPersistedNamesInOrder() throws IOException {
+    String rust =
+        new String(
+            Files.readAllBytes(
+                Paths.get("rust/crates/sxb-application/src/economy_company_projection.rs")),
+            StandardCharsets.UTF_8);
+    int start = rust.indexOf("impl EconomyCompanyExclusionReasonV1 {");
+    int end = rust.indexOf("/// 投影资格政策的原始输入。", start);
+    assertTrue(start >= 0 && end > start, "Rust exclusion-reason impl block was not found");
+    List<String> rustNames = new ArrayList<String>();
+    Matcher matcher = Pattern.compile("=>\\s*\"([A-Z_]+)\"").matcher(rust.substring(start, end));
+    while (matcher.find()) {
+      rustNames.add(matcher.group(1));
+    }
+    List<String> javaNames = new ArrayList<String>();
+    for (EconomyCompanyExclusionReasonV1 reason : EconomyCompanyExclusionReasonV1.values()) {
+      javaNames.add(reason.name());
+    }
+    assertEquals(rustNames, javaNames);
   }
 
   private static String exclusionText(EconomyCompanyExclusionV1 exclusion) {

@@ -1,5 +1,6 @@
 // 默认 NPC 权益排除原因的稳定枚举，序数与名称构成跨版本契约，不得重排或删除。
-// 每个常量对应一种可审计的排除诊断：未分类、规则冲突、角色不合规、非运营、玩家持有、非功能、在建、升级中、角色不一致、目录缺项、目录重复代表。
+// 每个常量对应一种可审计的排除诊断：未分类、规则冲突、角色不合规、非运营、玩家持有、非功能、在建、升级中、
+// 角色不一致、目录缺项、目录重复代表、缺少商品锚、行业不受支持。顺序与 Rust 持久化名称一一对应。
 
 package org.sectorbourse.contracts.equity;
 
@@ -36,5 +37,11 @@ public enum EconomyCompanyExclusionReasonV1 {
   CATALOG_ENTRY_MISSING,
 
   /** 同一可移植目录公司已有收入更高的代表投影。 */
-  DUPLICATE_CATALOG_COMPANY
+  DUPLICATE_CATALOG_COMPANY,
+
+  /** 来源行业当前没有任何商品供给锚，不能投影成可运营公司。 */
+  NO_COMMODITY_ANCHOR,
+
+  /** 语义行业不在当前允许形成公司的九行业范围内。 */
+  UNSUPPORTED_SECTOR
 }

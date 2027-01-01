@@ -21,12 +21,19 @@ import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.economy.EconomyIndustryKindV1;
 import org.sectorbourse.contracts.economy.EconomySectorClassificationBatchV1;
 import org.sectorbourse.contracts.economy.EconomySectorRoleV1;
+import org.sectorbourse.contracts.equity.EconomyCompanyExclusionReasonV1;
+import org.sectorbourse.contracts.equity.EconomyCompanyProjectionBatchV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
 import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionBatchViewV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionExclusionViewV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionPolicyRequestV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionPolicyViewV1T;
 import sxb.protocol.SxbEconomyCompanyProjectionProjectionRequestV1KindV1;
+import sxb.protocol.SxbEconomyCompanyProjectionProjectionViewV1T;
 import sxb.protocol.SxbOp102ProjectEconomyCompanyRequestV1T;
 import sxb.protocol.SxbOp102ProjectEconomyCompanyResultV1T;
 
@@ -228,6 +235,59 @@ class StarsectorEconomyCompanyProjectionAdapterV1Test {
                 adapter.selectUniqueCatalogCompanies(
                     Collections.emptyList(), CompanyCatalogV1.empty()));
     assertEquals("economy company projection response payload is not closed", failure.getMessage());
+  }
+
+  @Test
+  void decodeBatchAcceptsNewCommodityAnchorAndUnsupportedSectorExclusions() {
+    EconomyCompanyProjectionPolicyV1 policy = EconomyCompanyProjectionPolicyV1.defaultPolicy();
+    EconomySectorClassificationBatchV1 classifications =
+        EconomySectorClassificationBatchV1.fromAuthoritativeFields(
+            Collections.emptyList(), repeat('a'), repeat('b'));
+    SxbEconomyCompanyProjectionPolicyRequestV1T encodedPolicy =
+        StarsectorEconomyCompanyProjectionAdapterV1.encodePolicy(policy);
+    SxbEconomyCompanyProjectionPolicyViewV1T policyView =
+        new SxbEconomyCompanyProjectionPolicyViewV1T();
+    policyView.setPolicyVersion(encodedPolicy.getPolicyVersion());
+    policyView.setEligibleRoles(encodedPolicy.getEligibleRoles());
+    policyView.setEligibleKinds(encodedPolicy.getEligibleKinds());
+    policyView.setAllowPlayerOwned(encodedPolicy.getAllowPlayerOwned());
+    policyView.setAllowNonFunctional(encodedPolicy.getAllowNonFunctional());
+    policyView.setAllowBuilding(encodedPolicy.getAllowBuilding());
+    policyView.setAllowUpgrading(encodedPolicy.getAllowUpgrading());
+    policyView.setPolicyHash(policy.policyHash());
+
+    SxbEconomyCompanyProjectionExclusionViewV1T first =
+        exclusion("NO_COMMODITY_ANCHOR", "market-a", "industry-a", 'c');
+    SxbEconomyCompanyProjectionExclusionViewV1T second =
+        exclusion("UNSUPPORTED_SECTOR", "market-b", "industry-b", 'd');
+    SxbEconomyCompanyProjectionBatchViewV1T batch = new SxbEconomyCompanyProjectionBatchViewV1T();
+    batch.setInputClassificationHash(classifications.classificationHash());
+    batch.setInputClassificationCount(classifications.results().size());
+    batch.setPolicy(policyView);
+    batch.setCompanies(new SxbEconomyCompanyProjectionProjectionViewV1T[0]);
+    batch.setExclusions(new SxbEconomyCompanyProjectionExclusionViewV1T[] {first, second});
+    batch.setProjectionBatchHash(repeat('f'));
+
+    EconomyCompanyProjectionBatchV1 decoded =
+        StarsectorEconomyCompanyProjectionAdapterV1.decodeBatch(batch, classifications, policy);
+    assertEquals(2, decoded.exclusionCount());
+    assertEquals(
+        EconomyCompanyExclusionReasonV1.NO_COMMODITY_ANCHOR, decoded.exclusions().get(0).reason());
+    assertEquals(
+        EconomyCompanyExclusionReasonV1.UNSUPPORTED_SECTOR, decoded.exclusions().get(1).reason());
+  }
+
+  private static SxbEconomyCompanyProjectionExclusionViewV1T exclusion(
+      String reason, String market, String industry, char hashSeed) {
+    SxbEconomyCompanyProjectionExclusionViewV1T value =
+        new SxbEconomyCompanyProjectionExclusionViewV1T();
+    value.setReason(reason);
+    value.setMarketId(market);
+    value.setIndustryId(industry);
+    value.setClassificationHash(repeat(hashSeed));
+    value.setAggregationKeyHash(repeat(hashSeed));
+    value.setExclusionHash(repeat(hashSeed));
+    return value;
   }
 
   private static String repeat(char value) {

@@ -17,7 +17,7 @@
     "productionFiles": 656,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 206451,
+    "totalLines": 206458,
     "categories": {
       "delete-legacy": 2,
       "host-required": 374,
@@ -939,7 +939,7 @@
       "path": "src/main/java/org/sectorbourse/contracts/equity/EconomyCompanyExclusionReasonV1.java",
       "package": "org.sectorbourse.contracts.equity",
       "className": "EconomyCompanyExclusionReasonV1",
-      "lineCount": 40,
+      "lineCount": 47,
       "category": "host-required",
       "owner": "WP1/WP6",
       "reason": "Pure constant enum mirrored only for Java host/UI typing; it has no methods, calculations, hashes, transitions, or retained authority state, while all domain rules live in Rust."
