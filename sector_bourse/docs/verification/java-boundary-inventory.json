@@ -17,7 +17,7 @@
     "productionFiles": 649,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 201753,
+    "totalLines": 201749,
     "categories": {
       "delete-legacy": 2,
       "host-required": 374,
@@ -1902,7 +1902,7 @@
       "path": "src/main/java/org/sectorbourse/contracts/runtime/AccountDailyHistoryEntryV1.java",
       "package": "org.sectorbourse.contracts.runtime",
       "className": "AccountDailyHistoryEntryV1",
-      "lineCount": 61,
+      "lineCount": 66,
       "category": "migrate-rust",
       "owner": "WP1/WP3",
       "reason": "Handwritten contract contains validation, canonical hashing, state semantics, or protocol fields that move to Rust and generated IDL types."
@@ -3675,7 +3675,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/LiveRuntimeDomainTypedMappingV1.java",
       "package": "org.sectorbourse.adapters.starsector.nativebridge",
       "className": "LiveRuntimeDomainTypedMappingV1",
-      "lineCount": 4435,
+      "lineCount": 4424,
       "category": "host-required",
       "owner": "WP1/WP3",
       "reason": "Owner-thread typed FlatBuffers transport, handle lifecycle, and generated DTO mapping only; framing, dispatch, business rules, and error semantics remain authoritative in Rust."
@@ -6240,7 +6240,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalWorkstationPresenterV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui",
       "className": "TradingTerminalWorkstationPresenterV1",
-      "lineCount": 11914,
+      "lineCount": 11916,
       "category": "ui-host-required",
       "owner": "WP1/WP6",
       "reason": "Thin UI composition, retained view assembly, protocol calls, caches, and localized display formatting only; all trading, risk, dividend, ranking, aggregation, and projection rules live in Rust."
