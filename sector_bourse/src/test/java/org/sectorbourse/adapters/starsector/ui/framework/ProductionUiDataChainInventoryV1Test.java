@@ -138,6 +138,93 @@ class ProductionUiDataChainInventoryV1Test {
   }
 
   @Test
+  void rowActionObserverCountsOnlyReleaseInsideThePressedRow() {
+    Table table =
+        new Table(
+            UiStyle.fixed(240, 140),
+            Arrays.asList(
+                new Table.Column("公司", 2f, 100, UiTextAlignment.LEFT),
+                new Table.Column("涨跌", 1f, 70, UiTextAlignment.RIGHT)),
+            Arrays.asList(
+                new Table.Row("a", Arrays.asList("天工集团", "+1.25%")),
+                new Table.Row("b", Arrays.asList("深锚资源站", "-0.30%"))),
+            UiTextStyle.singleLine("test", 16),
+            UiTheme.defaults().colors().text(),
+            UiTheme.defaults().colors().text(),
+            24,
+            4,
+            26,
+            (row, index) -> {});
+    UiProductionDataChainV1.bindControl(table, "@market-screener-row-select");
+    UiRoot root = new UiRoot(table);
+    final int[] observed = {0};
+    root.setDataChainObserver(
+        new UiDataChainObserverV1() {
+          @Override
+          public void mismatch(String code, String detail) {
+            throw new AssertionError(code + ": " + detail);
+          }
+
+          @Override
+          public void onFrame(UiRoot root, long frameRevision, Set<String> painted) {}
+
+          @Override
+          public void onAction(UiRoot root, UiNode node, UiDataChainBindingV1 binding) {
+            observed[0]++;
+          }
+        });
+    root.layout(
+        UiRect.viewport(240f, 140f),
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults()));
+
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(20f, 62f, 0)));
+    assertEquals(0, observed[0], "pressing a row must not be recorded as a completed action");
+    assertTrue(root.releasePointerCapture());
+    assertFalse(root.dispatchInput(UiInputEventV1.pointerUp(20f, 62f, 0)));
+    assertEquals(0, observed[0], "cancelled pointer capture must not record an action");
+
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(20f, 62f, 0)));
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(20f, 62f, 0)));
+    assertEquals(1, observed[0], "only a completed press/release inside the same row is an action");
+  }
+
+  @Test
+  void switchActionObserverTracksCompletedPointerAndKeyboardActivations() {
+    UiToggleSwitchV1 toggle = new UiToggleSwitchV1(true, true, () -> {});
+    UiProductionDataChainV1.bindControl(toggle, "@porthole-toggle-crosshair");
+    UiRoot root = new UiRoot(toggle);
+    root.registerFocusTarget(toggle);
+    final int[] observed = {0};
+    root.setDataChainObserver(
+        new UiDataChainObserverV1() {
+          @Override
+          public void mismatch(String code, String detail) {
+            throw new AssertionError(code + ": " + detail);
+          }
+
+          @Override
+          public void onFrame(UiRoot root, long frameRevision, Set<String> painted) {}
+
+          @Override
+          public void onAction(UiRoot root, UiNode node, UiDataChainBindingV1 binding) {
+            observed[0]++;
+          }
+        });
+    root.layout(
+        UiRect.viewport(42f, 24f),
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults()));
+
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(21f, 12f, 0)));
+    assertEquals(0, observed[0], "switch press must not count before pointer-up");
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(21f, 12f, 0)));
+    assertEquals(1, observed[0], "completed toggle click must be recorded once");
+
+    root.requestFocus(toggle);
+    assertTrue(root.dispatchInput(UiInputEventV1.keyDown(UiInputEventV1.KEY_SPACE, 0)));
+    assertEquals(2, observed[0], "keyboard toggle must enter the same production action stream");
+  }
+
+  @Test
   void portholeWorkspaceLeavesMeasuredTransparentOpening() {
     TradingWorkstationProductionSceneV1.SceneV1 scene =
         TradingWorkstationProductionSceneV1.scene(1920, 1080, null);

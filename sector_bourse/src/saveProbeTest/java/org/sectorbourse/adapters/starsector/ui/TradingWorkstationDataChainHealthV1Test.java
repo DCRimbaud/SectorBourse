@@ -292,7 +292,7 @@ class TradingWorkstationDataChainHealthV1Test {
   }
 
   @Test
-  void tablePointerDownWithoutCommittedRefreshRaisesMismatchIncident() {
+  void tableClickWithoutCommittedRefreshRaisesMismatchIncident() {
     Probe probe = probe();
     TableFixture fixture = tableFixture(true, false, false);
     UiRoot root = attach(fixture.panel, probe);
@@ -485,7 +485,10 @@ class TradingWorkstationDataChainHealthV1Test {
     float x = bounds.x() + table.style().padding() + 16f;
     float y =
         bounds.y() + table.style().padding() + 24f + table.rowHeights().get(0).intValue() * 0.5f;
+    // 表格与按钮、持仓行一致：pointer-down 只挂起起点，必须在原行内 pointer-up 才提交选择，
+    // 因而数据链健康探针需要发送完整点击，不能再用单独按下伪造一次已完成动作。
     root.dispatchInput(UiInputEventV1.pointerDown(x, y, 0));
+    root.dispatchInput(UiInputEventV1.pointerUp(x, y, 0));
   }
 
   private static void layoutOnly(UiRoot root, int width, int height) {

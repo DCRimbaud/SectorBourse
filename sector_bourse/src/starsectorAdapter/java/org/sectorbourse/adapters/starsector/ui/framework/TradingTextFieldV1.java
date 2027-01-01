@@ -170,6 +170,11 @@ public final class TradingTextFieldV1 extends UiNode {
     return state.focused();
   }
 
+  /** 返回当前是否正在拖选文本；数据链观察器只在该交互真实闭合时记录输入动作。 */
+  boolean isDraggingSelection() {
+    return draggingSelection;
+  }
+
   @Override
   boolean hasTransientAnimation(long nowNanos) {
     return enabled && state.focused();

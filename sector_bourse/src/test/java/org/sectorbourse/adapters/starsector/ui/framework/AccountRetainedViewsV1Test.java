@@ -129,6 +129,23 @@ class AccountRetainedViewsV1Test {
         new AccountCalendarViewV1(
             1100, 760, AccountFixtureContentV1.calendar(false, false, emitted::add));
     UiRoot root = new UiRoot(view);
+    final int[] observedActions = {0};
+    root.setDataChainObserver(
+        new UiDataChainObserverV1() {
+          @Override
+          public void mismatch(String code, String detail) {
+            throw new AssertionError(code + ": " + detail);
+          }
+
+          @Override
+          public void onFrame(UiRoot root, long frameRevision, Set<String> painted) {}
+
+          @Override
+          public void onAction(
+              UiRoot root, UiNode node, org.sectorbourse.ui.UiDataChainBindingV1 binding) {
+            observedActions[0]++;
+          }
+        });
     UiFrameworkTestSupport.RecordingRenderContext context =
         new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
     root.layout(UiRect.viewport(1100, 760), context);
@@ -139,6 +156,7 @@ class AccountRetainedViewsV1Test {
         root.dispatchInput(
             UiInputEventV1.pointerDown(grid.bounds().x() + 20f, grid.bounds().y() + 100f, 0)));
     assertEquals(Collections.singletonList("sxb.account.calendar.day:74220"), emitted);
+    assertEquals(1, observedActions[0], "month-grid pointer action must reach production observer");
   }
 
   @Test
@@ -325,6 +343,58 @@ class AccountRetainedViewsV1Test {
     assertEquals(
         Collections.singletonList("sxb.account.position.select:preview-position-0"),
         emittedActions);
+  }
+
+  @Test
+  void positionRowSelectionCancelsOutsideReleaseAndKeepsExplicitPressSemantics() {
+    List<String> emittedActions = new ArrayList<String>();
+    AccountDashboardContentV1 content =
+        AccountFixtureContentV1.dashboard(AccountActivityModeV1.LEDGER, emittedActions::add);
+    AccountDashboardViewV1 view = new AccountDashboardViewV1(1366, 768, content);
+    UiRoot root = new UiRoot(view);
+    final int[] observedActions = {0};
+    root.setDataChainObserver(
+        new UiDataChainObserverV1() {
+          @Override
+          public void mismatch(String code, String detail) {
+            throw new AssertionError(code + ": " + detail);
+          }
+
+          @Override
+          public void onFrame(UiRoot root, long frameRevision, Set<String> painted) {}
+
+          @Override
+          public void onAction(
+              UiRoot root, UiNode node, org.sectorbourse.ui.UiDataChainBindingV1 binding) {
+            observedActions[0]++;
+          }
+        });
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(1366f, 768f), context);
+    UiNode rows = nodeBySimpleName(view, "AccountPositionRowsViewV1");
+    assertTrue(rows != null && rows.bounds().isPositive(), "position rows node must be retained");
+    float rowX = rows.bounds().x() + 16f;
+    float rowY = rows.bounds().y() + 16f;
+
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(rowX, rowY, 0)));
+    assertTrue(emittedActions.isEmpty(), "press must not commit until release inside the row");
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(rowX, rows.bounds().bottom() + 40f, 0)));
+    assertTrue(emittedActions.isEmpty(), "release outside the pressed row must cancel");
+    assertEquals(0, observedActions[0], "cancelled row click must not enter action evidence");
+
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(rowX, rowY, 0)));
+    assertTrue(root.releasePointerCapture());
+    assertFalse(root.dispatchInput(UiInputEventV1.pointerUp(rowX, rowY, 0)));
+    assertTrue(emittedActions.isEmpty(), "lost pointer capture must discard the pending row");
+    assertEquals(0, observedActions[0], "lost pointer capture must not enter action evidence");
+
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(rowX, rowY, 0)));
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(rowX, rowY, 0)));
+    assertEquals(
+        Collections.singletonList("sxb.account.position.select:preview-position-0"),
+        emittedActions);
+    assertEquals(1, observedActions[0], "completed position-row selection must reach observer");
   }
 
   private static UiNode nodeBySimpleName(UiNode root, String simpleName) {

@@ -497,24 +497,37 @@ final class AccountCalendarBodyViewsV1 {
 
     @Override
     public boolean handleInput(UiInputEventV1 event) {
-      if (event.kind() != UiInputEventV1.Kind.POINTER_DOWN
-          || !gridRect.isPositive()
-          || !gridRect.contains(event.x(), event.y())) {
+      if (event.kind() != UiInputEventV1.Kind.POINTER_DOWN) {
         return false;
       }
-      int column =
-          Math.max(0, Math.min(COLUMNS - 1, (int) ((event.x() - gridRect.x()) / cellWidth)));
-      int row = Math.max(0, Math.min(ROWS - 1, (int) ((event.y() - gridRect.y()) / cellHeight)));
+      AccountCalendarContentV1.CellV1 cell = cellAt(event.x(), event.y());
+      if (cell == null) {
+        return false;
+      }
+      if (cell.enabled()) {
+        cell.activation().run();
+      }
+      return true;
+    }
+
+    /** 返回该点对应的日期格；网格外或尾行未使用槽位返回 null，禁用格仍返回自身以消费无效点击。 */
+    private AccountCalendarContentV1.CellV1 cellAt(float x, float y) {
+      if (!gridRect.isPositive() || !gridRect.contains(x, y)) {
+        return null;
+      }
+      int column = Math.max(0, Math.min(COLUMNS - 1, (int) ((x - gridRect.x()) / cellWidth)));
+      int row = Math.max(0, Math.min(ROWS - 1, (int) ((y - gridRect.y()) / cellHeight)));
       int index = row * COLUMNS + column;
       if (index < 0 || index >= content.days().size()) {
-        return false;
+        return null;
       }
-      AccountCalendarContentV1.CellV1 cell = content.days().get(index);
-      if (!cell.enabled()) {
-        return true;
-      }
-      cell.activation().run();
-      return true;
+      return content.days().get(index);
+    }
+
+    /** 返回该点是否命中可激活日期格；数据链观察器在 pointer-down 前用它排除禁用格和空槽位。 */
+    boolean activatesAt(float x, float y) {
+      AccountCalendarContentV1.CellV1 cell = cellAt(x, y);
+      return cell != null && cell.enabled();
     }
 
     private static final class DayBlockTexts {
@@ -754,6 +767,18 @@ final class AccountCalendarBodyViewsV1 {
       if (event.kind() != UiInputEventV1.Kind.POINTER_DOWN) {
         return false;
       }
+      AccountCalendarContentV1.CellV1 cell = cellAt(event.x(), event.y());
+      if (cell == null) {
+        return false;
+      }
+      if (cell.enabled()) {
+        cell.activation().run();
+      }
+      return true;
+    }
+
+    /** 返回该点对应的年度某月日期格；未命中任何月份网格或尾行非法槽位返回 null。 */
+    private AccountCalendarContentV1.CellV1 cellAt(float x, float y) {
       for (int month = 0; month < 12; month++) {
         UiRect rect = monthRects[month];
         UiRect grid =
@@ -762,22 +787,24 @@ final class AccountCalendarBodyViewsV1 {
                 rect.y() + monthGridOffsetY,
                 monthGridWidth,
                 monthGridHeight);
-        if (!grid.contains(event.x(), event.y())) {
+        if (!grid.contains(x, y)) {
           continue;
         }
-        int column = Math.max(0, Math.min(5, (int) ((event.x() - grid.x()) / cellWidth)));
-        int row = Math.max(0, Math.min(4, (int) ((event.y() - grid.y()) / cellHeight)));
+        int column = Math.max(0, Math.min(5, (int) ((x - grid.x()) / cellWidth)));
+        int row = Math.max(0, Math.min(4, (int) ((y - grid.y()) / cellHeight)));
         int day = row * 6 + column;
         if (day < 0 || day >= DAYS) {
-          return false;
+          return null;
         }
-        AccountCalendarContentV1.CellV1 cell = content.months().get(month).days().get(day);
-        if (cell.enabled()) {
-          cell.activation().run();
-        }
-        return true;
+        return content.months().get(month).days().get(day);
       }
-      return false;
+      return null;
+    }
+
+    /** 返回该点是否命中可激活年度日期格；禁用格仍消费点击但不会污染生产动作观察。 */
+    boolean activatesAt(float x, float y) {
+      AccountCalendarContentV1.CellV1 cell = cellAt(x, y);
+      return cell != null && cell.enabled();
     }
   }
 }

@@ -1696,8 +1696,47 @@ class UiComponentKitTest {
     assertTrue(table.rowHeights().get(0).intValue() >= 24);
     assertTrue(context.strokes().isEmpty());
     assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(20f, 62f, 0)));
+    assertEquals(-1, selected.get(), "row selection must wait for release inside the pressed row");
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(20f, 62f, 0)));
     assertEquals(1, selected.get());
     assertTrue(context.texts().size() >= 6);
+  }
+
+  @Test
+  void tableRowSelectionCancelsOnOutsideReleaseOrLostPointerCapture() {
+    List<Integer> selected = new ArrayList<Integer>();
+    Table table =
+        new Table(
+            UiStyle.fixed(240, 200),
+            Arrays.asList(
+                new Table.Column("公司", 2f, 100, UiTextAlignment.LEFT),
+                new Table.Column("涨跌", 1f, 70, UiTextAlignment.RIGHT)),
+            Arrays.asList(
+                new Table.Row("a", Arrays.asList("天工集团", "+1.25%")),
+                new Table.Row("b", Arrays.asList("深锚资源系统", "-0.30%"))),
+            UiTextStyle.singleLine("test", 16).ellipsize(true),
+            0xffffffff,
+            0xffddeeff,
+            24,
+            4,
+            26,
+            (row, index) -> selected.add(Integer.valueOf(index)));
+    UiRoot root = new UiRoot(table);
+    UiFrameworkTestSupport.RecordingRenderContext context = context();
+    root.layout(UiRect.viewport(240f, 200f), context);
+
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(20f, 62f, 0)));
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(20f, 190f, 0)));
+    assertTrue(selected.isEmpty(), "release outside the pressed row must not select");
+
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(20f, 62f, 0)));
+    assertTrue(root.releasePointerCapture());
+    assertFalse(root.dispatchInput(UiInputEventV1.pointerUp(20f, 62f, 0)));
+    assertTrue(selected.isEmpty(), "lost pointer capture must discard the pending row");
+
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(20f, 62f, 0)));
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerUp(20f, 62f, 0)));
+    assertEquals(Collections.singletonList(Integer.valueOf(1)), selected);
   }
 
   @Test

@@ -871,6 +871,21 @@ public final class OrdersDashboardViewV1 extends UiContainer implements Retained
       invalidate(bounds());
     }
 
+    @Override
+    protected void onPointerCaptureCancelled() {
+      if (pressedIndex < 0) {
+        return;
+      }
+      // 宿主确认主键已抬起但释放事件丢失时，丢弃挂起卡号，避免后续无关抬起误选旧委托。
+      pressedIndex = -1;
+      invalidate(bounds());
+    }
+
+    /** 返回当前按下挂起的卡是否会在该释放点提交；数据链观察器只在真实完成点击时记录动作。 */
+    boolean activatesAt(float x, float y) {
+      return pressedIndex >= 0 && indexAt(x, y) == pressedIndex;
+    }
+
     private UiRect cardRect(int index, float cardW) {
       int column = index % 2;
       int row = index / 2;

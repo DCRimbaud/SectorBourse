@@ -1,7 +1,7 @@
 /*
  * 职责：用真实列宽、逐格文本测量、行高、整行 hover/选中底色和语义列绘制 retained 数据表。
  * 输入/输出：列规格与行内容输出自然表格高度、单元格行和可选选中行回调。
- * 不变量：每行列数一致；列宽由共享权重布局计算；单元格不得越过自己的列矩形。
+ * 不变量：每行列数一致；列宽由共享权重布局计算；单元格不得越过自己的列矩形；可交互表格只在同一行内释放并闭合指针捕获后提交选择。
  * 边界：不排序、不格式化业务值、不补造数据、不拥有 ScrollView 或页面状态。
  * 失败语义：空列、列数不一致、非法权重和负索引在构造或更新时拒绝。
  * 最近修改：2026-12-17。
@@ -140,6 +140,8 @@ public final class Table extends UiNode {
   private boolean[] rowVisible = new boolean[0];
   private int selectedIndex = -1;
   private int hoveredIndex = -1;
+  // 指针按下只挂起起点行，必须等同一行内松开才提交选择；宿主丢失抬起时会通知取消。
+  private int pressedIndex = -1;
 
   /** 只有存在行选择消费者时才属于交互控件；纯只读表格不要求动作绑定。 */
   public boolean isInteractive() {
@@ -149,6 +151,15 @@ public final class Table extends UiNode {
   /** 返回该点是否命中一个可选数据行；表头、空白和越界区域不触发动作观察。 */
   public boolean selectsRowAt(float x, float y) {
     return selectionListener != null && rowIndexAt(x, y) >= 0;
+  }
+
+  /**
+   * 返回当前按下挂起的行是否会在该点松开时真正触发选择。
+   *
+   * <p>数据链观察器必须在 pointer-up 且释放点仍落在同一行时调用；按下或拖出后取消不能提前记为一次动作，否则失败/取消的点击也会污染动作证据。
+   */
+  public boolean activatesRowAt(float x, float y) {
+    return selectionListener != null && pressedIndex >= 0 && rowIndexAt(x, y) == pressedIndex;
   }
 
   /** 创建没有行的表格；仍会测量表头。 */
@@ -404,27 +415,57 @@ public final class Table extends UiNode {
       }
       return false;
     }
-    if (event.kind() != UiInputEventV1.Kind.POINTER_DOWN || rows.isEmpty()) {
+    if (!isInteractive() || rows.isEmpty()) {
       return false;
     }
-    int index = rowIndexAt(event.x(), event.y());
-    if (index < 0) {
-      return false;
+    if (event.kind() == UiInputEventV1.Kind.POINTER_DOWN) {
+      int index = rowIndexAt(event.x(), event.y());
+      if (index < 0) {
+        return false;
+      }
+      // 先锁定按下起点并保持捕获；真正的 selectedIndex 与回调只在原行内的 pointer-up 提交。
+      pressedIndex = index;
+      hoveredIndex = index;
+      invalidate(UiBoxes.contentBox(bounds(), style().padding()).toRect());
+      return true;
     }
-    selectedIndex = index;
-    invalidate(UiBoxes.contentBox(bounds(), style().padding()).toRect());
-    if (selectionListener != null) {
-      selectionListener.selected(rows.get(index), index);
+    if (event.kind() == UiInputEventV1.Kind.POINTER_UP && pressedIndex >= 0) {
+      int released = rowIndexAt(event.x(), event.y());
+      int pressed = pressedIndex;
+      pressedIndex = -1;
+      UiRect content = UiBoxes.contentBox(bounds(), style().padding()).toRect();
+      invalidate(content);
+      if (released != pressed || pressed >= rows.size()) {
+        return true;
+      }
+      selectedIndex = pressed;
+      invalidate(content);
+      if (selectionListener != null) {
+        selectionListener.selected(rows.get(pressed), pressed);
+      }
+      return true;
     }
-    return true;
+    return false;
   }
 
   @Override
   protected void onPointerExit() {
-    if (hoveredIndex == -1) {
+    if (hoveredIndex == -1 && pressedIndex == -1) {
       return;
     }
     hoveredIndex = -1;
+    // 捕获期间的移动不会触发这里；只有滚动平移或真实移出且未捕获时才清理，防止残留按压。
+    pressedIndex = -1;
+    invalidate(bounds());
+  }
+
+  @Override
+  protected void onPointerCaptureCancelled() {
+    if (pressedIndex < 0) {
+      return;
+    }
+    // 宿主确认主键已抬起但释放事件丢失时，必须丢弃挂起起点，不能留下“下次松开仍提交”的幽灵选择。
+    pressedIndex = -1;
     invalidate(bounds());
   }
 
@@ -469,6 +510,7 @@ public final class Table extends UiNode {
     rowVisible = new boolean[rows.size()];
     selectedIndex = -1;
     hoveredIndex = -1;
+    pressedIndex = -1;
   }
 
   private void layout(MeasureSpec widthSpec, int measuredWidth, UiTextMeasureContext context) {

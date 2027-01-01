@@ -1,7 +1,7 @@
 /*
  * 职责：绘制账户持仓表的固定行高、八列文本、方向芯片、占比轨道、悬停与选中反馈，并分发持仓选择动作。
  * 数据流：AccountDashboardContentV1.PositionsV1 提供不可变行模型和选择回调，本节点只负责滚动内容测量、命中和绘制。
- * 不变量：行高固定 52px；点击只选择检查器目标，不直接修改仓位、资金或账本；选中索引必须与行集合边界一致。
+ * 不变量：行高固定 52px；只有按下后在同一行释放才选择检查器目标，取消捕获或行外释放不触发；不直接修改仓位、资金或账本；选中索引必须与行集合边界一致。
  * 边界：作为顶层生产 UiNode 进入数据链清单和类加载器方法校验；不读取会话、存档或外层 View 私有状态。
  * 失败语义：空行集合按零内容高度布局，越界命中返回 false；构造时要求行列表非空值且元素非 null。
  */
@@ -23,6 +23,8 @@ final class AccountPositionRowsViewV1 extends UiNode {
   private final AccountDashboardUiSupportV1.PreparedText[][] cells;
   private int selectedIndex = -1;
   private int hoveredIndex = -1;
+  // pointer-down 只记录待提交行；释放点必须回到同一行才通知回调，取消捕获则直接丢弃。
+  private int pressedIndex = -1;
 
   AccountPositionRowsViewV1(
       List<AccountDashboardContentV1.PositionRowV1> rows, String selectedRowId) {
@@ -181,26 +183,55 @@ final class AccountPositionRowsViewV1 extends UiNode {
       }
       return false;
     }
-    if (event.kind() != UiInputEventV1.Kind.POINTER_DOWN) {
-      return false;
+    if (event.kind() == UiInputEventV1.Kind.POINTER_DOWN) {
+      int index = rowAt(event.x(), event.y());
+      if (index < 0) {
+        return false;
+      }
+      pressedIndex = index;
+      hoveredIndex = index;
+      invalidate(bounds());
+      return true;
     }
-    int index = rowAt(event.x(), event.y());
-    if (index < 0) {
-      return false;
+    if (event.kind() == UiInputEventV1.Kind.POINTER_UP && pressedIndex >= 0) {
+      int released = rowAt(event.x(), event.y());
+      int pressed = pressedIndex;
+      pressedIndex = -1;
+      if (released == pressed && pressed < rows.size()) {
+        // 只有原行内松开才切换检查器目标并调用真实选择回调；拖出或取消保持原选中不变。
+        selectedIndex = pressed;
+        rows.get(pressed).selectionAction().run();
+      }
+      invalidate(bounds());
+      return true;
     }
-    selectedIndex = index;
-    rows.get(index).selectionAction().run();
-    invalidate(bounds());
-    return true;
+    return false;
   }
 
   @Override
   protected void onPointerExit() {
-    if (hoveredIndex == -1) {
+    if (hoveredIndex == -1 && pressedIndex == -1) {
       return;
     }
     hoveredIndex = -1;
+    // 指针被 UiRoot 捕获时离开不会进入此回调；滚动平移或真实未捕获移出则同时丢弃按压。
+    pressedIndex = -1;
     invalidate(bounds());
+  }
+
+  @Override
+  protected void onPointerCaptureCancelled() {
+    if (pressedIndex < 0) {
+      return;
+    }
+    // 宿主按键轮询确认抬起但丢失 pointer-up 时，丢弃挂起行，避免下一次独立抬起误选旧行。
+    pressedIndex = -1;
+    invalidate(bounds());
+  }
+
+  /** 返回按下挂起行是否会在给定释放点真正提交；仅由数据链观察器在 pointer-up 时查询。 */
+  boolean activatesAt(float x, float y) {
+    return pressedIndex >= 0 && rowAt(x, y) == pressedIndex;
   }
 
   private int rowAt(float x, float y) {

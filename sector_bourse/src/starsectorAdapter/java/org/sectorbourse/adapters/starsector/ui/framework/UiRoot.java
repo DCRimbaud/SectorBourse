@@ -434,21 +434,9 @@ public final class UiRoot {
     }
     boolean observes =
         event.kind() == UiInputEventV1.Kind.POINTER_UP
-                && ((node instanceof Button
-                        && ((Button) node).bounds().contains(event.x(), event.y()))
-                    || (node instanceof GlyphButton
-                        && ((GlyphButton) node).bounds().contains(event.x(), event.y()))
-                    || (node instanceof TradingSliderV1
-                        && ((TradingSliderV1) node).bounds().contains(event.x(), event.y()))
-                    || (node instanceof TradingTextFieldV1
-                        && ((TradingTextFieldV1) node).bounds().contains(event.x(), event.y()))
-                    || (node instanceof SectorHeatmapV1
-                        && ((SectorHeatmapV1) node).activatesAt(event.x(), event.y())))
+                && activatesOnPointerUp(node, event.x(), event.y())
             || event.kind() == UiInputEventV1.Kind.POINTER_DOWN
-                && ((node instanceof Tabs && ((Tabs) node).hitsTabAt(event.x(), event.y()))
-                    || (node instanceof Table
-                        && ((Table) node).isInteractive()
-                        && ((Table) node).selectsRowAt(event.x(), event.y())))
+                && activatesOnPointerDown(node, event.x(), event.y())
             || event.kind() == UiInputEventV1.Kind.WHEEL && node instanceof PriceChartCanvasV1
             || event.kind() == UiInputEventV1.Kind.POINTER_MOVE
                 && event.primaryButtonDown()
@@ -456,6 +444,43 @@ public final class UiRoot {
     if (observes) {
       observeInteractiveAction(node, "pointer");
     }
+  }
+
+  /**
+   * 判断 pointer-up 是否真正闭合了一次控件动作。
+   *
+   * <p>只检查“点在范围内”对行表和复合按钮还不够：表格、持仓行、委托卡、热力图与开关都要求同一次按下的释放点仍落在原目标， 否则取消捕获、拖出或宿主先用 release-move 再补 up
+   * 时，会把失败点击误记成生产动作。
+   */
+  private static boolean activatesOnPointerUp(UiNode node, float x, float y) {
+    return (node instanceof Button
+            && ((Button) node).isPressed()
+            && ((Button) node).bounds().contains(x, y))
+        || (node instanceof GlyphButton
+            && ((GlyphButton) node).isPressed()
+            && ((GlyphButton) node).bounds().contains(x, y))
+        || (node instanceof TradingSliderV1 && ((TradingSliderV1) node).isDragging())
+        || (node instanceof TradingTextFieldV1 && ((TradingTextFieldV1) node).isDraggingSelection())
+        || (node instanceof SectorHeatmapV1 && ((SectorHeatmapV1) node).activatesAt(x, y))
+        || (node instanceof Table && ((Table) node).activatesRowAt(x, y))
+        || (node instanceof AccountPositionRowsViewV1
+            && ((AccountPositionRowsViewV1) node).activatesAt(x, y))
+        || (node instanceof OrdersDashboardViewV1.CardsBody
+            && ((OrdersDashboardViewV1.CardsBody) node).activatesAt(x, y))
+        || (node instanceof UiToggleSwitchV1 && ((UiToggleSwitchV1) node).activatesAt(x, y));
+  }
+
+  /**
+   * 判断 pointer-down 是否本身就是已完成动作。
+   *
+   * <p>页签与日历格保持“按下即选择”的原生交互；日历只在可用的真实日期格上记录，禁用格和空槽位不计入。
+   */
+  private static boolean activatesOnPointerDown(UiNode node, float x, float y) {
+    return (node instanceof Tabs && ((Tabs) node).hitsTabAt(x, y))
+        || (node instanceof AccountCalendarBodyViewsV1.MonthBody
+            && ((AccountCalendarBodyViewsV1.MonthBody) node).activatesAt(x, y))
+        || (node instanceof AccountCalendarBodyViewsV1.YearBody
+            && ((AccountCalendarBodyViewsV1.YearBody) node).activatesAt(x, y));
   }
 
   private void observeInteractiveAction(UiNode node, String path) {
@@ -492,6 +517,10 @@ public final class UiRoot {
       return (key == UiInputEventV1.KEY_ENTER || key == UiInputEventV1.KEY_SPACE)
           && ((SectorHeatmapV1) node).hasFocusedTile();
     }
+    if (node instanceof UiToggleSwitchV1) {
+      return ((UiToggleSwitchV1) node).isEnabled()
+          && (key == UiInputEventV1.KEY_ENTER || key == UiInputEventV1.KEY_SPACE);
+    }
     return false;
   }
 
@@ -507,6 +536,9 @@ public final class UiRoot {
     }
     if (node instanceof TradingSliderV1) {
       return ((TradingSliderV1) node).isEnabled();
+    }
+    if (node instanceof UiToggleSwitchV1) {
+      return ((UiToggleSwitchV1) node).isEnabled();
     }
     return true;
   }
@@ -527,6 +559,8 @@ public final class UiRoot {
   }
 
   private static boolean isInteractiveNode(UiNode node) {
+    // 复合控制节点必须在这里与 UiProductionDataChainV1.INPUT_OVERRIDE_TYPES 保持同步：
+    // 漏列会让未绑定节点逃过首次绘制体检，也会让真实动作无法沿 retained 父链归到绑定。
     return node instanceof Button
         || node instanceof GlyphButton
         || node instanceof Tabs
@@ -534,7 +568,12 @@ public final class UiRoot {
         || node instanceof TradingSliderV1
         || node instanceof PriceChartCanvasV1
         || node instanceof Table && ((Table) node).isInteractive()
-        || node instanceof SectorHeatmapV1 && ((SectorHeatmapV1) node).isInteractive();
+        || node instanceof SectorHeatmapV1 && ((SectorHeatmapV1) node).isInteractive()
+        || node instanceof AccountPositionRowsViewV1
+        || node instanceof OrdersDashboardViewV1.CardsBody
+        || node instanceof UiToggleSwitchV1
+        || node instanceof AccountCalendarBodyViewsV1.MonthBody
+        || node instanceof AccountCalendarBodyViewsV1.YearBody;
   }
 
   private static UiDataChainBindingV1 controlBinding(UiNode node) {

@@ -169,6 +169,11 @@ final class UiToggleSwitchV1 extends UiNode {
     invalidate(bounds());
   }
 
+  /** 返回当前按下动作是否会在该释放点真正切换；供数据链观察器在 pointer-up 时判定完成动作。 */
+  boolean activatesAt(float x, float y) {
+    return enabled && pressed && bounds().contains(x, y);
+  }
+
   private void toggle() {
     on = !on;
     invalidate(bounds());
