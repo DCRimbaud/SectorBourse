@@ -849,6 +849,17 @@ public final class AccountDashboardContentV1 {
 
   /** 底部账户动态卡；未选中的集合保持空，视图只读取当前活动类型。 */
   public static final class ActivityV1 {
+    /**
+     * 三个动态页签各自独立的上限；超出的旧记录只退出 UI 动态流，不删除账本或风险事实。
+     *
+     * <p>账本流水比成交和风险事件更密集，保留 200 条可覆盖更长的交易活动；成交与风险各保留 100 条，配合现有滚动正文既能快速回看近期行为，也把 retained
+     * 子节点数量限制在可控范围。 三个上限必须分别执行，不能共享“总数 400”预算，否则某一类高频事件会挤掉其他页签。
+     */
+    public static final int LEDGER_LIMIT = 200;
+
+    public static final int FILL_LIMIT = 100;
+    public static final int RISK_LIMIT = 100;
+
     private final String title;
     private final List<ActivityTabV1> tabs;
     private final ActivityKindV1 selectedKind;
@@ -862,8 +873,7 @@ public final class AccountDashboardContentV1 {
     private final String riskCaption;
     private final String countCaption;
     private final String emptyMessage;
-    private final String periodLabel;
-    private final Runnable periodAction;
+    private final String feedLimitLabel;
 
     public ActivityV1(
         String title,
@@ -879,8 +889,7 @@ public final class AccountDashboardContentV1 {
         String riskCaption,
         String countCaption,
         String emptyMessage,
-        String periodLabel,
-        Runnable periodAction) {
+        String feedLimitLabel) {
       this.title = requireText(title, "activity title");
       if (tabs == null || tabs.size() != 3) {
         throw new IllegalArgumentException("account activity requires three tabs");
@@ -899,9 +908,11 @@ public final class AccountDashboardContentV1 {
       }
       this.tabs = Collections.unmodifiableList(copiedTabs);
       this.selectedKind = Objects.requireNonNull(selectedKind, "selected activity kind");
-      this.ledgerRows = immutable(ledgerRows, "ledger rows");
-      this.fillRows = immutable(fillRows, "fill rows");
-      this.riskRows = immutable(riskRows, "risk rows");
+      // 内容模型也执行相同的独立上限，防止未来新增 Presenter 或夹具绕过生产者裁剪，
+      // 把无界历史直接塞进 retained 视图；越界属于契约错误，不能静默丢行后掩盖调用方 bug。
+      this.ledgerRows = immutableBounded(ledgerRows, LEDGER_LIMIT, "ledger rows");
+      this.fillRows = immutableBounded(fillRows, FILL_LIMIT, "fill rows");
+      this.riskRows = immutableBounded(riskRows, RISK_LIMIT, "risk rows");
       if (ledgerHeaders == null || ledgerHeaders.size() != 5) {
         throw new IllegalArgumentException("ledger activity requires five headers");
       }
@@ -923,8 +934,9 @@ public final class AccountDashboardContentV1 {
       this.riskCaption = requireText(riskCaption, "risk activity caption");
       this.countCaption = optionalText(countCaption);
       this.emptyMessage = requireText(emptyMessage, "activity empty message");
-      this.periodLabel = requireText(periodLabel, "activity period label");
-      this.periodAction = Objects.requireNonNull(periodAction, "activity period action");
+      // 这是不可点击的上限说明，不是筛选按钮。文案必须明确告诉玩家只展示最近多少条，
+      // 避免滚动到末尾后误以为更早的记录已经丢失或还需要另一个“全部”开关。
+      this.feedLimitLabel = requireText(feedLimitLabel, "activity feed limit label");
     }
 
     public String title() {
@@ -979,12 +991,8 @@ public final class AccountDashboardContentV1 {
       return emptyMessage;
     }
 
-    public String periodLabel() {
-      return periodLabel;
-    }
-
-    public Runnable periodAction() {
-      return periodAction;
+    public String feedLimitLabel() {
+      return feedLimitLabel;
     }
   }
 
@@ -1047,6 +1055,24 @@ public final class AccountDashboardContentV1 {
       for (T value : values) {
         copied.add(Objects.requireNonNull(value, label));
       }
+    }
+    return Collections.unmodifiableList(copied);
+  }
+
+  /** 深复制有界展示集合；超过约定上限直接拒绝，不留下半截可渲染内容。 */
+  private static <T> List<T> immutableBounded(List<T> values, int maximumSize, String label) {
+    if (maximumSize <= 0) {
+      throw new IllegalArgumentException("immutable collection maximum must be positive");
+    }
+    List<T> copied = new ArrayList<T>(Math.min(values == null ? 0 : values.size(), maximumSize));
+    if (values == null) {
+      return Collections.unmodifiableList(copied);
+    }
+    for (T value : values) {
+      if (copied.size() >= maximumSize) {
+        throw new IllegalArgumentException(label + " exceeds limit " + maximumSize);
+      }
+      copied.add(Objects.requireNonNull(value, label));
     }
     return Collections.unmodifiableList(copied);
   }

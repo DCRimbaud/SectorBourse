@@ -226,7 +226,6 @@ class AccountRetainedViewsV1Test {
     for (AccountDashboardContentV1.ActivityTabV1 tab : dashboard.activity().tabs()) {
       tab.activation().run();
     }
-    dashboard.activity().periodAction().run();
 
     AccountInspectorContentV1 wallet = AccountFixtureContentV1.walletInspector(actual::add);
     wallet.transfer().amountInput().listener().changed("1000");
@@ -275,6 +274,23 @@ class AccountRetainedViewsV1Test {
           UiProductionDataChainV1.handlesAction(action),
           "account fixture emitted unregistered action: " + action);
     }
+    assertFalse(UiProductionDataChainV1.handlesAction("sxb.account.activity.period.toggle"));
+  }
+
+  @Test
+  void accountActivityUsesStaticRetentionLimitsInsteadOfClickablePeriodButton() {
+    AccountDashboardContentV1 dashboard =
+        AccountFixtureContentV1.dashboard(AccountActivityModeV1.LEDGER, ignored -> {});
+    AccountDashboardContentV1.ActivityV1 activity = dashboard.activity();
+    assertEquals(200, AccountDashboardContentV1.ActivityV1.LEDGER_LIMIT);
+    assertEquals(100, AccountDashboardContentV1.ActivityV1.FILL_LIMIT);
+    assertEquals(100, AccountDashboardContentV1.ActivityV1.RISK_LIMIT);
+    assertEquals("最近 200 条", activity.feedLimitLabel());
+
+    AccountActivityPanelViewV1 panel = new AccountActivityPanelViewV1(activity);
+    // 上限提示是静态文字，不能占用 Tab 顺序或进入焦点链，也不能伪装成可点击筛选按钮。
+    assertEquals(2, panel.focusTargets().size());
+    assertFalse(panel.focusTargets().stream().anyMatch(node -> node instanceof Button));
   }
 
   @Test

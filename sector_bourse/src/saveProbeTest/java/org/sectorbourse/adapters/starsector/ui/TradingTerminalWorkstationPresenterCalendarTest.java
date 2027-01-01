@@ -6,11 +6,13 @@ package org.sectorbourse.adapters.starsector.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.adapters.starsector.ui.framework.AccountDashboardContentV1;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.runtime.AccountDailyHistoryEntryV1;
 import org.sectorbourse.contracts.runtime.CommittedPriceSampleV1;
@@ -70,14 +72,36 @@ final class TradingTerminalWorkstationPresenterCalendarTest {
     assertEquals(
         "207-01-01", TradingTerminalWorkstationPresenterV1.ordersCompactGameDay(firstDayOf207));
     assertEquals(
-        "206-12-30",
-        TradingTerminalWorkstationPresenterV1.accountActivityTime(lastDayOf206, 3L, false));
+        "206-12-30  T03",
+        TradingTerminalWorkstationPresenterV1.accountActivityTime(lastDayOf206, 3L));
     assertEquals(
-        "12-30  T03",
-        TradingTerminalWorkstationPresenterV1.accountActivityTime(lastDayOf206, 3L, true));
-    assertEquals(
-        "207-01-01",
-        TradingTerminalWorkstationPresenterV1.accountActivityTime(firstDayOf207, 0L, false));
+        "207-01-01  T00",
+        TradingTerminalWorkstationPresenterV1.accountActivityTime(firstDayOf207, 0L));
+  }
+
+  @Test
+  void accountActivityFeedKeepsNewestPrefixInsideIndependentLimits() {
+    List<Integer> newestFirst = new ArrayList<Integer>();
+    for (int index = 0; index < 260; index++) {
+      newestFirst.add(Integer.valueOf(index));
+    }
+    List<Integer> ledger =
+        TradingTerminalWorkstationPresenterV1.activityFeedWindow(
+            newestFirst, AccountDashboardContentV1.ActivityV1.LEDGER_LIMIT);
+    List<Integer> fills =
+        TradingTerminalWorkstationPresenterV1.activityFeedWindow(
+            newestFirst, AccountDashboardContentV1.ActivityV1.FILL_LIMIT);
+    assertEquals(200, ledger.size());
+    assertEquals(Integer.valueOf(0), ledger.get(0));
+    assertEquals(Integer.valueOf(199), ledger.get(199));
+    assertEquals(100, fills.size());
+    assertEquals(Integer.valueOf(0), fills.get(0));
+    assertEquals(Integer.valueOf(99), fills.get(99));
+    assertEquals(260, newestFirst.size());
+    assertTrue(
+        TradingTerminalWorkstationPresenterV1.activityFeedWindow(
+                Arrays.asList(Integer.valueOf(7)), 100)
+            .contains(Integer.valueOf(7)));
   }
 
   @Test

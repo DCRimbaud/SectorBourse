@@ -7307,10 +7307,6 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     if (mode == null || mode == AccountActivityModeV1.CALENDAR) {
       mode = AccountActivityModeV1.LEDGER;
     }
-    boolean monthOnly = session().accountActivityCurrentMonthOnly;
-    long today = session().accountCalendarToday();
-    long monthStart = today < 0L ? -1L : (today / 30L) * 30L;
-    long monthEnd = monthStart < 0L ? -1L : monthStart + 30L;
     List<AccountDashboardContentV1.ActivityTabV1> tabs =
         Arrays.asList(
             activityTab(
@@ -7336,11 +7332,11 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 : AccountDashboardContentV1.ActivityKindV1.LEDGER;
     List<AccountDashboardContentV1.LedgerRowV1> ledgerRows =
         selectedKind == AccountDashboardContentV1.ActivityKindV1.LEDGER
-            ? accountDashboardLedgerRows(snapshot, monthOnly, monthStart, monthEnd)
+            ? accountDashboardLedgerRows(snapshot)
             : Collections.<AccountDashboardContentV1.LedgerRowV1>emptyList();
     List<AccountDashboardContentV1.FillRowV1> fillRows =
         selectedKind == AccountDashboardContentV1.ActivityKindV1.FILLS
-            ? accountDashboardFillRows(snapshot, monthOnly, monthStart, monthEnd)
+            ? accountDashboardFillRows(snapshot)
             : Collections.<AccountDashboardContentV1.FillRowV1>emptyList();
     List<AccountDashboardContentV1.RiskEventRowV1> riskRows =
         selectedKind == AccountDashboardContentV1.ActivityKindV1.RISK
@@ -7378,11 +7374,31 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         session().label("sxb.ui.account.activity.risk", "Risk events"),
         countCaption,
         session().label("sxb.ui.account.activity.empty", "No recent activity."),
-        monthOnly
-            ? session().label("sxb.ui.account.period.month", "This month")
-            : session().label("sxb.ui.account.period.all", "All"),
-        () ->
-            buttonPressed(TradingTerminalSessionController.OPTION_ACCOUNT_ACTIVITY_PERIOD_TOGGLE));
+        accountActivityLimitLabel(selectedKind));
+  }
+
+  /**
+   * 返回当前动态页签的静态保留上限说明。
+   *
+   * <p>上限按页签独立：账本 200 条、成交 100 条、风险事件 100 条。这里只格式化玩家提示， 不注册按钮动作；真正的裁剪由各 row builder 在构造行对象前完成，三者共享
+   * ActivityV1 常量。
+   */
+  private String accountActivityLimitLabel(AccountDashboardContentV1.ActivityKindV1 kind) {
+    int limit;
+    switch (kind) {
+      case FILLS:
+        limit = AccountDashboardContentV1.ActivityV1.FILL_LIMIT;
+        break;
+      case RISK:
+        limit = AccountDashboardContentV1.ActivityV1.RISK_LIMIT;
+        break;
+      case LEDGER:
+      default:
+        limit = AccountDashboardContentV1.ActivityV1.LEDGER_LIMIT;
+        break;
+    }
+    return String.format(
+        Locale.ROOT, session().label("sxb.ui.account.activity.limit", "Latest %d"), limit);
   }
 
   AccountDashboardContentV1.ActivityTabV1 activityTab(
@@ -7414,19 +7430,18 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   }
 
   List<AccountDashboardContentV1.LedgerRowV1> accountDashboardLedgerRows(
-      CommittedSnapshotV1 snapshot, boolean monthOnly, long monthStart, long monthEnd) {
-    List<AccountDashboardContentV1.LedgerRowV1> rows = new ArrayList<>();
-    for (AccountLedgerEventV1 event : snapshot.account().recentLedgerEvents()) {
-      if (monthOnly
-          && monthStart >= 0L
-          && (event.gameDay() < monthStart || event.gameDay() >= monthEnd)) {
-        continue;
-      }
+      CommittedSnapshotV1 snapshot) {
+    List<AccountLedgerEventV1> events =
+        activityFeedWindow(
+            snapshot.account().recentLedgerEvents(),
+            AccountDashboardContentV1.ActivityV1.LEDGER_LIMIT);
+    List<AccountDashboardContentV1.LedgerRowV1> rows = new ArrayList<>(events.size());
+    for (AccountLedgerEventV1 event : events) {
       long cashDelta =
           event.cashFreeMinorDelta() != 0L ? event.cashFreeMinorDelta() : event.cashMinorDelta();
       rows.add(
           new AccountDashboardContentV1.LedgerRowV1(
-              accountActivityTime(event.gameDay(), event.transactionTick(), monthOnly),
+              accountActivityTime(event.gameDay(), event.transactionTick()),
               ledgerShortType(event.kind()),
               ledgerTypeTone(event.kind()),
               ledgerShortDescription(event),
@@ -7437,23 +7452,20 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     return rows;
   }
 
-  List<AccountDashboardContentV1.FillRowV1> accountDashboardFillRows(
-      CommittedSnapshotV1 snapshot, boolean monthOnly, long monthStart, long monthEnd) {
+  List<AccountDashboardContentV1.FillRowV1> accountDashboardFillRows(CommittedSnapshotV1 snapshot) {
+    // recentFills() 从 Rust fills_view 到严格类型映射器都按“最新在前、同日 fillId 倒序”
+    // 校验并冻结；这里不得再次 reverse，否则动态流会从最新变成最旧。窗口只复制前 100 条引用，
+    // 行对象也只构造这 100 条，不为被裁掉的旧成交创建字符串、颜色或子节点。
     List<CashTradingAccountReadViewV1.FillV1> fills =
-        new ArrayList<>(snapshot.account().recentFills());
-    Collections.reverse(fills);
-    List<AccountDashboardContentV1.FillRowV1> rows = new ArrayList<>();
+        activityFeedWindow(
+            snapshot.account().recentFills(), AccountDashboardContentV1.ActivityV1.FILL_LIMIT);
+    List<AccountDashboardContentV1.FillRowV1> rows = new ArrayList<>(fills.size());
     for (CashTradingAccountReadViewV1.FillV1 fill : fills) {
-      if (monthOnly
-          && monthStart >= 0L
-          && (fill.gameDay() < monthStart || fill.gameDay() >= monthEnd)) {
-        continue;
-      }
       OptionalLong realized = fill.realizedPnlMinorUnits();
       long realizedValue = realized.isPresent() ? realized.getAsLong() : 0L;
       rows.add(
           new AccountDashboardContentV1.FillRowV1(
-              accountActivityTime(fill.gameDay(), fill.transactionTick(), monthOnly),
+              accountActivityTime(fill.gameDay(), fill.transactionTick()),
               session().sideText(fill.side()),
               fill.side() == OrderSide.BUY ? UiSemanticToneV1.POSITIVE : UiSemanticToneV1.NEGATIVE,
               session().instrumentDisplayName(fill.instrumentId()),
@@ -7470,8 +7482,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   List<AccountDashboardContentV1.RiskEventRowV1> accountDashboardRiskRows(
       CommittedSnapshotV1 snapshot) {
     RiskEventTimelineViewV1 timeline = session().riskTimeline(snapshot);
-    List<AccountDashboardContentV1.RiskEventRowV1> rows = new ArrayList<>();
-    for (RiskEventTimelineViewV1.EventV1 event : timeline.events()) {
+    // ABI77 返回按 tick/sequence 倒序的事件；共享风险时间线仍保留全量给诊断与其他页面，
+    // 账户动态只在视图窗口处截取最新 100 条，不得反向修改共享 timeline 的数据语义。
+    List<RiskEventTimelineViewV1.EventV1> events =
+        activityFeedWindow(timeline.events(), AccountDashboardContentV1.ActivityV1.RISK_LIMIT);
+    List<AccountDashboardContentV1.RiskEventRowV1> rows = new ArrayList<>(events.size());
+    for (RiskEventTimelineViewV1.EventV1 event : events) {
       String description =
           event.kind() == RiskEventTimelineViewV1.EventKindV1.MARKET && !event.detail().isEmpty()
               ? session().instrumentDisplayName(event.detail())
@@ -7487,6 +7503,27 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
               session().riskEventKindText(event.kind())));
     }
     return rows;
+  }
+
+  /**
+   * 截取已按最新在前排列的活动源，并在复制边界拒绝非法上限或空元素。
+   *
+   * <p>防复发：调用方不得先把完整历史复制再 reverse，更不能在循环里 skip 到末尾才截断； 该窗口最多复制 {@code maximumRows}
+   * 个引用，确保后续展示对象只为真正保留的新条目构造。 返回值是不可修改的，源列表顺序保持不变；裁剪只影响 UI 动态流，不删除持久化账本、成交或风险事实。
+   */
+  static <T> List<T> activityFeedWindow(List<T> newestFirst, int maximumRows) {
+    if (maximumRows <= 0) {
+      throw new IllegalArgumentException("activity feed limit must be positive");
+    }
+    if (newestFirst == null || newestFirst.isEmpty()) {
+      return Collections.emptyList();
+    }
+    int retained = Math.min(newestFirst.size(), maximumRows);
+    List<T> window = new ArrayList<>(retained);
+    for (int index = 0; index < retained; index++) {
+      window.add(Objects.requireNonNull(newestFirst.get(index), "activity feed source"));
+    }
+    return Collections.unmodifiableList(window);
   }
 
   static UiSemanticToneV1 riskSeverityTone(RiskEventTimelineViewV1.SeverityV1 severity) {
@@ -7519,16 +7556,15 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   }
 
   /**
-   * 按当前时间筛选范围格式化账户活动时间。
+   * 把账户动态时间格式化为“完整游戏历日期 + tick”。
    *
-   * <p>“本月”视图只需要月日与 tick，控制列宽；“全部”视图会包含多个游戏周期，直接显示完整游戏历日期 才能避免 206-12-30 与 207-12-30
-   * 被误认成同一天。时间列本身已有省略号保护，因此这里优先保留 可判定日期的周期信息，而不是继续截断到月日。
+   * <p>动态流已改为跨月、跨年的最近 N 条滚动窗口，不能再使用只有月日的紧凑格式，否则 206-12-30 与 207-12-30 会在同一列表中显示成同一天；追加 tick
+   * 又能区分同一天内的 多笔成交、费用与风险事件。这里始终保留完整周期信息，由视图列宽负责缩放。
    */
-  static String accountActivityTime(long gameDay, long tick, boolean monthOnly) {
-    if (monthOnly) {
-      return accountEventTime(Math.max(0L, gameDay), tick);
-    }
-    return StarsectorCampaignTime.gameDate(Math.max(0L, gameDay));
+  static String accountActivityTime(long gameDay, long tick) {
+    return StarsectorCampaignTime.gameDate(Math.max(0L, gameDay))
+        + "  T"
+        + String.format(Locale.ROOT, "%02d", Math.max(0L, tick));
   }
 
   /**

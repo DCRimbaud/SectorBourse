@@ -1932,13 +1932,6 @@ public final class UiProductionDataChainV1 {
         "account.positions");
     addControl(
         result,
-        "@account-activity-period",
-        "account",
-        "account.activity.visible_count",
-        "sxb.account.activity.period.toggle",
-        "account.activity.rows");
-    addControl(
-        result,
         "market-enter-trade",
         "market",
         "market.inspector",

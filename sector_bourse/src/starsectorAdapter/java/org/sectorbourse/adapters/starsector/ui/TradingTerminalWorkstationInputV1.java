@@ -161,7 +161,6 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     session().ordersSortRecentFirst = true;
     session().accountActivityMode = AccountActivityModeV1.LEDGER;
     session().accountActivityPage = 0;
-    session().accountActivityCurrentMonthOnly = true;
     session().accountCalendarCycle = Long.MIN_VALUE;
     session().accountCalendarMonth = 1;
     session().accountCalendarSelectedDay = Long.MIN_VALUE;

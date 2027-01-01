@@ -34,6 +34,17 @@ public final class AccountFixtureContentV1 {
     return zhHans;
   }
 
+  /**
+   * 仅用于离线预览的新增双语夹具文案。
+   *
+   * <p>现有通用 copy() 仍是单语夹具入口，不在本批扩大改动面；活动上限标签需要在中英文预览 里各自显示正确文本，因此直接读取预览渲染器设置的 locale
+   * 系统属性。生产页面不使用该夹具， 而由 Presenter 从正式本地化目录注入。
+   */
+  private static String previewLocalizedCopy(String zhHans, String enUs) {
+    String locale = System.getProperty("sxb.preview.locale", "zh-CN");
+    return locale.toLowerCase(Locale.ROOT).startsWith("en") ? enUs : zhHans;
+  }
+
   public static ContextHeaderContentV1 calendarHeader(boolean year, boolean percent) {
     String period = year ? copy("206 年", "Year 206") : copy("206 年 3 月", "Mar 206");
     String total =
@@ -386,8 +397,7 @@ public final class AccountFixtureContentV1 {
         "风险事件",
         "共 4 笔",
         "暂无记录",
-        "本月",
-        () -> actions.accept("sxb.account.activity.period.toggle"));
+        previewLocalizedCopy("最近 200 条", "Latest 200"));
   }
 
   public static AccountInspectorContentV1 walletInspector(Consumer<String> actionSink) {

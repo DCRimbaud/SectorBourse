@@ -1,7 +1,7 @@
 /*
- * 职责：绘制账户底部活动卡，提供三页签、月份动作以及账本/成交/风险事件的独立滚动正文。
+ * 职责：绘制账户底部活动卡，提供三页签、固定条数上限说明以及账本/成交/风险事件的独立滚动正文。
  * 数据流：只消费 AccountDashboardContentV1.ActivityV1，不读取账本或风险业务，也不重新推导颜色与比例。
- * 不变量：页签始终三个且只选中一个；滚动区只有一个 owner；风险时间线、成交与账本共享页签动作契约。
+ * 不变量：页签始终三个且只选中一个；滚动区只有一个 owner；右上角上限说明不可点击、不进入焦点链；风险时间线、成交与账本共享页签动作契约。
  * 失败语义：空集合显示内容提供的本地化空态；非法索引由 Tabs 构造期拒绝。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
@@ -14,10 +14,11 @@ import java.util.Objects;
 /** 账户动态卡的 retained 实现。 */
 final class AccountActivityPanelViewV1 extends UiContainer {
   private static final int TAB_HEIGHT = 28;
-  private static final int PERIOD_WIDTH = 58;
-  private static final int PERIOD_HEIGHT = 24;
+  private static final float LIMIT_MIN_WIDTH = 88f;
+  private static final float LIMIT_MAX_WIDTH = 112f;
+  private static final int LIMIT_HEIGHT = 24;
   private final Tabs tabs;
-  private final Button periodButton;
+  private final AccountDashboardUiSupportV1.PreparedText feedLimitLabel;
   private final ScrollView scrollView;
   private final AccountDashboardUiSupportV1.PreparedText title;
   private final List<UiNode> focusTargets;
@@ -48,28 +49,15 @@ final class AccountActivityPanelViewV1 extends UiContainer {
             selectedIndex,
             index -> content.tabs().get(index).activation().run());
     UiProductionDataChainV1.bindControl(tabs, "@account-activity-tab");
-    periodButton =
-        new Button(
-            UiStyle.fixed(PERIOD_WIDTH, PERIOD_HEIGHT).padding(2),
-            content.periodLabel(),
-            UiTextStyle.singleLine("default", 12).alignment(UiTextAlignment.CENTER).ellipsize(true),
-            colors.mutedText(),
-            colors.focus(),
-            ignored -> {
-              content.periodAction().run();
-              return true;
-            });
-    // “本月”是真实筛选切换；未在内容中声明禁用时保持可执行，避免装饰性假按钮。
-    periodButton.setEnabled(true);
-    UiProductionDataChainV1.bindControl(periodButton, "@account-activity-period");
+    // 上限说明只是静态元数据：用 PreparedText 直接绘制，不创建 Button、不注册数据链动作，
+    // 也不加入焦点目标。防复发：不得把“最近 N 条”做成看似可点击却无行为的假按钮。
+    feedLimitLabel = AccountDashboardUiSupportV1.right(content.feedLimitLabel(), "default", 12);
     UiNode body = activityBody(content);
     scrollView = new ScrollView(UiStyle.of().fillWidth(true).fillHeight(true).padding(3), body);
     addChild(tabs);
-    addChild(periodButton);
     addChild(scrollView);
-    List<UiNode> targets = new ArrayList<UiNode>(3);
+    List<UiNode> targets = new ArrayList<UiNode>(2);
     targets.add(tabs);
-    targets.add(periodButton);
     targets.add(scrollView);
     focusTargets = Collections.unmodifiableList(targets);
   }
@@ -105,13 +93,14 @@ final class AccountActivityPanelViewV1 extends UiContainer {
     // 标题从卡片左内边距 16px 开始，页签起点必须同时避开这 16px 与标题自身宽度，
     // 否则两者会占用同一段绘制矩形，长标题下直接视觉重叠。
     int tabsX = x + 16 + Math.max(0, titleWidth) + 10;
-    int availableForTabs = Math.max(150, width - (tabsX - x) - 78);
+    int limitWidth = feedLimitWidth(width);
+    int limitX = x + width - 12 - limitWidth;
+    // 按上限说明的真实右边界计算页签宽度，而不保留旧“58px 按钮 + 78px 预留”的魔数；
+    // 这样中英文上限文案变长时页签会收缩，不会与右侧说明互相覆盖。
+    int availableForTabs = Math.max(1, limitX - 8 - tabsX);
     int tabsWidth = Math.min(330, availableForTabs);
     UiLayoutPass.layoutChild(tabs, UiRect.of(tabsX, y + 8, tabsWidth, TAB_HEIGHT), context);
-    UiLayoutPass.layoutChild(
-        periodButton,
-        UiRect.of(x + width - 12 - PERIOD_WIDTH, y + 10, PERIOD_WIDTH, PERIOD_HEIGHT),
-        context);
+    feedLimitLabel.layout(limitWidth, context);
     UiLayoutPass.layoutChild(
         scrollView,
         UiRect.of(x + 10, y + 48, Math.max(1, width - 20), Math.max(1, height - 54)),
@@ -134,8 +123,23 @@ final class AccountActivityPanelViewV1 extends UiContainer {
           28f,
           colors.text(),
           1f);
+      int limitWidth = feedLimitWidth(Math.max(1, Math.round(bounds().width())));
+      feedLimitLabel.draw(
+          context,
+          bounds().right() - 12f - limitWidth,
+          bounds().y() + 10f,
+          limitWidth,
+          LIMIT_HEIGHT,
+          colors.mutedText(),
+          1f);
     }
     super.paint(context);
+  }
+
+  /** 在窄卡片保留可读下限、在宽卡片按比例扩张，但始终给页签留出空间。 */
+  private static int feedLimitWidth(int panelWidth) {
+    return Math.round(
+        AccountDashboardUiSupportV1.clamp(panelWidth * 0.16f, LIMIT_MIN_WIDTH, LIMIT_MAX_WIDTH));
   }
 
   private static UiNode activityBody(AccountDashboardContentV1.ActivityV1 content) {

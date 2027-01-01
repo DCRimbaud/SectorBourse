@@ -343,9 +343,6 @@ abstract class TradingTerminalSessionStateV1 {
 
   static final String OPTION_ACCOUNT_ACTIVITY_NEXT = "sxb.account.activity.page.next";
 
-  /** 账户底部活动区“本月/全部”范围切换；只改变展示筛选，不改写已提交历史。 */
-  static final String OPTION_ACCOUNT_ACTIVITY_PERIOD_TOGGLE = "sxb.account.activity.period.toggle";
-
   static final String OPTION_ACCOUNT_CALENDAR_PREVIOUS = "sxb.account.calendar.previous";
 
   static final String OPTION_ACCOUNT_CALENDAR_NEXT = "sxb.account.calendar.next";
@@ -701,9 +698,6 @@ abstract class TradingTerminalSessionStateV1 {
 
   /** 账户活动当前零基页码；所有模式共享，但切换模式时回到第一页。 */
   int accountActivityPage;
-
-  /** true 时底部账本与成交只显示当前游戏月，false 时显示快照内全部近期记录。 */
-  boolean accountActivityCurrentMonthOnly = true;
 
   /** 日历当前显示的赛季周期；Long.MIN_VALUE 表示尚未对齐到当前游戏日。 */
   long accountCalendarCycle = Long.MIN_VALUE;

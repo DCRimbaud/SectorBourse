@@ -768,12 +768,6 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       ui().renderLocal();
       return;
     }
-    if (OPTION_ACCOUNT_ACTIVITY_PERIOD_TOGGLE.equals(optionData)) {
-      accountActivityCurrentMonthOnly = !accountActivityCurrentMonthOnly;
-      accountActivityPage = 0;
-      ui().renderLocal();
-      return;
-    }
     if (OPTION_ACCOUNT_CALENDAR_PREVIOUS.equals(optionData)) {
       // 年历按整年翻页，月历按游戏月翻页；两者共用同一个入口但必须操作各自合法的日期窗口。
       if (accountCalendarScope == org.sectorbourse.ui.AccountCalendarScopeV1.YEAR) {
