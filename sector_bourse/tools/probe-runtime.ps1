@@ -183,6 +183,22 @@ function Add-LogIssue {
 # 2. 第二遍只解析该切片，分离 SXB 自身诊断、宿主其他 Mod 的 ERROR、性能样本和保存状态。
 # 文件以 UTF-8 流式读取，忽略临时写入窗口中的半行文本；任何解析异常都只在报告里增加问题，
 # 不修改日志、不触发游戏、也不把日志内容回写到存档目录。
+function Open-SharedLogReader {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][System.Text.Encoding]$Encoding
+    )
+    # 游戏运行中的 Log4j 句柄会持续追加日志；File.ReadLines 只声明读共享，会与写句柄冲突。
+    # 这里显式允许读写并发，保证挂机现场可以直接分析，不需要先退出游戏。
+    $stream = [System.IO.FileStream]::new(
+        $Path,
+        [System.IO.FileMode]::Open,
+        [System.IO.FileAccess]::Read,
+        [System.IO.FileShare]::ReadWrite
+    )
+    return [System.IO.StreamReader]::new($stream, $Encoding, $true, 65536)
+}
+
 function Invoke-LogProbe {
     param($Report, [hashtable]$Options)
     $path = $Options.LogPath
@@ -223,11 +239,16 @@ function Invoke-LogProbe {
     $utf8 = New-Object System.Text.UTF8Encoding($false)
     $sessionStarts = New-Object 'System.Collections.Generic.List[int]'
     $lineIndex = 0
-    foreach ($line in [System.IO.File]::ReadLines($path, $utf8)) {
-        if ($line -match 'StarfarerLauncher\s+-') {
-            $sessionStarts.Add($lineIndex)
+    $reader = Open-SharedLogReader -Path $path -Encoding $utf8
+    try {
+        while ($null -ne ($line = $reader.ReadLine())) {
+            if ($line -match 'StarfarerLauncher\s+-') {
+                $sessionStarts.Add($lineIndex)
+            }
+            $lineIndex++
         }
-        $lineIndex++
+    } finally {
+        $reader.Dispose()
     }
     if ($sessionStarts.Count -eq 0) {
         $sessionStarts.Add(0)
@@ -251,11 +272,13 @@ function Invoke-LogProbe {
     $lineIndex = 0
     $lastSaveEvent = $null
     $stackFrames = 0
-    foreach ($line in [System.IO.File]::ReadLines($path, $utf8)) {
-        if ($lineIndex -lt $selectedStart) {
-            $lineIndex++
-            continue
-        }
+    $reader = Open-SharedLogReader -Path $path -Encoding $utf8
+    try {
+        while ($null -ne ($line = $reader.ReadLine())) {
+            if ($lineIndex -lt $selectedStart) {
+                $lineIndex++
+                continue
+            }
         $displayLine = $lineIndex + 1
         $lineIndex++
 
@@ -365,6 +388,9 @@ function Invoke-LogProbe {
                 Add-LogIssue $Report 'warning' 'SXB-PROBE-HOST-ERROR' "L${displayLine}: $($line.Trim())"
             }
         }
+        }
+    } finally {
+        $reader.Dispose()
     }
 
     $section.hostErrorSamples = @($hostSamples)
