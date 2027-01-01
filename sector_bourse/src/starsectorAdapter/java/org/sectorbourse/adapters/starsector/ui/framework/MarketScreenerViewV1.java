@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.sectorbourse.ui.TradingWorkstationLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationMetricsV1;
 import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 import org.sectorbourse.ui.TradingWorkstationPortholeV1;
@@ -556,8 +557,7 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
    * 从真实布局后的 ScrollView 正文高度推导行业热力图下的舷窗。
    *
    * <p>这里只允许行业热力图使用：公司热力图通常包含几十到数百个色块，应先保证全部公司可达，不因固定留窗挤压数据；列表页则由分页与表格占满。
-   * 与侧栏内嵌小窗不同，行业热力图下方的空白是主画面的主要构成，因此不套用 {@code MAX_INLINE_WIDTH} / {@code MAX_INLINE_HEIGHT}
-   * 上限，而是吃满共享安全边距以内的全部剩余区域；正文增多时可用高度自然缩小，低于共享最小可见尺寸即整体隐藏。
+   * 行业热力图下方的空白与所有内嵌舷窗共用同一套几何：只以真实正文底部为起点，在共享安全边距内吃满全部剩余区域； 正文增多时可用高度自然缩小，低于共享最小可见尺寸即整体隐藏。
    */
   private UiRect resolvePortholeBounds() {
     if (content.selectedView() != MarketScreenerContentV1.ViewV1.HEATMAP
@@ -565,25 +565,24 @@ public final class MarketScreenerViewV1 extends UiContainer implements RetainedP
         || heatmap.tileCount() <= 0) {
       return UiRect.EMPTY;
     }
-    // 内容枚举不区分行业与公司热力图，因此以真实正文高度作为唯一让位条件：
-    // 行业色块稀少时留窗；公司色块增多、填满视口后共享几何自动返回 null。
+    // ScrollView 尚未完成首轮布局时没有可用的视口矩形，必须先返回空，不能在 0 尺寸上生成假开口。
     UiRect viewport = scrollView.contentViewport();
     if (!viewport.isPositive()) {
       return UiRect.EMPTY;
     }
-    float measuredContentBottom =
-        viewport.y() + Math.max(0f, scrollView.contentHeight() - BODY_PADDING * 2f);
-    float left = viewport.x() + TradingWorkstationPortholeV1.SIDE_MARGIN;
-    float right = viewport.right() - TradingWorkstationPortholeV1.SIDE_MARGIN;
-    float top = measuredContentBottom + TradingWorkstationPortholeV1.CONTENT_GAP;
-    float bottom = viewport.bottom() - TradingWorkstationPortholeV1.BOTTOM_MARGIN;
-    float width = right - left;
-    float height = bottom - top;
-    if (width < TradingWorkstationPortholeV1.MIN_VISIBLE_WIDTH
-        || height < TradingWorkstationPortholeV1.MIN_VISIBLE_HEIGHT) {
-      return UiRect.EMPTY;
-    }
-    return UiRect.of(left, top, width, height);
+    // 内容枚举不区分行业与公司热力图，因此把真实滚动内容总高度交给共享几何：
+    // 行业色块稀少时吃满下方空白；公司色块增多、填满视口后共享几何自动返回 null。
+    TradingWorkstationLayoutV1.Bounds remaining =
+        TradingWorkstationPortholeV1.remainingInViewport(
+            viewport.x(),
+            viewport.y(),
+            viewport.width(),
+            viewport.height(),
+            scrollView.contentHeight(),
+            BODY_PADDING);
+    return remaining == null
+        ? UiRect.EMPTY
+        : UiRect.of(remaining.x(), remaining.y(), remaining.width(), remaining.height());
   }
 
   /**

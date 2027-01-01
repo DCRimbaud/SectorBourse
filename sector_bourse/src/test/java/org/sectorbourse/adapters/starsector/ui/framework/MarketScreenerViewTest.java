@@ -435,7 +435,7 @@ class MarketScreenerViewTest {
   }
 
   @Test
-  void sparseIndustryHeatmapPlacesCenteredPortholeBelowMeasuredTiles() {
+  void sparseIndustryHeatmapFillsRemainingSafeAreaBelowMeasuredTiles() {
     List<MarketScreenerContentV1.HeatmapTileV1> tiles =
         Arrays.asList(
             tile("sector-a", "采矿", "+0.70%", true),
@@ -465,16 +465,20 @@ class MarketScreenerViewTest {
     assertTrue(
         hole.isPositive(),
         "sparse industry heatmap should expose the remaining observation window");
-    assertTrue(
-        hole.width() > TradingWorkstationPortholeV1.MAX_INLINE_WIDTH,
-        "main heatmap porthole must use the full safe width instead of the sidebar inline cap");
-    assertTrue(
-        hole.height() > TradingWorkstationPortholeV1.MAX_INLINE_HEIGHT,
-        "main heatmap porthole must use the available blank height below sparse tiles");
+    assertEquals(
+        viewport.width() - TradingWorkstationPortholeV1.SIDE_MARGIN * 2f,
+        hole.width(),
+        0.01f,
+        "heatmap porthole must use the full safe width instead of a fixed cap");
     assertTrue(
         hole.y() > view.heatmap().bounds().bottom(), "porthole must stay below measured heatmap");
-    assertTrue(hole.bottom() <= viewport.bottom() - 30f);
-    assertEquals(viewport.x() + (viewport.width() - hole.width()) * 0.5f, hole.x(), 0.01f);
+    assertEquals(
+        viewport.bottom() - TradingWorkstationPortholeV1.BOTTOM_MARGIN,
+        hole.bottom(),
+        0.01f,
+        "heatmap porthole must consume all remaining safe height below sparse tiles");
+    assertEquals(viewport.x() + TradingWorkstationPortholeV1.SIDE_MARGIN, hole.x(), 0.01f);
+    assertEquals(hole.bottom() - hole.y(), hole.height(), 0.01f);
     for (int index = 0; index < view.heatmap().tileCount(); index++) {
       assertFalse(
           overlaps(view.heatmap().tileBounds(index), hole),

@@ -184,11 +184,13 @@ public final class TradingTicketViewV1 extends UiContainer {
   /**
    * 返回票据表单实测内容底部之后的剩余观察窗；内容填满表单滚动区时为空矩形。
    *
-   * <p>预览与运行时读取同一份局部几何，仓位卡固定在底部不参与开口。
+   * <p>预览与运行时读取同一份局部几何，仓位卡固定在底部不参与开口。票据表单只占自身滚动区，舷窗在该视口的共享安全边距内吃满剩余宽高；
+   * 表单增长时自动收缩，空间不足时隐藏，不会压到固定在底部的仓位卡。
    */
   public UiRect portholeBounds() {
     UiRect viewport = scrollView.contentViewport();
     if (!viewport.isPositive()) {
+      // 视口尚未布局或仓位卡挤压后表单区为零尺寸时 fail-closed，避免向宿主壳层提交非法开口。
       return UiRect.EMPTY;
     }
     TradingWorkstationLayoutV1.Bounds remaining =
@@ -199,6 +201,7 @@ public final class TradingTicketViewV1 extends UiContainer {
             viewport.height(),
             scrollView.contentHeight(),
             SCROLL_PADDING);
+    // 共享几何只根据表单滚动区计算开口；仓位卡位于独立子节点，其边界不会被这里覆盖或重新分配。
     return remaining == null
         ? UiRect.EMPTY
         : UiRect.of(remaining.x(), remaining.y(), remaining.width(), remaining.height());

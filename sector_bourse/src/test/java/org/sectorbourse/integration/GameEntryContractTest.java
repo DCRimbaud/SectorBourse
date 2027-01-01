@@ -2618,6 +2618,8 @@ class GameEntryContractTest {
     assertTrue(geometry.contains("remainingInViewport("));
     assertTrue(geometry.contains("CONTENT_GAP"));
     assertTrue(geometry.contains("BOTTOM_MARGIN"));
+    assertFalse(geometry.contains("MAX_INLINE_WIDTH"));
+    assertFalse(geometry.contains("MAX_INLINE_HEIGHT"));
     String readOnly =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
@@ -2686,6 +2688,11 @@ class GameEntryContractTest {
         read("tools/ui_preview/org/sectorbourse/preview/PreviewMarketScreenerV1.java");
     assertTrue(previewMarket.contains("view.portholeBounds()"));
     assertTrue(previewMarket.contains("PreviewReadOnlyDataV1.paintPorthole("));
+    String market =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "MarketScreenerViewV1.java");
+    assertTrue(market.contains("TradingWorkstationPortholeV1.remainingInViewport("));
     String rail =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"

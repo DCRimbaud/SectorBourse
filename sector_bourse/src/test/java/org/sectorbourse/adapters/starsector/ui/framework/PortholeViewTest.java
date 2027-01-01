@@ -30,16 +30,12 @@ class PortholeViewTest {
     assertTrue(porthole.bottom() <= viewport.bottom());
     float measuredContentBottom = viewport.y() + sparse.scrollView().contentHeight() - 5f * 2f;
     float expectedTop = measuredContentBottom + TradingWorkstationPortholeV1.CONTENT_GAP;
-    float availableHeight =
-        viewport.bottom() - TradingWorkstationPortholeV1.BOTTOM_MARGIN - expectedTop;
+    float expectedBottom = viewport.bottom() - TradingWorkstationPortholeV1.BOTTOM_MARGIN;
     assertEquals(expectedTop, porthole.y(), 0.01f);
     assertEquals(
-        Math.min(TradingWorkstationPortholeV1.MAX_INLINE_HEIGHT, availableHeight),
-        porthole.height(),
-        0.01f);
-    assertTrue(
-        porthole.bottom()
-            <= viewport.bottom() - TradingWorkstationPortholeV1.BOTTOM_MARGIN + 0.01f);
+        viewport.width() - TradingWorkstationPortholeV1.SIDE_MARGIN * 2f, porthole.width(), 0.01f);
+    assertEquals(expectedBottom - expectedTop, porthole.height(), 0.01f);
+    assertEquals(expectedBottom, porthole.bottom(), 0.01f);
 
     ReadOnlyDataViewV1 dense = new ReadOnlyDataViewV1(900, 720, readOnlyContent(60), true);
     layout(dense, 900, 720);
@@ -71,11 +67,13 @@ class PortholeViewTest {
     assertTrue(porthole.isPositive());
     UiRect viewport = sparse.scrollView().contentViewport();
     float measuredContentBottom = viewport.y() + sparse.scrollView().contentHeight() - 6f * 2f;
-    assertTrue(
-        porthole.y() >= measuredContentBottom + TradingWorkstationPortholeV1.CONTENT_GAP - 0.01f);
-    assertTrue(porthole.bottom() <= viewport.bottom());
-    assertTrue(porthole.x() >= viewport.x());
-    assertTrue(porthole.right() <= viewport.right());
+    float expectedTop = measuredContentBottom + TradingWorkstationPortholeV1.CONTENT_GAP;
+    float expectedBottom = viewport.bottom() - TradingWorkstationPortholeV1.BOTTOM_MARGIN;
+    assertTrue(porthole.y() >= expectedTop - 0.01f);
+    assertEquals(expectedBottom, porthole.bottom(), 0.01f);
+    assertEquals(
+        viewport.width() - TradingWorkstationPortholeV1.SIDE_MARGIN * 2f, porthole.width(), 0.01f);
+    assertEquals(viewport.x() + TradingWorkstationPortholeV1.SIDE_MARGIN, porthole.x(), 0.01f);
 
     CompanyResearchViewV1 dense =
         new CompanyResearchViewV1(
@@ -95,6 +93,11 @@ class PortholeViewTest {
     TradingPanelViewV1 sparsePanel = new TradingPanelViewV1(360, 600, formContent(2), 8, 5);
     layout(sparsePanel, 360, 600);
     assertTrue(sparsePanel.portholeBounds().isPositive());
+    assertEquals(
+        sparsePanel.scrollView().contentViewport().bottom()
+            - TradingWorkstationPortholeV1.BOTTOM_MARGIN,
+        sparsePanel.portholeBounds().bottom(),
+        0.01f);
     TradingPanelViewV1 densePanel = new TradingPanelViewV1(360, 600, formContent(60), 8, 5);
     layout(densePanel, 360, 600);
     assertFalse(densePanel.portholeBounds().isPositive());
@@ -103,11 +106,47 @@ class PortholeViewTest {
         new TradingTicketViewV1(360, 600, new TradingTicketViewV1.Content(formContent(2), null, 0));
     layout(sparseTicket, 360, 600);
     assertTrue(sparseTicket.portholeBounds().isPositive());
+    assertEquals(
+        sparseTicket.scrollView().contentViewport().bottom()
+            - TradingWorkstationPortholeV1.BOTTOM_MARGIN,
+        sparseTicket.portholeBounds().bottom(),
+        0.01f);
     TradingTicketViewV1 denseTicket =
         new TradingTicketViewV1(
             360, 600, new TradingTicketViewV1.Content(formContent(60), null, 0));
     layout(denseTicket, 360, 600);
     assertFalse(denseTicket.portholeBounds().isPositive());
+  }
+
+  @Test
+  void companyRailPortholeFillsRemainingHeightInsteadOfStoppingAtLegacyCap() {
+    CompanyRailContentV1 content =
+        CompanyRailFixtureContentV1.create(
+            false, 10, 900, false, false, text -> text, ignored -> {});
+    CompanyRailViewV1 view = new CompanyRailViewV1(280, 900, content);
+    layout(view, 280, 900);
+
+    UiRect porthole = view.portholeBounds();
+    assertTrue(porthole.isPositive());
+    UiRect lastVisibleRow = UiRect.EMPTY;
+    for (int index = 0; index < view.rowPoolSize(); index++) {
+      UiRect row = view.rowButton(index).bounds();
+      if (row.isPositive()) {
+        lastVisibleRow = row;
+      }
+    }
+    assertTrue(lastVisibleRow.isPositive());
+    assertEquals(view.bounds().x() + TradingWorkstationPortholeV1.SIDE_MARGIN, porthole.x(), 0.01f);
+    assertEquals(
+        view.bounds().right() - TradingWorkstationPortholeV1.SIDE_MARGIN, porthole.right(), 0.01f);
+    assertTrue(
+        porthole.y() >= lastVisibleRow.bottom() + TradingWorkstationPortholeV1.CONTENT_GAP - 0.01f,
+        "porthole must remain below every visible company row");
+    assertEquals(
+        view.bounds().bottom() - TradingWorkstationPortholeV1.BOTTOM_MARGIN,
+        porthole.bottom(),
+        0.01f,
+        "porthole must consume the full remaining safe height instead of leaving blank space below");
   }
 
   private static void layout(UiNode node, int width, int height) {

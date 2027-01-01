@@ -242,14 +242,17 @@ public final class CompanyResearchViewV1 extends UiContainer {
   /**
    * 返回由真实正文测量结果决定的底部剩余观察窗；正文填满滚动视口或剩余不足时为空矩形。
    *
-   * <p>预览和运行时都读取这同一份局部几何，不各自写死坐标。
+   * <p>预览和运行时都读取这同一份局部几何，不各自写死坐标。正文高度来自 ScrollView 的真实测量结果，舷窗在共享安全边距内吃满剩余宽高；
+   * 非传统正文所有者、尚未布局或正文填满视口时返回空矩形，宿主不会残留旧开口。
    */
   public UiRect portholeBounds() {
     if (!legacyPortholeOwner || scrollView == null) {
+      // 仪表盘、经营资产和资讯面板由各自 retained 子视图管理布局，不能在这里额外挖孔覆盖它们的卡片边界。
       return UiRect.EMPTY;
     }
     UiRect viewport = scrollView.contentViewport();
     if (!viewport.isPositive()) {
+      // 首轮布局前视口可能为零尺寸；fail-closed 返回空，等布局完成后再由宿主读取真实开口。
       return UiRect.EMPTY;
     }
     TradingWorkstationLayoutV1.Bounds remaining =
@@ -260,6 +263,7 @@ public final class CompanyResearchViewV1 extends UiContainer {
             viewport.height(),
             scrollView.contentHeight(),
             CONTENT_PADDING);
+    // 共享几何负责扣除正文底部、安全边距和最小可见高度；null 表示当前内容已填满或空间不足，直接按无舷窗处理。
     return remaining == null
         ? UiRect.EMPTY
         : UiRect.of(remaining.x(), remaining.y(), remaining.width(), remaining.height());

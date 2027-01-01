@@ -72,11 +72,12 @@ public final class TradingPanelViewV1 extends UiContainer {
   /**
    * 返回表单实测内容底部之后的剩余观察窗；内容填满或剩余不足时为空矩形。
    *
-   * <p>预览与运行时读取同一份局部几何，侧栏内容增多时窗口自动收缩并隐藏。
+   * <p>预览与运行时读取同一份局部几何，侧栏内容增多时窗口自动收缩并隐藏。表单内容稀疏时，舷窗在共享安全边距内吃满剩余安全宽高， 不再被固定高度上限截短而在侧栏底部留下空白。
    */
   public UiRect portholeBounds() {
     UiRect viewport = scrollView.contentViewport();
     if (!viewport.isPositive()) {
+      // 布局首帧前没有正面积视口，先关闭开口，避免出现不属于任何面板的透明区域。
       return UiRect.EMPTY;
     }
     TradingWorkstationLayoutV1.Bounds remaining =
@@ -87,6 +88,7 @@ public final class TradingPanelViewV1 extends UiContainer {
             viewport.height(),
             scrollView.contentHeight(),
             SCROLL_PADDING);
+    // 正文实际高度决定起点；共享几何负责安全边距、最小尺寸与溢出隐藏，这里仅映射成局部矩形。
     return remaining == null
         ? UiRect.EMPTY
         : UiRect.of(remaining.x(), remaining.y(), remaining.width(), remaining.height());

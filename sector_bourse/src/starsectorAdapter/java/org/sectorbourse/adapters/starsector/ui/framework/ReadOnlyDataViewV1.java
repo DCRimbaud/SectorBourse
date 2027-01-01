@@ -247,14 +247,17 @@ public final class ReadOnlyDataViewV1 extends UiContainer implements RetainedPag
   /**
    * 返回由真实内容测量结果决定的底部剩余观察窗；内容填满或未启用舷窗时为空矩形。
    *
-   * <p>预览和运行时都读取这同一份局部几何，不各自写死坐标。
+   * <p>预览和运行时都读取这同一份局部几何，不各自写死坐标。滚动内容占据真实高度之后，舷窗在共享安全边距内吃满全部剩余宽高，
+   * 不额外截断高度或宽度；内容增长时自动收缩并在低于最小值时隐藏，避免旧开口残留到新页面。
    */
   public UiRect portholeBounds() {
     if (!portholeEnabled) {
+      // 列表、分页和筛选页面显式关闭舷窗；该标记由构造参数固定，运行中不依赖滚动位置猜测是否允许开孔。
       return UiRect.EMPTY;
     }
     UiRect viewport = scrollView.contentViewport();
     if (!viewport.isPositive()) {
+      // 视图尚未完成布局时没有可验证的裁剪范围，先返回空矩形，防止宿主按零尺寸视口生成非法挖孔。
       return UiRect.EMPTY;
     }
     TradingWorkstationLayoutV1.Bounds remaining =
@@ -265,6 +268,7 @@ public final class ReadOnlyDataViewV1 extends UiContainer implements RetainedPag
             viewport.height(),
             scrollView.contentHeight(),
             CONTENT_PADDING);
+    // ScrollView 的 contentHeight 已包含上下 padding，共享几何会还原真实内容底部；null 表示内容已填满或剩余不足最小高度。
     return remaining == null
         ? UiRect.EMPTY
         : UiRect.of(remaining.x(), remaining.y(), remaining.width(), remaining.height());

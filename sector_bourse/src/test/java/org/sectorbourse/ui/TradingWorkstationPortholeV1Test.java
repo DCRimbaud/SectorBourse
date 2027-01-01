@@ -134,19 +134,19 @@ class TradingWorkstationPortholeV1Test {
   }
 
   @Test
-  void sparseContentLeavesRemainingPortholeWithSafeMargins() {
+  void sparseContentFillsRemainingSafeAreaWithoutArtificialCaps() {
     TradingWorkstationLayoutV1.Bounds porthole =
         TradingWorkstationPortholeV1.remainingBelow(0f, 0f, 800f, 600f, 200f);
     assertNotNull(porthole);
     float availableWidth = 800f - TradingWorkstationPortholeV1.SIDE_MARGIN * 2f;
-    assertEquals(TradingWorkstationPortholeV1.MAX_INLINE_WIDTH, porthole.width(), 0.001f);
-    assertEquals(
-        TradingWorkstationPortholeV1.SIDE_MARGIN
-            + (availableWidth - TradingWorkstationPortholeV1.MAX_INLINE_WIDTH),
-        porthole.x(),
-        0.001f);
-    assertEquals(200f + TradingWorkstationPortholeV1.CONTENT_GAP, porthole.y(), 0.001f);
-    assertEquals(TradingWorkstationPortholeV1.MAX_INLINE_HEIGHT, porthole.height(), 0.001f);
+    float expectedTop = 200f + TradingWorkstationPortholeV1.CONTENT_GAP;
+    float expectedBottom = 600f - TradingWorkstationPortholeV1.BOTTOM_MARGIN;
+    // 稀疏内容后的安全区域必须完整成为舷窗，不能再次被固定 720x190 上限截短并在底部留下空白。
+    assertEquals(availableWidth, porthole.width(), 0.001f);
+    assertEquals(TradingWorkstationPortholeV1.SIDE_MARGIN, porthole.x(), 0.001f);
+    assertEquals(expectedTop, porthole.y(), 0.001f);
+    assertEquals(expectedBottom - expectedTop, porthole.height(), 0.001f);
+    assertEquals(expectedBottom, porthole.bottom(), 0.001f);
   }
 
   @Test
@@ -166,10 +166,12 @@ class TradingWorkstationPortholeV1Test {
     TradingWorkstationLayoutV1.Bounds sparse =
         TradingWorkstationPortholeV1.remainingInViewport(10f, 20f, 500f, 360f, 100f, 5f);
     assertNotNull(sparse);
-    // 内容底 = 20 + (100 - 2*5) = 110；舷窗顶 = 122；高度受共享上限约束为 190。
+    // 内容底 = 20 + (100 - 2*5) = 110；舷窗顶 = 122；底部安全边 = 20 + 360 - 36 = 344，因此高度应为 222。
     assertEquals(122f, sparse.y(), 0.001f);
-    assertEquals(TradingWorkstationPortholeV1.MAX_INLINE_HEIGHT, sparse.height(), 0.001f);
-    assertEquals(312f, sparse.bottom(), 0.001f);
+    assertEquals(222f, sparse.height(), 0.001f);
+    assertEquals(464f, sparse.width(), 0.001f);
+    assertEquals(28f, sparse.x(), 0.001f);
+    assertEquals(344f, sparse.bottom(), 0.001f);
     TradingWorkstationLayoutV1.Bounds dense =
         TradingWorkstationPortholeV1.remainingInViewport(10f, 20f, 500f, 360f, 340f, 5f);
     // 内容底 = 20 + 330 = 350，剩余高度为负 → 隐藏。

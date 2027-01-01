@@ -1,7 +1,7 @@
 /*
  * 职责：按真实内容测量结果计算非滚动摘要区剩余的“飞船舷窗”观察区，不读取业务状态或像素。
  * 输入/输出：可用区域与已测量内容底部输出可绘制舷窗边界；空间不足返回 null。
- * 不变量：舷窗始终位于已测量内容下方并保留边距；剩余高度低于最小可见高度时整体隐藏。
+ * 不变量：舷窗始终位于已测量内容下方，在共享安全边距内吃满全部剩余宽高；空间不足时整体隐藏。
  * 边界：只做纯几何计算，不绘制、不持有节点、不缓存运行时状态。
  * 失败语义：非有限坐标或负内容高度立即拒绝；非正可用区域返回 null。
  */
@@ -48,12 +48,6 @@ public final class TradingWorkstationPortholeV1 {
 
   /** 运行时环形面板网格每个圆角的采样步数；40 段让 64px 大型舷窗圆弧保持连续。 */
   public static final int RING_CORNER_STEPS = 40;
-
-  /** 内容下方嵌入式舷窗的最大宽度；超宽页面右对齐收束，不能再次吞掉主内容区域。 */
-  public static final float MAX_INLINE_WIDTH = 720f;
-
-  /** 内容下方嵌入式舷窗的最大高度；主页面与侧栏共用这一上限。 */
-  public static final float MAX_INLINE_HEIGHT = 190f;
 
   /** 环形面板单帧最多写入的浮点数（xy 交错、外/内顶点成对）。 */
   public static final int RING_VERTEX_FLOATS = 4 * (4 * RING_CORNER_STEPS + 5);
@@ -517,11 +511,10 @@ public final class TradingWorkstationPortholeV1 {
     if (availableWidth < MIN_VISIBLE_WIDTH || availableHeight < MIN_VISIBLE_HEIGHT) {
       return null;
     }
-    // 超宽主页面把舷窗收束为右对齐的局部观察窗；窄侧栏仍使用自身全部可用宽度。
-    float width = Math.min(availableWidth, MAX_INLINE_WIDTH);
-    float height = Math.min(availableHeight, MAX_INLINE_HEIGHT);
-    return TradingWorkstationLayoutV1.Bounds.overlay(
-        left + Math.max(0f, availableWidth - width), top, width, height);
+    // 所有宿主都使用同一规则：已测量内容占据真实高度，剩余的安全区域就是观察窗。
+    // 这里不再额外限制宽度或高度，否则内容稀少时会在窗框下方留下一条无意义的大空白；
+    // 左右和底部仍保留共享安全边距，避免窗框贴住宿主边缘或侵入滚动条与 GL 底边填充带。
+    return TradingWorkstationLayoutV1.Bounds.overlay(left, top, availableWidth, availableHeight);
   }
 
   /**

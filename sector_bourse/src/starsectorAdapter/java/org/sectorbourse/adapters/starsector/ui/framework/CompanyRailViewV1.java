@@ -493,10 +493,12 @@ public final class CompanyRailViewV1 extends UiContainer {
   /**
    * 返回可见公司行底部之后的剩余观察窗；无行或剩余空间不足时为空矩形。
    *
-   * <p>真实筛选结果变多时行区自然下探，舷窗随之收缩并在低于最小高度时隐藏。
+   * <p>真实筛选结果变多时行区自然下探，舷窗只占用已测量行区之后的剩余安全区域并随可用空间收缩；空间低于共享最小尺寸时返回空矩形，
+   * 避免留下压扁的窄窗。这里不设固定高度上限，防止行数很少时舷窗下方再次出现整块无意义留白。
    */
   public UiRect portholeBounds() {
     if (!bounds().isPositive() || !rowsAreaBounds.isPositive() || content.rows().isEmpty()) {
+      // 尚未布局、筛选结果为空或行区没有真实高度时不能伪造开口，否则宿主会挖空一个无法与内容对应的区域。
       return UiRect.EMPTY;
     }
     TradingWorkstationLayoutV1.Bounds remaining =
@@ -506,6 +508,7 @@ public final class CompanyRailViewV1 extends UiContainer {
             bounds().width(),
             bounds().height(),
             rowsAreaBounds.bottom());
+    // 共享几何已经完成安全边距、最小值判断和失败返回；这里只把通用 Bounds 转成页面局部矩形给宿主壳层开孔。
     return remaining == null
         ? UiRect.EMPTY
         : UiRect.of(remaining.x(), remaining.y(), remaining.width(), remaining.height());

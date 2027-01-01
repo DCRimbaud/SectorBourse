@@ -17,7 +17,7 @@
     "productionFiles": 649,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 201695,
+    "totalLines": 201703,
     "categories": {
       "delete-legacy": 2,
       "host-required": 374,
@@ -3288,7 +3288,7 @@
       "path": "src/main/java/org/sectorbourse/ui/TradingWorkstationPortholeV1.java",
       "package": "org.sectorbourse.ui",
       "className": "TradingWorkstationPortholeV1",
-      "lineCount": 567,
+      "lineCount": 560,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Pure UI layout, palette, geometry, transient navigation/input state, command descriptor, or resource key may remain Java only when it does not compute business results."
@@ -4692,7 +4692,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/CompanyRailViewV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "CompanyRailViewV1",
-      "lineCount": 1011,
+      "lineCount": 1014,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -4719,7 +4719,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/CompanyResearchViewV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "CompanyResearchViewV1",
-      "lineCount": 524,
+      "lineCount": 528,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -4872,7 +4872,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/MarketScreenerViewV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "MarketScreenerViewV1",
-      "lineCount": 966,
+      "lineCount": 965,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -5079,7 +5079,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/ReadOnlyDataViewV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "ReadOnlyDataViewV1",
-      "lineCount": 851,
+      "lineCount": 855,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -5277,7 +5277,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/TradingPanelViewV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "TradingPanelViewV1",
-      "lineCount": 201,
+      "lineCount": 203,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -5313,7 +5313,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/TradingTicketViewV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "TradingTicketViewV1",
-      "lineCount": 296,
+      "lineCount": 299,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
