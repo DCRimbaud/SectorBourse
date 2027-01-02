@@ -66,6 +66,74 @@ class RenderCompanyNameLocalePacksTest(unittest.TestCase):
                 ]
             )
 
+    def _write_seed_locale(self, root: Path) -> tuple[Path, Path]:
+        i18n_root = root / "i18n"
+        metadata_root = root / "metadata" / "locales"
+        (i18n_root / "en-US").mkdir(parents=True)
+        metadata_root.mkdir(parents=True)
+        (i18n_root / "catalog.json").write_text(
+            json.dumps(
+                {
+                    "schema": "sector_bourse.i18n.catalog.v1",
+                    "fallbackLocale": "en-US",
+                    "locales": ["en-US", "zh-Hans"],
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        revision = "content:test"
+        manifest = {
+            "schema": "sector_bourse.i18n.manifest.v1",
+            "locale": "en-US",
+            "sourceRevision": revision,
+            "fallbackLocale": "en-US",
+            "fragments": [
+                "common.json",
+                "ui.json",
+                "errors.json",
+                "company-names.json",
+            ],
+        }
+        (i18n_root / "en-US" / "manifest.json").write_text(
+            json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        for fragment in ("common.json", "ui.json", "errors.json"):
+            (i18n_root / "en-US" / fragment).write_text(
+                json.dumps(
+                    {
+                        "schema": "sector_bourse.i18n.v1",
+                        "locale": "en-US",
+                        "sourceRevision": revision,
+                        "fallbackLocale": "en-US",
+                        "messages": {
+                            "sxb.test.key": {"text": "Seed", "maxLength": 32}
+                        },
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+        (metadata_root / "en-US.json").write_text(
+            json.dumps(
+                {
+                    "name": "Sector Bourse",
+                    "description": "Seed metadata",
+                    "keywords": ["economy"],
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        return i18n_root, metadata_root
+
     def test_init_locale_creates_complete_tsv_and_manifest_marks_fragment(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -138,6 +206,114 @@ class RenderCompanyNameLocalePacksTest(unittest.TestCase):
             "Industries Alpha",
             payload["messages"]["sxb.company.name.company.v1.alpha"]["text"],
         )
+
+    def test_bootstrap_locale_creates_all_registered_artifacts(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            catalog_root = root / "company_catalog"
+            translation_root = root / "translations"
+            self._write_catalog(root)
+            i18n_root, metadata_root = self._write_seed_locale(root)
+            with mock.patch.object(locale_packs, "CATALOG_ROOT", catalog_root), mock.patch.object(
+                locale_packs, "I18N_ROOT", i18n_root
+            ), mock.patch.object(
+                locale_packs, "TRANSLATION_ROOT", translation_root
+            ), mock.patch.object(
+                locale_packs, "MOD_METADATA_LOCALES_ROOT", metadata_root
+            ):
+                created = locale_packs.bootstrap_locale_pack("fr-FR", "en-US")
+                self.assertEqual(len(created), 7)
+
+                catalog = json.loads(
+                    (i18n_root / "catalog.json").read_text(encoding="utf-8")
+                )
+                self.assertEqual(catalog["locales"], ["en-US", "zh-Hans", "fr-FR"])
+                manifest = json.loads(
+                    (i18n_root / "fr-FR" / "manifest.json").read_text(encoding="utf-8")
+                )
+                self.assertEqual(manifest["locale"], "fr-FR")
+                self.assertEqual(manifest["sourceRevision"], "content:test")
+                self.assertEqual(
+                    manifest["fragments"],
+                    ["common.json", "ui.json", "errors.json", "company-names.json"],
+                )
+                for fragment in locale_packs.UI_FRAGMENTS:
+                    payload = json.loads(
+                        (i18n_root / "fr-FR" / fragment).read_text(encoding="utf-8")
+                    )
+                    self.assertEqual(payload["locale"], "fr-FR")
+                    self.assertEqual(payload["messages"]["sxb.test.key"]["text"], "Seed")
+                company_names = json.loads(
+                    (i18n_root / "fr-FR" / "company-names.json").read_text(encoding="utf-8")
+                )
+                self.assertEqual(
+                    company_names["messages"]["sxb.company.name.company.v1.alpha"]["text"],
+                    "Alpha Industries",
+                )
+                metadata = json.loads(
+                    (metadata_root / "fr-FR.json").read_text(encoding="utf-8")
+                )
+                self.assertEqual(metadata["description"], "Seed metadata")
+                self.assertEqual(metadata["keywords"], ["economy"])
+                with (translation_root / "fr-FR" / "company-names.tsv").open(
+                    encoding="utf-8", newline=""
+                ) as handle:
+                    rows = list(csv.DictReader(handle, delimiter="\t"))
+                self.assertEqual(
+                    rows,
+                    [
+                        {
+                            "CompanyId": "company.v1.alpha",
+                            "LocalizedName": "Alpha Industries",
+                        },
+                        {
+                            "CompanyId": "company.v1.beta",
+                            "LocalizedName": "Beta Agrifoods",
+                        },
+                    ],
+                )
+                expected_pack = locale_packs.render_locale(
+                    "fr-FR",
+                    {
+                        "company.v1.alpha": "Alpha Industries",
+                        "company.v1.beta": "Beta Agrifoods",
+                    },
+                    128,
+                    "content:test",
+                )
+                self.assertEqual(
+                    expected_pack,
+                    (i18n_root / "fr-FR" / "company-names.json").read_text(
+                        encoding="utf-8"
+                    ),
+                )
+
+    def test_bootstrap_rejects_noncanonical_or_existing_locale_without_writes(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            catalog_root = root / "company_catalog"
+            translation_root = root / "translations"
+            self._write_catalog(root)
+            i18n_root, metadata_root = self._write_seed_locale(root)
+            with mock.patch.object(locale_packs, "CATALOG_ROOT", catalog_root), mock.patch.object(
+                locale_packs, "I18N_ROOT", i18n_root
+            ), mock.patch.object(
+                locale_packs, "TRANSLATION_ROOT", translation_root
+            ), mock.patch.object(
+                locale_packs, "MOD_METADATA_LOCALES_ROOT", metadata_root
+            ):
+                with self.assertRaisesRegex(ValueError, "canonical tag"):
+                    locale_packs.bootstrap_locale_pack("fr-fr", "en-US")
+                with self.assertRaisesRegex(ValueError, "already maintained"):
+                    locale_packs.bootstrap_locale_pack("zh-Hans", "en-US")
+                self.assertFalse((i18n_root / "fr-fr").exists())
+                self.assertFalse((metadata_root / "fr-fr.json").exists())
+                self.assertEqual(
+                    json.loads(
+                        (i18n_root / "catalog.json").read_text(encoding="utf-8")
+                    )["locales"],
+                    ["en-US", "zh-Hans"],
+                )
 
 
 if __name__ == "__main__":

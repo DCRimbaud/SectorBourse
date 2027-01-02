@@ -965,6 +965,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 ## 5. 公司名称语言包
 
 - 固定公司名语言分片位于 `src/main/resources/data/config/sector_bourse/i18n/<locale>/company-names.json`，使用稳定键 `sxb.company.name.<CompanyId>`；语言清单和加载规则见 [语言包接入指南](../modding/localization.md)。
-- 新增语言的最简流程：注册 locale 后运行 `python tools/naming/render_company_name_locale_packs.py --init-locale <locale>` 生成完整翻译模板，翻译 `tools/naming/locales/<locale>/company-names.tsv` 的第二列，再运行生成脚本并执行 `--check`。脚本同时补齐该语言的 `manifest.json` 片段声明。
+- 新增语言的最简流程：运行 `python tools/naming/render_company_name_locale_packs.py --bootstrap-locale <locale>` 一次生成语言目录、注册 locale、元数据模板与完整公司名翻译表；按 [语言包接入指南](../modding/localization.md) 翻译界面文本、元数据与 `tools/naming/locales/<locale>/company-names.tsv` 的第二列，再运行生成脚本并执行 `--check`。脚本同时补齐该语言的 `manifest.json` 片段声明。
 - `zh-Hans` 与 `en-US` 直接由公司目录列生成，不维护重复翻译表；改名只改 `curated_sector_names.tsv`，再依次刷新目录和语言包。
 - 运行时为未适配势力随机生成的公司带 `RUNTIME_GENERATED` 来源，未出现在静态公司名分片时回退到条目自带中文或英文名；若未来要让随机名称支持第三语言，需要增加词元级语言包，不能靠静态 `CompanyId` 手填。

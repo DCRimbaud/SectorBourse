@@ -101,17 +101,17 @@ python tools\naming\refresh_curated_sector_catalogs.py --check
 
 固定公司目录的显示名由 `tools/naming/render_company_name_locale_packs.py` 生成到
 `src/main/resources/data/config/sector_bourse/i18n/<locale>/company-names.json`，键为
-`sxb.company.name.<CompanyId>`。`zh-Hans` 和 `en-US` 直接取目录中英文列；新增语言时先按
-[语言包接入指南](../../docs/modding/localization.md) 注册 locale，再运行：
+`sxb.company.name.<CompanyId>`。`zh-Hans` 和 `en-US` 直接取目录中英文列；新增语言时运行
+一键初始化，脚本会生成新语言目录、注册 locale、创建元数据模板并列出全部公司编号：
 
 ```powershell
-python tools/naming/render_company_name_locale_packs.py --init-locale ja-JP
-# 翻译 tools/naming/locales/ja-JP/company-names.tsv 第二列
+python tools/naming/render_company_name_locale_packs.py --bootstrap-locale ja-JP
+# 按 docs/modding/localization.md 翻译界面文本、元数据和第二列公司名
 python tools/naming/render_company_name_locale_packs.py
 python tools/naming/render_company_name_locale_packs.py --check
 ```
 
-初始化命令会自动列出全部公司编号，生成后脚本会写入对应 `company-names.json` 并确保
+已有语言目录时，也可以用 `--init-locale ja-JP` 单独生成公司名翻译模板；初始化命令会列出全部公司编号，生成后脚本会写入对应 `company-names.json` 并确保
 `manifest.json` 已声明该片段。修改固定公司名时只需更新 `curated_sector_names.tsv`，再依次运行
 目录刷新脚本和名称语言包脚本，不要直接手改生成的 JSON。运行时随机生成的未适配势力公司不在
 静态公司名表内，当前按条目自带中文/英文基础名回退；第三语言若要覆盖随机名称，需要增加词元级
