@@ -14,6 +14,8 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
+import org.sectorbourse.ui.localization.CompanyNameLocalePacksV1;
 import org.sectorbourse.ui.localization.UiLocale;
 import org.sectorbourse.ui.localization.UiLocalizationCatalog;
 import org.sectorbourse.ui.localization.UiLocalizationException;
@@ -174,6 +176,40 @@ class UiLocalizationTest {
     assertEquals(0, regional.fallbackDepth());
     assertEquals("总览", regional.text());
     assertEquals("zh-Hans", UiLocale.parentOrNull("zh-Hans-CN"));
+  }
+
+  @Test
+  void companyDisplayNamesResolveThroughInstalledLocalePacksAndFallbackForDynamicCompanies() {
+    CompanyNameLocalePacksV1.install(UiLocalizationLoader.loadDefault());
+    CompanyCatalogEntryV1 curated =
+        new CompanyCatalogEntryV1(
+            "company.v1.c49a6ec244a4898c612340511f76dfc69c9b9b1faed2a3da8e9f8b958c7b67d7",
+            "company.sector.red_stripe.heavy_industry",
+            "Red_stripe",
+            "red_stripe",
+            "industry",
+            "旧基础名",
+            "Old Base Name",
+            "TIG",
+            "CURATED_DEFAULT",
+            "DORMANT");
+    assertEquals("圣约工业集团", curated.displayName("zh-Hans"));
+    assertEquals("Testament Industrial Group", curated.displayName("en-US"));
+
+    CompanyCatalogEntryV1 dynamic =
+        new CompanyCatalogEntryV1(
+            "company.v1.dynamic-not-installed",
+            "company.sector.dynamic.heavy_industry",
+            "DynamicMod",
+            "dynamic",
+            "industry",
+            "动态公司",
+            "Dynamic Company",
+            "DYN",
+            "RUNTIME_GENERATED",
+            "ELIGIBLE_UNLISTED");
+    assertEquals("动态公司", dynamic.displayName("zh-Hans"));
+    assertEquals("Dynamic Company", dynamic.displayName("en-US"));
   }
 
   @Test

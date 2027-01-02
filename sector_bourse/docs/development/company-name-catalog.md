@@ -6,11 +6,11 @@
 
 | 顺序 | 来源 | 仓库位置 | 说明 |
 |---|---|---|---|
-| 1 | 原版公司基础目录 | [`company_catalog.csv`](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.csv) | `SourceModId=vanilla`，当前 84 家公司（每势力 5 条宽类回退 + 9 条语义行业固定名） |
-| 2 | 本模组玩家公司默认目录 | [`company_catalog.d/sector_bourse.csv`](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/sector_bourse.csv) | `SourceModId=sector_bourse`，当前 14 家玩家势力固定公司 |
-| 3 | 第三方 Mod 内置固定名称分片 | [`company_catalog.d/`](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d) | 当前 53 个文件、854 条公司记录；仅在对应 Mod 启用且没有外部同名分片时使用 |
+| 1 | 原版公司基础目录 | [`company_catalog.csv`](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.csv) | `SourceModId=vanilla`，当前 54 家公司（每势力 9 条语义行业固定名） |
+| 2 | 本模组玩家公司默认目录 | [`company_catalog.d/sector_bourse.csv`](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/sector_bourse.csv) | `SourceModId=sector_bourse`，当前 9 家玩家势力语义行业公司 |
+| 3 | 第三方 Mod 内置固定名称分片 | [`company_catalog.d/`](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d) | 当前 53 个文件、549 条语义行业公司记录；仅在对应 Mod 启用且没有外部同名分片时使用 |
 | 4 | 第三方 Mod 外部覆盖分片 | Mod 根目录的 `data/config/sector_bourse/company_catalog.d/<ModId>.csv` | 外部文件优先于本模组随包内置回退 |
-| 5 | 玩家五类默认公司名 | `settings.json` 的 `companyNames.player*` | 映射到 `sector_bourse.csv` 的五个稳定 `CompanyId`；空字符串表示沿用 CSV 默认值 |
+| 5 | 玩家公司名配置 | `settings.json` 的 `companyNames.player*` | 四个现行键按宽类映射到对应语义行业公司；`playerFrontier` 已退役并返回警告；空字符串沿用 CSV 默认值 |
 | 6 | 玩家自定义显示名覆盖 | `settings.json` 的 `company.displayNameOverridesZh` / `displayNameOverridesEn` | 按稳定 `CompanyId` 覆盖显示文本，只影响显示，不改变公司身份 |
 
 公司目录按启用 Mod 的规范 `SourceModId` 精确匹配；精确没有命中时再尝试内置回退；仍没有命中时才使用 NFKC、小写、仅保留字母数字的规范化键回退。只有候选唯一时才接受，不做编辑距离或模糊猜测。玩家显示名覆盖不改变 CSV 中的中英文基础名、`CompanyId`、`Ticker`、持仓或历史。
@@ -27,7 +27,7 @@
 | 显示名覆盖只读合同 | [`CompanyDisplayNameOverridesV1.java`](../../src/main/java/org/sectorbourse/contracts/company/CompanyDisplayNameOverridesV1.java) | 按语言解析最终显示名 |
 | 设置 JSON 解析与默认字段 | [`settings.json`](../../mod/sector_bourse/data/config/sector_bourse/settings.json) | `company.displayNameOverridesZh/En`、`companyNames.playerCivil/playerResources/playerIndustry/playerMedicalResearch/playerFrontier` |
 | Rust 设置文本归一 | [`merged_settings_json.rs`](../../rust/crates/sxb-application/src/merged_settings_json.rs) | `MergedCompanyNamesSettingsV1`、`company.displayNameOverrides*` |
-| 玩家五类目录名称到稳定 ID 的映射 | [`player_settings_policy.rs`](../../rust/crates/sxb-application/src/player_settings_policy.rs) | `PLAYER_CATALOG_OVERRIDE_KEYS`、`resolve_company_catalog_name_overrides(...)`、`parse_display_name_entries(...)` |
+| 玩家公司名配置到稳定 ID 的映射 | [`player_settings_policy.rs`](../../rust/crates/sxb-application/src/player_settings_policy.rs) | `PLAYER_CATALOG_OVERRIDE_KEYS`、`resolve_company_catalog_name_overrides(...)`、`parse_display_name_entries(...)` |
 | ABI129 玩家设置策略输出 | [`live_runtime_player_settings_policy.rs`](../../rust/crates/sxb-abi/src/live_runtime_player_settings_policy.rs) | `CompanyDisplayNameOverrides`、`CompanyCatalogOverrides` |
 | CSV 字段与 ABI155 目录校验 | [`CompanyCatalogSettings.java`](../../src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/CompanyCatalogSettings.java)、[`live_runtime_company_economy_equity_closure.rs`](../../rust/crates/sxb-abi/src/live_runtime_company_economy_equity_closure.rs) | 10 列固定表头、重复 `CompanyId`/`Ticker` 与 `SourceModId` 一致性校验 |
 
@@ -53,49 +53,18 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 ## 3. 已适配公司清单
 
-当前仓库共有 952 条人工固定公司记录：原版 84 条、本模组玩家默认公司 14 条、第三方 Mod 内置适配 854 条。每个已适配势力固定保留 **5 条宽类回退名称 + 9 条语义行业名称**，因此人工适配势力不会在运行时从随机词库补名；若人工目录缺少某个语义行业条目，运行时会报告 `CURATED_CATALOG_INCOMPLETE`，而不会偷偷生成随机名称。随机词库只用于没有任何人工目录条目的未适配势力。
+当前仓库共有 612 条人工固定公司记录：原版 54 条、本模组玩家默认公司 9 条、第三方 Mod 内置适配 549 条。每个已适配势力固定保留 **9 条语义行业名称**，旧五宽类目录行已经全部移除；人工适配势力不会在运行时从随机词库补名，若缺少某个语义行业条目，运行时会报告 `CURATED_CATALOG_INCOMPLETE`，而不会偷偷生成随机名称。随机词库只用于没有任何人工目录条目的未适配势力。
 
-下列表格均采用“一家公司一行”。`对应行业 / 用途` 会区分两类记录：
+下列表格均采用“一家公司一行”，每条记录的 `ProfileId` 都是 `company.sector.<势力>.<行业>`：
 
 - **语义行业公司**：`ProfileId` 为 `company.sector.<势力>.<行业>`，直接对应九个上市公司行业之一。
-- **旧宽类回退公司**：仅按 `civil / resources / industry / medical_research / frontier` 五个宽类提供兼容名称；运行时优先使用同一势力的人工语义行业公司。
 
 ### 3.1 Starsector / 远行星号原版公司：`company_catalog.csv`
 
-所属 Mod：Starsector / 远行星号原版；文件：[`company_catalog.csv`](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.csv)（`SourceModId=vanilla`）。共 84 条固定记录。
+所属 Mod：Starsector / 远行星号原版；文件：[`company_catalog.csv`](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.csv)（`SourceModId=vanilla`）。共 54 条固定记录。
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| hegemony | 哈尔登民生集团 | Halden Provisions Group | HPG | civil | company.hegemony.halden_provisions_group | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| hegemony | 科尔文材料集团 | Corvin Materials Group | CMG | resources | company.hegemony.corvin_materials_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| hegemony | 奥雷利安工业集团 | Aurelian Industrial Group | AIG | industry | company.hegemony.aurelian_industrial_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| hegemony | 霸主卡西安军医 | Hegemony Cassian Medical | AAA | medical_research | company.hegemony.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| hegemony | 霸主前沿产业集团 | Hegemony Frontier Industries | AAB | frontier | company.hegemony.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| tritachyon | 三相基因集团 | TriArc Genomics Group | TRI | civil | company.tritachyon.triarc_genomics_group | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| tritachyon | 速子矢量集团 | Tachyon Vector Group | TVS | resources | company.tritachyon.tachyon_vector_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| tritachyon | 远洋系统集团 | Pelagic Systems Group | PDY | industry | company.tritachyon.pelagic_systems_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| tritachyon | 速子三相生医 | TriArc Biomedical | AAC | medical_research | company.tritachyon.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| tritachyon | 速子科技前沿产业集团 | Tri-Tachyon Frontier Industries | AAD | frontier | company.tritachyon.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| persean_league | 德墨忒尔农业集团 | Demeter Agricultural Group | DMT | civil | company.persean_league.demeter_agricultural_group | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| persean_league | 子午线金属集团 | Meridian Metals Group | MMD | resources | company.persean_league.meridian_metals_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| persean_league | 萨耳珀东工业集团 | Sarpedon Industrial Group | SAR | industry | company.persean_league.sarpedon_industrial_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| persean_league | 英仙萨耳珀东生医 | Sarpedon Biomedical | AAE | medical_research | company.persean_league.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| persean_league | 英仙子午线新业 | Meridian Ventures | AAF | frontier | company.persean_league.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| sindrian_diktat | 德拉孔舰队系统 | Drakon Fleet Systems | DFS | civil | company.sindrian_diktat.drakon_fleet_systems | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| sindrian_diktat | 辛达安达拉达动力 | Andrada Fuel & Power | AFP | resources | company.sindrian_diktat.andrada_fuel_power_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| sindrian_diktat | 辛达德拉孔国防 | Drakon Defense Systems | AAG | industry | company.sindrian_diktat.industry_candidate | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| sindrian_diktat | 普拉克斯民生供应集团 | Praxis Civil Supply Group | PCS | medical_research | company.sindrian_diktat.praxis_civil_supply_group | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| sindrian_diktat | 辛达普拉克斯新业 | Praxis Ventures | AAH | frontier | company.sindrian_diktat.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| luddic_church | 天佑丰收信托 | Providence Harvest Trust | PRV | civil | company.luddic_church.providence_harvest_trust | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| luddic_church | 圣化金属合作社 | Sanctified Metals Cooperative | SMT | resources | company.luddic_church.sanctified_metals_cooperative | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| luddic_church | 卢德圣化军备 | Sanctified Arms Cooperative | AAI | industry | company.luddic_church.industry_candidate | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| luddic_church | 卢德慈誓医疗 | Luddic Merciful Medical | AAJ | medical_research | company.luddic_church.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| luddic_church | 卢德朝圣新业 | Pilgrim Ventures Trust | AAK | frontier | company.luddic_church.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| independent | 自由农户合作社 | Freeholder Agricultural Cooperative | FAC | civil | company.independent.freeholder_agricultural_cooperative | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| independent | 边疆材料集团 | Solidax Materials Group | FMT | resources | company.independent.frontier_materials_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| independent | 轨道工厂制造公司 | Orbital Factory Manufacturing | OFM | industry | company.independent.orbital_factory_manufacturing | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| independent | 自由医师合作社 | Free Clinician Cooperative | AAL | medical_research | company.independent.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| independent | 独立者前沿产业集团 | Independent Frontier Industries | AAM | frontier | company.independent.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | hegemony | 参议材料工业 | Senatech Materials | SEM | industry | company.sector.hegemony.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | hegemony | 堡居国际 | Citadel International | CIT | civil | company.sector.hegemony.consumer_goods | 语义行业：消费品（consumer_goods） |
 | hegemony | 炉心能源 | Hearthcore Energy | HEE | resources | company.sector.hegemony.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -153,38 +122,28 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 ### 3.2 玩家势力默认公司：`sector_bourse.csv`
 
-文件：[`sector_bourse.csv`](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/sector_bourse.csv)（`SourceModId=sector_bourse`）。所属 Mod：星区交易所（Sector Bourse）；所属势力：玩家（player）。共 14 条固定记录；旧五宽类行继续映射 `settings.json` 的五个 `companyNames.player*` 覆盖键，语义行业行使用各自固定名称。
+文件：[`sector_bourse.csv`](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/sector_bourse.csv)（`SourceModId=sector_bourse`）。所属 Mod：星区交易所（Sector Bourse）；所属势力：玩家（player）。共 9 条固定记录；`settings.json` 的四个现行 `companyNames.player*` 配置键按行业归属映射到对应语义行业公司，`playerFrontier` 已随旧宽类目录一起退役并返回警告。
 
 | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 | 设置覆盖键 |
 |---|---|---|---|---|---|---|
-| 澄明民生供给 | Clarion Provisions | PLR | civil | company.player.civil_default | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 | `companyNames.playerCivil` |
-| 织流资源开发 | Weftstream Resources | FRC | resources | company.player.resources_default | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 | `companyNames.playerResources` |
-| 构境精密重工 | Worldframe Heavy Industries | FCI | industry | company.player.industry_default | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 | `companyNames.playerIndustry` |
-| 知微生命科学 | Acumen Life Sciences | PLM | medical_research | company.player.medical_research_default | 旧宽类回退：医药科研（medical_research）；对应医药生科 | `companyNames.playerMedicalResearch` |
-| 映界深空探索 | Parallax Deep Exploration | PLF | frontier | company.player.frontier_default | 旧宽类回退：前沿（frontier）；属于未归类备用名称 | `companyNames.playerFrontier` |
-| 织星先进材料 | Weftstar Advanced Materials | WAM | industry | company.sector.player.advanced_materials | 语义行业：先进材料（advanced_materials） | — |
-| 栖光控股 | Lumenrest Holdings | LUM | civil | company.sector.player.consumer_goods | 语义行业：消费品（consumer_goods） | — |
-| 弧界能源集团 | Arcbound Energy Group | ARC | resources | company.sector.player.energy_processing | 语义行业：能源加工（energy_processing） | — |
-| 映界船员服务 | Parallax Crew Services | PAR | civil | company.sector.player.fleet_services | 语义行业：舰队勤务（fleet_services） | — |
-| 晨穗农产集团 | Daybreak Agrifoods Group | DAG | civil | company.sector.player.food_production | 语义行业：食品生产（food_production） | — |
-| 构境精密工业 | Worldframe Precision Industries | WPI | industry | company.sector.player.heavy_industry | 语义行业：重工业（heavy_industry） | — |
-| 知微生物医药 | Acumen Biopharma | UME | medical_research | company.sector.player.medical_sciences | 语义行业：医药生科（medical_sciences） | — |
-| 织岩资源集团 | Weftrock Resource Group | WRG | resources | company.sector.player.mining | 语义行业：采矿（mining） | — |
-| 构元先进材料 | Framecore Advanced Materials | FRA | resources | company.sector.player.refining | 语义行业：精炼（refining） | — |
+| 织星先进材料 | Weftstar Advanced Materials | WAM | industry | company.sector.player.advanced_materials | 语义行业：先进材料（advanced_materials） | `companyNames.playerIndustry` |
+| 栖光控股 | Lumenrest Holdings | LUM | civil | company.sector.player.consumer_goods | 语义行业：消费品（consumer_goods） | `companyNames.playerCivil` |
+| 弧界能源集团 | Arcbound Energy Group | ARC | resources | company.sector.player.energy_processing | 语义行业：能源加工（energy_processing） | `companyNames.playerResources` |
+| 映界船员服务 | Parallax Crew Services | PAR | civil | company.sector.player.fleet_services | 语义行业：舰队勤务（fleet_services） | `companyNames.playerCivil` |
+| 晨穗农产集团 | Daybreak Agrifoods Group | DAG | civil | company.sector.player.food_production | 语义行业：食品生产（food_production） | `companyNames.playerCivil` |
+| 构境精密工业 | Worldframe Precision Industries | WPI | industry | company.sector.player.heavy_industry | 语义行业：重工业（heavy_industry） | `companyNames.playerIndustry` |
+| 知微生物医药 | Acumen Biopharma | UME | medical_research | company.sector.player.medical_sciences | 语义行业：医药生科（medical_sciences） | `companyNames.playerMedicalResearch` |
+| 织岩资源集团 | Weftrock Resource Group | WRG | resources | company.sector.player.mining | 语义行业：采矿（mining） | `companyNames.playerResources` |
+| 构元先进材料 | Framecore Advanced Materials | FRA | resources | company.sector.player.refining | 语义行业：精炼（refining） | `companyNames.playerResources` |
 
 ### 3.3 第三方 Mod 内置名称适配：`company_catalog.d/*.csv`
 
-以下 53 个分片是随本模组发布的人工固定名称适配，共 854 条记录。每个势力均固定拥有 5 条宽类回退名称与 9 条语义行业名称；这些名称来自仓库 CSV，而不是运行时随机词库。
+以下 53 个分片是随本模组发布的人工固定名称适配，共 549 条记录。每个势力均固定拥有 9 条语义行业名称；这些名称来自仓库 CSV，而不是运行时随机词库。
 
 #### [adversary.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/adversary.csv) · 乐园残响（Adversary）
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| adversary | 孤垒民生合作社 | Lonekeep Provisions Cooperative | LKC | civil | company.adversary.lonekeep_provisions | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| adversary | 霜垣采掘公司 | Frostwall Extraction Company | FWE | resources | company.adversary.frostwall_extraction | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| adversary | 逆锋防务工坊 | Counterward Defense Works | CDW | industry | company.adversary.counterward_defense | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| adversary | 静区野战医院 | Quietzone Field Hospital | QFH | medical_research | company.adversary.quietzone_medical | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| adversary | 遗境开拓公司 | Aftermath Frontiers | AMF | frontier | company.adversary.aftermath_frontier | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | adversary | 静默先进材料 | Silent Advanced Materials | SIL | industry | company.sector.adversary.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | adversary | 余温集团 | Afterglow Group | AFT | civil | company.sector.adversary.consumer_goods | 语义行业：消费品（consumer_goods） |
 | adversary | 长夜能源 | Longnight Energy | LOE | resources | company.sector.adversary.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -199,11 +158,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| apex_design | 工盟生活合作社 | Workercraft Living Cooperative | WKC | civil | company.apex_design.workercraft_living | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| apex_design | 锻脊材料社 | Forgeridge Materials Cooperative | FMS | resources | company.apex_design.forgeridge_materials | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| apex_design | 群峰船工联合社 | Summit Shipwrights Union | SSU | industry | company.apex_design.summit_shipwrights | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| apex_design | 工坊战医协作组 | Workshop Medical Collective | WMC | medical_research | company.apex_design.workshop_medical | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| apex_design | 共峰新业联合体 | Commonpeak Ventures | CPV | frontier | company.apex_design.commonpeak_ventures | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | apex_design | 棱镜精密材料 | Prism Precision Materials | PPM | industry | company.sector.apex_design.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | apex_design | 匠居集团 | Makerhab Group | MAK | civil | company.sector.apex_design.consumer_goods | 语义行业：消费品（consumer_goods） |
 | apex_design | 聚能动力 | Flux Energy Systems | FLU | resources | company.sector.apex_design.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -218,11 +172,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| TDB | 弧庭民生合作社 | Arcourt Provisions | ADP | civil | company.tdb.civil_candidate | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| TDB | 弧光系统集团 | Arc Light Systems | ALS | resources | company.tdb.arc_light_systems | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| TDB | 弧束工业集团 | Arcbeam Industries | ABI | industry | company.tdb.arcbeam_industries | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| TDB | 弧光生医系统 | Arclight Biomedical | ADQ | medical_research | company.tdb.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| TDB | 弧光新业设计 | Arc Light Ventures | ADR | frontier | company.tdb.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | TDB | 越界精密材料 | Overbound Precision Materials | OPM | industry | company.sector.tdb.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | TDB | 明昼实业 | Brightday Industries | BRI | civil | company.sector.tdb.consumer_goods | 语义行业：消费品（consumer_goods） |
 | TDB | 日冕动力 | Corona Dynamics | DYN | resources | company.sector.tdb.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -237,11 +186,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| avali_explorer | 羽巢民生合作社 | Feathernest Provisions Cooperative | FNC | civil | company.avali_explorer.feathernest_provisions_cooperative | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| avali_explorer | 绒潮资源合作社 | Downstream Resources Cooperative | WCL | resources | company.avali_explorer.wandering_current_logistics | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| avali_explorer | 天翼系统集团 | Aetherwing Systems Group | AWS | industry | company.avali_explorer.aetherwing_systems | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| avali_explorer | 暖羽研究合作社 | Warmplume Research Cooperative | AAU | medical_research | company.avali_explorer.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| avali_explorer | 远巢探索工业 | Farnest Explorations | AAV | frontier | company.avali_explorer.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | avali_explorer | 翎光精密系统 | Plumelight Precision Systems | PLU | industry | company.sector.avali_explorer.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | avali_explorer | 云巢控股 | Cloudnest Holdings | CLO | civil | company.sector.avali_explorer.consumer_goods | 语义行业：消费品（consumer_goods） |
 | avali_explorer | 微光聚变能源 | Glimmer Fusion Energy | GFE | resources | company.sector.avali_explorer.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -256,11 +200,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| blackrock_driveyards | 苔庭民生集团 | Mossgard Provisions Group | MLC | civil | company.blackrock_driveyards.mossline_provisions_cooperative | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| blackrock_driveyards | 玄岩材料集团 | Quarryline Materials Group | QLM | resources | company.blackrock_driveyards.quarryline_materials | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| blackrock_driveyards | 黑曜锻造集团 | Obsidian Forge Group | OFG | industry | company.blackrock_driveyards.obsidian_forge_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| blackrock_driveyards | 玄石医疗系统 | Sable Medical Systems | SMS | medical_research | company.blackrock_driveyards.sable_medical_systems | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| blackrock_driveyards | 曜隙新业系统 | Obsidian Gap Ventures | AAW | frontier | company.blackrock_driveyards.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | blackrock_driveyards | 暗道先进材料 | Darkrun Advanced Materials | DAM | industry | company.sector.blackrock_driveyards.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | blackrock_driveyards | 玄炉集团 | Hearthrock Group | HEA | civil | company.sector.blackrock_driveyards.consumer_goods | 语义行业：消费品（consumer_goods） |
 | blackrock_driveyards | 熔核能源 | Forgecore Energy | FOR | resources | company.sector.blackrock_driveyards.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -275,11 +214,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| BlueSeaFisher | 蓝流渔业合作社 | Blue Current Fisheries | BCF | civil | company.blueseafisher.blue_current_fisheries | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| BlueSeaFisher | 潮脉资源集团 | Tideline Resources Group | TEG | resources | company.blueseafisher.tidebound_energy_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| BlueSeaFisher | 礁铸重工集团 | Reefcast Heavy Industries | HHI | industry | company.blueseafisher.harborline_heavy_industries | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| BlueSeaFisher | 深蓝生物系统 | Deepblue Biosystems | AAX | medical_research | company.blueseafisher.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| BlueSeaFisher | 海图新业公司 | Seachart Ventures | AAY | frontier | company.blueseafisher.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | BlueSeaFisher | 盐晶材料科技 | Halite Materials Tech | HTM | industry | company.sector.blueseafisher.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | BlueSeaFisher | 港湾国际 | Harbor International | HIN | civil | company.sector.blueseafisher.consumer_goods | 语义行业：消费品（consumer_goods） |
 | BlueSeaFisher | 洋流能源 | Current Energy | CUR | resources | company.sector.blueseafisher.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -294,11 +228,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| CFT | 自由灶港商社 | Freehaven Hearth Traders | FHH | civil | company.cft.freehaven_hearth | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| CFT | 漂锚打捞行 | Driftanchor Salvage House | DAH | resources | company.cft.driftanchor_salvage | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| CFT | 烟湾船具工坊 | Smokebay Rigging Works | SRW | industry | company.cft.smokebay_rigging | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| CFT | 远舷医务所 | Farside Infirmary | FSI | medical_research | company.cft.farside_infirmary | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| CFT | 无旗贸易行 | Flagless Trading House | FTH | frontier | company.cft.flagless_trading | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | CFT | 舵轮精密系统 | Tiller Precision Systems | TPS | industry | company.sector.cft.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | CFT | 灯市控股 | Lantern Market Holdings | LMH | civil | company.sector.cft.consumer_goods | 语义行业：消费品（consumer_goods） |
 | CFT | 蓝焰能源集团 | Blueflame Energy Group | BLU | resources | company.sector.cft.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -313,11 +242,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| ctb_trader | 复萌民生公社 | Rebloom Provisions Commune | RPC | civil | company.ctb_trader.rebloom_provisions | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| ctb_trader | 灰烬回收社 | Cinderhaul Salvage Cooperative | CSC | resources | company.ctb_trader.cinderhaul_recovery | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| ctb_trader | 续生制造工坊 | Continuance Fabrication Works | CFW | industry | company.ctb_trader.continuance_fabrication | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| ctb_trader | 复生生物研究所 | Reviva Bioscience Institute | RBI | medical_research | company.ctb_trader.reviva_bioscience | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| ctb_trader | 余烬拓殖公司 | Emberrest Colonization Company | ECC | frontier | company.ctb_trader.emberrest_colonization | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | ctb_trader | 生元先进材料 | Biogenesis Advanced Materials | BAM | industry | company.sector.ctb_trader.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | ctb_trader | 恒春实业集团 | Everbloom Industries Group | EGI | civil | company.sector.ctb_trader.consumer_goods | 语义行业：消费品（consumer_goods） |
 | ctb_trader | 火种能源 | Seedfire Energy | SEE | resources | company.sector.ctb_trader.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -332,11 +256,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| TheBlueGlacier | 霜线民生集团 | Frostline Provisions | PGI | civil | company.theblueglacier.paleglacier_industries | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| TheBlueGlacier | 霜库集团 | Rimevault Group | RVG | resources | company.theblueglacier.rimevault_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| TheBlueGlacier | 蓝冰重工系统 | Blue Glacier Heavy Systems | ADS | industry | company.theblueglacier.industry_candidate | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| TheBlueGlacier | 霜芯生医集团 | Frostcore Biomedical | ADT | medical_research | company.theblueglacier.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| TheBlueGlacier | 蓝冰新业联合体 | Blue Glacier Ventures | ADU | frontier | company.theblueglacier.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | TheBlueGlacier | 晶原材料科技 | Crystalfield Materials | CRY | industry | company.sector.theblueglacier.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | TheBlueGlacier | 雪线实业 | Snowline Enterprises | SNE | civil | company.sector.theblueglacier.consumer_goods | 语义行业：消费品（consumer_goods） |
 | TheBlueGlacier | 冰原能源 | Icefield Energy | ICE | resources | company.sector.theblueglacier.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -351,11 +270,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| diableavionics | 烬穗民生集团 | Emberspire Provisions Group | EFI | civil | company.diableavionics.emberfield_industries | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| diableavionics | 绯脉资源集团 | Crimsonvein Resources | SSG | resources | company.diableavionics.scarlet_survey_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| diableavionics | 赤翼航电集团 | Crimson Wing Avionics | CWA | industry | company.diableavionics.crimson_wing_avionics | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| diableavionics | 赤羽生医系统 | Crimsonplume Biomedical | ABB | medical_research | company.diableavionics.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| diableavionics | 赤翼新业系统 | Crimsonwing Ventures | ABC | frontier | company.diableavionics.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | diableavionics | 绯星精密部件 | Crimsonstar Precision Components | CRP | industry | company.sector.diableavionics.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | diableavionics | 绯庭国际 | Scarlet Court International | SCI | civil | company.sector.diableavionics.consumer_goods | 语义行业：消费品（consumer_goods） |
 | diableavionics | 炽流能源 | Blazeflux Energy | BLA | resources | company.sector.diableavionics.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -370,11 +284,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| DR | 旧庭民生社 | Oldcourt Provisioning Society | OPS | civil | company.dr.oldcourt_provisioning | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| DR | 复域材料所 | Reclaimant Materials Bureau | RCM | resources | company.dr.reclaimant_materials | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| DR | 重序船工联合体 | Reorder Shipwrights Combine | RSC | industry | company.dr.reorder_shipwrights | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| DR | 旧纪野战医团 | Domainfield Medical Corps | DMC | medical_research | company.dr.domainfield_medical | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| DR | 新序拓殖公司 | Neworder Frontier Company | NRF | frontier | company.dr.neworder_frontier | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | DR | 序网精密工程 | Orderweb Precision Engineering | OPE | industry | company.sector.dr.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | DR | 安庭实业集团 | Courtrest Industries | COU | civil | company.sector.dr.consumer_goods | 语义行业：消费品（consumer_goods） |
 | DR | 新序能源 | Neworder Energy | NEE | resources | company.sector.dr.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -389,11 +298,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| domhist | 藏史民生社 | Historyward Provisions Society | HPS | civil | company.domhist.historyward_provisions | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| domhist | 旧库材料会 | Oldvault Materials Conservancy | OMC | resources | company.domhist.oldvault_materials | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| domhist | 纪年修复工坊 | Annals Restoration Works | ARW | industry | company.domhist.annals_restoration | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| domhist | 忆庭生医所 | Mnemonic Biomedical Institute | MBI | medical_research | company.domhist.mnemonic_biomedical | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| domhist | 遗篇探索基金 | Legacypage Exploration Fund | LEF | frontier | company.domhist.legacypage_exploration | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | domhist | 思库材料科技 | Mindvault Materials Technologies | MMT | industry | company.sector.domhist.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | domhist | 故庭实业集团 | Eldercourt Industries | ELD | civil | company.sector.domhist.consumer_goods | 语义行业：消费品（consumer_goods） |
 | domhist | 纪光能源集团 | Annalume Energy Group | AGE | resources | company.sector.domhist.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -408,16 +312,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| ix_battlegroup | 孤波民生联合体 | Soliton Provisions Consortium | SPC | civil | company.ix_battlegroup.soliton_provisions_consortium | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| ix_battlegroup | 深锚资源系统 | Deepanchor Resources | NAI | resources | company.ix_battlegroup.ninth_anchor_industries | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| ix_battlegroup | 视差防务集团 | Parallax Defense Group | PXD | industry | company.ix_battlegroup.parallax_defense_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| ix_battlegroup | 低温战医系统 | Cryofield Medical Systems | ABR | medical_research | company.ix_battlegroup.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| ix_battlegroup | 战群新业系统 | Battlegroup Ventures | ABS | frontier | company.ix_battlegroup.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| ix_trinity | 盟约民生集团 | Pact Provisions Group | PPG | civil | company.ix_trinity.pact_provisions_group | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| ix_trinity | 三序系统集团 | Triune Systems | TRS | resources | company.ix_trinity.triune_systems | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| ix_trinity | 三序轨道工坊 | Trinity Orbital Works | TOW | industry | company.ix_trinity.trinity_orbital_works | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| ix_trinity | 三愿生医系统 | Trivow Biomedical | ABT | medical_research | company.ix_trinity.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| ix_trinity | 三序新业联合体 | Triune Ventures | ABU | frontier | company.ix_trinity.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | ix_battlegroup | 零点先进材料 | Project Zero Advanced Materials | PZA | industry | company.sector.ix_battlegroup.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | ix_battlegroup | 军需集团 | Garrison Group | GAR | civil | company.sector.ix_battlegroup.consumer_goods | 语义行业：消费品（consumer_goods） |
 | ix_battlegroup | 曲率能源系统 | Curvature Energy Systems | CES | resources | company.sector.ix_battlegroup.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -441,11 +335,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| EridaniCombine | 新曙民生集团 | Newdawn Provisions Group | NDP | civil | company.eridanicombine.newdawn_provisions_group | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| EridaniCombine | 岩脉联合材料 | Vein Combine Materials | HCG | resources | company.eridanicombine.helix_combine_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| EridaniCombine | 穹轨工业联合体 | Orbitweave Industries | ABD | industry | company.eridanicombine.industry_candidate | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| EridaniCombine | 新原生物合作社 | Newfield Bioscience | ABE | medical_research | company.eridanicombine.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| EridaniCombine | 联合新业公司 | Combine Ventures | ABF | frontier | company.eridanicombine.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | EridaniCombine | 穹芯先进材料 | Orbitcore Advanced Materials | OAM | industry | company.sector.eridanicombine.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | EridaniCombine | 新域国际 | Newfront International | NEI | civil | company.sector.eridanicombine.consumer_goods | 语义行业：消费品（consumer_goods） |
 | EridaniCombine | 星环能源 | Ringline Energy | RIN | resources | company.sector.eridanicombine.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -460,11 +349,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| Farsight_Drive | 视界生活系统 | Horizon Living Systems | ABG | civil | company.farsight_drive.civil_candidate | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| Farsight_Drive | 深矢量资源集团 | Deepvector Resources | DVI | resources | company.farsight_drive.deepvector_industries | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| Farsight_Drive | 远视系统集团 | Farsight Systems Group | FSY | industry | company.farsight_drive.farsight_systems_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| Farsight_Drive | 盲区生医集团 | Blindspot Biomedical | LVG | medical_research | company.farsight_drive.longview_medical_group | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| Farsight_Drive | 远视新业系统 | Farsight Ventures | ABH | frontier | company.farsight_drive.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | Farsight_Drive | 镜域精密光学 | Scopewell Precision Optics | SPO | industry | company.sector.farsight_drive.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | Farsight_Drive | 远望控股 | Farview Holdings | FAR | civil | company.sector.farsight_drive.consumer_goods | 语义行业：消费品（consumer_goods） |
 | Farsight_Drive | 聚像能源系统 | Focusline Energy Systems | FES | resources | company.sector.farsight_drive.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -479,11 +363,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| fob | 丰藏民生信托 | Hoardwell Provisions Trust | QFI | civil | company.fob.quietfield_industries | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| fob | 寂海采掘信托 | Stillsea Extraction Trust | ABJ | resources | company.fob.resources_candidate | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| fob | 深档基金会 | Deep Archive Foundation | DAF | industry | company.fob.deep_archive_foundation | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| fob | 静库研究信托 | Quietvault Research Trust | ABK | medical_research | company.fob.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| fob | 深档新业信托 | Deep Archive Ventures | ABL | frontier | company.fob.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | fob | 深维精密材料 | Deepdimension Precision Materials | DPM | industry | company.sector.fob.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | fob | 静居控股 | Hushhabitat Holdings | HUH | civil | company.sector.fob.consumer_goods | 语义行业：消费品（consumer_goods） |
 | fob | 渊流能源集团 | Deepflow Energy Group | DGE | resources | company.sector.fob.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -498,11 +377,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| aEP_FSF | 安序民生集团 | Orderline Provisions Group | PWG | civil | company.aep_fsf.pragmatic_works_group | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| aEP_FSF | 固材资源集团 | Frontier Materials Group | FTM | resources | company.aep_fsf.frontier_materials_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| aEP_FSF | 战线安全集团 | Frontline Security Group | FSG | industry | company.aep_fsf.frontline_security_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| aEP_FSF | 实战医疗系统 | Fieldwise Medical Systems | AAS | medical_research | company.aep_fsf.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| aEP_FSF | 快线新业集团 | Fastline Ventures | AAT | frontier | company.aep_fsf.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | aEP_FSF | 先备精密部件 | Forearmed Precision Components | FOP | industry | company.sector.aep_fsf.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | aEP_FSF | 基石实业集团 | Cornerstone Industries Group | CGI | civil | company.sector.aep_fsf.consumer_goods | 语义行业：消费品（consumer_goods） |
 | aEP_FSF | 前哨能源 | Outpost Energy | OUE | resources | company.sector.aep_fsf.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -517,11 +391,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| Goat_Aviation_Bureau | 航角生活合作社 | Hornline Living Cooperative | ABM | civil | company.goat_aviation_bureau.civil_candidate | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| Goat_Aviation_Bureau | 锚脊资源集团 | Anchorridge Resources | ABN | resources | company.goat_aviation_bureau.resources_candidate | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| Goat_Aviation_Bureau | 冠坞工业集团 | Crownyard Industries | CYI | industry | company.goat_aviation_bureau.crownyard_industries | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| Goat_Aviation_Bureau | 高港医疗集团 | Highport Medical Group | HPM | medical_research | company.goat_aviation_bureau.highport_medical_group | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| Goat_Aviation_Bureau | 航务新业集团 | Bureau Ventures | ABO | frontier | company.goat_aviation_bureau.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | Goat_Aviation_Bureau | 航标精密部件 | Beaconray Precision Components | BPC | industry | company.sector.goat_aviation_bureau.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | Goat_Aviation_Bureau | 航栈控股 | Dockrest Holdings | DOH | civil | company.sector.goat_aviation_bureau.consumer_goods | 语义行业：消费品（consumer_goods） |
 | Goat_Aviation_Bureau | 塔台能源集团 | Towerwatch Energy Group | TOG | resources | company.sector.goat_aviation_bureau.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -536,11 +405,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| HSI | 暗幕消费集团 | Vanta Consumer Group | VCG | civil | company.hsi.vanta_consumer_group | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| HSI | 蜃景系统集团 | Mirage Systems Group | MSG | resources | company.hsi.mirage_systems_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| HSI | 光环动力工业集团 | Halo Dynamics Industrial Group | HDI | industry | company.hsi.halo_dynamics_industrial_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| HSI | 光环暗幕生医 | Vanta Biomedical Systems | AAQ | medical_research | company.hsi.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| HSI | 光环蜃景新业 | Mirage Ventures Group | AAR | frontier | company.hsi.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | HSI | 零域精密系统 | Nullfield Precision Systems | NPS | industry | company.sector.hsi.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | HSI | 暮居控股 | Duskward Holdings | DUS | civil | company.sector.hsi.consumer_goods | 语义行业：消费品（consumer_goods） |
 | HSI | 光弧能源系统 | Halolume Energy Systems | HES | resources | company.sector.hsi.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -555,11 +419,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| threat_qr | 围控生资合作社 | Containment Provisions Cooperative | NCP | civil | company.threat_qr.containment_provisions | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| threat_qr | 纳米熔炉联合体 | Nanoforge Collective | NFC | resources | company.threat_qr.nanoforge_collective | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| threat_qr | 红线围控系统 | Redline Containment Systems | RDL | industry | company.threat_qr.redline_containment_systems | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| threat_qr | 隔离生医系统 | Quarantine Biomedical | ADV | medical_research | company.threat_qr.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| threat_qr | 侵染新业围控 | Threat Containment Ventures | ADW | frontier | company.threat_qr.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | threat_qr | 控维精密系统 | Hazegrid Precision Systems | HAZ | industry | company.sector.threat_qr.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | threat_qr | 隔居国际 | Containment International | CON | civil | company.sector.threat_qr.consumer_goods | 语义行业：消费品（consumer_goods） |
 | threat_qr | 封炉能源集团 | Sealforge Energy Group | SEA | resources | company.sector.threat_qr.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -574,11 +433,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| brighton | 归途商贸合作社 | Refuge Exchange Cooperative | REC | civil | company.brighton.refuge_exchange_cooperative | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| brighton | 灯塔工业集团 | Beacon Industrial Group | BIG | resources | company.brighton.beacon_industrial_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| brighton | 安港防务系统 | Haven Gate Defense Systems | HGD | industry | company.brighton.haven_gate_defense_systems | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| brighton | 庇护医疗合作社 | Haven Medical Cooperative | AAZ | medical_research | company.brighton.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| brighton | 新岸开发公司 | Newshore Development | ABA | frontier | company.brighton.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | brighton | 岸防精密工业 | Shoreguard Precision Industries | SPI | industry | company.sector.brighton.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | brighton | 安舍国际 | Hearthrest International | HEI | civil | company.sector.brighton.consumer_goods | 语义行业：消费品（consumer_goods） |
 | brighton | 塔灯能源 | Lanternspire Energy | LAN | resources | company.sector.brighton.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -593,11 +447,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| HMI | 拓荒丰收信托 | Frontier Harvest Trust | FHT | civil | company.hmi.frontier_harvest_trust | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| HMI | 鸦行材料集团 | Ravenstride Materials Group | RVN | resources | company.hmi.ravenstride_materials_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| HMI | 拓险重工集团 | Prospector Heavy Industries | PHI | industry | company.hmi.prospector_heavy_industries | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| HMI | 红脉医疗系统 | Redvein Medical Systems | ABP | medical_research | company.hmi.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| HMI | 风险新业集团 | Hazard Ventures | ABQ | frontier | company.hmi.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | HMI | 矿芯先进材料 | Orecore Advanced Materials | ORE | industry | company.sector.hmi.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | HMI | 矿町控股 | Campstead Holdings | CAH | civil | company.sector.hmi.consumer_goods | 语义行业：消费品（consumer_goods） |
 | HMI | 险峰能源 | Ridgefire Energy | RID | resources | company.sector.hmi.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -612,11 +461,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| interstellarimperium | 御灶民政公社 | Imperial Hearth Provisions Commune | IHC | civil | company.imperium.imperial_hearth | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| interstellarimperium | 紫岩采掘署 | Porphyry Extraction Directorate | PED | resources | company.imperium.porphyry_extraction | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| interstellarimperium | 执政官船坞 | Consular Shipyards | CSY | industry | company.imperium.consular_shipyards | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| interstellarimperium | 禁卫野战医团 | Praetorian Field Medical Corps | PMC | medical_research | company.imperium.praetorian_medical | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| interstellarimperium | 帝权拓殖公司 | Imperial Writ Ventures | IWV | frontier | company.imperium.imperial_writ | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | interstellarimperium | 法典精密制造 | Codex Precision Manufacturing | CPM | industry | company.sector.interstellarimperium.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | interstellarimperium | 邸居控股 | Palatine Holdings | PAL | civil | company.sector.interstellarimperium.consumer_goods | 语义行业：消费品（consumer_goods） |
 | interstellarimperium | 金杖能源集团 | Scepter Energy Group | SCE | resources | company.sector.interstellarimperium.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -631,11 +475,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| Jadeite_design | 石庭民生合作社 | Stonecourt Provisions | ABV | civil | company.jadeite_design.civil_candidate | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| Jadeite_design | 硅庭材料集团 | Silicate Materials Group | SMG | resources | company.jadeite_design.silicate_materials_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| Jadeite_design | 翡翠精密集团 | Jadeite Precision Group | JPG | industry | company.jadeite_design.jadeite_precision_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| Jadeite_design | 晶格生医系统 | Lattice Biomedical | ABW | medical_research | company.jadeite_design.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| Jadeite_design | 翡翠新业设计 | Jadeite Ventures | ABX | frontier | company.jadeite_design.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | Jadeite_design | 晶阵精密材料 | Latticearray Precision Materials | LPM | industry | company.sector.jadeite_design.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | Jadeite_design | 玉庭国际 | Jadecourt International | JAD | civil | company.sector.jadeite_design.consumer_goods | 语义行业：消费品（consumer_goods） |
 | Jadeite_design | 折射能源系统 | Refract Energy Systems | REF | resources | company.sector.jadeite_design.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -650,16 +489,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| jkf | 极客民生合作社 | Federation Provisions Cooperative | FPC | civil | company.jkf.federation_provisions_cooperative | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| jkf | 晶源矿业集团 | Crystal Origin Mining Group | COM | resources | company.jkf.crystal_origin_mining_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| jkf | 极客锻造集团 | Geek Forge Group | GFG | industry | company.jkf.geek_forge_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| jkf | 能晶生医合作社 | Crystalcare Cooperative | ABY | medical_research | company.jkf.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| jkf | 极客新业系统 | Geek Ventures | ABZ | frontier | company.jkf.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| jkf_PJ | 逆潮水产合作社 | Ripcurrent Aquaculture Cooperative | RAC | civil | company.jkf_pj.ripcurrent_aquaculture | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| jkf_PJ | 终序动力集团 | Final Order Dynamics | FOD | resources | company.jkf_pj.final_order_dynamics | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| jkf_PJ | 阶序材料集团 | Orderbound Materials | OBM | industry | company.jkf_pj.orderbound_materials | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| jkf_PJ | 逆序生医系统 | Counterorder Biomedical | ACA | medical_research | company.jkf_pj.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| jkf_PJ | 终序新业系统 | Final Order Ventures | ACB | frontier | company.jkf_pj.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | jkf | 极核先进材料 | Geekcore Advanced Materials | GAM | industry | company.sector.jkf.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | jkf | 方块国际 | Blocknest International | BLO | civil | company.sector.jkf.consumer_goods | 语义行业：消费品（consumer_goods） |
 | jkf | 聚光能源 | Photostack Energy | PHO | resources | company.sector.jkf.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -683,11 +512,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| JYD | 狗星矿工合作社 | Dogstar Miners' Cooperative | DSC | civil | company.jyd.dogstar_miners | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| JYD | 碎星采掘互助会 | Junkfield Mining Mutual | JMM | resources | company.jyd.junkfield_mining_mutual | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| JYD | 废铁犬船坞 | Scrapdog Shipyard | SDS | industry | company.jyd.scrapdog_shipyard | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| JYD | 矿伤医务站 | Mineward Medical Post | MMP | medical_research | company.jyd.mineward_medical | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| JYD | 小行星拓荒队 | Asteroid Prospectors | ASP | frontier | company.jyd.asteroid_prospectors | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | JYD | 拾光材料工业 | Scrapglow Materials | SCR | industry | company.sector.jyd.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | JYD | 边铺集团 | Rimshop Group | RIM | civil | company.sector.jyd.consumer_goods | 语义行业：消费品（consumer_goods） |
 | JYD | 野火能源 | Wildspark Energy | WIE | resources | company.sector.jyd.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -702,11 +526,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| kadur_remnant | 遗民灶社 | Remnant Hearth Cooperative | RHC | civil | company.kadur_remnant.remnant_hearth | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| kadur_remnant | 圣灰采掘会 | Sacredash Extraction Order | SEO | resources | company.kadur_remnant.sacredash_extraction | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| kadur_remnant | 殉道船台 | Martyrdom Slipways | MDS | industry | company.kadur_remnant.martyrdom_slipways | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| kadur_remnant | 苦痕医团 | Scarward Medical Corps | SMC | medical_research | company.kadur_remnant.scarward_medical | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| kadur_remnant | 归乡朝圣社 | Homeward Pilgrim League | HPL | frontier | company.kadur_remnant.homeward_pilgrim | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | kadur_remnant | 遗火精密工业 | Relicflame Precision Industries | RPI | industry | company.sector.kadur_remnant.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | kadur_remnant | 遗庭实业 | Remnant Court Enterprises | RCE | civil | company.sector.kadur_remnant.consumer_goods | 语义行业：消费品（consumer_goods） |
 | kadur_remnant | 殉光能源 | Martyrlight Energy | MAR | resources | company.sector.kadur_remnant.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -721,11 +540,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| CFU | 流光工坊集团 | Lumen Atelier Group | LAG | civil | company.cfu.lumen_atelier_group | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| CFU | 晶格材料集团 | Lattice Materials Group | LMG | resources | company.cfu.lattice_materials_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| CFU | 天工集团 | Celestial Forge Group | CFG | industry | company.cfu.celestial_forge_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| CFU | 天工螺旋生医 | Helix Biomedical Systems | AAO | medical_research | company.cfu.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| CFU | 天工棱镜新业 | Prism Ventures Consortium | AAP | frontier | company.cfu.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | CFU | 穹工精密制造 | Aetherworks Precision Manufacturing | APM | industry | company.sector.cfu.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | CFU | 灯织股份 | Glowloom Stock Corporation | GSC | civil | company.sector.cfu.consumer_goods | 语义行业：消费品（consumer_goods） |
 | CFU | 绕组能源科技 | Coilspire Energy Technologies | CET | resources | company.sector.cfu.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -740,11 +554,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| knights_of_selkie | 誓穗农粮信托 | Oathgrain Trust | OGT | civil | company.knights_of_selkie.oathgrain_trust | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| knights_of_selkie | 圣誓采掘信托 | Oathstone Extraction Trust | ACC | resources | company.knights_of_selkie.resources_candidate | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| knights_of_selkie | 誓盾防务集团 | Oathshield Defense Group | OSD | industry | company.knights_of_selkie.oathshield_defense_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| knights_of_selkie | 慈誓医疗使命 | Merciful Oath Medical Mission | ACD | medical_research | company.knights_of_selkie.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| knights_of_selkie | 骑士团新业信托 | Order Ventures Trust | ACE | frontier | company.knights_of_selkie.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | knights_of_selkie | 祷刃精密系统 | Prayerblade Precision Systems | PRA | industry | company.sector.knights_of_selkie.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | knights_of_selkie | 和庭控股 | Hearthpact Holdings | HEH | civil | company.sector.knights_of_selkie.consumer_goods | 语义行业：消费品（consumer_goods） |
 | knights_of_selkie | 明烛能源科技 | Vigilflame Energy Technologies | VET | resources | company.sector.knights_of_selkie.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -759,11 +568,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| kyeltziv | 机巢生活社 | Dronehive Living Cooperative | DLC | civil | company.kyeltziv.dronehive_living | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| kyeltziv | 稀相采掘所 | Exoticphase Extraction Bureau | EEB | resources | company.kyeltziv.exoticphase_extraction | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| kyeltziv | 同调无人机工坊 | Synchrodrone Works | SDW | industry | company.kyeltziv.synchrodrone_works | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| kyeltziv | 控域生医中心 | Controlfield Bioscience Center | CBC | medical_research | company.kyeltziv.controlfield_bioscience | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| kyeltziv | 新技拓殖局 | Neotech Frontier Directorate | NFD | frontier | company.kyeltziv.neotech_frontier | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | kyeltziv | 律动精密材料 | Rhythmtech Precision Materials | RPM | industry | company.sector.kyeltziv.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | kyeltziv | 机巢控股 | Dronehive Holdings | DRO | civil | company.sector.kyeltziv.consumer_goods | 语义行业：消费品（consumer_goods） |
 | kyeltziv | 相变能源集团 | Phasechange Energy Group | PGE | resources | company.sector.kyeltziv.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -778,11 +582,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| LLI | 楼兰民生供应集团 | Loulan Civil Supply Group | LCS | civil | company.lli.loulan_civil_supply_group | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| LLI | 楼兰材料集团 | Loulan Materials Group | LMA | resources | company.lli.loulan_materials_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| LLI | 铁誓防务集团 | Ironvow Defense Group | IVD | industry | company.lli.ironvow_defense_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| LLI | 楼兰保全医疗 | Loulan Safeguard Medical | ACF | medical_research | company.lli.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| LLI | 楼兰新业公司 | Loulan Ventures | ACG | frontier | company.lli.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | LLI | 星铠先进材料 | Starkit Advanced Materials | STA | industry | company.sector.lli.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | LLI | 戍城实业 | Fortressline Enterprises | FOE | civil | company.sector.lli.consumer_goods | 语义行业：消费品（consumer_goods） |
 | LLI | 朔火能源 | Northflame Energy | NOR | resources | company.sector.lli.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -797,31 +596,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| ls_ba | 赤爪生活合作社 | Redclaw Living Cooperative | RCI | civil | company.ls_ba.redclaw_industrial_union | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| ls_ba | 赤牙采掘联合体 | Redfang Extraction Union | ACH | resources | company.ls_ba.resources_candidate | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| ls_ba | 血斧承包集团 | Bloodaxe Contracting Group | BAC | industry | company.ls_ba.bloodaxe_contracting_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| ls_ba | 血契医疗公社 | Bloodpact Medical Commune | ACI | medical_research | company.ls_ba.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| ls_ba | 血斧新业商社 | Bloodaxe Ventures | ACJ | frontier | company.ls_ba.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| ls_bm | 夜掠商社 | Nightreave Trading House | NRS | civil | company.ls_bm.nightreave_systems | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| ls_bm | 月铸工坊 | Moonmint Works | MMW | resources | company.ls_bm.moonmint_works | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| ls_bm | 银牙工业集团 | Silverfang Industries | ACK | industry | company.ls_bm.industry_candidate | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| ls_bm | 月市医疗商社 | Moonmarket Medical | ACL | medical_research | company.ls_bm.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| ls_bm | 恶月新业商社 | Bad Moon Ventures | ACM | frontier | company.ls_bm.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| ls_ds | 蓝运打捞集团 | Blueluck Salvage | BLS | civil | company.ls_ds.blueluck_salvage | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| ls_ds | 颅颚锻造集团 | Skullmaw Forge | SKF | resources | company.ls_ds.skullmaw_forge | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| ls_ds | 拾荒回收集团 | Scrapwake Recovery Group | SWE | industry | company.ls_ds.scrapwake_energy | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| ls_ds | 蓝骨医疗作坊 | Bluebone Medical Works | ACN | medical_research | company.ls_ds.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| ls_ds | 死颅新业打捞 | Deathskull Ventures | ACO | frontier | company.ls_ds.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| ls_es | 红轮生活工坊 | Redwheel Living Works | RSW | civil | company.ls_es.redwheel_speedworks | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| ls_es | 灰牙材料集团 | Ashfang Materials Group | AFM | resources | company.ls_es.ashfang_materials_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| ls_es | 轰轮工业集团 | Blastwheel Industries | ACP | industry | company.ls_es.industry_candidate | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| ls_es | 疾驰医疗队 | Rapidcare Medical | ACQ | medical_research | company.ls_es.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| ls_es | 邪日新业竞速 | Evil Sun Ventures | ACR | frontier | company.ls_es.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| ls_go | 战日民生集团 | Warsun Provisions Group | WSP | civil | company.ls_go.warsun_provisions_group | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| ls_go | 颚线材料集团 | Jawline Materials Group | JLM | resources | company.ls_go.jawline_materials_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| ls_go | 铁颚工业联合体 | Ironjaw Industrial Union | IJU | industry | company.ls_go.ironjaw_industrial_union | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| ls_go | 战骨医疗系统 | Warbone Medical | ACS | medical_research | company.ls_go.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| ls_go | 高夫新业工业 | Goff Ventures | ACT | frontier | company.ls_go.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | ls_ba | 碎骨材料工业 | Bonesplitter Materials | BON | industry | company.sector.ls_ba.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | ls_ba | 骨棚实业 | Boneshed Enterprises | BOE | civil | company.sector.ls_ba.consumer_goods | 语义行业：消费品（consumer_goods） |
 | ls_ba | 爆燃能源 | Blastburn Energy | BLE | resources | company.sector.ls_ba.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -872,11 +646,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| mayasura | 玛雅苏兰国民供应 | Mayasuran National Supply | MNC | civil | company.mayasura.civil_candidate | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| mayasura | 玛雅苏兰资源开发 | Mayasuran Resource Development | MNR | resources | company.mayasura.resources_candidate | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| mayasura | 玛雅苏兰海军船坞 | Mayasuran Naval Yard | MNI | industry | company.mayasura.industry_candidate | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| mayasura | 玛雅苏兰海军医院 | Mayasuran Naval Hospital | MNM | medical_research | company.mayasura.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| mayasura | 玛雅苏兰远洋开拓 | Mayasuran Oceanic Frontier | MNF | frontier | company.mayasura.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | mayasura | 蓝盾材料工程 | Blueshield Materials Engineering | BEM | industry | company.sector.mayasura.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | mayasura | 港居集团 | Harborline Group | GRO | civil | company.sector.mayasura.consumer_goods | 语义行业：消费品（consumer_goods） |
 | mayasura | 潮汐能源 | Tidal Energy | TIE | resources | company.sector.mayasura.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -891,11 +660,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| mayorate | 自治领民生署 | Mayordom Provisions Directorate | MPD | civil | company.mayorate.mayordom_provisions | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| mayorate | 拓井采掘社 | Wellward Extraction Cooperative | WEC | resources | company.mayorate.wellward_extraction | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| mayorate | 市政机造工坊 | Civic Machine Works | CMW | industry | company.mayorate.civic_machine_works | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| mayorate | 机政医疗署 | Civic Health Directorate | CHD | medical_research | company.mayorate.civic_health | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| mayorate | 外域代行社 | Outland Mandate Agency | OMA | frontier | company.mayorate.outland_mandate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | mayorate | 自治精密工业 | Autonomic Precision Industries | API | industry | company.sector.mayorate.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | mayorate | 城居实业 | Urbana Enterprises | URB | civil | company.sector.mayorate.consumer_goods | 语义行业：消费品（consumer_goods） |
 | mayorate | 枢机能源 | Civicore Energy | CIV | resources | company.sector.mayorate.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -910,11 +674,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| mik | 橘园民生合作社 | Orangegrove Provisions Cooperative | OGP | civil | company.mik.orangegrove_provisions_cooperative | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| mik | 秘甘材料集团 | Mikan Materials Group | MKM | resources | company.mik.mikan_materials_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| mik | 智园工业集团 | Mikan Industrial Group | CGT | industry | company.mik.cognition_research_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| mik | 知源生医集团 | Cognition Biomedical | ACU | medical_research | company.mik.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| mik | 秘甘新业研究 | Mikan Ventures | ACV | frontier | company.mik.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | mik | 神经材料科技 | Neurofield Materials Technologies | NMT | industry | company.sector.mik.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | mik | 甘居实业 | Mellow Enterprises | MEL | civil | company.sector.mik.consumer_goods | 语义行业：消费品（consumer_goods） |
 | mik | 光合能源科技 | Photosyn Energy Technologies | PET | resources | company.sector.mik.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -929,11 +688,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| misaier | 迷赛尔民用工坊 | Civilian Works Cooperative | CWC | civil | company.misaier.civilian_works_cooperative | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| misaier | 幻配材料集团 | Assembly Materials Group | AMG | resources | company.misaier.assembly_materials_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| misaier | 幻理系统集团 | Mirage Logic Group | MLG | industry | company.misaier.mirage_logic_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| misaier | 幻合生医集团 | Mirage Biomedical | ACZ | medical_research | company.misaier.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| misaier | 迷赛尔新业系统 | Misaier Ventures | ADA | frontier | company.misaier.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | misaier | 迷赛尔材料系统 | Misaier Materials Systems | MMS | industry | company.sector.misaier.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | misaier | 谜居国际 | Vapor International | VAP | civil | company.sector.misaier.consumer_goods | 语义行业：消费品（consumer_goods） |
 | misaier | 幻能动力系统 | Phantasm Power Systems | PPS | resources | company.sector.misaier.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -948,11 +702,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| MirfakParcelService | 航光消费合作社 | Waylight Consumer Cooperative | WLC | civil | company.mirfakparcelservice.waylight_consumer_cooperative | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| MirfakParcelService | 蓝金工业服务集团 | Bluegold Industrial Services | BIS | resources | company.mirfakparcelservice.bluegold_industrial_services | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| MirfakParcelService | 航途工业系统 | Wayline Industrial Systems | ACW | industry | company.mirfakparcelservice.industry_candidate | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| MirfakParcelService | 航线医疗合作社 | Routeline Medical | ACX | medical_research | company.mirfakparcelservice.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| MirfakParcelService | 航途新业集团 | Wayline Ventures | ACY | frontier | company.mirfakparcelservice.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | MirfakParcelService | 路由精密部件 | Routemesh Precision Components | RPR | industry | company.sector.mirfakparcelservice.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | MirfakParcelService | 包裹实业 | Parcel Enterprises | PAE | civil | company.sector.mirfakparcelservice.consumer_goods | 语义行业：消费品（consumer_goods） |
 | MirfakParcelService | 航标能源系统 | Waymark Energy Systems | WES | resources | company.sector.mirfakparcelservice.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -967,11 +716,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| nightcross | 夜垣民生合作社 | Nightwall Provisions Cooperative | NWP | civil | company.nightcross.nightwall_provisions | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| nightcross | 铸夜材料行 | Forgenight Materials House | FMH | resources | company.nightcross.forgenight_materials | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| nightcross | 渡鸦军械工坊 | Ravenmark Ordnance Works | ROW | industry | company.nightcross.ravenmark_ordnance | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| nightcross | 夜巡野战医团 | Nightwatch Field Medical Corps | NFM | medical_research | company.nightcross.nightwatch_medical | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| nightcross | 星痕新业公司 | Starscar Ventures | SCV | frontier | company.nightcross.starscar_ventures | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | nightcross | 夜巡精密材料 | Nightwatch Precision Materials | NPM | industry | company.sector.nightcross.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | nightcross | 暮色控股 | Duskrest Holdings | DUH | civil | company.sector.nightcross.consumer_goods | 语义行业：消费品（consumer_goods） |
 | nightcross | 夜核能源 | Nightcore Energy | NIE | resources | company.sector.nightcross.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -986,11 +730,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| nomads | 迁徙灶社 | Caravan Hearth Society | CHS | civil | company.nomads.caravan_hearth | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| nomads | 浮牧采集社 | Driftherd Gathering Cooperative | DGC | resources | company.nomads.driftherd_gathering | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| nomads | 船舱工匠会 | Hullwake Artisans' Guild | HAG | industry | company.nomads.hullwake_artisans | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| nomads | 旅途医务舱 | Wayfarer Medical Bay | WMB | medical_research | company.nomads.wayfarer_medical | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| nomads | 无岸探索公司 | Shoreless Exploration Company | SEC | frontier | company.nomads.shoreless_exploration | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | nomads | 星舟材料工业 | Starbarge Materials | ARB | industry | company.sector.nomads.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | nomads | 迁徙控股 | Drift Holdings | DRI | civil | company.sector.nomads.consumer_goods | 语义行业：消费品（consumer_goods） |
 | nomads | 长路能源集团 | Longroad Energy Group | LGE | resources | company.sector.nomads.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -1005,11 +744,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| orks | 岩灶民生合作社 | Rockhearth Provisions | ADB | civil | company.orks.civil_candidate | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| orks | 岩垒工业联合体 | Rokworks Union | RKW | resources | company.orks.rokworks_union | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| orks | 岩脊工业集团 | Rokridge Industries | RKI | industry | company.orks.rokridge_industries | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| orks | 岩脉医疗队 | Rockline Medical | ADC | medical_research | company.orks.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| orks | 布塔赫新业联合体 | Bultach Ventures | ADD | frontier | company.orks.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | orks | 布塔精密制造 | Bultach Precision Manufacturing | BPM | industry | company.sector.orks.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | orks | 粗麦集团 | Roughgrain Group | RGR | civil | company.sector.orks.consumer_goods | 语义行业：消费品（consumer_goods） |
 | orks | 地火能源 | Underfire Energy | UNE | resources | company.sector.orks.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -1024,11 +758,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| plsp | 静线民生集团 | Hushline Provisions Group | HLP | civil | company.plsp.hushline_provisions_group | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| plsp | 极星材料集团 | Guiding Star Materials Group | GSM | resources | company.plsp.guiding_star_materials_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| plsp | 寒矢系统集团 | Cryovector Systems | CVS | industry | company.plsp.cryovector_systems | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| plsp | 寒区生医中心 | Coldfield Biomedical | ADE | medical_research | company.plsp.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| plsp | 北极新业系统 | Polaris Ventures | ADF | frontier | company.plsp.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | plsp | 霜轨材料系统 | Frostrail Materials Systems | FRO | industry | company.sector.plsp.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | plsp | 寒区实业 | Coldfield Enterprises | COL | civil | company.sector.plsp.consumer_goods | 语义行业：消费品（consumer_goods） |
 | plsp | 冰核能源 | Cryocore Energy | CEN | resources | company.sector.plsp.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -1043,22 +772,12 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| red_stripe | 真知消费集团 | Verity Consumer Group | VER | civil | company.red_stripe.verity_consumer_group | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| red_stripe | 誓约能源集团 | Vow Energy Group | VEG | resources | company.red_stripe.vow_energy_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| red_stripe | 圣约工业集团 | Testament Industrial Group | TIG | industry | company.red_stripe.testament_industrial_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| red_stripe | 红条圣约军医 | Testament Medical Systems | RSM | medical_research | company.red_stripe.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| red_stripe | 红条信条新业 | Creed Ventures Group | RSF | frontier | company.red_stripe.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| red_stripe_vower | 归曙民生合作社 | Dawnreturn Provisions Cooperative | DPC | civil | company.red_stripe_vower.vowbound_provisions_group | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| red_stripe_vower | 赤砾采掘工会 | Redgravel Extraction Union | REU | resources | company.red_stripe_vower.vowbound_resources_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| red_stripe_vower | 断桅船台 | Brokenmast Slipways | BMS | industry | company.red_stripe_vower.vowbound_industrial_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| red_stripe_vower | 苦修野战医团 | Ascetic Field Medical Corps | AFC | medical_research | company.red_stripe_vower.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| red_stripe_vower | 破誓控股 | Oathbreak Holdings | OBH | frontier | company.red_stripe_vower.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | red_stripe | 真理精密材料 | Veritas Precision Materials | VPM | industry | company.sector.red_stripe.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | red_stripe | 诚居控股 | Creedhome Holdings | CRH | civil | company.sector.red_stripe.consumer_goods | 语义行业：消费品（consumer_goods） |
 | red_stripe | 誓焰能源集团 | Vowflame Energy Group | VGE | resources | company.sector.red_stripe.energy_processing | 语义行业：能源加工（energy_processing） |
 | red_stripe | 红誓星际航务 | Redvow Interstellar Marine | REI | civil | company.sector.red_stripe.fleet_services | 语义行业：舰队勤务（fleet_services） |
 | red_stripe | 穗信食品工业 | Grainfaith Food Industries | GFO | civil | company.sector.red_stripe.food_production | 语义行业：食品生产（food_production） |
-| red_stripe | 圣约工业 | Testament Industries | TES | industry | company.sector.red_stripe.heavy_industry | 语义行业：重工业（heavy_industry） |
+| red_stripe | 圣约工业集团 | Testament Industrial Group | TIG | industry | company.sector.red_stripe.heavy_industry | 语义行业：重工业（heavy_industry） |
 | red_stripe | 怜悯生物医药 | Mercyside Biopharma | ERC | medical_research | company.sector.red_stripe.medical_sciences | 语义行业：医药生科（medical_sciences） |
 | red_stripe | 誓岩资源集团 | Vowrock Resources Group | VGR | resources | company.sector.red_stripe.mining | 语义行业：采矿（mining） |
 | red_stripe | 圣卷材料工业 | Scrollsteel Materials | CRO | resources | company.sector.red_stripe.refining | 语义行业：精炼（refining） |
@@ -1076,11 +795,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| roider | 岩笛民生合作社 | Rockpiper Provisions Cooperative | RKP | civil | company.roider.rockpiper_provisions | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| roider | 碎岩采掘公社 | Orebreaker Mining Commune | OBR | resources | company.roider.orebreaker_mining | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| roider | 科罗文拆船工坊 | Korovin Breakers Works | KBW | industry | company.roider.korovin_breakers | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| roider | 矿工医护合作社 | Minerwell Medical Cooperative | MWC | medical_research | company.roider.minerwell_medical | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| roider | 深岩拓殖社 | Deepstone Frontier Cooperative | DFC | frontier | company.roider.deepstone_frontier | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | roider | 岩芯先进材料 | Corestone Advanced Materials | COA | industry | company.sector.roider.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | roider | 矿工实业 | Minerlife Enterprises | MIE | civil | company.sector.roider.consumer_goods | 语义行业：消费品（consumer_goods） |
 | roider | 深井能源 | Deepwell Energy | DEN | resources | company.sector.roider.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -1095,11 +809,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| SCY | 根庭民生合作社 | Rootcourt Provisions | ADG | civil | company.scy.civil_candidate | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| SCY | 根线材料集团 | Rootline Materials Group | RLM | resources | company.scy.rootline_materials_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| SCY | 根界轨道工坊 | Worldroot Orbital Works | WRC | industry | company.scy.worldroot_research_cooperative | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| SCY | 根界生医系统 | Worldroot Biomedical | ADH | medical_research | company.scy.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| SCY | 根界新业研究 | Worldroot Ventures | ADI | frontier | company.scy.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | SCY | 世界树精密部件 | Yggdrasill Precision Components | YPC | industry | company.sector.scy.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | SCY | 树居实业 | Treehome Enterprises | EEH | civil | company.sector.scy.consumer_goods | 语义行业：消费品（consumer_goods） |
 | SCY | 根能动力 | Rootcore Power | ROP | resources | company.sector.scy.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -1114,11 +823,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| SGB | 戍链供应合作社 | Chainward Supply Cooperative | ADJ | civil | company.sgb.civil_candidate | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| SGB | 链轨工业集团 | Chainrail Works | CRW | resources | company.sgb.chainrail_works | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| SGB | 链卫安保集团 | Chainward Security Group | CWG | industry | company.sgb.chainward_security_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| SGB | 链医勤务系统 | Chainmed Service Systems | ADK | medical_research | company.sgb.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| SGB | 链戍新业集团 | Shackles Ventures | ADL | frontier | company.sgb.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | SGB | 链网工业材料 | Chainmesh Industrial Materials | CIM | industry | company.sector.sgb.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | SGB | 戍堡控股 | Bastionline Holdings | BAH | civil | company.sector.sgb.consumer_goods | 语义行业：消费品（consumer_goods） |
 | SGB | 栅能动力 | Gridlock Power | GRI | resources | company.sector.sgb.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -1133,11 +837,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| shadow_industry | 影市消费合作社 | Mirage Market Cooperative | MMC | civil | company.shadow_industry.mirage_market_cooperative | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| shadow_industry | 暗井材料集团 | Darkwell Materials Group | DMG | resources | company.shadow_industry.darkwell_materials_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| shadow_industry | 影锻集团 | Umbra Forge Group | UMB | industry | company.shadow_industry.umbra_forge_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| shadow_industry | 帷护系统集团 | Veilcare Systems | VCS | medical_research | company.shadow_industry.veilcare_systems | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| shadow_industry | 影锻新业系统 | Umbra Ventures | ADM | frontier | company.shadow_industry.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | shadow_industry | 暗网材料科技 | Umbraweb Materials Tech | UTM | industry | company.sector.shadow_industry.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | shadow_industry | 暮市国际 | Gloammarket International | GLO | civil | company.sector.shadow_industry.consumer_goods | 语义行业：消费品（consumer_goods） |
 | shadow_industry | 影核能源 | Shadowcore Energy | SHE | resources | company.sector.shadow_industry.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -1152,11 +851,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| sikr_saniris | 双澜民生公社 | Twinwave Provisions Commune | TPC | civil | company.sikr.twinwave_provisions | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| sikr_saniris | 海渊采掘社 | Abyssal Extraction Cooperative | AEC | resources | company.sikr.abyssal_extraction | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| sikr_saniris | 潮城船坞 | Tidecity Shipyards | TCS | industry | company.sikr.tidecity_shipyards | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| sikr_saniris | 澜心生医研究所 | Tideheart Biomedical Institute | TBI | medical_research | company.sikr.tideheart_biomedical | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| sikr_saniris | 深蓝拓殖署 | Deepblue Colonization Bureau | DCB | frontier | company.sikr.deepblue_colonization | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | sikr_saniris | 深澜精密材料 | Deepwave Precision Materials | DEP | industry | company.sector.sikr_saniris.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | sikr_saniris | 海居实业 | Seacrest Enterprises | EAC | civil | company.sector.sikr_saniris.consumer_goods | 语义行业：消费品（consumer_goods） |
 | sikr_saniris | 潮核能源 | Tidecore Energy | TEN | resources | company.sector.sikr_saniris.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -1171,11 +865,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| Imperium_of_Man | 诺维斯民生集团 | Novus Provision Group | NPG | civil | company.imperium_of_man.novus_provision_group | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| Imperium_of_Man | 钯金材料集团 | Palladium Materials Group | PMG | resources | company.imperium_of_man.palladium_materials_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| Imperium_of_Man | 维拉工业集团 | Veyra Industrial Group | VEI | industry | company.imperium_of_man.veyra_industrial_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| Imperium_of_Man | 以太系统集团 | Aetheric Systems Group | ASG | medical_research | company.imperium_of_man.aetheric_systems_group | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| Imperium_of_Man | 人类帝国诺维斯 | Novus Ventures Group | AAN | frontier | company.imperium_of_man.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | Imperium_of_Man | 机魂精密工业 | Machinspirit Precision Industries | MPI | industry | company.sector.imperium_of_man.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | Imperium_of_Man | 帝舍国际 | Regia International | INT | civil | company.sector.imperium_of_man.consumer_goods | 语义行业：消费品（consumer_goods） |
 | Imperium_of_Man | 神烛能源 | Votive Energy | VOT | resources | company.sector.imperium_of_man.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -1190,11 +879,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| stardust_ventures | 彗路民生合作社 | Cometrail Provisions Cooperative | CPC | civil | company.stardustventures.cometrail_provisions | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| stardust_ventures | 星屑回收社 | Starduster Recovery Cooperative | SRC | resources | company.stardustventures.starduster_recovery | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| stardust_ventures | 远航船坞 | Longvoyage Shipyards | LVS | industry | company.stardustventures.longvoyage_shipyards | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| stardust_ventures | 深航生医研究所 | Deepcruise Bioscience Institute | DBI | medical_research | company.stardustventures.deepcruise_bioscience | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| stardust_ventures | 风眼开拓公司 | Stormeye Ventures | SEV | frontier | company.stardustventures.stormeye_ventures | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | stardust_ventures | 星图材料系统 | Starchart Materials Systems | SYS | industry | company.sector.stardust_ventures.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | stardust_ventures | 航梦控股 | Dreamwake Holdings | DRH | civil | company.sector.stardust_ventures.consumer_goods | 语义行业：消费品（consumer_goods） |
 | stardust_ventures | 风眼能源集团 | Stormeye Energy Group | STO | resources | company.sector.stardust_ventures.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -1209,11 +893,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| sylphon | 风铃消费集团 | Windbell Consumer Group | WCG | civil | company.sylphon.windbell_consumer_group | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| sylphon | 流风材料集团 | Sylph Materials Group | SGM | resources | company.sylphon.sylph_materials_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| sylphon | 风轨工业集团 | Sylph Rail Industries | SYR | industry | company.sylphon.sylphon_research_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| sylphon | 风栖生医系统 | Sylph Biomedical | ADN | medical_research | company.sylphon.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| sylphon | 希尔芬新业研究 | Sylphon Ventures | ADO | frontier | company.sylphon.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | sylphon | 希尔芬材料科技 | Sylphon Materials Technologies | SYL | industry | company.sector.sylphon.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | sylphon | 铃居控股 | Bellhome Holdings | BEL | civil | company.sector.sylphon.consumer_goods | 语义行业：消费品（consumer_goods） |
 | sylphon | 风轨动力 | Windrail Power | WIP | resources | company.sector.sylphon.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -1228,11 +907,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| vri | 复疆民生公社 | Revoldia Provisions Commune | RVP | civil | company.vri.revoldia_provisions | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| vri | 返土采掘联合体 | Reclaimsoil Extraction Combine | RSE | resources | company.vri.reclaimsoil_extraction | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| vri | 再铸船工社 | Recast Shipwrights Cooperative | VRS | industry | company.vri.recast_shipwrights | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| vri | 回春生医研究所 | Renewal Bioscience Institute | RBS | medical_research | company.vri.renewal_bioscience | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| vri | 旧疆开拓署 | Oldreach Frontier Authority | OFA | frontier | company.vri.oldreach_frontier | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | vri | 回春材料科技 | Renewal Materials Technologies | RMT | industry | company.sector.vri.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | vri | 返居实业 | Reclaimhome Enterprises | ECL | civil | company.sector.vri.consumer_goods | 语义行业：消费品（consumer_goods） |
 | vri | 旧壤能源 | Oldsoil Energy | OLD | resources | company.sector.vri.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -1247,11 +921,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| TTSC | 密线民生合作社 | Cipherline Provisions Cooperative | CLP | civil | company.ttsc.cipherline_provisions | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| TTSC | 暗流采办联合社 | Underflow Procurement Union | UPU | resources | company.ttsc.underflow_procurement | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| TTSC | 特勤船坞 | Specialworks Slipways | SWS | industry | company.ttsc.specialworks_slipways | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| TTSC | 缄默生医所 | Silentwatch Biomedical Institute | SBI | medical_research | company.ttsc.silentwatch_biomedical | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| TTSC | 无痕新业公司 | Traceless Ventures | TRV | frontier | company.ttsc.traceless_ventures | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | TTSC | 无声精密部件 | Traceless Precision Components | TRA | industry | company.sector.ttsc.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | TTSC | 隐市国际 | Cryptomarket International | RYP | civil | company.sector.ttsc.consumer_goods | 语义行业：消费品（consumer_goods） |
 | TTSC | 默能电力 | Silentflow Power | SIP | resources | company.sector.ttsc.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -1266,16 +935,6 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 | 势力（FactionId） | 中文名 | EnglishName | Ticker | CategoryId | ProfileId | 对应行业 / 用途 |
 |---|---|---|---|---|---|---|
-| unitedpamed | 丰收盟约信托 | Harvest Accord Trust | HAT | civil | company.unitedpamed.harvest_accord_trust | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| unitedpamed | 协和材料集团 | Concord Materials Group | CNM | resources | company.unitedpamed.concord_materials_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| unitedpamed | 协和防务系统 | Concordia Defense Systems | CDY | industry | company.unitedpamed.concordia_defense_systems | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| unitedpamed | 帕梅德高端医疗 | Pamed Elite Medical | ADX | medical_research | company.unitedpamed.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| unitedpamed | 共同体新业信托 | Pamed Ventures Trust | ADY | frontier | company.unitedpamed.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| xhanempire | 教义民生集团 | Doctrine Provisions Group | DPV | civil | company.xhanempire.doctrine_provisions_group | 旧宽类回退：民生（civil）；运行时可按观察结果回退到食品生产、消费品或舰队勤务 |
-| xhanempire | 锡罕动力集团 | Xhan Power Group | XPG | resources | company.xhanempire.xhan_power_group | 旧宽类回退：资源（resources）；运行时可按观察结果回退到采矿、精炼或能源加工 |
-| xhanempire | 主权锻造集团 | Sovereign Forge Group | SFG | industry | company.xhanempire.sovereign_forge_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
-| xhanempire | 国教医疗系统 | Xhan State Medical | ADZ | medical_research | company.xhanempire.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
-| xhanempire | 主权新业集团 | Xhan Ventures | AEA | frontier | company.xhanempire.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
 | unitedpamed | 联合材料工程 | United Materials Engineering | UEM | industry | company.sector.unitedpamed.advanced_materials | 语义行业：先进材料（advanced_materials） |
 | unitedpamed | 鎏金国际 | Gilded International | GIL | civil | company.sector.unitedpamed.consumer_goods | 语义行业：消费品（consumer_goods） |
 | unitedpamed | 共同体能源 | Shared Grid Energy | SGE | resources | company.sector.unitedpamed.energy_processing | 语义行业：能源加工（energy_processing） |
@@ -1298,7 +957,14 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 
 ## 4. 修改或新增名称适配
 
-1. 只修改现有显示名时，优先使用游戏内 LunaLib 的 `company.displayNameOverridesZh/En`（按 `CompanyId=显示名`）或 `companyNames.player*`（仅五个玩家默认公司）；不改 CSV 和稳定身份。
+1. 只修改现有显示名时，优先使用游戏内 LunaLib 的 `company.displayNameOverridesZh/En`（按 `CompanyId=显示名`）或 `companyNames.player*`（按宽类映射到玩家语义行业公司，`playerFrontier` 已退役）；不改 CSV 和稳定身份。
 2. 新增内置回退公司时，在 `sector_bourse/mod/sector_bourse/data/config/sector_bourse/company_catalog.d/` 添加或修改对应 CSV；若该文件需要随本模组固定清单发布，还要把文件名登记到 [`CompanyCatalogSettings.java`](../../src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/CompanyCatalogSettings.java) 的 `BUILTIN_CATALOG_FILE_NAMES`。
 3. 新增第三方 Mod 分片时，放到该 Mod 自己的 `data/config/sector_bourse/company_catalog.d/<ModId>.csv`，无需改动本模组代码；加载器会按规范 `SourceModId` 和唯一规范化键匹配。
 4. 字段规则、10 列顺序和 Mod ID 匹配细则见 [公司目录与第三方 Mod 扩展](modding-extension.md)。
+
+## 5. 公司名称语言包
+
+- 固定公司名语言分片位于 `src/main/resources/data/config/sector_bourse/i18n/<locale>/company-names.json`，使用稳定键 `sxb.company.name.<CompanyId>`；语言清单和加载规则见 [语言包接入指南](../modding/localization.md)。
+- 新增语言的最简流程：注册 locale 后运行 `python tools/naming/render_company_name_locale_packs.py --init-locale <locale>` 生成完整翻译模板，翻译 `tools/naming/locales/<locale>/company-names.tsv` 的第二列，再运行生成脚本并执行 `--check`。脚本同时补齐该语言的 `manifest.json` 片段声明。
+- `zh-Hans` 与 `en-US` 直接由公司目录列生成，不维护重复翻译表；改名只改 `curated_sector_names.tsv`，再依次刷新目录和语言包。
+- 运行时为未适配势力随机生成的公司带 `RUNTIME_GENERATED` 来源，未出现在静态公司名分片时回退到条目自带中文或英文名；若未来要让随机名称支持第三语言，需要增加词元级语言包，不能靠静态 `CompanyId` 手填。

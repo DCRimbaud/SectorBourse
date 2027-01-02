@@ -58,7 +58,7 @@
 ### 公司命名与候选
 
 - `company.displayNameOverridesZh` / `displayNameOverridesEn` 可覆盖公司显示名；
-- `companyNames.*` 可指定玩家势力在不同经济类别的默认公司名；
+- `companyNames.*` 可指定玩家势力的语义行业公司名；其中四个现行宽类键会映射到对应语义行业公司，`playerFrontier` 已退役并返回警告；
 - `company.includePlayerOwned`、`includeNonFunctional`、`includeBuilding`、`includeUpgrading`
   控制哪些玩家/公司类型进入候选目录。
 - 玩家公开市场公司与 NPC 公司同权参与生命周期；`includePlayerOwned` 默认开启，关闭后玩家公司不会进入公司候选/生命周期投影。

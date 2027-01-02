@@ -1162,12 +1162,12 @@ mod tests {
         assert_eq!(catalog["status"], "RESOLVED");
         assert_eq!(
             catalog["result"]["overrides"]
-                ["company.v1.65605b7ce61c147f9bf38e7fac232211c46e6336a773d715fe0301b5df14c026"],
+                ["company.v1.852892ba1e598f273237d8e550262ff5047bb6afc31c8daa41356e2e00207ab1"],
             "天穹民生"
         );
         assert_eq!(
             catalog["result"]["overrides"]
-                ["company.v1.6e53a844a2552c899835e99e0f650e9cddf09fad529470e909db1df7c8c6196d"],
+                ["company.v1.346371f7ea5033aa6ce7667ea65c4ea533d8785abacbf20a7b7a54ce66d1d747"],
             "苍穹工业"
         );
         assert_eq!(
@@ -1175,7 +1175,7 @@ mod tests {
                 .as_object()
                 .expect("overrides")
                 .len(),
-            2
+            5
         );
 
         let invalid_catalog = resolve(

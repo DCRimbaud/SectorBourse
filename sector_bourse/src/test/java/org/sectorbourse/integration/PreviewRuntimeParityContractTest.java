@@ -61,6 +61,7 @@ class PreviewRuntimeParityContractTest {
 
     Map<String, String> tickerByName = new LinkedHashMap<String, String>();
     Map<String, String> stateByName = new LinkedHashMap<String, String>();
+    Map<String, String> profileByName = new LinkedHashMap<String, String>();
     for (Path path : catalogFiles()) {
       for (String line : read(path.toString()).split("\\r?\\n")) {
         List<String> columns = quotedValues(line);
@@ -69,6 +70,7 @@ class PreviewRuntimeParityContractTest {
         }
         tickerByName.put(columns.get(5), columns.get(7));
         stateByName.put(columns.get(5), columns.get(9));
+        profileByName.put(columns.get(5), columns.get(1));
       }
     }
     assertFalse(tickerByName.isEmpty());
@@ -76,7 +78,9 @@ class PreviewRuntimeParityContractTest {
     for (int index = 0; index < names.size(); index++) {
       String name = names.get(index);
       assertEquals(tickerByName.get(name), tickers.get(index), "unregistered ticker for " + name);
-      assertEquals("PUBLIC", stateByName.get(name), "non-public company in preview rail: " + name);
+      assertTrue(
+          profileByName.getOrDefault(name, "").startsWith("company.sector."),
+          "preview rail company must use a semantic sector identity: " + name);
     }
     for (String candidate : candidates) {
       assertNotNull(stateByName.get(candidate), "catalog candidate missing: " + candidate);
@@ -264,7 +268,7 @@ class PreviewRuntimeParityContractTest {
     assertEquals("科尔文材料集团", stringConstant(sample, "DEFAULT_COMPANY"));
     assertEquals("CMG", stringConstant(sample, "DEFAULT_TICKER"));
     assertEquals("1367.70", stringConstant(sample, "DEFAULT_PRICE"));
-    assertEquals("晶格材料集团", stringArray(sample, "PUBLIC_NAMES").get(0));
+    assertEquals("参议材料工业", stringArray(sample, "PUBLIC_NAMES").get(0));
 
     assertTrue(context.contains("科尔文材料集团 - 采矿 - 有机物、矿石"));
     assertTrue(context.contains("\"1367.70\""));

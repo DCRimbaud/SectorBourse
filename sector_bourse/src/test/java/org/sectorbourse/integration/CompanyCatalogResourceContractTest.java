@@ -39,7 +39,7 @@ class CompanyCatalogResourceContractTest {
   @Test
   void everyRuntimeRowHasThePortableIdAndUniqueCategoryOwnership() throws IOException {
     List<CompanyCatalogEntryV1> vanilla = readCatalogFile(CATALOG);
-    assertEquals(84, vanilla.size());
+    assertEquals(54, vanilla.size());
     assertEquals(6, factions(vanilla).size());
     for (CompanyCatalogEntryV1 entry : vanilla) {
       assertEquals("vanilla", entry.sourceModId(), "base catalog must contain only vanilla");
@@ -71,9 +71,9 @@ class CompanyCatalogResourceContractTest {
     for (List<CompanyCatalogEntryV1> sourceEntries : bySource.values()) {
       entries.addAll(sourceEntries);
     }
-    assertEquals(952, entries.size());
+    assertEquals(612, entries.size());
     assertEquals(68, factions(entries).size());
-    assertEquals(14, entries.size() / factions(entries).size());
+    assertEquals(9, entries.size() / factions(entries).size());
     assertCuratedSectorCoverage(entries);
 
     Set<String> companyIds = new HashSet<String>();
@@ -92,16 +92,6 @@ class CompanyCatalogResourceContractTest {
       assertTrue(
           entry.chineseName().codePointCount(0, entry.chineseName().length()) <= 10,
           "ChineseName exceeds 10 code points: " + entry.profileId());
-      if ("sector_bourse".equals(entry.sourceModId())
-          && "player".equals(entry.factionId())
-          && !entry.profileId().startsWith("company.sector.")) {
-        int chineseNameCodePoints =
-            entry.chineseName().codePointCount(0, entry.chineseName().length());
-        assertTrue(
-            chineseNameCodePoints >= 5 && chineseNameCodePoints <= 6,
-            "player company default name must contain 5 to 6 Chinese characters: "
-                + entry.profileId());
-      }
       assertTrue(
           entry.englishName().codePointCount(0, entry.englishName().length()) <= 64,
           "EnglishName exceeds 64 code points: " + entry.profileId());
@@ -118,20 +108,23 @@ class CompanyCatalogResourceContractTest {
           entry.companyId(),
           "portable company id drifted: " + entry.profileId());
     }
-    assertTrue(
-        new HashSet<String>(
-                Arrays.asList("civil", "resources", "industry", "medical_research", "frontier"))
-            .containsAll(categories(entries)));
-    assertEquals("澄明民生供给", find(entries, "company.player.civil_default").chineseName());
     assertEquals(
-        "Acumen Life Sciences",
-        find(entries, "company.player.medical_research_default").englishName());
+        new HashSet<String>(
+            Arrays.asList("civil", "resources", "industry", "medical_research")),
+        categories(entries));
+    CompanyCatalogEntryV1 testament =
+        find(entries, "company.sector.red_stripe.heavy_industry");
+    assertEquals("Red_stripe", testament.sourceModId());
+    assertEquals("red_stripe", testament.factionId());
+    assertEquals("圣约工业集团", testament.chineseName());
+    assertEquals("Testament Industrial Group", testament.englishName());
+    assertEquals("TIG", testament.ticker());
     CompanyCatalogEntryV1 vower =
-        find(entries, "company.red_stripe_vower.vowbound_industrial_group");
+        find(entries, "company.sector.red_stripe_vower.heavy_industry");
     assertEquals("Red_stripe", vower.sourceModId());
     assertEquals("red_stripe_vower", vower.factionId());
-    assertEquals("断桅船台", vower.chineseName());
-    assertEquals("Brokenmast Slipways", vower.englishName());
+    assertEquals("折桅船舶", vower.chineseName());
+    assertEquals("Brokenmast Shipbuilding", vower.englishName());
   }
 
   private static List<Path> catalogFiles() throws IOException {
@@ -197,38 +190,33 @@ class CompanyCatalogResourceContractTest {
       byFaction.computeIfAbsent(key, ignored -> new ArrayList<CompanyCatalogEntryV1>()).add(entry);
     }
     for (Map.Entry<String, List<CompanyCatalogEntryV1>> entry : byFaction.entrySet()) {
-      assertEquals(14, entry.getValue().size(), "faction entry count: " + entry.getKey());
-      Set<String> legacyCategories = new HashSet<String>();
+      assertEquals(9, entry.getValue().size(), "faction entry count: " + entry.getKey());
       Set<String> sectorIds = new HashSet<String>();
       for (CompanyCatalogEntryV1 item : entry.getValue()) {
-        if (item.profileId().startsWith("company.sector.")) {
-          String suffix = item.profileId().substring(item.profileId().lastIndexOf('.') + 1);
-          assertTrue(sectorIds.add(suffix), "duplicate sector profile: " + item.profileId());
-        } else {
-          assertTrue(
-              legacyCategories.add(item.categoryId()),
-              "duplicate legacy category: " + item.profileId());
-        }
+        assertTrue(
+            item.profileId().startsWith("company.sector."),
+            "must not retain legacy wide-category company: " + item.profileId());
+        String suffix = item.profileId().substring(item.profileId().lastIndexOf('.') + 1);
+        assertTrue(sectorIds.add(suffix), "duplicate sector profile: " + item.profileId());
       }
-      assertEquals(5, legacyCategories.size(), "legacy categories: " + entry.getKey());
       assertEquals(expectedSectors, sectorIds, "semantic sectors: " + entry.getKey());
     }
   }
 
   private static Map<String, String> curatedNames() {
     Map<String, String> names = new HashMap<String, String>();
-    names.put("company.sindrian_diktat.industry_candidate", "辛达德拉孔国防");
-    names.put("company.sindrian_diktat.frontier_candidate", "辛达普拉克斯新业");
-    names.put("company.luddic_church.medical_research_candidate", "卢德慈誓医疗");
-    names.put("company.cfu.medical_research_candidate", "天工螺旋生医");
-    names.put("company.hsi.frontier_candidate", "光环蜃景新业");
-    names.put("company.red_stripe.medical_research_candidate", "红条圣约军医");
-    names.put("company.mayasura.industry_candidate", "玛雅苏兰海军船坞");
-    names.put("company.red_stripe_vower.vowbound_provisions_group", "归曙民生合作社");
-    names.put("company.red_stripe_vower.vowbound_resources_group", "赤砾采掘工会");
-    names.put("company.red_stripe_vower.vowbound_industrial_group", "断桅船台");
-    names.put("company.red_stripe_vower.medical_research_candidate", "苦修野战医团");
-    names.put("company.red_stripe_vower.frontier_candidate", "破誓控股");
+    names.put("company.sector.red_stripe.heavy_industry", "圣约工业集团");
+    names.put("company.sector.red_stripe.food_production", "穗信食品工业");
+    names.put("company.sector.red_stripe_vower.heavy_industry", "折桅船舶");
+    names.put("company.sector.red_stripe_vower.food_production", "归曙农产");
+    names.put("company.sector.cfu.heavy_industry", "天工造船集团");
+    names.put("company.sector.cfu.medical_sciences", "织命生物医药");
+    names.put("company.sector.player.heavy_industry", "构境精密工业");
+    names.put("company.sector.player.medical_sciences", "知微生物医药");
+    names.put("company.sector.sindrian_diktat.energy_processing", "烈令能源");
+    names.put("company.sector.luddic_church.medical_sciences", "慈爱生物医药");
+    names.put("company.sector.mayasura.heavy_industry", "加鲁达船舶重工");
+    names.put("company.sector.knights_of_selkie.energy_processing", "明烛能源科技");
     return names;
   }
 

@@ -19,8 +19,8 @@ Python 之外的工具。
 ## 已适配势力的固定公司名
 
 随机词库只服务没有任何人工目录条目的未适配势力。只要某势力在 `company_catalog.csv` 或
-`company_catalog.d/*.csv` 中存在有效条目，该势力就必须在人工 CSV 中固定保存 5 条宽类回退名
-和 9 条 `company.sector.<势力>.<行业>` 语义行业名；运行时缺少条目会报告
+`company_catalog.d/*.csv` 中存在有效条目，该势力就必须在人工 CSV 中固定保存
+9 条 `company.sector.<势力>.<行业>` 语义行业名；旧五条宽类目录行已全部移除，运行时缺少条目会报告
 `CURATED_CATALOG_INCOMPLETE`，不会回退到随机词库。
 
 更新固定名后运行以下命令刷新公司清单文档：
@@ -30,7 +30,7 @@ pwsh -File tools\naming\render_company_catalog_doc.ps1
 ```
 
 固定显示名逐条维护在 [`curated_sector_names.tsv`](curated_sector_names.tsv)：每个已适配势力的
-九条语义行业各自拥有独立中英文品牌，不再从原有五条宽类名称机械抽词或轮转后缀。修改名称时只改
+九条语义行业各自拥有独立中英文品牌，不再保留原有五条宽类名称。修改名称时只改
 这份人工表，再运行脚本校验覆盖、全库唯一性、稳定公司编号与三字母 Ticker 后写回目录：
 
 ### 命名终审标准
@@ -93,9 +93,29 @@ python tools\naming\refresh_curated_sector_catalogs.py
 python tools\naming\refresh_curated_sector_catalogs.py --check
 ```
 
-脚本只写回人工 CSV 的 `company.sector.*` 条目，保留原有五条宽类回退名；它不会在运行时
+脚本只写回人工 CSV 的 `company.sector.*` 条目，并删除旧宽类行；它不会在运行时
 起名，也不会从旧名自动派生新显示名。修改人工表后必须重新运行 `--check`、Python 定向测试和
 公司目录资源合同测试。
+
+### 公司名称语言包
+
+固定公司目录的显示名由 `tools/naming/render_company_name_locale_packs.py` 生成到
+`src/main/resources/data/config/sector_bourse/i18n/<locale>/company-names.json`，键为
+`sxb.company.name.<CompanyId>`。`zh-Hans` 和 `en-US` 直接取目录中英文列；新增语言时先按
+[语言包接入指南](../../docs/modding/localization.md) 注册 locale，再运行：
+
+```powershell
+python tools/naming/render_company_name_locale_packs.py --init-locale ja-JP
+# 翻译 tools/naming/locales/ja-JP/company-names.tsv 第二列
+python tools/naming/render_company_name_locale_packs.py
+python tools/naming/render_company_name_locale_packs.py --check
+```
+
+初始化命令会自动列出全部公司编号，生成后脚本会写入对应 `company-names.json` 并确保
+`manifest.json` 已声明该片段。修改固定公司名时只需更新 `curated_sector_names.tsv`，再依次运行
+目录刷新脚本和名称语言包脚本，不要直接手改生成的 JSON。运行时随机生成的未适配势力公司不在
+静态公司名表内，当前按条目自带中文/英文基础名回退；第三语言若要覆盖随机名称，需要增加词元级
+语言包，不能手填伪造公司编号。
 
 ## 使用
 

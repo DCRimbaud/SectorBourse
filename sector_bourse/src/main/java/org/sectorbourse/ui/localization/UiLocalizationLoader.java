@@ -136,7 +136,10 @@ public final class UiLocalizationLoader {
       throw new UiLocalizationException("manifest fragments must not be empty for " + locale);
     }
     for (Object rawFragment : fragments) {
-      if (!(rawFragment instanceof String) || !((String) rawFragment).matches("[a-z]+\\.json")) {
+      // 片段名只允许仓库内的 ASCII 小写文件名；连字符用于 company-names.json 这类
+      // 多词分片，同时仍拒绝路径分隔符、点号和首尾空白，防止越出语言目录。
+      if (!(rawFragment instanceof String)
+          || !((String) rawFragment).matches("[a-z0-9][a-z0-9-]*\\.json")) {
         throw new UiLocalizationException("invalid fragment name for " + locale);
       }
       loadFragment(resourceReader, locale, localeRoot + rawFragment, builder);

@@ -1,0 +1,2456 @@
+{
+  "schema": "sector_bourse.i18n.v1",
+  "locale": "en-US",
+  "sourceRevision": "content:localized-news-0.10.0",
+  "fallbackLocale": "en-US",
+  "messages": {
+    "sxb.company.name.company.v1.0019853e444fd86c33bc9b502127a3c48f9b5829f7a408464070a6758545575a": {
+      "text": "Mercyside Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.0033036e376ee1a0f416a38f06642af7461ff2a55353a2c4335ed157ce548b32": {
+      "text": "Blueflame Energy Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.00e093ffe71c8fde3d80492595c0a698cab1981bbb0057538d45e56552eec29e": {
+      "text": "Refound Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.01cea0573fe7885965fc8620e7fbc6180d253082a74d61fc6d6f211a361c3c47": {
+      "text": "Fieldwise Pharma Tech",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.01dad863f9f239642c571a362d13bd61bc65e543f8010942e4cdd4fcb77a0336": {
+      "text": "Wavefleet Fleet Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.024be620859741d8646633ce18bc4b2705c632b4384f097b8d8097ec3cc9387f": {
+      "text": "Latticevein Resource Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.02621dce372c378ead9ec752ff4582e32244d0b12aebb7ea41be6c93dad994d4": {
+      "text": "Inscribe Heavy Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.02b53d46af5b3b4eb18dcfb5b5dcfeba4d2049c3cbf3b4687df3bc7981f0e4f4": {
+      "text": "Scrapstar Recovery",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.037653a44e47271ed3350bea00e59af48bfdbc206812fc2be330387b10c97407": {
+      "text": "Iron Tide Shipbuilding",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.037898c0fbd5fb7de81a2154150c3e7e4dbbe0e95aa187be0073ed1b3344c5ab": {
+      "text": "Ascetic Standard Components",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.03a29c7fe6ca086cc5a4fe188d3fb1b25fbf1dfc2c86b62b2bb3d34c609135e2": {
+      "text": "Senator Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.03ff02ce38daf7a3d6752aca7b46ff257e9d84a5df4ba7eb6ac6843b1ac64ecd": {
+      "text": "Arkport Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.053c94678ea5ed6270d2fcf2a1affbae2be0a295527328d0bc8fd9c12b5944b2": {
+      "text": "Ecclesia Pharma Tech",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.058df19ea4ced75959734b5defbec5338ba24a18033a6c694837f13609e605d9": {
+      "text": "Dustbelt Fleet Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.063484f9fcad0df5204b6581737096269306fbb263db38c93c552f618f041873": {
+      "text": "Geekcore Advanced Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.0692e3be178e3b6e18e56539dc86d346f93cdf0e62115cc72a744f755c349177": {
+      "text": "Hephaestus Shipbuilding",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.07ae8d28e2d9e4d524ce6906251813aaa9f77215ab7f5fdbc8b580dbfa3130d1": {
+      "text": "Ironrule Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.07eb78e83ed5c820d10e76634ee3f84111a894eb3d68b7e11b594b5e06a9ea85": {
+      "text": "Legion Interstellar Marine",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.08444e029ba0f1ec9f4725a7de4a5e702d328d6df9060bf384e6dc8bf6e9d833": {
+      "text": "Lumenfleet Fleet Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.087a0b3dc5b4ef8ba06b1059a5b1d6806fd258e99f84013fd40b7a35a81aac03": {
+      "text": "Redline Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.08c15c9899a2f8da1c1a1f36bcba910fb2d0c2f3fc85317115ac6cda71e62450": {
+      "text": "Forgeswarm Resources Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.093a7961ae47ab49a9581b36d4952448f86903bc76e53c83f77a091a8542639f": {
+      "text": "Creedhome Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.095d8289302e669fc315bb0801a37a41f88d4a74e4108ea850b09a1639b39807": {
+      "text": "FastSafe Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.09bcb90d8c9c1ab9bf630e2b3be9c76aecc0d628360b5c9d0f51c793cbcdcc63": {
+      "text": "Whitebay Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.0a021aa309e056607dd8147022134363e6a5b15205c5b73ca7d9e43bc2134ebb": {
+      "text": "Starhaul Shipbuilding",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.0a2420f169a087963dafec6a653326d48f52b76dc4312b7f360e397d89b70529": {
+      "text": "Calmbreath Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.0a6954e7e95c8661fed2276a5d7d66c68a72b2e5aa62fb84cb5a83e163c86be9": {
+      "text": "Stormeye Energy Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.0ab3416f4271babefa24354639cf8ae9025725cbd731545043e7fa7fa4347341": {
+      "text": "Anchorridge Resource Development",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.0bc9d67239c086c4d07cb438794069be9b7e1898183456ca200cfa80dc2d374f": {
+      "text": "Redsheaf Foods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.0c0f2c3d264212c1b7d0d396d054f16aa0d4d780923d308089cfa911114bae63": {
+      "text": "Watchchain Troop Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.0c339ae8cdaad9e71556d8c6f505bafb71ce80b770c1ca781fc1ac9cb3319c21": {
+      "text": "Wildgrain Foods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.0cd5755524c89f846706fe7925c71913591722e6174d0a25d0bbaba6c9c2b5f3": {
+      "text": "Nocturne International",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.0dfcfe5dfd0cd4012729b5111b5ef009855081e969697d74c7a190c44bd562cd": {
+      "text": "Horizon Exploration",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.0e59650f400c2a812358c6e8495f52d1d1eefa4f19c9bd4865bcdcf7e296a1e7": {
+      "text": "Redvein Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.0ec7982f12475141aa66b277ee312248e4ca930f5f1c23ede7e0ca5f0dcfc768": {
+      "text": "Nightraven Resources Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.0f21030ec193047113c09eb0d024b210233fd8a832d66ca03a81f94e6810c3ef": {
+      "text": "Railforge Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.0f3cd23aadea8f13533158c0b1cb3febf31a6798d129482d0af999171326d6eb": {
+      "text": "Carborock Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.0f7f1045aedbf769b02e31d2e7df65bef1503f22f2efc92d75bf306f6750120a": {
+      "text": "Fission Energy Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.0ffe7ea508d514b43d9e7ceb753ebe58419eb8653a863cf29a7aca7d4f6e7960": {
+      "text": "Photostack Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.101fb6a7cf26886b265a4d9d60204ec3cbb233607bd764b16ee775b94b38179b": {
+      "text": "Lifeweave Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.108ebcdfc9e6bec684c38f86d30959b190a5a8b637a14d984d144bcee0ba1d29": {
+      "text": "Dewsprout Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.11de9b19e50e6405e4cf624735269eb9adb74ab160e6f401575e4f61b7ab0f69": {
+      "text": "Mellow Enterprises",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1243d2a4b7c36b9256b6ce7fbdeed6764e87c79dd11c26e710cfd72a222f1909": {
+      "text": "Agroform Agrifoods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.133da1e005ec66fba282a4648ecb575681112f74bd7f9351d4c931261423d606": {
+      "text": "Bordermine Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.13ad32849f1f2387a78ea45292af63aa6d9073ed5db07d3e0127193b174db55a": {
+      "text": "Regalis Foods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.13fc42de549fb196b67be8daa1c69a599c2e941951f3b318b767e5d200941b80": {
+      "text": "Combine Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.14088dae1a46f4ac064a0a0b6ec64488dea1286f4954dc63ba21985b34474009": {
+      "text": "Flux Energy Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.143d2a597ceed2273ca8efb9297bf1da8f663118cbb4a92a6cdabaf915f44f9e": {
+      "text": "Vaultforge Heavy Combine",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.14e225d114b72fc24dbcdeb3a1199c7024a2f8b537ebad5441db034e52638015": {
+      "text": "Scepter Energy Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.154ad275fe5362af2019d7a054dc58f563febc276ab888e0dfc7709df012f7dc": {
+      "text": "Circuitmed Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.154d9a7a4ce008cda43658f6f586b51dae6b7fa853072a8097b4e5f61e2ff6ac": {
+      "text": "Blastburn Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.159a806934a95f9a9aa9c7f0c96b8376492b6468b7fbd39610b7b0cfb93bd9ee": {
+      "text": "Redwater Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.16054bc071ebb46bf6b2867b4eb17b8fd9f7ed756e0acf4132883a8b6dd1539c": {
+      "text": "Alliance Fleet Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.163e81da57be51b76bdfb9d8e356c6a600ba96410b8ed7d32c2981581e630ff6": {
+      "text": "Dashfleet Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.169857d23336df9c0a9bceaf2a3cb0c5358ced303a8ded5468a943350b6b5a50": {
+      "text": "Wayflock Fleet Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.16bb599101054541b326f5ddb0ddef60872a0edf8f9b98722d9d7cf3ebf38246": {
+      "text": "Lithosprout Food Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1798ac3e36ea03c992a4495cde85ece2f63268bd2730739b66cbb4178542ceee": {
+      "text": "Pamed Marine",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.17f7d90f145ebef9afa1c9649a5673f0b91463b702e2896b7d51c76774ea8bc5": {
+      "text": "Resurgent Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.184b76c1dead1b8cafdee7fffc1668769c5bcd867a04081315498e034d5f80af": {
+      "text": "Axiom Agrifoods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.188d66388f4b77f615fbd6b3d4c589fbddf47cb4eddba88af54d6e513ae58f35": {
+      "text": "Pioneer Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.190340f1146692dd4d6b3a004299f0c29126f8023b472eb49ea1073727d26a8a": {
+      "text": "Harbor International",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.19786d0aa37c1612eaa842a2fd643b763bf6d03af739d9536bb34023817e4ca7": {
+      "text": "Latticearray Precision Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.19981ac46592229e76de257da142ef0904bcb65f96addd90dd7f42a1988e9736": {
+      "text": "Nectarwell Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.19d439433581bc961958296ed6236f2a5096cec6d18432184beb8ce4bbc40962": {
+      "text": "Ashen Power",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1ad9a903bd733092859b9fd904272de398c4637a6ae3614c49a3dbf6d0851010": {
+      "text": "Hearthrock Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1b4611c3a21ba649f0522e572d3459a6718e21290478893d2bc6e20985e3959f": {
+      "text": "Crossing Pharma Technologies",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1b511f5ad2ae140cc3171dd6fe3929152a1a3cd0dc4a5cf6cd729cbd97e8d5f5": {
+      "text": "Flashwake Fleet Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1b52ef4328fd654ab4ffafcf964c2921c9e11eba403aa52e646884b15eefd153": {
+      "text": "Homegrain Grain Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1c5403b839f4ddf21533bb3901d5b68794fe71f4395982f773d580993bf25480": {
+      "text": "Orbitport Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1cc77c4f0cf8af934c767b8098311e357c7f27990ae915529b194b5b523a6b37": {
+      "text": "Sealforge Energy Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1cc78720b9d8addc1796083a6032a8cce53243a3ca9edf22cc800e1a527269fd": {
+      "text": "Cometsheaf Food Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1cdf384218646797edbe00af088028691208de9602b0be6624b3cadac5e45079": {
+      "text": "Rockflotilla Fleet Support",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1d9879202e73a8fb829f6e03b740cf031bb42a87c913c0e33af8ed21bc94d6e0": {
+      "text": "Tuskwheat Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1dac718b1a6af756983154b27450d4cbbc53ae5b736ba2d30c8cc6139af019a0": {
+      "text": "Terraform Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1e3064e913bf56582c1f0969cfdea3ae88c80e1d4c5e645c04dacf91f65c7488": {
+      "text": "Sealcrystal Advanced Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1e75b0788b34db8149a6014b56494795b4c34dc0bf9e946872df93be698278fc": {
+      "text": "Blocknest International",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1f0d52b7858d5c4b31498aa453cb5ac5eb9e007e89f0e8f41642bf56233a6608": {
+      "text": "Towerwatch Energy Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1f64b039e480141ab397ba26bfcd1f903227ca87e435cc2c1b471c1a0c7fe991": {
+      "text": "Bluecore Materials Tech",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1f74087ec4475a97bd8a6086f4109485d544dadfc133af8a3fca3a6af86dadb1": {
+      "text": "Blueshield Materials Engineering",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1feddf2117dd0dff74dd1d95b83d18b58789f0456f0329a45ceee17b103c7e27": {
+      "text": "Crimsonsteel Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.1ff612c59d9b3828646a92ced0beba2026d22bc96823127620cf46f71fa5eee5": {
+      "text": "Citadel International",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2039680a039d9bb943c540e51f54ceccee7679d5e624ee845ea9cfec815d312f": {
+      "text": "Orbitcore Advanced Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.204dbe91416c65e720a5b390d1bc1efc27ee49fda3a194bc8ed2d10393f588e4": {
+      "text": "Deepwave Precision Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2060faa8b752c67e195cc0234e28b22fd8998f19593763c9523b0f9db5296caf": {
+      "text": "Newsoil Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.20868efe68435958be607e913e7fc9cdc88c0f472bfaf798165a1a1c2210d65a": {
+      "text": "Wildspark Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.20c8abcb8c7fed1f5c5eb3e9753fe40e7c76e819d54b76d751bdc572f708ae90": {
+      "text": "Oldoath Mercenary Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.21e3c73de747a3fe2cc4a7b2a13a89b57c2eb908bff80676c1ae1341f1f5422f": {
+      "text": "Veritas Precision Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.229c5016f90c74500f404e6bf9f816406e7e12ff993b62f1633d092b656d1a48": {
+      "text": "Longroad Energy Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.237872e06b13c0fa0c20a9c1df0f54da15430cd531755650bb89302b0570b1b3": {
+      "text": "Farview Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.242c6988e998c981356221b31dd2b32555a12d17bc2ed372ea3c5fabea692348": {
+      "text": "Hivespire Food Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.24641080df820b4fb4a8adcc1d12b7edc44a989e5909de6b6f0ed494ae5b0b01": {
+      "text": "Lumenrest Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.252b40b76f062995061f56d6b7bd5f6cd07b205b95fb1c170ae31e9b1e1f34f9": {
+      "text": "Doctrinal Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.259a3fe6da641d50ea4cd47276a897a86706d31118420ac34716101d1b1c6a7f": {
+      "text": "Ordertier Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.26d767dcbad5a51ab3745bac2e728ba31849dd9c3f3da4d7101c79e79c34f225": {
+      "text": "Hushsnow Food Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.270deb52f4a6aadd29512c31ed430b554b16b0225b6f165b984d64507bc09efa": {
+      "text": "Precept Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.27209f6145c95beedab76656d147a9479bd157a0184cf6f85e527697db45a9d2": {
+      "text": "Mirrorglass Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2738f6a42607e1a03bdcbe331afdc758b4149456230b9d218fcf4eedc837a986": {
+      "text": "Deepdimension Precision Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.27805d6a855e1316e1a0bae7f5888676059621946af3b441760424998ab588bb": {
+      "text": "Careform Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.283d01117f17bea14f1dc4748b89aab78e6ecf183d156dbbe8238e49dcb7f8df": {
+      "text": "Shorestone Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.28602096ab620da447dd3ca23227a84647abe7ef961ac3d26a02ceaf5c13f343": {
+      "text": "Lavacast Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2898bec3deec34ff6ee9433d2aed26ac20be7ca704975f04d5dbea961d0f6a9a": {
+      "text": "Wagonwheat Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.298298663b4db978e1c840ad3970a02e80e86d7ea689a1e0fbebe27ee9e4aaad": {
+      "text": "Raidshadow Mercenary Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2a22fa56df766326267ad4f527ba4f06874c6a1612ecf7cc883226e6a8d93329": {
+      "text": "Containment International",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2ac4fe65a056a929ab750c9f5bdee30af43e4097df5f543206324c95ab416e7c": {
+      "text": "Modulith Resources Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2ad8fe7450f11692770b8f23e7e83c396e4072ab5fed69fc04d0ab76e9de6dec": {
+      "text": "Everbright Biotech",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2bc05a2b270ce17714a77f6b7d4a494193c45cff02e84daafbab87deec876b2a": {
+      "text": "Wrecktide Troop Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2bcde75604b3653b17aa22b1a8fd4ef0804e9361bd147b9275c545ba074fe602": {
+      "text": "Annalume Energy Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2bf3e44ebbfaf5c95af2862f1883044d4b4510c4ee494daf8fbfa298fbe61baf": {
+      "text": "Tianshu Resources Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2cb725b0470f1163e9ef8d30b9625be7c91739061df26d3ed4593578ca024a27": {
+      "text": "Relicflame Precision Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2cee20eb2845753718805b71c47c8c210e4bff6d171a4be897c2a5f36c1eb936": {
+      "text": "Reddune Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2d43325db50f3267f3bc5c39e5e86cc7d8bf6887d40d44698a3bf1970418ff86": {
+      "text": "Drift Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2dcc96f15ff01af0b6c08a41853fbd65cbe787772bcc4c73d00da055d65fd17c": {
+      "text": "Rockpiper Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2ef7847c8f3fb08daf3e5f034795d960edae8fe878496f80602142ad1f39f50a": {
+      "text": "Alkaid Industries Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2f53792c3b1abe8765faca85ae8774489ffb5d68dac816caaed227c82c1c6b15": {
+      "text": "Redfang Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2f570b865ab366601c7ae4b1e10a87b6cdf95293e7eec05ad87b022dbe3fdacf": {
+      "text": "Vistafield Agrifoods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2f671a4a2e0cc2d24cbad02234c98b2225e2034e0bb4d35d2d7de5fb686cfe1a": {
+      "text": "Scarheal Life Sciences",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.2fc52c4edc350f9ce1a78938ad82a23952730bb28e14cce54e4387b4ac81126d": {
+      "text": "Statute Troop Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.3012d13857b29775aa1792ccffd36e5ae107e69d31153d4654afae820aeae594": {
+      "text": "Quantar Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.30ea013bae3f4d1e0763b7eb4e3fc4300dadc272864e658f326db40d02f53614": {
+      "text": "Beltrock Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.30f02777fe5ad70e6b7971c198d3ac561039607cc062ecffeb611f0602cf22e6": {
+      "text": "Scrapglow Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.318bc1d12d006e721bb2f67eeccdd523fa83aaf921b004a384954171373dc2ae": {
+      "text": "Northflame Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.31a2869659509710792027c2ff8d38aed2bf858ffdf1cc5d28e3c0f982b898ad": {
+      "text": "Halolume Energy Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.31bc49939cadc421b2d27760da1d7dc0cc43e315e019b147aa11147a2f769f5b": {
+      "text": "Daybreak Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.31ea09aefa88b4f7231929e1d6d9588bf1fc3dcb45e851a306eb017d2d1f2db6": {
+      "text": "Vowrock Resources Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.3237ec6e559a6bffea4de84c1065c70e22e4656dca8653e9ff2b5282aa599a0a": {
+      "text": "Bloodaxe Arms Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.32d7e279156341556115c24d722060248f135557e6eeccd9fc412be0b7750c3a": {
+      "text": "Danu Agrifoods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.334a3c4bcb9454f23b3fdcc021c583a5f8144c8a241f27853061ede5217771f7": {
+      "text": "Plumelight Precision Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.33752a581d8479f954040e92e91d3fadf51dc7493e804fa0cb65750de9e0c8b4": {
+      "text": "Ravenrock Resources Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.33c14e033ec302f3e51c4253e17820201bb617dc6a1492b431230253eb199475": {
+      "text": "Rubble Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.346371f7ea5033aa6ce7667ea65c4ea533d8785abacbf20a7b7a54ce66d1d747": {
+      "text": "Worldframe Precision Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.35165f83b64e396686a65ab1ec29dd4a41407f121e620e36ae9715c08dedf496": {
+      "text": "Richcleaver Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.364163ecc7d86407eb1857dab57f54eded09da8177473cb80ff299992ba97fad": {
+      "text": "Aquiline Industries Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.368823371e03757ab597291f7a8c80c21f0806a6d21b7039708dddb2426cce7b": {
+      "text": "Meltgravel Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.369e57f7a985c9a3dac9817c16d5856d52712eaf29da314b296d515cb1520ab6": {
+      "text": "Pelagic Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.37885e4678691bbcb690a85fb2c83b6c3fcaf85b717f493c6936d4a6bba59882": {
+      "text": "Ciphersteel Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.3879aadc07581450a8e1b85b9d7ecd003d85db3ca096fe793f551ec80311fbed": {
+      "text": "Chromered Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.392157d6e3b643d1f5d4829741210d424827d0d5c495daba9d3be4118be1eb71": {
+      "text": "Tierrail Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.39379462e33fad71ec333daba8b0b768164cd48f1538a42a094319513079ff56": {
+      "text": "Meridian Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.394ba8f77aaf6f3be7cdf1008ec69db1fe07b01cfca2b68ea2feb7636dc9a5fc": {
+      "text": "Shoreless Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.39d66077ecec571977a6c481b2e8ae1af30a36a339501cae0c4b13b238e6727e": {
+      "text": "Endvault Materials Tech",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.3a75fd901d3f76cad256da45c981c829d602603ed9dc7f81832f5b4254554b9d": {
+      "text": "Veilcare Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.3b732f6c87cb27bc6bd72594e8ca141007c56c0f523f354574bdd63bc780a4a2": {
+      "text": "Wayline Fleet Support",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.3c68f89da1c47371ad1bc4d4a005449568d42e58cf0e872c8b0c037ff17d03a9": {
+      "text": "Providence Agrifoods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.3d12a2e29e2e26971640d35784cac5becbe966ad5fa9cbeba409c8574bf13026": {
+      "text": "Cognition Heavy Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.3d1f491278818df3d761eb7f04ecea80b980e9878978327601eaf8f6d17e759c": {
+      "text": "Drakemarch Industrial Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.3d8538484395f2a7feaeae17ab7d825a61dc254ceb494c38539428c2c66096fe": {
+      "text": "Beaconray Precision Components",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.3e2df9d57d1e883eac428269943cc0f2f6e9fedad016f8b716c99f69cc85334b": {
+      "text": "Soarwing Fleet Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.3ed109a26e27f5c7b2fdb6018e99ea5b2ef7b0b2abbef7b87a96a58142b53167": {
+      "text": "Courtrest Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.3f1a3db5700f1485e3a3d30f935c5e450551c27c8a18e9727cc58716be5cee44": {
+      "text": "Longvoyage Industrial Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.40293e744ed49ff04adc326ed280b8b32c029a5374b155b2653e42a4079bbe61": {
+      "text": "Nightwatch Precision Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.40f86c66c02bf9ef42b56a7f9c549a41225b29ef28bbae4d095a09e5ea28c7b4": {
+      "text": "Ironsee Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.41babd1794fed2a2791c5e02ff101eb3e888126a41a9bc59b1d0f9c443ae3bac": {
+      "text": "Ringwood Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4344f5daa9351edb366db581886886dd2ac7387945bb42dc99e9b588b09b2f4b": {
+      "text": "Concordia Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4355cdb97ac9f0503e3d736eeb6927a8dbab3c7c53702e09da07736dca0b9379": {
+      "text": "Cleanzone Food Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4359dcc8393512c914d4cb45af26334114406fc4aa8e8eb681417a960196c268": {
+      "text": "Reclaim Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4540cb9d29177d3443bdc616f2f62832ec54d1ab1b0f3d3503b567dd8dbaea2b": {
+      "text": "Forgechain Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4585a5be9afe728cba190c0615370c216b25a50e8fd323de8ea0bc6c21315a7f": {
+      "text": "Silentwatch Pharma Tech",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.45b8c00ee543e9b32ed6f26813965e285a0ed08bd6c70723121de511d6ba42ec": {
+      "text": "Chainmesh Industrial Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.45bb80bdb60ce809d5ae0a302bd61ad36ef64aa3c99da535a13104785cf59ae0": {
+      "text": "Driftgrazing Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.46b0e63b970d2204540b7feb4220eba9880745184d63a6176508fc9a17987a7e": {
+      "text": "Grainfaith Food Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4717ae18e9a15dbb53ce1289ca9fd5b0280aa865bab6994a626e8d7d50a00fd8": {
+      "text": "Towerworks Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.47e1a4ca6a8dd16a3103f3abb0ef3f3d2165bf20ab28fbbd55ebdb437bffb0cf": {
+      "text": "Synchrodrone Machinery Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.47e49273550f6f1b94f8c09bb13d1e066282b28a0ddb4259a283f246dfd200e4": {
+      "text": "Driftgem Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.48404a7d51b0751ffa146e002acd1fb5c2c25a8abdeec3828f04babc5d9d5815": {
+      "text": "Silentrun Mercenary Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.485fbc674f4baac9866eec73ecd8cd363c6907557b37c2245819114bde396120": {
+      "text": "Redpall Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4a5f7ddade8899452c609b580078ed5d29c5219c8e22aa58b9ab57f55f31a78f": {
+      "text": "Traceless Precision Components",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4a859a1acfdaf2177ba4482f16f4bc7cd0f607bed9e8f12c233b170a8a85945d": {
+      "text": "Longnight Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4aefd150cffeb0f021eddbdb1bd0eab1d95bb6929009050c3bb6dbed489e55da": {
+      "text": "Gravelvow Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4b15c4b1611bf217015ca67f3870e1fb76fe3c1f65f68bbe7c470eb68f638d77": {
+      "text": "Darkwell Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4bbb0635f8f6dd38d89c85897d7fb1da821c27c7eec096bca21bc8f90c0e45ea": {
+      "text": "Vowwatch Interstellar Marine",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4bf61c9f5136af1bcf777d4ca1d45d5d810236330bccb54631b5500da46457da": {
+      "text": "Deepwell Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4c49c635c7c68cd0db95233dbefee290e9b20ec89a62c86032bbb2f578300819": {
+      "text": "Newbirth Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4d71c95094faea7d775a3155c746d38a7d2b30492f335b047021e661cf942656": {
+      "text": "United Materials Engineering",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4dac829526aaf9f405efd372add0049ce33e55f3733815198c410487e37f42ac": {
+      "text": "Frostwall Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4de78eac9de4c628221726073efc122114788c8011363a094953322138d524a5": {
+      "text": "Powercrystal Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4eb659683d34497aa6e517d7088ea3e1ffee7f67a2015973e0c8797e8fc4e896": {
+      "text": "Rockvow Resources Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4f26effcd4fca9ff23c86d49ef0542b76688439d849e0f7a6bb21e8a383a8ef1": {
+      "text": "Halo Dynamics Shipbuilding",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4fed41814327ce971ee5a8df0e9108a0ea3bd5170aaa9d4f3a7eec4f3bba0fa4": {
+      "text": "Roughgrain Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.4fee1050529591e8ea5d8f025e2f80dd1b75616ad5b86cf64498ab364c7a5b32": {
+      "text": "Lantern Market Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.50ce04414a344cf2320b5eed9c6a1ce2e92135d0a2ad259b9e51e7840f5ff80c": {
+      "text": "Bloodstitch Field Pharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.50fd0b39ebd5eef28e4362b573f1ef5a46e94267675257db4a970e8dccb833e9": {
+      "text": "Harborforge Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.51c8cdf924a70bc2175d9f5a4ca190ee1b86484bf9e80a0e7e2e20ab7d35733a": {
+      "text": "Shalegrid Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.52f130c58d1fe876bade404301e9db87985916a280b537e5034d9fe8b1a30150": {
+      "text": "Hearthpact Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.53577534bae6350e8815fa43a131f6f7455d31e1dc10d0eaf7136b7d1df60b27": {
+      "text": "Aeroforge Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.539695bdf2694a14597402d589b6bd9968f51ca5c386a1fb69a106dec57a955e": {
+      "text": "Regia International",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.53ee56ce8a963c15964a8daef4ce725742c1b8c32a0b6d2f6163ddf75af91094": {
+      "text": "Redfurnace Metallurgy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.546aa16ab956b8ad4b1a478a1fd1ff1f3bc93d9e0ce7acee218058fc0f760205": {
+      "text": "Sylphon Materials Technologies",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.547967f630ec7cbd03ca37d4772bc0879558b0b717a171ac22fc503e30f78663": {
+      "text": "Aetherworks Precision Manufacturing",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.54de7f2039cbd974046fcc1f6a6dec08d603fae65053d60c3ed42202255f37f5": {
+      "text": "Blue Sea Fisheries Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.54e00beabd6fb108d782f90fdc2060a66f7fbddcb66fd01f5bb613ad1cfa9a86": {
+      "text": "Reloop Circular Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.556560e79146a4f57a714948e86ff2d9664e3ab2430aff18fc7b415bd5474de6": {
+      "text": "Publicare Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.55c9d030ff91afa3c2a2c62846c34b234c270f3900f18b2ce059889a5e035e87": {
+      "text": "Bultach Precision Manufacturing",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.56135246cf3686f2caf92db6100ae605057da6a9c5f2f23f2d70445bade373cf": {
+      "text": "Cryobed Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.562bf95dbca2ba57a61382d633ed0ab518d30d077459e222336e8d0b154935db": {
+      "text": "Garuda Heavy Shipbuilding",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.56344f819ac970ef119f74a62c2d2af7ef216f522ae907ae08f01736cabdb2fd": {
+      "text": "Sacrforge Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.567cf3858e71bd36874900a8de74e47b337450111c2c1f2f18bafb5fa453eec2": {
+      "text": "Specialworks Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.56f976ba6b328d403249919fa315b2046b8616f7041cb598768663f9ec154387": {
+      "text": "Mercy Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.58ae54f8860b8aae2b9e93f1e28af31ad23a9bc2f0664ee93e79d87f0b9a9ddd": {
+      "text": "Metroforge Industrial Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.59537fa938c49c3fe01b11ca8e0998f48f279b44dbb6b9fc5be0244e140f9cd3": {
+      "text": "Meteoric Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.595c4370287b21e9319b4714e8d1639a0f3bcceadc91d048cff75ffa8c4d48dc": {
+      "text": "Parallax Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5a020a41efe44ef23a5140fdd2cd3b0354cf0f34c465d5dac2bc9a3ff7ac3dbb": {
+      "text": "Harvestcourt Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5a2387c56177adfb81d24c93a4bdb4255e34cd8753ebfd5c2f5362c6295c6456": {
+      "text": "Logicforge Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5ad7a40d823d42c81a202708a29db0f43733a20e6cd5eeb5681c49e63fe44aed": {
+      "text": "Openflame Energy Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5b3231e112893c808a6cf73d85a2d84a65abb6430d794fa41b7f750fc6cae067": {
+      "text": "Lanternspire Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5b4a62f1a4d106fa6c0ada885b6f201933475ccf45d7e1b56d69c555599ad726": {
+      "text": "Civicore Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5b548782e683cc297438460c4fb8ccee90ab72ea8769f82c2a6ccb2637038c1e": {
+      "text": "Pilotview Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5ba9e15c630950759a3c73e2b040846212429f3cd752b18b94b70890b644b556": {
+      "text": "Starduster Resources Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5baac5bf6a43ba5f171484d759e007a0f0aeddd1bca70db8281bb9ee12f65083": {
+      "text": "Redore Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5baf5507f66bd6bdb76564ce7b9947e1ea0d2a6499329a691109398c4af066e2": {
+      "text": "Current Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5d29bdfeec0790f0688fb92d6cf8c551cdfa4705a98f9bfb51c2c03346695424": {
+      "text": "Moonmed Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5d3cc8169f2c0282bd64211d4f1667850d187f4bd681917d72fc0b9353264bc7": {
+      "text": "Phantasm Power Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5d8976811b408826b1e3c8e79955b5f64999fd977ebb0b959dd9b081217fcda4": {
+      "text": "Votive Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5d924236d46e3d1fde23342e5fc6b93dcb0e571c5bdcb25dc19a21d8bfc7ba60": {
+      "text": "Campstead Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5d9ee1a8e4538a959492e6ce6ace72078d8c35ebcc8010bbe7473d59709cce08": {
+      "text": "Commons Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5e47d874e8448260af35a0754079edd1c30898c02243744aed72031ec4f030d2": {
+      "text": "Veilforge Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5ec01ecf15dc48500d0ccc5451cb43027192f4fb17653e7d138c8dbb7613ce2a": {
+      "text": "Outpost Support Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5f6f0c5f2a307ab7a5579e877adf71a17e3d92ed92c326fbb348ae1b5c4c82ca": {
+      "text": "Bonesplitter Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5f70af0456436d44232e634fc1f0a223605e8ee16d3f7d628c3b2bbb481349a6": {
+      "text": "Crystalfield Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5fbb7aa88641d91512cef8a44957c7e0317aba3ce14e7e3a17e8971e077860af": {
+      "text": "Edict Interstellar Marine",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.5fe5afb6a280f73ca2b01bc1d39968b893a17cba5780159e0378e0329c0919a7": {
+      "text": "Ivory Dawn Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.611b5a31ef947d8902fa04d8e6cccf91839e21e882a5c62b8221de6df449c161": {
+      "text": "Skullrock Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.616f778ca9d12371f8c8d3c44b7258dbc4c68e712cee59cbc3944d28002265d0": {
+      "text": "Demeter Agrifoods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6239cf4c71b69ea6b2ea37448ba2f2f435a20424310c9bb0d5526a766fd80544": {
+      "text": "Boneweld Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6315ea4993184163bc02238001d74f67c1ecbe764e174cdfde8a8b595c89e597": {
+      "text": "Fastline Shipbuilding",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.64bba38aa1c3ea6f3ec62925324b879f10c04de64134ffca9e3c7bfb6a8fae36": {
+      "text": "Vowsteel Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6585e9e289b9826d7af0d18d5acabcb971f7f483814aee8ea3ae720c3e6acd32": {
+      "text": "Bellhome Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.65f2a3700284d8525eda0386df8ea6ad2950847e47296dec73684efc6c71d491": {
+      "text": "Rootcore Power",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.66244447a135e323949b389691ea9a01df5bdf2e47a3d2002bb8e42c39606c30": {
+      "text": "Windgrain Foods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6654b6a86a690cfd5cfdd776c50d49dcfc8dd43d9175a8ba5086dd4fe58d7fdf": {
+      "text": "Leagueport Enterprises",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.665b219ff37773438a5b1f4d49dcae1d82795b9d7e36b4905dd66920631eb4d1": {
+      "text": "Routelane Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.674353a5a71df63bb55bcfa52d5924ce7dadef6ce67755eb4c26d50ef87ebc57": {
+      "text": "Machinspirit Precision Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.674bafb98c36cd0961388c09e7184801ed073756c02aa8e82b830be5ac5a0493": {
+      "text": "Shimmerrock Resources Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.679d61a58bb7ea7061dd7643d01f520b4e80e5f96c0cd5a0ce33c4d5cd889f4a": {
+      "text": "Glittertech Precision Components",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.67b5e13c1b12cc73f65fb6c3698632d0e02a871cc871a70015fdb408cb43ff12": {
+      "text": "Outport Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6834c782fcaa1ec9482590cc7920b036747b5af4992e6b0b8dc65b458c056f88": {
+      "text": "Stratal Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.694487200a59b7fe68e84a3a33e97139d8a4f6752b9cb63395ee5edce625b14c": {
+      "text": "Revoldia Agrifoods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.69a3552be066177a59924af7cc9c00efdb06a36c042e7f35fefc476874655bc3": {
+      "text": "Rhythmtech Precision Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.69c07e9b0e0460b18ef774c07609b8edab4bb274492b87ff89dff3e03c5a449d": {
+      "text": "Ninegrain Foods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6a036d16e4d30da9cb85262c9fff134bacaf87520c54461b08082d81eebca2ac": {
+      "text": "Shackleforge Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6a34ca55c60c11693e18c8153954ebf8dc3a26b91c8a3e06ffbe2706fc2067aa": {
+      "text": "Armsmith Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6a63e4cfa7d3066116b341a9d5b10b9f608d86e39eb5ea5eb5db5678f86baf50": {
+      "text": "Irondog Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6a8a1795b99c25aa4d0258835a79372f08b2ec7f0a7c5c3e8a89d8f9cbfbfa06": {
+      "text": "Neurofield Materials Technologies",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6a9d7ad8fc4300350144e3079db5b8b9e76c8f3f81c168ad2ff01851958c7a8a": {
+      "text": "Rockform Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6ac8b90c4ff353a3990a9db7bab91bc31d69c724ce7dce5cb2e0b3ebe53b3484": {
+      "text": "Portleague Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6b60a0d00f42fd84f26e0eeb3f5b4303ce861fec6233f05065c4c26171d038ba": {
+      "text": "Windrail Power",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6be73b018de968ecf98029257c0f46f91726a349ff4d833542ca794be2d81a7e": {
+      "text": "Rushstar Precision Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6c3ab455cd6c92db5bfe09ba8350f16d4d7e3edfdfd87313353743043eda38ae": {
+      "text": "Wargrain Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6c66acfcc6c78b47ed77debc6522b633f253161095de4e19ede456c2fafd23e1": {
+      "text": "Overbound Precision Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6cfd580578e3ce2bc3714f8ac352fb6c26cb4eccdc0f3d73ceae63fb1387357c": {
+      "text": "Neohive Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6d9e4be13b4a4f1b01b0e31350da16d14fb17db39989fa18f74a33b57ef3be74": {
+      "text": "Shadegrain Food Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6dadaee377e30742617e28fe1d6725d4f7e14fa68085850e1de33e9e87cfca9f": {
+      "text": "Gridlock Power",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6dcb34813d7c27a1d4936c35ee8940d3af5ece86dd66e0548cf16fb7ea74d6e4": {
+      "text": "Wellcity Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6e5f7093e5a78338eefded3178ac0bb8c8dcdc4a4a47a881c0b82dc8b7e7fa76": {
+      "text": "Twinwave Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6e6ba8534d0e67158debb687734b532599e53ed15453c4c85429194a2f1e75b7": {
+      "text": "Quantis Materials Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6e6ef7a0c31be21977d8270351fc0249e230aa139790850d705392670a8bfc3b": {
+      "text": "Jadecourt International",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6e71056e5e5bc69fda51d7cdf34e4956d360b19326539a77d2e45a9838c6fd84": {
+      "text": "Counterproof Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6fad5766bf3f5f37d50617f7d1dbd951c8b0909c998068a7ed98d0bfbee00efd": {
+      "text": "Merciful Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6ff740d103c49dfcaf7d46671834984e3bc1eab11d2663f06973cdd316cf1297": {
+      "text": "Shieldknight Arms Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.6fffd83b837bbdd7c0e1c540e67801abe1b35628449deb10d9a8a091a054e767": {
+      "text": "Hoardvault Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7032d2c48aebf913aca3b04471793955d95f50af73e53c7fc81677731a2cb247": {
+      "text": "Fortressline Enterprises",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.705eb9550a2540d11dbd917f81759052f8ba30deca9eedb435692cf53a4b2cf0": {
+      "text": "Acumen Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.70e6baa18a851a7333ecdbc2a6e2aed0312031d47de976270d8d5939651d0277": {
+      "text": "Starchart Materials Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.718f8665ce24b71bda3b323434ef7d9d8d154fcfb5ff802d9a9e990c1b5b17a3": {
+      "text": "Linkfleet Fleet Support",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7266d84f20466b7663620cc8f5471e9c1c477322b01e110dc5ac94c1a236cfa1": {
+      "text": "Tristate Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.72d45029017a176e105a3f003320bf1708269c5262bba4d05f577e148d5d6b63": {
+      "text": "Tideheal Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7301995a46663dceee5aef3bc7aa6e7f15d1cfdb8fdbcd23565b22e6973c87ac": {
+      "text": "Project Zero Advanced Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.733c0fb86eaf6f56788e7f86627c2164702694576beba0404f21e57fd3994b95": {
+      "text": "Autonomic Precision Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.735110ca608f9e03544e2e43b7348466d427dc689db34a552081bbf12646c4a4": {
+      "text": "Shieldrock Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.73649a980472c2745162a4f92267b895645cac5faf0813ecd9a83985dfc44be0": {
+      "text": "Deepwell Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.74adbd0d75bfd901557965ef6a4e7fb80211d67968915bf703092c3e52bbbd7b": {
+      "text": "Galecrystal Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7546f4a926d828a2f6147f80a1101f96214272b5f1014340bc4a5b6cc5a394f5": {
+      "text": "Starweb Materials Tech",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7588b0943bd53df45ffe4e3fecac2c28fce5699a5c0791f4c9f5ab6d4d68305a": {
+      "text": "Hullweld Heavy Combine",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7599e81f6e2749eebc7b516adebe6c25e9b17f08effa520a23568fb76f0a3e78": {
+      "text": "Vector Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.75be04ce962368e039680d848e3fefa6b5c052612a17127f99f4c16998c6a3bf": {
+      "text": "Freeplot Agrifoods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.762f7f986e556112e5c9630776a9a3677bb702a56851af47c992ee6f94577bbb": {
+      "text": "Chainsheaf Grain & Oil",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.768434dc67ce7494769498424aa08c6988ec4ca8f987ecca0622105ecb778e24": {
+      "text": "Remnant Court Enterprises",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.769b79b7b9d386e4b9b0cd0a4979c25ef3eb78019fb356816c20c1f92712fe42": {
+      "text": "Coldfield Enterprises",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.76cc29466bed38767a2739ac09115709fc42b06d6b773d92a16037cc6d1a4f4c": {
+      "text": "Polar Day Agriculture",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.76ec622af9e2ebc5c5c1992761f614b62a28be6a9ce6524eac7f5a37ba5ccb49": {
+      "text": "Rapidforge Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.774588b9f2727fcba10cf548021ec6eba760622364439b6bad5215d94e9d1b9c": {
+      "text": "Oldsoil Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7749e50e6782a152279985f3d7262c819c71a550fa58cd8963a880c6e2ba2bac": {
+      "text": "Snowline Enterprises",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7897537d93bef50f2edd63b53551d17f2d646ce4d2357c26d463a0666179e7b6": {
+      "text": "Outland Interstellar Marine",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7897e70895ab6e9202756c945cf8a752606993fc9060e9cd8f50bef439a62fb5": {
+      "text": "Refract Energy Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.79bb71014e394ba4483f21a920b643a1e9114a4451ff3a5c941f3e5a1126815e": {
+      "text": "Rushcare Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.79bef71464a831e737f35c602bab61809d9741df80bcfa0700183c1c97d9eeff": {
+      "text": "Harborline Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7a3cdc0d960378ba343d76f4d2da11a55be94cd135a3fb9c1fe9f92bdf44440a": {
+      "text": "Scrollsteel Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7aa4a8dd5af7a1abc7da5c5a1386c7dd59fbd7164cea0e08f3a84565a7a4095f": {
+      "text": "Glacier Shipbuilding",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7adbb43d6de3b02536fe01de6de17f5afd621c5569c04d080144da37de0ad9ac": {
+      "text": "Goldtusk Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7b616082ea1f96ef7b1bc1d397028b6fd6ca960d0c2e1ff20abf0397192b69d9": {
+      "text": "Rokridge Heavy Industries Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7c3c8efcc2998a4a3b326b2e89e0fd33851dc20758b99bf1b12bfc7f37253e5c": {
+      "text": "Pilgrimage Interstellar Marine",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7c3ce46c0c4b71a4e4567b1c3d6cc316103e0bea3cae44373a75199293b6d993": {
+      "text": "Ramfleet Troop Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7c3d23c43518857a11d7f53184d7afac5de76c85bba8800f68bad7930d4910b5": {
+      "text": "Zorya Heavy Shipbuilding",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7d0615a3fada584146036bc41694e2994474a87f7f8e19bb63e915503e93982e": {
+      "text": "Dawnreturn Agrifoods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7d0858aefd6592fc49303e6a881b4ae3eb3d26c61be88b6e6b47aa88df25696d": {
+      "text": "Grayhold Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7d148f97caf0a965301d4214c634d4aeef2bc8eee525efb22d35f460cd3c5531": {
+      "text": "Neoglow Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7d878fbb2e793a7b56b93be01a97e9046c0896939179d370687086f3567e6a29": {
+      "text": "Reclaimrock Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7d968b0bb950c653410268f77599a0cb82b06c083c3197b5527838de66dc5e18": {
+      "text": "Darkwing Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7da7364a906c445800391d48d10062465a2be530572d409904495fcce13b85e8": {
+      "text": "Evergreen Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7ebad6c26ffc70c85082b33413b8cc05d5650f4e837dee91b056b4d25f07b9a4": {
+      "text": "Bastion Foods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7ed60ccad6e9d50a873ad0cc49b24d794ef03a8c3760d0f24d42bf154125d93e": {
+      "text": "Reline Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7fbaff6f81358dfe5231ba384915dfe5cfa9f712a6f90c8a8931b7a9cb5b2421": {
+      "text": "Brokenbeam Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.7fdfa982c707b6b3da51483be03e755b33f125b8b03a595f196b9a080794df3d": {
+      "text": "Jawbreak Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.808b5e5382b31ee3ab87bb7580ccad8c565f888cb71a047a0a370b18df94f075": {
+      "text": "Brightday Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8092027b7427c3142dcd86d3b1d9fd299aed9ea6c6c65bc4e50ae0bf369f674c": {
+      "text": "Sanctcare Biologics",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.80be56083a0788ac967d04e2d53adcba8ba8d1954845d66c0ab456097809d4ed": {
+      "text": "Recast Materials Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.80e7b93368f609a3fb001954f6f4b078a3289aa3e7b1ff8f0e07447f03d4c635": {
+      "text": "Three Feathers Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.80eaacb7a42cdc75dc0ec8af0db87b5ddf355d4035a4a101d2306858c3957a2a": {
+      "text": "Tidewater Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.810d6ee50b32e23029d4471cd4d3bcaa90f42a01e0a0fa38a994e8b811493e68": {
+      "text": "Deepblue Shipbuilding",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8155d2cd653f29ff5c3f1f9f1351e0dc546a8c6a7f22d6b9a1e025b653b613a1": {
+      "text": "Orbitguard Heavy Shipbuilding",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.81c58a62e0d2229055e856bbbb2b762f7a543a06a6770eeee4941ef6447fea7d": {
+      "text": "Eldercourt Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8369d0591b0ed033203632d3193bd5896dbe83d087937f537933fac0b23ec928": {
+      "text": "Gatewall Works Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8415ea452bdd2cb8cfbcc9ba4292254f2c062762d4896e43405da9a93d7fb773": {
+      "text": "Farfront Grain Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8464a899b608aadc66254eea65c43a24e6bb347e0ed2b5cff80f57cce6ade5b3": {
+      "text": "Guardroute Fleet Support",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.847cffe7b437a815427e7396c47c374a13b8f889966aab6623d132bb14201a49": {
+      "text": "Xhangrid Power",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.84fb31ecadef4f77415f5bcb1f3ccb5ba3fb44bfb3150461b79ad19c29042525": {
+      "text": "Ravenforge Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.850244a79c24a1aeaa128f1ecefe50bed28a84d40dfb354891644ec8a36a407b": {
+      "text": "Mirage Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.852892ba1e598f273237d8e550262ff5047bb6afc31c8daa41356e2e00207ab1": {
+      "text": "Daybreak Agrifoods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.863cc8f18141e4e8df0c2be3c8ade7261262984c456030f495dff941ca9eb320": {
+      "text": "Portsafe Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.86643cf694ee392e820e06d627292921dec4523636f8d92ac1bd6a39cc4d5994": {
+      "text": "Duskward Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8784b404a1cc6ce354b0a3a0b958296be51f0ecced0af7a132e3e2190ae3eaa2": {
+      "text": "Gilded International",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.87c464d38d419b2cde89900ba598181187a56f3afe7239408d1aed7e81f2e36d": {
+      "text": "Wayfarer Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.87d45bbcba043cc09a61924663659351274495df3cbff5b870b876c3ad2dfef9": {
+      "text": "Crucible Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.87dd025bdf1cd6a27e51a6f94c7291aa6b0a69139a867520684a8ff02c380833": {
+      "text": "Breakwake Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.88033a82621d3a93ad838e5862547577580b14526d4c991d40a7918c7eb6f5df": {
+      "text": "Cryptvault Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8871acd9031e171f034169e56c2dfb8f49381b1d1f9814686b716cf92eb920b5": {
+      "text": "Assemblix Materials Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8901def0d7d262c77dac23fe44cc73249c9fbe4318df6115f8624e83806e12e3": {
+      "text": "Coreline Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8920182179c7187b9ac954ceced0a1e86678c4b98d173b6a9bf6289bf01b1970": {
+      "text": "Shadowdart Fleet Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8971cecbf8290c463827f43ba7e2db3cf0eb2b8b581308a5686abb8454f26a0b": {
+      "text": "Quietmem Life Sciences",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.89ed5842e9eb2d51ac1fc964b30340de0e04bae49f4efc721fc6d065d714873a": {
+      "text": "Framecore Advanced Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8a6bdaa2ed2f6063920cbbc644bfd0d0b1008a38e19c12a3f9edc85cc8a81f1a": {
+      "text": "Xhan Mining",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8b1fdd37be2e39f83ea3bbcd5696493d5438d5a40b9105c3af227330b6b81066": {
+      "text": "Synthcrystal Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8c2176dd3753d22f44856ec57a3a78351da83f1f1867f5f2dc5a04890ba47924": {
+      "text": "Forearmed Precision Components",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8c6d05c3dcb209ce42b0535aa1d1eff966976c4db1d4f38a05e5b6ace68c2f61": {
+      "text": "Siliconfield Resources Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8c81c5baa831e23e9813a6c0af55d15d582956b8f3be4be81ea6a7c8d4ca429b": {
+      "text": "Rootgrain Agrifoods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8ce517b2d6ecac5f450149aea77ee7ca6a16d15d1f7202ff5f0300dd48ec8ce6": {
+      "text": "Renewal Materials Technologies",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8dcda4b993db37a14cfd53fecfbc0774543803b1c911385e0d636a17e7d17216": {
+      "text": "Orbitgrove Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8e08429ed728533ded2ece7256427b9b56742e056758449ed2814e4e5ab07f1b": {
+      "text": "Toothforge Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8e37269aab454dea3e5c6ce729f9dccbe7f184da9ae58e26cfe2eaa3be9c4ded": {
+      "text": "Accord Agriculture",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8e50cdcb8fbc886c8384a56f7f57fb165bdb01d98a82783bca64438df0f3941b": {
+      "text": "Redvow Interstellar Marine",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8ed1ef09d1836f695bb34764c69215a891d3e951d9845689baeae444d4a51066": {
+      "text": "Clear Bay Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.8f4923778e4bd6d1b5c3dae662261f3e68fcc2439958816f66274ad7d38a0051": {
+      "text": "Harvestfield Agrifoods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.907542b2e49e1f0bceb33c3ac45350600a7eb60d3b0d9fd2846d0be21656a198": {
+      "text": "Shoalbed Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9182e1e8b698f909495453726e247024094a38258dd8cdaae23193e5c44c83cc": {
+      "text": "Rokworks Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.918f7aaec512d0f1794b1fabe5fad64ff79035bc188bad6fda344d6a14ec9995": {
+      "text": "Scrapwheat Foods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.91d28af7771f60b930ded4e1bd1142dd66db8ba0baa664fdce5bbc86c514cf52": {
+      "text": "Bayforge Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.921ee6e6c2409c545cc320ddd8952f9bc7632ffe3c313b97166220e14b57d6fb": {
+      "text": "Orecore Advanced Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.92a8514ddc52e6aff4ec335efd1c88d333b01d7d1b4bc6b6517daf4200b909a3": {
+      "text": "Yggdrasill Precision Components",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.92f3e69d928f6f9349aae40d2be1e610cfec6d3be7d56494f1fc45692caae644": {
+      "text": "Cornerstone Industries Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.94381e9225382c7f92439391699af5bd0e24cf82775c8c5cf072b8528f959800": {
+      "text": "Prism Precision Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.94452759e25aab03981967cc684e99e37df10800d64335c23897ef0ae3bb58a4": {
+      "text": "Citizen Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9448316a499013dc1c577ae15cc0f798c9559a3b1acdf30708e9192952f8da4b": {
+      "text": "Tunnelmed Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.949dd830ba7f246eb31de372cf4eeb6600e0ecd43d1a3842c77f8cb1587d9be4": {
+      "text": "Kestrelguard Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.95093b4f78bc9d8855065c31cc9607a503d5e4b5cc5c688e20791f960bc5d31e": {
+      "text": "Scarlet Court International",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9535921ec85b0cb3ce24e6e2b0a682a18003225a77fa738d3f766b67e66c74af": {
+      "text": "Neworder Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9604916ee8e7b44eb2a5282cf5ce2d8e72e0df067f2d85ceab2c78b8abd77705": {
+      "text": "Misaier Materials Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.96c4100f0be10e951e5c01602bfc8e46468d24d1281ddaa14be28b650e49be82": {
+      "text": "Solbalance Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.96fd59d847c82c38df420ac6b5b1b6ae4f2af03adf86be1cda54e571f1144d43": {
+      "text": "Starbarge Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9737ff7c7c9c6d419680d880400392fbdefda496bcea8b97c87fa08aa353899f": {
+      "text": "Renewdomain Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.989259faed28410b387aed366acb50ea5ddfd4184ee0677c19f8832fc02f3ccf": {
+      "text": "Reforge Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.99034e3f9577fdc84aa7f4b51fa6909aec8768ed7d9013b9ee821f46649a141f": {
+      "text": "Longsight Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9958042e98f619f6aa0815ef381c5eaaaa9c0bf1539b8dcad5fc06a553033178": {
+      "text": "Workers' Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.996387a6bc635f6366651ca20fe73087a216ae7c9c9a9ce686edeb2ae27867d3": {
+      "text": "Farhold Marine",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.998ee9d89ffef96e9dab3d14d28be74ef33ce348d4b68351e01eda0a32817349": {
+      "text": "Rockhearth Food Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.99a63a5dc60e6e1cd020fcc88d42234952297bdd694670928880c1c179ddedf2": {
+      "text": "Aircurrent Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9ae9485dcd003e837b5ad0b0ee602e086e010108aa4fb4db5ecde4ca43fcc293": {
+      "text": "Cloister Precision Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9b460c027da6466b2111fbb49c8add864c008175f24119e2c36c2739a9014dd0": {
+      "text": "Ciphersheaf Foods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9bdcbe6264a1b2fbcbbfab9683bff7ad201d1e9f40de327b7ed929bf657860b7": {
+      "text": "Frostrail Materials Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9be85ec7e91e15aa25dfcab74045097328afbf8977c88b889391a5f1f43541fd": {
+      "text": "Yardforge Shipbuilding",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9c31e96aee28e815e64b79db9a8c2de36ca8a4c6068448ec533c7bca5917b377": {
+      "text": "Hellsun Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9c62b2fa05beda0fdd85d0c605c00a916376b6b73becafd39cf4f05500e8fa6f": {
+      "text": "Bastionline Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9d22f7b7d0d9916c232ab27c0631e9a4cb73b24f0f4e9289bfa941c880ecd38f": {
+      "text": "Boneshed Enterprises",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9d2a1b3a62647d7884e1335f6640a0bdb192c0878beb24cf82ffa8a7e7eadddb": {
+      "text": "Silent Advanced Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9d62f89960ffabaa9a8da11cdb4b74a4a96aecf54356c1e6a0e634b46e7340e3": {
+      "text": "Underfire Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9e02f5a2e90246e5d52b984fa3c12fde3fc5edfdf189be964e63781f1375cb9e": {
+      "text": "Coldforge Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9e1d3b98f5b7fecc891ff2667ef90fa0cda12b55ab14d20065f3b2bde8a3c8fc": {
+      "text": "Gravelstar Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9e5cdc3cb0a99b989f5366c55e24ad3dd7b00dff50cb590f4e762cba357fa7fa": {
+      "text": "Crimsonstar Precision Components",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9f670afa0c7ff26f8535db9ba2b58cb447607d25f94bfca5b30838f5f804c9ed": {
+      "text": "Dockrest Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.9f7e90faf7bcc4a428e8f97a4c4f3b4b3c97c9c893e66e42e77c94390e05bea3": {
+      "text": "Tideforge Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a0c83fbbe7e0ef6fd469b5df9ad9f7a2aee49de4e69ab5bd579ce2cb297c73bb": {
+      "text": "Legioncare Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a0dd60560b2730517d99fe91cd009442ce2dc30d35721927ee98a6b48d251322": {
+      "text": "Harbortide Interstellar Marine",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a1061d185a24c51bba3a19a7284056229b91f0889ba6ba88b2c5902a7dc3eac1": {
+      "text": "Leaguemed Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a1e15f37589c0be3e4dd52a7b498859de90c97e554a8354fd4a2dfc9b840f1e1": {
+      "text": "Miragefield Food Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a26fa7b149ee867a544d483ef90ed68e7f3cf700c7a14dcd302dafe2e9608823": {
+      "text": "Urbana Enterprises",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a2712267baa2dc5927149d9b153bfea371bbcf0304298817863564367e20094c": {
+      "text": "Senatech Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a2bdacaffc06074f952188b24ff92bcc64389dfa53d460b6ad295cb7a1833237": {
+      "text": "Shared Grid Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a34a4826580de0eb90e81b267a003d09fe3cd10fbacfc6ae806e9f683c667a1a": {
+      "text": "Starwatch Fleet Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a4fadb9e707761f9f4d0dacac335fb02b468cfefa3c7af1964ba16aedb9ae04c": {
+      "text": "Branchfleet Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a56bcd1554ccc0caca4d1fde974115fa47efb76f6b8eadbfda12d65306e80969": {
+      "text": "Permafrost Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a5a29c5711a2efdfdfe7096fba2e12838efaaee9417ae4deb4077ce73887486a": {
+      "text": "Tidegrain Foods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a5f8f0415078b31bd9e7c5cdf9b3afe84e546f433c9a432b41501364efe3057f": {
+      "text": "Silvermoon Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a635cb11af44302ac43d47a9e754f98f6ab266ae355738bed642680aa7d7755b": {
+      "text": "Nighttrade Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a677d654c35e97bcddb35c63c962ad0e2adfb89191ecaf93a8c02463e3bea6e5": {
+      "text": "Cometmed Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a69da106d0cd1de5445cd6834aab73fcff3b03d93c91b2df4fb67ab24c25a738": {
+      "text": "Halite Materials Tech",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a6a4d2ce4d44253b3a6da5bd8a306deaab55b5e9fb946c82f36cfd772eeb3040": {
+      "text": "Mossgard Farms",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a7b84a72edb7eb3e93fea5eeed0bfb7b19384b329fb0b847ed20556423f25665": {
+      "text": "Nectarcrystal Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a7f84ada3752dc8c13c659d4a8f76140dd99403e38db0fdac43677a31710a8a9": {
+      "text": "Cutcrystal Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a83176b699827a3eb55d19df98db72d445a819f9f0e09d1e89a4020fc6f08f2b": {
+      "text": "Hushhabitat Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a8f965e02dc6161215ba69c6ddbcb099cb79547ae8076a7c875c586b8f69d1d0": {
+      "text": "Orebreaker Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a962bbedf4ec85143750d93bd107ef003e9b3cdd537645453ec4daccd00f5185": {
+      "text": "Glaive Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a99b9fed7ce67a22e2b3b6637e7d491968a8c2ce0048a7eb467ab8fd9c9f700c": {
+      "text": "Prismattice Materials Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.a9f7dc0ce2da4e1f2ba367c2a48f664631048fe940f7537306049e31aae5a388": {
+      "text": "Deepflow Energy Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.aa20bef5d548c1c9bf463ca20b9a2c0fadef0348dde5042a597b3583c1433535": {
+      "text": "Brokenmast Shipbuilding",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.aa8bceb261ba35b5853743b36948a8860a2bb2f6d9ebe76fa88f58f32801bfd2": {
+      "text": "Ration Foods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ab98bcc669279a1f3ec305432166f4a376666b0c4c8c974f09ebd76406873113": {
+      "text": "Orbitwell Industries Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.abbcbe301f28501596e3d623f36d5bad280e2fb2c504ed53d8d4f82fcb705d92": {
+      "text": "Safeharbor Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.abca970784f77d7bcacd9fc2106910ac112723763a1509a1b0047bbe967817b4": {
+      "text": "Locksteel Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ad59c785bf1b861ff250f9656491f9f010d98b6713ab97f0a216a46a7fc42dc8": {
+      "text": "Bitcare Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ad6b7407098dd51a66829ee1775ade4116a1251993380d8944afc8b8998a81f4": {
+      "text": "Townmarket Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ad86e7b81af9a7d2c5f8c8bceadb5570f2eec3c12f2bfc83333ca8e9c9f9e1a7": {
+      "text": "Ashfall Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.adf3031a2ffd38040c17aefef65907f7297c04d239bbaf5b14f89296d661dadb": {
+      "text": "Norward Fleet Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ae22f5c047ad8c2b43d61aeffe114c7d45da0fba5a9979a48fc6efaf544e49d3": {
+      "text": "Amber Advanced Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.af27581e27afb7ffbbc44951be8761f955d5d30312a0c5f7dcf381ef0f8b7d2b": {
+      "text": "Vectorline Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b06a5c04ca692c5693a9c7cbd41858a3cf96bba4d22cbbbc184b65398cde9765": {
+      "text": "Scopewell Precision Optics",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b112f2c009b9b275b7ff7b82ff2dddd5994a7c5e9d4e75aa3ddb1dd06839e3c5": {
+      "text": "Candleflame Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b130e59d12f8af78a40a494f9bfe3a0923bacbab12513bde069c3698fffad8a7": {
+      "text": "Icefield Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b1c3153fd6686a1f1a8660ea37df461658bd1e9e725a29f22aa68788cdf729db": {
+      "text": "Tachyon Resources Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b28f6005fed1b1705cf68c86c7bc5e4f674049c80e431ff3a5890752a534e6e1": {
+      "text": "Orangerock Resource Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b33bbeff01d67bb7bd1563672bd317506585532e8f2530d0290e78d1a117c79a": {
+      "text": "Facet Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b39f2763ddba0283626256f7f6c79d6f0bd3ff7de2cf43f87940ed88490fdaa9": {
+      "text": "Underice Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b3b641019cab2485203538eeb7e0e07c445c123abbc2c8d6a58b57b1387522e1": {
+      "text": "Forgevow Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b48a0070a5e9dc5793b8537ae528f13bd06cc364f8ffdf11d1d1f0978725b924": {
+      "text": "Loudmarket Enterprises",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b59134d118170f571cfd2405aa828de44bd44bdbc3b3b09e45086aefde739764": {
+      "text": "Raceburn Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b5b903b0375a01d90658618784a0e8774aa12169c85f10103efe741cd3742bca": {
+      "text": "Forestcore Biologics",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b6219712e86d9a5531a902d5448a464ff984e3bce2e6338e6c9e3c7cf67a580a": {
+      "text": "Everbloom Industries Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b6404af91b4f8cbf3193a511894407ab50d2ce55c9597bf0b5f88428688dfb6d": {
+      "text": "Starkit Advanced Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b674e7f72294c5d4c6d47a79de5999cf988a26be3346d1d5bc5bc9f7b5b48247": {
+      "text": "Homegranary Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b68c1aac6f17043ee35fd9b8234b787d1afa55efc1174c414dd332cb7e06efdd": {
+      "text": "Scrapsteel Circular Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b69e5f24fdb801bcd1d6049033c0a0cc130b629e12abe909e03c8f0738101dbf": {
+      "text": "Coilspire Energy Technologies",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b6d8c748c8e60f6a6a357725aea3820b81302a4f0d4e6c991f7ed5d511ab99a9": {
+      "text": "Stillsea Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b7c0e85a761cf90d11b107b10562b49a7f1d9518adbb7021c6e6a18fd2c37497": {
+      "text": "Forgestack Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b7d886c2552cfcd3e1c63700373ca108b6dd7967cbceb14e6464c05fb9aa05cc": {
+      "text": "Vapor International",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b816485cd5e7aeb55235eca608154f6448ee076c1ec04c9da77e6c8fa61467bc": {
+      "text": "Photosyn Energy Technologies",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b839affb541b27a076ae785738b7bf2b4bf557857161f3f7b2fb9b0656939b7c": {
+      "text": "Nightcore Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b90012ba3c4868be7636af33c303963c78b8fab85433413e59a3397964d69fd0": {
+      "text": "Warcore Industrial Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.b90168e09c200ff538dc73594776335234dec79f219cce69c84bc7c3dbbe3c0d": {
+      "text": "Bluecap Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ba65f9c8350d0a2370436a1e289f28f3715f7e0923237552fd271cb686001c33": {
+      "text": "Sanctsteel Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ba8f749cd3a9e92b8ceb68b3bd161fbbc12e4359289e4d79f1bb7075ad78917b": {
+      "text": "Oldreach Marine",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.baaadcffa9cde2126bba169df955667a58e19214717972b3b734af2d3e35647a": {
+      "text": "Tunnel Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.baf6ccf70baa5f7df62f385b523c1fdd24ee8bdddbfc0cba3d4a57920f362ce1": {
+      "text": "Trivale Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.bafb41387035e07d70f2d147a749f9120560e54aeec95eb56887cfacd477edbc": {
+      "text": "Deepscan Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.bb36cc36f753d363799751f4c51c9764a5e8e382ddcd62f6c845bcf74b5eec21": {
+      "text": "Platebreak Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.bb82c2e50693c6b16c9ceb859a388e61fbbca3d2765f2bb530f49fc66cd15efb": {
+      "text": "Chronicle Fleet Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.bc9834ba847e6795e168fe7b5c4826d00ec4699935300bb82c37fb634954bf38": {
+      "text": "Orderweb Precision Engineering",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.bcb2e78355009a5bc03121c8600648d12ab78c8f206eded8cd7f8afa8bd63aac": {
+      "text": "Corona Dynamics",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.bcb524e2d74dc9a514137797342a732909017f7e6e8ac2b617b23484ce322588": {
+      "text": "Chainrail Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.bd629dab7f4ecceef0e30eaec16e82453ad6e14d28947ad42339b15db01bb2a3": {
+      "text": "Rimshop Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.be50b6312b6ea712fee17a2e8a0a401955f03ca326943c3062f54815930d186c": {
+      "text": "Penance Biologics",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.be9bba698fd1c75b20dea56878947845157b7459dd21a77a14cc9c034caf474a": {
+      "text": "Counciltech Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.beaefa0bcf7c12287311fb84e1c66e64d12745e840b4774e1994cc871e0a26b1": {
+      "text": "Umbrasteel Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.bf62babc5a7d356b25960045cf7bdd0f15eed1534ce4c764715f8b9f3ca2ce02": {
+      "text": "Vowflame Energy Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c01edea667e3ee124a031d298cbd7b900ee364747f74da471c7211ff5d7f8e86": {
+      "text": "Cleanzone Biologics",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c035b1bd97bd7a69c9d6718e9f436178c168938f05dc85c64eba98944e75fbae": {
+      "text": "Luckmart Enterprises",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c120fc845cacfee32d06de3454492a5cf2113a52a900e85c44ddbdeab5b8602d": {
+      "text": "Jawmine Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c1388c193108108ff5f20d3b5d5ca1e8aa9ec4229a719681d81c607d172021a2": {
+      "text": "Prayerblade Precision Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c1cde34bdd4e4cad7c6363142994f2620339528a918aafba75ceb399f76fde02": {
+      "text": "Deepspace Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c1dbfc2e5391d876773f833cdffbdc4245a235fe2bc2cc295be523a2faf7f083": {
+      "text": "Wingblade Arms",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c2601550fa5d2924262b3847175b29825304289a8fcd93860a05f668fdda0b6a": {
+      "text": "Treehome Enterprises",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c3345ca6b6f8107f4a6cd82bbcefd5f5def9ab61c36f6b8a890d679b24a9dc3c": {
+      "text": "Phasechange Energy Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c46070750cbfc94f678660f5da158f11a0dbc9675d56b63701287987b1678b06": {
+      "text": "Tiller Precision Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c46e1c021558aeb87ea4c92fec4ada52884aea6b10e2be72d626c169027ad5ce": {
+      "text": "Snowridge Marine",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c49a6ec244a4898c612340511f76dfc69c9b9b1faed2a3da8e9f8b958c7b67d7": {
+      "text": "Testament Industrial Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c4e8216fe90cf5f654796f06d14c2adf3b9da472ae4ed889def7eb7ed3dfe5a6": {
+      "text": "Grainvow Food Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c51050ce8a4201a9f774c0afc7ee7b8d869d821c17e6003d9fe33b586288d267": {
+      "text": "Ashsoil Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c5d9a248e27313cb4c8a90e72164ca473bb47aed2c566c8f1e6855c01da8ed98": {
+      "text": "Glowloom Stock Corporation",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c603ba08266eb13ab8a645c250a76c35fe36aa2ea1006e9bff3cf3d0c2a01aff": {
+      "text": "Shadowcore Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c64bcb8adc67f3c5a0ba795bc607e3644c3ed37e29237b17549f3947c6b187cd": {
+      "text": "Penitent Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c6923def7fb4dccb50b441ddf4a5fe2178dedded5cdb4330a7057f6ae6dff288": {
+      "text": "Minerlight Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c6efc555c62443b7a4c1dc49327e82af08cc4948e041df7f5c8f84a901ac9a6b": {
+      "text": "Sanctworks Machinery Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c8549d4431e0c74a8d981b0ac9ee2bb931c94b5e9dc82ddbfb4dd543e1ae33bd": {
+      "text": "Fastgrain Foods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c8e0678787215f044c3a3ef997c06d1d43290823f38b12c396090ce9ebaeb09f": {
+      "text": "Archipelago Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c951722f9828630699cb67026d61a3ccabb755a2b1bed12aef952dc2255021d3": {
+      "text": "Hearthcore Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.c9d88c0dfee6e4083c3ca4ae69838d56970881806579ef064b9a1fdeb948e137": {
+      "text": "Starhold Resources Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ca7f0f386f1958562d5b135a1aec0048bb1af054c9f9852e0c3c3a36fecdfc61": {
+      "text": "Counterward Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.caa505e17cb664d214ea4f6ac9fd767d95d7836e87f2ee18f01c4b3bf8780b98": {
+      "text": "Reclaimsoil Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.cc4268aa417833d15bb8388e841b2cf9cba34f1daa15c200f299b4e566078e8c": {
+      "text": "Blazeflux Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.cc54ac418ba9f5a112411f16bbfd0764479f2b6ae373cf6be6a5e250c07390b3": {
+      "text": "Summit Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.cc9857b52968c2c3da152ee4bcc0c140be1b34c7e6d737828f8ae6c9d9953df7": {
+      "text": "Deepsteel Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.cce3bbf51d1985fac715f9aaed1017f92b58d1d2b55bf16410e7af6c028a9115": {
+      "text": "Dogma Enterprises",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ccf73046bbab221539355581df67d9b4606d2c4898b8abcfec4f64b9900da785": {
+      "text": "Prismgrain Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.cdc982c06558635202329768894d425a19b43dea91e970a9ca4597b5bd19708e": {
+      "text": "Glimmer Fusion Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ce35b04eaee18991564f7b265c3c8aadea337b60742a81cdd42d40a9e5d8555d": {
+      "text": "Geek Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ce5b8789f4fe61d3989892e6998269199fadaf1dac0684c23b960e9642b4895c": {
+      "text": "Routemesh Precision Components",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.cec73ea63bcceba1bf1b204d1677728bf0227e8dcee6836a1cf2ab8ce0140874": {
+      "text": "Corestone Advanced Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.cf210c73483bfe82fe9d7f79d2964307b871aebfb89f1c63b0aa949b26a3e723": {
+      "text": "Mercare Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d0bf06a5c72cae5bec6c28316ebaa8ca146f2dd0e551d2675fa6ad5e4993948f": {
+      "text": "Foundryline Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d0d6abe5463ffd64a3656e13d794d1f77d55aeacc509c2dde31e7f8070f75466": {
+      "text": "Makerhab Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d18d88605c3953c1dc3a9c77f18f0ec0157cf59e27d4e83e1ae40a9fcb047511": {
+      "text": "Tradewind Shipbuilding Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d394ab66af522899e94d0e947ef3c62aa2f5afb061b282f3123975af461a2845": {
+      "text": "Metrograin Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d39639caed80e96834bbc220cefa7d49030b4890e4cb61ac88c0baad40a124e7": {
+      "text": "Grainforge Food Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d4a0edbcf1c8d30462dc8ed69b806a0537b16e8a996a7279a816b33bfd15879f": {
+      "text": "Machinformed Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d56bb29de38c7549e753b48e639eae7cddc9cabfd2655ca6db9ade908a962ff7": {
+      "text": "Hullwall Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d5b01028ca369bb01ad5d8fd4e389df5c5d0123ccd66bdec861971dbd5b2cc12": {
+      "text": "Palatine Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d5e833e34a8d17ce4b9b97459d1b49c0549b60a476dbd3723bf8366a8b650a67": {
+      "text": "Arkline Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d68ac6b36192b8d05eaf7e331bcd5a8e6f1c0b1aa98a70f398966b50def393fb": {
+      "text": "Wavecrest Resources Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d773734af431357f5de6587a78422ff5b754cfc8467da3394e1cf246a52168cd": {
+      "text": "Weftstar Advanced Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d789b315ce9804320175edd8878529ee41940f46b58d3b5fc8781c11bda2dd41": {
+      "text": "Relumen Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d7ccd861f96f41ea16582a2ea19833a4fd67db006fffbd5f411e0d7bc5aa2537": {
+      "text": "Genespire Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d8267e9d9d51b30cb275488978f8934caf91978fb49cd3e6ee1fa142a4a00b1a": {
+      "text": "Darkrun Advanced Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d83123fb40cf7114cddf669a5e4ceb9c7169f56512a43cc7f6ef976506066fd9": {
+      "text": "Newfield Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d85782cf245148b58ab2994d56796a4eba868cbc04d96536958677c560123b55": {
+      "text": "Daybreak Industries Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d8868d27755d5be29ef0442eb436e2b2e631b0e7f42b9f8663196ca85dd1c3aa": {
+      "text": "Quarantine Personnel Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.d9a83aba32f2a8576bf563dd24563d9846fa9c1b5a0818b7b27ffc7b8b0417f5": {
+      "text": "Minerlife Enterprises",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.da0d5409f7ca19fef0d616f260c788899d180cbd10d964672c9c0b0649603c06": {
+      "text": "Hornport Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.dae083d07639d16b3a384fe7128b6b38bbcaf36130cec78e97d885f2181774d8": {
+      "text": "Starscar Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.dafcdcda4b74f8629cb3e61a213750f9355a8be923623a76f7a9d133194b85ee": {
+      "text": "Shoreguard Precision Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.db28c2208ac815f9f7c7c84fb1a93eb4f39f8fe8f8788e16a9b6cdb4917790e7": {
+      "text": "New Sprout Agritech",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.db7e374cd94641fa0c64641ee022802d6615c437c538fbbfcb060b1b621da0b5": {
+      "text": "Drillward Heavy Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.dc26f09fdee927c6b4258514f6caa6bead6003766b4e7d9ce5102b0c1c464ada": {
+      "text": "Ironhut Enterprises",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.dc611d9e8f15e14367797aef6263a293bcaae0fe541da93ce09eac852c188624": {
+      "text": "Sancta Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.dc671e29a6a4db25a2c6a68da6ee5574a3a94e5245ff00be27d6038bbd6c4000": {
+      "text": "Aidway Fleet Support",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.dd4d1f5e60b1adfc9f89f29b7f8d54c0612ee5f15e99ac0c7ec0e2ab41a9eae8": {
+      "text": "Curvature Energy Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.dd8ac74deefcca48ee727261e8c9558ed6b6cb1e06d6d5631015537e2adf73d5": {
+      "text": "Zephyrfleet Marine",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.de8a6f7de41aaf85381938edb8d1a632acd0192204cfb4f8e882fcf6a2ec4486": {
+      "text": "Cooksmoke Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.de9720d40ca39d404f319ef46f53f106db8437e00befffa16facfab0cc21209c": {
+      "text": "Chainmed Pharma Tech",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.df343622ea3bcd5a90792d6e782459bcc5085db04b899e156137be6f4c99f800": {
+      "text": "Harborcell Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.df89533acb3228029183d450f6b3e6f2ef823c0d4a82b4dfbe803bff9ddbe091": {
+      "text": "Routehand Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.dfd5c8c41744500f78b441511e4689f510cace94955d5da1ac0de85e5fdcfa0e": {
+      "text": "Oldcourt Grain Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.dfdeb4ddfc3f2624f8793cb0686fb009131d951c4162b95c2157390148797a88": {
+      "text": "Tidal Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e063239a66fb7af823136a078305bd296e7e989f84e14c770eb865c29e8e8023": {
+      "text": "Ridgefire Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e081f8d0b55c0ec91da0e1000e0b5bdb85f8c1fe5c334cc4954c2a018066b68f": {
+      "text": "Gateforge Heavy Shipbuilding",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e0a02e10f2ff8709bc7bb61d0a53ca37d274abf3f5a0bffafd26e402893c1424": {
+      "text": "Statecraft Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e0a3665ca18e0ad0b08e0f84418354578d7cc9a4bbe4939e7435f8b9d1d0afd2": {
+      "text": "Reclaimhome Enterprises",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e0e6a5400ebbff2667ec2e5cc832b8af86757f8c6db551d77bc9c0febb0b3776": {
+      "text": "Sealedpath Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e136ce0883f65bfd06e526c8cd6100b7c842e1f086d1b4aa468cc0378ade3d5c": {
+      "text": "Martyrlight Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e1bf4d423f666e1534329fe33977643923a4789329943c9af4d52af6d6d2eda7": {
+      "text": "Ringline Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e1bfd55f7676e6241ff284a1de04c67d234d3d29f1b72915aa1825b729cf6361": {
+      "text": "Triumph Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e21475ba8c877a6af82d49b814dbb8789bbb9dc774687c826a3c9799d6aa3545": {
+      "text": "Hazegrid Precision Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e22431e6655e542d2818bb4da4bab3160d752db1e88dc124ed9ec923cf2ae75e": {
+      "text": "Vaultrock Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e2a304665ee3f71152083ceb61f4bc7d63c4919b5c51394fc51c3956cc23dd7c": {
+      "text": "Doctrine Agrifoods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e2e4b4c628cc4924031f86373f43b66a8226489a4828765b87d28f3c0e6e6457": {
+      "text": "Hearthrest International",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e32a8eb82773ac98ed2d66debf12c20108423958e41f3b892e25c133a736c6d8": {
+      "text": "Wildroute Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e34485c4c27be8815865ed429dcff300031211db3e0ebb4e54bdfa444db9e649": {
+      "text": "Mindvault Materials Technologies",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e378e770b7b1f0e7ee732fcad3df029d7ed57023e136f2ad23ada6ca5bfd89c2": {
+      "text": "Fieldwork Agriculture Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e4234f1208c1e378fd045a26f8ac5941ed03944480797b6e61e54057b187475d": {
+      "text": "Garrison Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e46a512e40dc4ddfeafcd888f45db5596c05b14f2f40b9f44d520031fdb46143": {
+      "text": "Vaultcrystal Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e4729372afc67d8897ae83f0ef046d0f86398d6d068571345bca1820ae0f85d6": {
+      "text": "Clearbound Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e4783384164039046f1d648f738e0005019506821024c573766da5f38ebb74b7": {
+      "text": "Afterglow Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e4a1aa295e04f7e6d67feadebab7445ca34a03adfa3dcc5fc173ffe0c87f219c": {
+      "text": "Luxmarket International",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e4c05dbe5b90a7ef44db430383c5ae2abaa72544eb1eb4e0edb356730ab6381e": {
+      "text": "Stellbalance Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e5214223377469a50be7921469312e5fefcfb1869d62edb53eb9ab6eb866d235": {
+      "text": "Seacrest Enterprises",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e53e29f3241a03bd57576f63aa2e0efeafc0c31f07bd52b36d18596321c68c03": {
+      "text": "Sanctstone Resources Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e541d9575dc581e445e8ba4c76ef692d9545d91203583401bb5defdc8cd027f7": {
+      "text": "Ghostfire Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e64b0d4057becf2f6c3149a8cc0329849126a39242700dbcbf0d0ffce0f567bd": {
+      "text": "Bluereef Chemical Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e6e4320a6a1e3a172c6d21d8ef9f4bf5160952fba33798c9fe65626d836686c7": {
+      "text": "Celestial Shipbuilding Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e6fd01b9a30d6375cf1102c73ed4a6cbd4a3bc3b7aeee012f7fea1a6a057e63e": {
+      "text": "Annalsheaf Grain Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e81884daf9161ce08b3cd6467176c16aed9d56f535ae33f18c03683b707052d1": {
+      "text": "Roost Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e81c13e9fa06f4b0a975b2fedb360d58190fdea410a6a305a7d7aae20349c228": {
+      "text": "Returnline Fleet Support",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e8225a2fe9b7e502f2eb103468745b1915a602971e4927af48cc9819f5a80885": {
+      "text": "Veillight Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e8a372822d2dcc4012ea738415565f720165611a6a5e3fe958d5a1fc2ba94937": {
+      "text": "Dogstar Mining Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e92112014c74f2e41e5b5814ebb5a8302c5a2b5c0497898084664168bbd927ff": {
+      "text": "Seedfire Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e9572d21ef32fa5d279f847a45d9a5b441589b24ba842c75ed781d2688e45e84": {
+      "text": "Novgranary Agriculture",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.e95d8a141f57fd858c48da46a9a0bcd78e2c501e2953b8a3a6984752172de050": {
+      "text": "Revive Materials Tech",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ebb016e7b7c57c4fa7f7fd8b375b13254837df24b61dfa4498c159740d3a9a4f": {
+      "text": "Cryptomarket International",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ebb42498b0b7524239395936696a7bf9272f680469033cf688e4b5c6b4346d66": {
+      "text": "Parcel Enterprises",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ec8288c733703b893736611ea565bb6c8351e6cbc510e278ce4b9385f3d3a66a": {
+      "text": "Leagueyard Industrial Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ed1813ecd009fdffc53b601efab2fc8ee2d8fb7d572cae17e13083d11fc282da": {
+      "text": "Fleetline Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ed950db3b2748a568d0aeaf805a15d58e2322de76913011f57aa8b3c6c8722c2": {
+      "text": "Cloudnest Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.edef2d2dbd0b0dc87445b8e8f6416be50631a010b1bd918a535fc6436edf75e8": {
+      "text": "Regalite Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ee68175c1e93d8feb7acb2036624df1811b0246de2705425a69f98cef20b8235": {
+      "text": "Convoy Fleet Support",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ee701a1e905bbac4beaa3285f7905a694f08feeb78b4debe79d2e44e5434c39e": {
+      "text": "Veilroute Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ee85744a85f2d5840df94d470b381e113bc70d4fb04db95ca3ac6c2e8e6387f1": {
+      "text": "Pilotage Crew Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.eed89689ad25a66809c31ca0137f600f316362609bb92abf93ba2784d0c0d710": {
+      "text": "Outpost Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f02bdb80d0cbf07774d9afe1911dbdf144e812d167ca045bedbb76a45b7b9d3d": {
+      "text": "Pilgrim Marine",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f02ca1e0f86a704af7e9e08149e374d4f288f1eb1e5a95d227ef0bbd872046ef": {
+      "text": "Ashtrail Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f03876a805216206cb7c643a26006f92a3b551bf08ebdc8c36c480d58fa5115f": {
+      "text": "Blueforged Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f093c8990894933c618f15f3b8e65a6c8eca0dc1e0ed38c34262f9db577b681b": {
+      "text": "Gloammarket International",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f097043ff6180847e10ce521879ecd9453d797f9295d5fa9584cfc616f0b8ea5": {
+      "text": "Bonenail Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f09e9666030c3ec67886cec1c8c10cce264b0e1338c2739b1542c1ba0e477ec6": {
+      "text": "Sovereign Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f0c6f8eef466b75c159db4b125fab7f5ca909c01b13c51e373a5d2c2df244845": {
+      "text": "Dirigent Precision Industries",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f0d0fbd390046b6cf7c9a03a97e2506bc070100f9ca4dd0360d21326aaaa927d": {
+      "text": "Duneoats Agrifoods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f1298332ff90494035be36fec565f5148f13c3fe56f898e9e13df3b299fa962c": {
+      "text": "Underflow Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f165351cab2bd91050bd9c77f8387571c8e3fea8bc8386760c5e1c9f30c2a018": {
+      "text": "Shipcare Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f166b20adb2fb857f0f17e4df595219c2209c725936ba2c478771a9aaae53184": {
+      "text": "Levyfleet Troop Services",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f17429907e6e939291549da09d0930554ed9b36bc4d10209df242f879aa6b1f8": {
+      "text": "Orangefield Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f1bf643e684182de1a1e12b5e4287a1c94389753e67017758a34e48c643b4bc8": {
+      "text": "Flameorder Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f20cbba62062e9c0df75ebfa7517bc17719669912f9bc6558b550e3e9389e865": {
+      "text": "Focusline Energy Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f2281d948b04912cfe380988042c82401a3a108f8999f2195e6152f32130d647": {
+      "text": "Nanocryst Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f2bbe14d20a0fa1bff045f0418a637721ff163ad725c5a7312425a72dbaafaf1": {
+      "text": "Permafield Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f2f7974dc06e70e4c1a37dd47efca6da71ab2d39c125f690e4f9b4ebc5b4a185": {
+      "text": "Rationrule Foods Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f328e54ad38c3d2f572e93bf660569a07f8d05dc7c6a2dc1f68edf8ca749122d": {
+      "text": "Cryocore Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f329b823183fa3c26a9cb699cdcb1c8b91ccef4a04d1c2aea93332d74fcb6725": {
+      "text": "Silentflow Power",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f39681049c0bf2863bac4c6a4cea2dcfdc955d1e374779f20193a4d9fa9860c1": {
+      "text": "Vigilflame Energy Technologies",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f3b4af0fee5667891a9edc3feb25bc7f376cefea339d3fc5be1f1822967b6bdd": {
+      "text": "Brutesteel Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f3c2db4f8ed5223ffa5169251b4c469c32bbe450cf70d60edcd125ed1d2b9f0c": {
+      "text": "Crystalgen Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f5e1f63fc0de535244f3016f121ca9c65f4b782afca19286df1ab77c2669f8de": {
+      "text": "Nightgrain Foods",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f5f55963488432ca6e34cab2d86473eac7f6884735c41c7725afe77872f8ad8e": {
+      "text": "Triring Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f64ee70147634e7a214c905123e0a548617d4b4a8af54e3859ecf927f534756f": {
+      "text": "Forgecore Energy",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f65999e5f791ac6b9e0ed8e9da2ed86481c7622761f59f4cd04b5700fcbc8c36": {
+      "text": "Coppercrest Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f6a0a7f7e52e47cae35589d6e3695d6f9812be4892aaf0b3fcb3a86d10f3c780": {
+      "text": "Smokebay Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f6f3d6fe3cbb36da246ccc2c353c4d7ac55cb881c239f3c8aa755d1245777c75": {
+      "text": "Dronehive Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f7006ebdf1b3ba03966ff8eea8ac3233af28b73a6f534e2929294fb199510992": {
+      "text": "Dockchain Marine",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f76ae2d88accc2f5516a8dd89be2fb2992839c388df45d20640d08e3b209b82e": {
+      "text": "Biogenesis Advanced Materials",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f7b53b719b71c7d7956e28d85f245a9023edf7c50fd00eaa4db6323fb9a3dc58": {
+      "text": "Dustvow Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f7d781d52b2489926a027d171a453ebb684036a80932b5a73fa43bc6d2b325a7": {
+      "text": "Starwrit Marine",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f837161c74acd21cc7ab10349160353d04f36777ed8438590f20b1998fd4df09": {
+      "text": "Arcbound Energy Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f926eed9146fd9d8c4fc4250e24e3e3f002e8a4555b665653bddca0030eac7fe": {
+      "text": "Obsidian Shipbuilding",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.f98ebed8a7203bde96961142fd089967189cfd3cbfc9136d584b4f48899a2d2b": {
+      "text": "Umbraweb Materials Tech",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.fa201d339d1e91b513ed173914114ab7db92ae7cacca8cd583380593fc2366e4": {
+      "text": "Newfront International",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.fa2304fd359493bf9aedfe597d1e42ef413705eef9e755ab341710a06edd7af7": {
+      "text": "Abyssalvein Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.fa28fe127526e8ee366e0975eb3e34105dc1d65267c297d944888159b40f8f46": {
+      "text": "United Valley Chemical",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.fa42e273d78df43196935638567a9cd782df06b5b1bd84c3d634bf9abff6e21a": {
+      "text": "Codex Precision Manufacturing",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.fa8bd00edc30ca7a5805260acf3ef807382eb66f65b31e235c3a1f0e8344309d": {
+      "text": "Crystal Origin Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.faf830c74fdff0576f0188797dd1a19f7299bf6abb10baaa8f1e560e8bea4062": {
+      "text": "Exoticphase Resources Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.fb1e07aeb2527310fd047bddad85e1a3d3345190b7343e20127ba30e1f33f10f": {
+      "text": "Nullfield Precision Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.fc93bee58e46445f26794cdf93a6ad02edb04723a39dbf25e19d7dc21137af29": {
+      "text": "Stateforce Biopharma",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.fd56490bbf21f2856148f82e6bc0a961600dfbbd6dafd4f7d21724d146eafbb9": {
+      "text": "Fieldcore Biotech",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.fe4e44f92fe2803f64e25d14beedd3f5f089f328f4572962bc681bfe4c8d68d3": {
+      "text": "Rootvein Resources",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.fe8d41bf334f084ebc0efe2a7a0283f14fa542ca43df373043938872ad453501": {
+      "text": "Waymark Energy Systems",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ff0740367ff032f09a7e0f1bbc907abd8b1ddb781fccda5bdda59da5cef38daa": {
+      "text": "Dreamwake Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ff0a035930dcdab91db0cc97a83ca94d0503ab6cdfa0159927f329f815ab8489": {
+      "text": "Duskrest Holdings",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ffb53de6a0cafa526ba014cd7743abf63d867e8157d54473c075eefce0f9e171": {
+      "text": "Weftrock Resource Group",
+      "maxLength": 64
+    },
+    "sxb.company.name.company.v1.ffd25180fff432f2c7ef0840dbc38cf809daf6fab4e5da289d64a13eb79f4acf": {
+      "text": "Tidecore Energy",
+      "maxLength": 64
+    }
+  }
+}

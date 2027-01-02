@@ -2,8 +2,8 @@
 """把人工审定的九行业固定公司名写回公司目录。
 
 职责：
-  读取 `curated_sector_names.tsv` 中逐势力、逐行业手写的品牌名，补齐稳定的
-  `company.sector.<势力>.<行业>` 目录行；旧五条宽类回退行保持原样。
+  读取 `curated_sector_names.tsv` 中逐势力、逐行业手写的品牌名，重建稳定的
+  `company.sector.<势力>.<行业>` 目录行；旧五条宽类回退行不再保留。
 
 边界：
   只修改仓库内 `company_catalog.csv` 与 `company_catalog.d/*.csv`。这里不做随机命名，
@@ -292,74 +292,65 @@ def generate_rows(
     files: Sequence[Path],
     curated_names: Mapping[Tuple[str, str, str], Tuple[str, str]],
 ) -> Tuple[Dict[Path, List[Dict[str, str]]], int, int]:
-    """保留原五宽类行，并用人工表重建全部势力的九条语义行业行。"""
+    """用人工表重建全部势力的九条语义行业行，并彻底移除旧宽类行。"""
 
     data: Dict[Path, List[Dict[str, str]]] = {}
-    legacy_by_faction: Dict[Tuple[str, str], List[Dict[str, str]]] = defaultdict(list)
     faction_file: Dict[Tuple[str, str], Path] = {}
-    used_zh: Set[str] = set()
-    used_en: Set[str] = set()
-    legacy_tickers: Set[str] = set()
     existing_curated_by_profile: Dict[Tuple[str, str, str], Dict[str, str]] = {}
     existing_curated_tickers: Set[str] = set()
 
-    # 先收集所有势力原有的五条宽类回退记录；它们决定哪些势力属于已适配。
+    # 目录文件只负责提供势力到文件的归属；旧宽类行即使尚未删除，也不会被写回结果。
+    # 同一 (SourceModId, FactionId) 若跨文件出现，直接失败，避免同势力公司被拆散到多处。
     for path in files:
         rows = read_catalog_rows(path)
         data[path] = rows
         for row in rows:
-            if row["ProfileId"].startswith("company.sector."):
-                # 已生成的行业行是 Ticker 稳定性的输入证据：先完整收集并检查格式和
-                # 重复，稍后只给“英文品牌未变”的行保留代码，避免改一批名称时顺带
-                # 把其他势力的代码滚动到别的 Ticker。
-                source_mod = row["SourceModId"].strip()
-                faction = row["FactionId"].strip()
-                profile = row["ProfileId"].strip()
-                ticker = row["Ticker"].strip()
-                if not re.fullmatch(r"[A-Z]{3}", ticker):
-                    raise ValueError(
-                        f"invalid existing curated Ticker: {(source_mod, faction, profile)} {ticker}"
-                    )
-                if ticker in existing_curated_tickers:
-                    raise ValueError(f"existing curated Ticker collision: {ticker}")
-                existing_curated_tickers.add(ticker)
-                profile_key = (source_mod, faction, profile)
-                if profile_key in existing_curated_by_profile:
-                    raise ValueError(
-                        f"duplicate existing curated profile: {profile_key}"
-                    )
-                existing_curated_by_profile[profile_key] = {
-                    "EnglishName": row["EnglishName"].strip(),
-                    "Ticker": ticker,
-                }
-                continue
-            key = (row["SourceModId"], row["FactionId"])
+            source_mod = row["SourceModId"].strip()
+            faction = row["FactionId"].strip()
+            key = (source_mod, faction)
             previous = faction_file.get(key)
             if previous is not None and previous != path:
                 raise ValueError(f"faction spans multiple catalog files: {key}")
             faction_file[key] = path
-            legacy_by_faction[key].append(row)
-            if row["ChineseName"] in used_zh or row["EnglishName"].lower() in used_en:
-                raise ValueError(f"legacy catalog name collision: {key}")
-            if not re.fullmatch(r"[A-Z]{3}", row["Ticker"]):
-                raise ValueError(f"invalid legacy Ticker: {key} {row['Ticker']}")
-            if row["Ticker"] in legacy_tickers:
-                raise ValueError(f"legacy catalog Ticker collision: {row['Ticker']}")
-            used_zh.add(row["ChineseName"])
-            used_en.add(row["EnglishName"].lower())
-            legacy_tickers.add(row["Ticker"])
+            if not row["ProfileId"].startswith("company.sector."):
+                continue
+            # 只对既有语义行业行做格式/重复校验；英文品牌不变的行保留原 Ticker，
+            # 改名行释放旧代码并按人工名称重新确定性分配。
+            profile = row["ProfileId"].strip()
+            ticker = row["Ticker"].strip()
+            if not re.fullmatch(r"[A-Z]{3}", ticker):
+                raise ValueError(
+                    f"invalid existing curated Ticker: {(source_mod, faction, profile)} {ticker}"
+                )
+            if ticker in existing_curated_tickers:
+                raise ValueError(f"existing curated Ticker collision: {ticker}")
+            existing_curated_tickers.add(ticker)
+            profile_key = (source_mod, faction, profile)
+            if profile_key in existing_curated_by_profile:
+                raise ValueError(f"duplicate existing curated profile: {profile_key}")
+            existing_curated_by_profile[profile_key] = {
+                "EnglishName": row["EnglishName"].strip(),
+                "Ticker": ticker,
+            }
 
-    overlapping_tickers = legacy_tickers & existing_curated_tickers
-    if overlapping_tickers:
+    expected_factions = {
+        (source_mod, faction)
+        for source_mod, faction, _sector in curated_names
+    }
+    actual_factions = set(faction_file)
+    if actual_factions != expected_factions:
+        missing = sorted(expected_factions - actual_factions)
+        extra = sorted(actual_factions - expected_factions)
         raise ValueError(
-            f"curated and legacy catalog Ticker collision: {sorted(overlapping_tickers)[0]}"
+            "curated faction coverage mismatch: "
+            f"missing={missing[:8]} extra={extra[:8]}"
         )
 
-    # 只有英文品牌仍与人工表一致的行才锚定旧 Ticker；本批改名的行释放旧代码，
-    # 再从未被回退名和未改名行业占用的代码中重新分配。
-    used_tickers: Set[str] = set(legacy_tickers)
+    used_tickers: Set[str] = set()
     stable_tickers: Dict[Tuple[str, str, str], str] = {}
-    for source_mod, faction in legacy_by_faction:
+    for source_mod, faction in sorted(
+        faction_file, key=lambda item: (item[0].lower(), item[1].lower())
+    ):
         for sector in SECTOR_ORDER:
             profile = (
                 f"company.sector.{sanitize_profile_component(faction)}.{sector}"
@@ -371,10 +362,10 @@ def generate_rows(
             stable_tickers[(source_mod, faction, profile)] = current["Ticker"]
             used_tickers.add(current["Ticker"])
 
-    # 人工名称必须恰好覆盖全部已适配势力 x 9 个行业，缺项和多余项都要显式失败。
+    # 人工名称必须恰好覆盖全部势力 x 9 个行业，缺项和多余项都要显式失败。
     expected_keys = {
         (source_mod, faction, sector)
-        for source_mod, faction in legacy_by_faction
+        for source_mod, faction in expected_factions
         for sector in SECTOR_ORDER
     }
     actual_keys = set(curated_names)
@@ -386,9 +377,11 @@ def generate_rows(
             f"missing={missing[:8]} extra={extra[:8]}"
         )
 
+    used_zh: Set[str] = set()
+    used_en: Set[str] = set()
     generated_by_file: Dict[Path, List[Dict[str, str]]] = defaultdict(list)
     for source_mod, faction in sorted(
-        legacy_by_faction, key=lambda item: (item[0].lower(), item[1].lower())
+        expected_factions, key=lambda item: (item[0].lower(), item[1].lower())
     ):
         for sector in SECTOR_ORDER:
             chinese, english = curated_names[(source_mod, faction, sector)]
@@ -425,13 +418,8 @@ def generate_rows(
             )
 
     output: Dict[Path, List[Dict[str, str]]] = {}
-    for path, current_rows in data.items():
-        legacy_rows = [
-            row
-            for row in current_rows
-            if not row["ProfileId"].startswith("company.sector.")
-        ]
-        output[path] = legacy_rows + sorted(
+    for path in data:
+        output[path] = sorted(
             generated_by_file.get(path, []),
             key=lambda row: (row["FactionId"].lower(), row["ProfileId"]),
         )

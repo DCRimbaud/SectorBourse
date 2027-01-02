@@ -223,6 +223,8 @@ class LocalizationValidator {
     '707aab4678020f269b40c722c0f41f7b51a6549945796524d2f3be2d8e9f6301'
   private static final List<String> REQUIRED_LOCALES = ['en-US', 'zh-Hans']
   private static final List<String> REQUIRED_FRAGMENTS = ['common.json', 'ui.json', 'errors.json']
+  private static final List<String> ALL_FRAGMENTS =
+    REQUIRED_FRAGMENTS + ['company-names.json']
   private static final Set<String> SUPPORTED_PARAM_TYPES = [
     'string',
     'integer',
@@ -292,7 +294,7 @@ class LocalizationValidator {
     }
     return [
       localeCount: catalogLocales.size(),
-      fragmentCount: REQUIRED_FRAGMENTS.size(),
+      fragmentCount: ALL_FRAGMENTS.size(),
       requiredKeyCount: requiredKeyCount,
       translatedRequiredCoreCount: requiredCoreCoverageByLocale.getOrDefault('zh-Hans', 0),
       localeCoverage: formatLocaleCoverage(),
@@ -495,7 +497,7 @@ class LocalizationValidator {
       return
     }
 
-    Set<String> expectedFiles = (REQUIRED_FRAGMENTS + ['manifest.json']).toSet()
+    Set<String> expectedFiles = (ALL_FRAGMENTS + ['manifest.json']).toSet()
     Set<String> actualFiles = []
     localeDir.listFiles()?.each { File entry ->
       if (entry.isFile()) {
@@ -523,7 +525,7 @@ class LocalizationValidator {
     if (manifest != null && manifest.get('sourceRevision') instanceof String) {
       revisions.add((String) manifest.get('sourceRevision'))
     }
-    REQUIRED_FRAGMENTS.each { String fragmentName ->
+    ALL_FRAGMENTS.each { String fragmentName ->
       File fragmentFile = new File(localeDir, fragmentName)
       if (!fragmentFile.isFile()) {
         return
@@ -561,8 +563,8 @@ class LocalizationValidator {
       errors.add("Manifest ${locale} fallbackLocale must be ${CANONICAL_LOCALE}")
     }
     assertRevision("manifest ${locale}", manifest.get('sourceRevision'))
-    if (manifest.get('fragments') != REQUIRED_FRAGMENTS) {
-      errors.add("Manifest ${locale} fragments must be exactly ${REQUIRED_FRAGMENTS}")
+    if (manifest.get('fragments') != ALL_FRAGMENTS) {
+      errors.add("Manifest ${locale} fragments must be exactly ${ALL_FRAGMENTS}")
     }
   }
 
@@ -905,7 +907,7 @@ class LocalizationValidator {
       'Sector Bourse localization validation',
       "result=${errors.isEmpty() ? 'PASS' : 'FAIL'}",
       "locales=${catalogLocales.join(',')}",
-      "fragments=${REQUIRED_FRAGMENTS.join(',')}",
+      "fragments=${ALL_FRAGMENTS.join(',')}",
       "requiredCoreKeys=${requiredKeyCount}",
       "requiredCoreKeySetSha256=${requiredKeySha256}",
       "zhHansRequiredCoreCoverage=" +

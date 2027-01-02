@@ -153,10 +153,14 @@ class CuratedCompanyCatalogTest(unittest.TestCase):
         files = [refresh.CATALOG_FILES[0]] + sorted(refresh.CATALOG_FRAGMENT_DIR.glob("*.csv"))
         expected, total, curated_count = refresh.generate_rows(files, curated)
 
-        self.assertEqual(952, total)
+        self.assertEqual(612, total)
         self.assertEqual(612, curated_count)
         for path, rows in expected.items():
             self.assertEqual(rows, refresh.read_catalog_rows(path), str(path))
+            self.assertTrue(
+                all(row["ProfileId"].startswith("company.sector.") for row in rows),
+                f"legacy wide-category rows still present: {path}",
+            )
 
     def test_ticker_allocation_is_deterministic_and_skips_reserved_codes(self) -> None:
         used = set(refresh.RESERVED_TICKERS)

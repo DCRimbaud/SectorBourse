@@ -1,12 +1,12 @@
 /*
- * 职责：保存 Rust 已校验的公司目录条目不可变 DTO，并提供简单语言回退显示。
+ * 职责：保存 Rust 已校验的公司目录条目不可变 DTO，并优先通过 i18n 公司名语言包显示。
  * 边界：目录字段校验、规范化、重复检测和策略约束由 Rust ABI155/目录投影完成。
  */
 package org.sectorbourse.contracts.company;
 
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import org.sectorbourse.ui.localization.CompanyNameLocalePacksV1;
 
 /** 不可变的运行时公司目录条目。 */
 public final class CompanyCatalogEntryV1 {
@@ -154,13 +154,16 @@ public final class CompanyCatalogEntryV1 {
             value);
   }
 
-  /** 返回当前语言的目录名称。 */
+  /**
+   * 返回当前语言的目录名称。
+   *
+   * <p>玩家覆盖名优先；其次按稳定 CompanyId 查询已安装的 i18n 公司名语言包，未收录的
+   * 运行期随机公司继续使用条目自带的中英文基础名。语言包只影响显示，不进入业务哈希。
+   */
   public String displayName(String locale) {
     if (displayNameOverride != null) {
       return displayNameOverride;
     }
-    return locale != null && locale.toLowerCase(Locale.ROOT).startsWith("zh")
-        ? chineseName
-        : englishName;
+    return CompanyNameLocalePacksV1.resolve(companyId, locale, chineseName, englishName);
   }
 }

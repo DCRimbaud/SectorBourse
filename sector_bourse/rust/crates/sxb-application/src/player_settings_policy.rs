@@ -109,27 +109,40 @@ const CONTRACT_MINIMUM_MULTIPLIER_UNITS: i64 = 1;
 const CONTRACT_MAXIMUM_MULTIPLIER_UNITS: i64 = 1_000_000;
 const CONTRACT_POLICY_ID: &str = "commodity-contract-v1";
 const CONTRACT_MARGIN_POLICY_ID: &str = "commodity-margin-v1";
-const PLAYER_CATALOG_OVERRIDE_KEYS: [(&str, &str); 5] = [
+/// 玩家公司名配置键到九个语义行业公司编号的映射。
+///
+/// 旧五宽类目录行已经退出正式目录，因此四个仍存在的宽类配置键需要同时作用到该宽类下的
+/// 全部语义行业公司，避免设置继续指向已删除的公司编号而静默失效；`playerFrontier` 没有
+/// 对应的九行业条目，保留输入解析但在解析策略中明确给出退役警告，不伪造新公司。
+const PLAYER_CATALOG_OVERRIDE_KEYS: [(&str, &[&str]); 5] = [
     (
-        "company.v1.65605b7ce61c147f9bf38e7fac232211c46e6336a773d715fe0301b5df14c026",
         "playerCivil",
+        &[
+            "company.v1.852892ba1e598f273237d8e550262ff5047bb6afc31c8daa41356e2e00207ab1",
+            "company.v1.24641080df820b4fb4a8adcc1d12b7edc44a989e5909de6b6f0ed494ae5b0b01",
+            "company.v1.595c4370287b21e9319b4714e8d1639a0f3bcceadc91d048cff75ffa8c4d48dc",
+        ],
     ),
     (
-        "company.v1.0fad0d401fbd19aff14d4b2e073d9092163fae65ee2994db57fa929a4eb0e7b9",
         "playerResources",
+        &[
+            "company.v1.ffb53de6a0cafa526ba014cd7743abf63d867e8157d54473c075eefce0f9e171",
+            "company.v1.89ed5842e9eb2d51ac1fc964b30340de0e04bae49f4efc721fc6d065d714873a",
+            "company.v1.f837161c74acd21cc7ab10349160353d04f36777ed8438590f20b1998fd4df09",
+        ],
     ),
     (
-        "company.v1.6e53a844a2552c899835e99e0f650e9cddf09fad529470e909db1df7c8c6196d",
         "playerIndustry",
+        &[
+            "company.v1.346371f7ea5033aa6ce7667ea65c4ea533d8785abacbf20a7b7a54ce66d1d747",
+            "company.v1.d773734af431357f5de6587a78422ff5b754cfc8467da3394e1cf246a52168cd",
+        ],
     ),
     (
-        "company.v1.049060bf62bac504fa3e740f301c83939ff39bb6cf0fcea33952142fa6003e68",
         "playerMedicalResearch",
+        &["company.v1.705eb9550a2540d11dbd917f81759052f8ba30deca9eedb435692cf53a4b2cf0"],
     ),
-    (
-        "company.v1.4695c4c60194c4ca7970d403e2a0fd59098d1cb9ab364a7b6fe5b397bfcd39c9",
-        "playerFrontier",
-    ),
+    ("playerFrontier", &[]),
 ];
 
 /// 市场运行时配置的原始可选字段；缺失或类型错误均表示为 `None`。
@@ -761,13 +774,17 @@ pub fn resolve_company_display_name_overrides(
     }
 }
 
-/// 将玩家五个内置公司名称配置映射到稳定公司编号；任一无效值使整组覆盖回退为空。
+/// 将玩家公司名称配置映射到稳定语义行业公司编号；任一无效值使整组覆盖回退为空。
+///
+/// 旧宽类配置键按当前九行业归属展开，例如 `playerCivil` 同时覆盖食品生产、消费品与舰队
+/// 勤务三家公司；`playerFrontier` 已无对应行业，非空值只产生退役警告而不写入无效编号。
 #[must_use]
 pub fn resolve_company_catalog_name_overrides(
     input: &CompanyCatalogNameSettingsInputV1,
 ) -> CompanyCatalogNameSettingsPolicyV1 {
-    let mut overrides = BTreeMap::new();
-    for (company_id, setting_key) in PLAYER_CATALOG_OVERRIDE_KEYS {
+    let mut staged = Vec::new();
+    let mut warnings = Vec::new();
+    for (setting_key, company_ids) in PLAYER_CATALOG_OVERRIDE_KEYS {
         let value = match setting_key {
             "playerCivil" => input.player_civil.as_deref(),
             "playerResources" => input.player_resources.as_deref(),
@@ -789,11 +806,23 @@ pub fn resolve_company_catalog_name_overrides(
                 warnings: vec!["COMPANY_CATALOG_NAME_OVERRIDE_INVALID"],
             };
         }
-        overrides.insert(company_id.to_owned(), trimmed.to_owned());
+        if company_ids.is_empty() {
+            if !warnings.contains(&"COMPANY_CATALOG_NAME_OVERRIDE_FRONTIER_RETIRED") {
+                warnings.push("COMPANY_CATALOG_NAME_OVERRIDE_FRONTIER_RETIRED");
+            }
+            continue;
+        }
+        for company_id in company_ids {
+            staged.push((*company_id, trimmed));
+        }
+    }
+    let mut overrides = BTreeMap::new();
+    for (company_id, name) in staged {
+        overrides.insert(company_id.to_owned(), name.to_owned());
     }
     CompanyCatalogNameSettingsPolicyV1 {
         overrides,
-        warnings: Vec::new(),
+        warnings,
     }
 }
 
@@ -1475,19 +1504,41 @@ mod tests {
         assert_eq!(
             policy
                 .overrides
-                .get("company.v1.65605b7ce61c147f9bf38e7fac232211c46e6336a773d715fe0301b5df14c026")
+                .get("company.v1.852892ba1e598f273237d8e550262ff5047bb6afc31c8daa41356e2e00207ab1")
                 .map(String::as_str),
             Some("天穹民生")
         );
         assert_eq!(
             policy
                 .overrides
-                .get("company.v1.6e53a844a2552c899835e99e0f650e9cddf09fad529470e909db1df7c8c6196d")
+                .get("company.v1.24641080df820b4fb4a8adcc1d12b7edc44a989e5909de6b6f0ed494ae5b0b01")
+                .map(String::as_str),
+            Some("天穹民生")
+        );
+        assert_eq!(
+            policy
+                .overrides
+                .get("company.v1.595c4370287b21e9319b4714e8d1639a0f3bcceadc91d048cff75ffa8c4d48dc")
+                .map(String::as_str),
+            Some("天穹民生")
+        );
+        assert_eq!(
+            policy
+                .overrides
+                .get("company.v1.346371f7ea5033aa6ce7667ea65c4ea533d8785abacbf20a7b7a54ce66d1d747")
                 .map(String::as_str),
             Some("苍穹工业")
         );
+        assert_eq!(
+            policy
+                .overrides
+                .get("company.v1.d773734af431357f5de6587a78422ff5b754cfc8467da3394e1cf246a52168cd")
+                .map(String::as_str),
+            Some("苍穹工业")
+        );
+        assert_eq!(policy.overrides.len(), 5);
         assert!(!policy.overrides.contains_key(
-            "company.v1.0fad0d401fbd19aff14d4b2e073d9092163fae65ee2994db57fa929a4eb0e7b9"
+            "company.v1.ffb53de6a0cafa526ba014cd7743abf63d867e8157d54473c075eefce0f9e171"
         ));
 
         let invalid = resolve_company_catalog_name_overrides(&CompanyCatalogNameSettingsInputV1 {
@@ -1499,6 +1550,16 @@ mod tests {
         assert_eq!(
             invalid.warnings,
             vec!["COMPANY_CATALOG_NAME_OVERRIDE_INVALID"]
+        );
+
+        let frontier = resolve_company_catalog_name_overrides(&CompanyCatalogNameSettingsInputV1 {
+            player_frontier: Some("边疆探索".to_owned()),
+            ..CompanyCatalogNameSettingsInputV1::default()
+        });
+        assert!(frontier.overrides.is_empty());
+        assert_eq!(
+            frontier.warnings,
+            vec!["COMPANY_CATALOG_NAME_OVERRIDE_FRONTIER_RETIRED"]
         );
     }
 

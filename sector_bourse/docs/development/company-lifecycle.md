@@ -43,7 +43,7 @@ CompanyMarketObservationV1[]  ->  CompanyLifecycleEngineV1
 2. `CompanyLifecycleEngineV1::observe_inner` 对新建公司允许 `Npc | Player` 且 `Visible` 的观察进入新公司分组（`Unknown` 和隐藏市场不入新组）。
 3. 聚合函数使用 `eligible_for_default_company_aggregation`：玩家与 NPC 的可见、可读、活跃市场同权计算覆盖与经营代理。
 4. 生命周期阻断项不再因 `Player` 所有权插入 `PlayerOwnedMarket`；旧快照里已持久化的该枚举值仍能读写，但下一轮完整观察会按当前规则重算阻断项。
-5. 玩家资源行业（`mining/refining/energy_processing/resources`）映射到目录类别 `resources`，默认目录条目为 `company.player.resources_default`（织流资源开发 / FRC）。
+5. 玩家资源行业（`mining/refining/energy_processing`）映射到目录类别 `resources` 下的具体语义行业公司，例如采矿默认条目为 `company.sector.player.mining`（织岩资源集团 / WRG）；旧宽类默认公司行已移除。
 6. 玩家拥有公司不等于玩家持有其股份；发行、交易与持仓仍是账户侧独立事实。
 
 ### 移动市场与舰载殖民地
