@@ -636,14 +636,14 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | Jadeite_design | 翡翠精密集团 | Jadeite Precision Group | JPG | industry | company.jadeite_design.jadeite_precision_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | Jadeite_design | 晶格生医系统 | Lattice Biomedical | ABW | medical_research | company.jadeite_design.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | Jadeite_design | 翡翠新业设计 | Jadeite Ventures | ABX | frontier | company.jadeite_design.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| Jadeite_design | 晶阵科技 | Latticearray Technologies | LAT | industry | company.sector.jadeite_design.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| Jadeite_design | 晶庭生活系统 | Jadeharbor Living | JAD | civil | company.sector.jadeite_design.consumer_goods | 语义行业：消费品（consumer_goods） |
-| Jadeite_design | 折射能源 | Refract Energy | REF | resources | company.sector.jadeite_design.energy_processing | 语义行业：能源加工（energy_processing） |
-| Jadeite_design | 游晶舰队勤务 | Driftgem Services | DRS | civil | company.sector.jadeite_design.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| Jadeite_design | 石芽食品 | Lithosprout Foods | LIT | civil | company.sector.jadeite_design.food_production | 语义行业：食品生产（food_production） |
-| Jadeite_design | 切晶重工装备集团 | Cutcrystal Heavy Industries | CUT | industry | company.sector.jadeite_design.heavy_industry | 语义行业：重工业（heavy_industry） |
-| Jadeite_design | 晶生生命科学 | Crystalgen Medical | RYS | medical_research | company.sector.jadeite_design.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| Jadeite_design | 硅原矿业集团 | Siliconfield Mining | SIM | resources | company.sector.jadeite_design.mining | 语义行业：采矿（mining） |
+| Jadeite_design | 晶阵实验室 | Latticearray Labs | LAT | industry | company.sector.jadeite_design.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| Jadeite_design | 玉庭生活 | Jadecourt Living | JAD | civil | company.sector.jadeite_design.consumer_goods | 语义行业：消费品（consumer_goods） |
+| Jadeite_design | 折射 | Refract | REF | resources | company.sector.jadeite_design.energy_processing | 语义行业：能源加工（energy_processing） |
+| Jadeite_design | 游晶 | Driftgem | RIF | civil | company.sector.jadeite_design.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| Jadeite_design | 石芽 | Lithosprout | LIT | civil | company.sector.jadeite_design.food_production | 语义行业：食品生产（food_production） |
+| Jadeite_design | 切晶重工 | Cutcrystal Works | CUT | industry | company.sector.jadeite_design.heavy_industry | 语义行业：重工业（heavy_industry） |
+| Jadeite_design | 晶生生物 | Crystalgen Bio | CRB | medical_research | company.sector.jadeite_design.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| Jadeite_design | 硅原 | Siliconfield | ILI | resources | company.sector.jadeite_design.mining | 语义行业：采矿（mining） |
 | Jadeite_design | 棱面材料实验室 | Facet Materials | FAM | resources | company.sector.jadeite_design.refining | 语义行业：精炼（refining） |
 
 #### [JKF.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/JKF.csv) · 极客联盟（J GEEK Federation）
@@ -660,24 +660,24 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | jkf_PJ | 阶序材料集团 | Orderbound Materials | OBM | industry | company.jkf_pj.orderbound_materials | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | jkf_PJ | 逆序生医系统 | Counterorder Biomedical | ACA | medical_research | company.jkf_pj.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | jkf_PJ | 终序新业系统 | Final Order Ventures | ACB | frontier | company.jkf_pj.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| jkf | 极核科技 | Geekcore Technologies | GEE | industry | company.sector.jkf.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| jkf | 模块生活系统 | Blocknest Living | BLO | civil | company.sector.jkf.consumer_goods | 语义行业：消费品（consumer_goods） |
-| jkf | 光栈能源 | Photostack Energy | PHO | resources | company.sector.jkf.energy_processing | 语义行业：能源加工（energy_processing） |
-| jkf | 联机舰队勤务 | Linkfleet Services | LIN | civil | company.sector.jkf.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| jkf | 码田食品 | Bytefield Foods | BYT | civil | company.sector.jkf.food_production | 语义行业：食品生产（food_production） |
-| jkf | 锻码重工装备集团 | Forgecode Heavy Industries | FOH | industry | company.sector.jkf.heavy_industry | 语义行业：重工业（heavy_industry） |
-| jkf | 比特医疗科技 | Bitcare Medical | BIT | medical_research | company.sector.jkf.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| jkf | 晶核矿业集团 | Corecrystal Mining | COR | resources | company.sector.jkf.mining | 语义行业：采矿（mining） |
-| jkf | 量子材料实验室 | Quantar Materials | QUA | resources | company.sector.jkf.refining | 语义行业：精炼（refining） |
-| jkf_PJ | 终穹科技 | Endvault Technologies | END | industry | company.sector.jkf_pj.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| jkf_PJ | 反序生活系统 | Counterliving | OUN | civil | company.sector.jkf_pj.consumer_goods | 语义行业：消费品（consumer_goods） |
-| jkf_PJ | 终律能源 | Finalrule Energy | FIN | resources | company.sector.jkf_pj.energy_processing | 语义行业：能源加工（energy_processing） |
-| jkf_PJ | 阶轨舰队勤务 | Tierrail Services | TIS | civil | company.sector.jkf_pj.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| jkf_PJ | 逆浪食品 | Ripwave Foods | RIF | civil | company.sector.jkf_pj.food_production | 语义行业：食品生产（food_production） |
-| jkf_PJ | 逆序重工装备集团 | Inverseorder Heavy Industries | INV | industry | company.sector.jkf_pj.heavy_industry | 语义行业：重工业（heavy_industry） |
-| jkf_PJ | 反证医疗科技 | Counterproof Medical | UNT | medical_research | company.sector.jkf_pj.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| jkf_PJ | 末序矿业集团 | Lastorder Mining | LAS | resources | company.sector.jkf_pj.mining | 语义行业：采矿（mining） |
-| jkf_PJ | 阶晶材料实验室 | Ordertier Materials | ORM | resources | company.sector.jkf_pj.refining | 语义行业：精炼（refining） |
+| jkf | 极核 | Geekcore | EEK | industry | company.sector.jkf.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| jkf | 方块生活 | Blocknest Living | BLO | civil | company.sector.jkf.consumer_goods | 语义行业：消费品（consumer_goods） |
+| jkf | 聚光能源 | Photostack Energy | PHO | resources | company.sector.jkf.energy_processing | 语义行业：能源加工（energy_processing） |
+| jkf | 联机航务集团 | Linkfleet Marine | LIN | civil | company.sector.jkf.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| jkf | 九禾 | Ninegrain | NIN | civil | company.sector.jkf.food_production | 语义行业：食品生产（food_production） |
+| jkf | 极客工业 | Geek Works | GEE | industry | company.sector.jkf.heavy_industry | 语义行业：重工业（heavy_industry） |
+| jkf | 比特诊所 | Bitcare Clinic | BIT | medical_research | company.sector.jkf.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| jkf | 晶源矿业 | Crystal Origin Mining | COR | resources | company.sector.jkf.mining | 语义行业：采矿（mining） |
+| jkf | 量子材料 | Quantar Materials | QUA | resources | company.sector.jkf.refining | 语义行业：精炼（refining） |
+| jkf_PJ | 终穹实验室 | Endvault Labs | END | industry | company.sector.jkf_pj.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| jkf_PJ | 工友百货 | Workers' Goods | WOG | civil | company.sector.jkf_pj.consumer_goods | 语义行业：消费品（consumer_goods） |
+| jkf_PJ | 裂变 | Fission | FIS | resources | company.sector.jkf_pj.energy_processing | 语义行业：能源加工（energy_processing） |
+| jkf_PJ | 阶轨航运 | Tierrail Marine | TIE | civil | company.sector.jkf_pj.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| jkf_PJ | 口粮社 | Ration Works | RAW | civil | company.sector.jkf_pj.food_production | 语义行业：食品生产（food_production） |
+| jkf_PJ | 破晓机械厂 | Daybreak Works | DAW | industry | company.sector.jkf_pj.heavy_industry | 语义行业：重工业（heavy_industry） |
+| jkf_PJ | 反证诊所 | Counterproof Clinic | COC | medical_research | company.sector.jkf_pj.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| jkf_PJ | 能晶矿场 | Powercrystal Mines | POW | resources | company.sector.jkf_pj.mining | 语义行业：采矿（mining） |
+| jkf_PJ | 阶晶 | Ordertier | RDE | resources | company.sector.jkf_pj.refining | 语义行业：精炼（refining） |
 
 #### [JYD.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/JYD.csv) · 鬣犬矿业
 
@@ -688,15 +688,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | JYD | 废铁犬船坞 | Scrapdog Shipyard | SDS | industry | company.jyd.scrapdog_shipyard | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | JYD | 矿伤医务站 | Mineward Medical Post | MMP | medical_research | company.jyd.mineward_medical | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | JYD | 小行星拓荒队 | Asteroid Prospectors | ASP | frontier | company.jyd.asteroid_prospectors | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| JYD | 拾光科技 | Scrapglow Technologies | SCT | industry | company.sector.jyd.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| JYD | 边铺生活服务 | Rimshop Living | RIL | civil | company.sector.jyd.consumer_goods | 语义行业：消费品（consumer_goods） |
-| JYD | 野火能源 | Wildspark Energy | WIE | resources | company.sector.jyd.energy_processing | 语义行业：能源加工（energy_processing） |
-| JYD | 尘带舰队勤务 | Dustbelt Fleet Services | DUF | civil | company.sector.jyd.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| JYD | 拾光实验室 | Scrapglow Labs | SLA | industry | company.sector.jyd.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| JYD | 边铺生活 | Rimshop Living | RIL | civil | company.sector.jyd.consumer_goods | 语义行业：消费品（consumer_goods） |
+| JYD | 野火 | Wildspark | ILD | resources | company.sector.jyd.energy_processing | 语义行业：能源加工（energy_processing） |
+| JYD | 尘带航务 | Dustbelt Marine | DMA | civil | company.sector.jyd.fleet_services | 语义行业：舰队勤务（fleet_services） |
 | JYD | 碎麦食品 | Scrapwheat Foods | SCR | civil | company.sector.jyd.food_production | 语义行业：食品生产（food_production） |
-| JYD | 铁犬重工装备集团 | Irondog Heavy Industries | IRO | industry | company.sector.jyd.heavy_industry | 语义行业：重工业（heavy_industry） |
-| JYD | 坑道医疗中心 | Tunnelmed Health | TUN | medical_research | company.sector.jyd.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| JYD | 砾星矿业集团 | Junkstar Mining | JUN | resources | company.sector.jyd.mining | 语义行业：采矿（mining） |
-| JYD | 炼旧材料实验室 | Reloop Materials | REL | resources | company.sector.jyd.refining | 语义行业：精炼（refining） |
+| JYD | 铁犬重工 | Irondog Works | IRO | industry | company.sector.jyd.heavy_industry | 语义行业：重工业（heavy_industry） |
+| JYD | 坑道诊所 | Tunnelmed Clinic | TUN | medical_research | company.sector.jyd.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| JYD | 狗星矿工社 | Dogstar Miners' Guild | DOM | resources | company.sector.jyd.mining | 语义行业：采矿（mining） |
+| JYD | 炼旧 | Reloop | REL | resources | company.sector.jyd.refining | 语义行业：精炼（refining） |
 
 #### [kadur_remnant.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/kadur_remnant.csv) · 卡杜尔残党
 
@@ -783,15 +783,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | LLI | 铁誓防务集团 | Ironvow Defense Group | IVD | industry | company.lli.ironvow_defense_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | LLI | 楼兰保全医疗 | Loulan Safeguard Medical | ACF | medical_research | company.lli.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | LLI | 楼兰新业公司 | Loulan Ventures | ACG | frontier | company.lli.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| LLI | 星铠材料科技 | Starkit Technologies | STT | industry | company.sector.lli.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| LLI | 戍居生活集团 | Garrison Living | GAR | civil | company.sector.lli.consumer_goods | 语义行业：消费品（consumer_goods） |
-| LLI | 朔火能源系统 | Northflame Energy | NOR | resources | company.sector.lli.energy_processing | 语义行业：能源加工（energy_processing） |
-| LLI | 戍途舰队勤务 | Guardroute Fleet Services | GFS | civil | company.sector.lli.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| LLI | 沙禾食品 | Duneoats Foods | DUN | civil | company.sector.lli.food_production | 语义行业：食品生产（food_production） |
-| LLI | 关城重工集团 | Gatewall Heavy Industries | GAT | industry | company.sector.lli.heavy_industry | 语义行业：重工业（heavy_industry） |
-| LLI | 护军医疗中心 | Legioncare Medical | LEG | medical_research | company.sector.lli.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| LLI | 岩誓矿业开发 | Rockvow Mining | OCK | resources | company.sector.lli.mining | 语义行业：采矿（mining） |
-| LLI | 铸誓冶金工业 | Forgevow Materials | FMA | resources | company.sector.lli.refining | 语义行业：精炼（refining） |
+| LLI | 星铠实验室 | Starkit Labs | STA | industry | company.sector.lli.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| LLI | 戍居生活 | Garrison Living | GAR | civil | company.sector.lli.consumer_goods | 语义行业：消费品（consumer_goods） |
+| LLI | 朔火 | Northflame | NOR | resources | company.sector.lli.energy_processing | 语义行业：能源加工（energy_processing） |
+| LLI | 戍途航务 | Guardroute Marine | GUA | civil | company.sector.lli.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| LLI | 沙禾 | Duneoats | DUN | civil | company.sector.lli.food_production | 语义行业：食品生产（food_production） |
+| LLI | 关城重工集团 | Gatewall Works Group | GWG | industry | company.sector.lli.heavy_industry | 语义行业：重工业（heavy_industry） |
+| LLI | 护军医院 | Legioncare Hospital | LEG | medical_research | company.sector.lli.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| LLI | 岩誓 | Rockvow | OCK | resources | company.sector.lli.mining | 语义行业：采矿（mining） |
+| LLI | 铸誓冶金 | Forgevow Metallurgy | FME | resources | company.sector.lli.refining | 语义行业：精炼（refining） |
 
 #### [looted_sector_cn.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/looted_sector_cn.csv) · 绿皮星域 中文版
 
@@ -877,15 +877,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | mayasura | 玛雅苏兰海军船坞 | Mayasuran Naval Yard | MNI | industry | company.mayasura.industry_candidate | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | mayasura | 玛雅苏兰海军医院 | Mayasuran Naval Hospital | MNM | medical_research | company.mayasura.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | mayasura | 玛雅苏兰远洋开拓 | Mayasuran Oceanic Frontier | MNF | frontier | company.mayasura.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| mayasura | 蓝盾智能系统 | Blueshield Systems | BSY | industry | company.sector.mayasura.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| mayasura | 港居生活集团 | Harborline Living | ARB | civil | company.sector.mayasura.consumer_goods | 语义行业：消费品（consumer_goods） |
+| mayasura | 蓝盾实验室 | Blueshield Labs | BLL | industry | company.sector.mayasura.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| mayasura | 港居生活 | Harborline Living | ARB | civil | company.sector.mayasura.consumer_goods | 语义行业：消费品（consumer_goods） |
 | mayasura | 潮汐动力 | Tidal Power | TIP | resources | company.sector.mayasura.energy_processing | 语义行业：能源加工（energy_processing） |
-| mayasura | 澜航舰队勤务 | Wavefleet Operations | WAO | civil | company.sector.mayasura.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| mayasura | 澜航 | Wavefleet | VEF | civil | company.sector.mayasura.fleet_services | 语义行业：舰队勤务（fleet_services） |
 | mayasura | 海禾食品 | Tidegrain Foods | TIF | civil | company.sector.mayasura.food_production | 语义行业：食品生产（food_production） |
-| mayasura | 海舰重工装备 | Seabound Heavy Industries | SEH | industry | company.sector.mayasura.heavy_industry | 语义行业：重工业（heavy_industry） |
-| mayasura | 澄湾生命科学 | Clear Bay Medical | CBM | medical_research | company.sector.mayasura.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| mayasura | 澜脊矿业集团 | Wavecrest Mining | WAV | resources | company.sector.mayasura.mining | 语义行业：采矿（mining） |
-| mayasura | 湾炉材料实验室 | Bayforge Materials | BAY | resources | company.sector.mayasura.refining | 语义行业：精炼（refining） |
+| mayasura | 加鲁达船业 | Garuda Shipworks | GSH | industry | company.sector.mayasura.heavy_industry | 语义行业：重工业（heavy_industry） |
+| mayasura | 澄湾医院 | Clear Bay Hospital | CBH | medical_research | company.sector.mayasura.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| mayasura | 澜脊 | Wavecrest | WAV | resources | company.sector.mayasura.mining | 语义行业：采矿（mining） |
+| mayasura | 湾炉材料 | Bayforge Materials | BAY | resources | company.sector.mayasura.refining | 语义行业：精炼（refining） |
 
 #### [mayorate.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/mayorate.csv) · 市长领
 
@@ -953,15 +953,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | MirfakParcelService | 航途工业系统 | Wayline Industrial Systems | ACW | industry | company.mirfakparcelservice.industry_candidate | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | MirfakParcelService | 航线医疗合作社 | Routeline Medical | ACX | medical_research | company.mirfakparcelservice.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | MirfakParcelService | 航途新业集团 | Wayline Ventures | ACY | frontier | company.mirfakparcelservice.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| MirfakParcelService | 路由系统 | Routemesh Systems | ROS | industry | company.sector.mirfakparcelservice.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| MirfakParcelService | 包裹生活科技 | Parcel Living | PAR | civil | company.sector.mirfakparcelservice.consumer_goods | 语义行业：消费品（consumer_goods） |
-| MirfakParcelService | 航标能源系统 | Waymark Energy | WEN | resources | company.sector.mirfakparcelservice.energy_processing | 语义行业：能源加工（energy_processing） |
-| MirfakParcelService | 航途舰队勤务 | Wayline Fleet Services | WFL | civil | company.sector.mirfakparcelservice.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| MirfakParcelService | 驿路农食 | Routelane Agrifoods | ROU | civil | company.sector.mirfakparcelservice.food_production | 语义行业：食品生产（food_production） |
-| MirfakParcelService | 舱运重工装备 | Freightworks Heavy Industries | FRH | industry | company.sector.mirfakparcelservice.heavy_industry | 语义行业：重工业（heavy_industry） |
-| MirfakParcelService | 随船医疗中心 | Shipcare Medical | SME | medical_research | company.sector.mirfakparcelservice.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| MirfakParcelService | 星舱矿业 | Starhold Mining | STM | resources | company.sector.mirfakparcelservice.mining | 语义行业：采矿（mining） |
-| MirfakParcelService | 蓝钢材料科技 | Blueforged Materials | BMA | resources | company.sector.mirfakparcelservice.refining | 语义行业：精炼（refining） |
+| MirfakParcelService | 路由实验室 | Routemesh Labs | RLA | industry | company.sector.mirfakparcelservice.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| MirfakParcelService | 包裹生活 | Parcel Living | PAR | civil | company.sector.mirfakparcelservice.consumer_goods | 语义行业：消费品（consumer_goods） |
+| MirfakParcelService | 航标电力 | Waymark Power | WAP | resources | company.sector.mirfakparcelservice.energy_processing | 语义行业：能源加工（energy_processing） |
+| MirfakParcelService | 航途物流 | Wayline Logistics | WAL | civil | company.sector.mirfakparcelservice.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| MirfakParcelService | 驿路食品 | Routelane Foods | ROU | civil | company.sector.mirfakparcelservice.food_production | 语义行业：食品生产（food_production） |
+| MirfakParcelService | 星运造船厂 | Starhaul Shipyard | SSH | industry | company.sector.mirfakparcelservice.heavy_industry | 语义行业：重工业（heavy_industry） |
+| MirfakParcelService | 随船医院 | Shipcare Hospital | SHH | medical_research | company.sector.mirfakparcelservice.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| MirfakParcelService | 星舱 | Starhold | ARH | resources | company.sector.mirfakparcelservice.mining | 语义行业：采矿（mining） |
+| MirfakParcelService | 蓝钢材料 | Blueforged Materials | BMA | resources | company.sector.mirfakparcelservice.refining | 语义行业：精炼（refining） |
 
 #### [Nightcross.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Nightcross.csv) · 夜十字军械
 
@@ -972,15 +972,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | nightcross | 渡鸦军械工坊 | Ravenmark Ordnance Works | ROW | industry | company.nightcross.ravenmark_ordnance | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | nightcross | 夜巡野战医团 | Nightwatch Field Medical Corps | NFM | medical_research | company.nightcross.nightwatch_medical | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | nightcross | 星痕新业公司 | Starscar Ventures | SCV | frontier | company.nightcross.starscar_ventures | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| nightcross | 夜巡智能系统 | Nightwatch Systems | NIS | industry | company.sector.nightcross.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| nightcross | 暮居生活集团 | Duskrest Living | DUL | civil | company.sector.nightcross.consumer_goods | 语义行业：消费品（consumer_goods） |
-| nightcross | 夜核能源系统 | Nightcore Energy | NIE | resources | company.sector.nightcross.energy_processing | 语义行业：能源加工（energy_processing） |
-| nightcross | 星哨舰队勤务 | Starwatch Fleet Services | STF | civil | company.sector.nightcross.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| nightcross | 夜麦食品 | Nightgrain Foods | NFO | civil | company.sector.nightcross.food_production | 语义行业：食品生产（food_production） |
-| nightcross | 鸦锻重工集团 | Ravenforge Heavy Industries | RAH | industry | company.sector.nightcross.heavy_industry | 语义行业：重工业（heavy_industry） |
-| nightcross | 暗羽医疗中心 | Darkwing Medical | DAM | medical_research | company.sector.nightcross.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| nightcross | 夜鸦矿业集团 | Nightraven Mining | NIM | resources | company.sector.nightcross.mining | 语义行业：采矿（mining） |
-| nightcross | 星痕材料实验室 | Starscar Materials | SMA | resources | company.sector.nightcross.refining | 语义行业：精炼（refining） |
+| nightcross | 夜巡实验室 | Nightwatch Labs | NIL | industry | company.sector.nightcross.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| nightcross | 暮色家居 | Duskrest Home | DUH | civil | company.sector.nightcross.consumer_goods | 语义行业：消费品（consumer_goods） |
+| nightcross | 夜核能源 | Nightcore Energy | NIE | resources | company.sector.nightcross.energy_processing | 语义行业：能源加工（energy_processing） |
+| nightcross | 星哨航务 | Starwatch Marine | STM | civil | company.sector.nightcross.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| nightcross | 夜麦 | Nightgrain | IGH | civil | company.sector.nightcross.food_production | 语义行业：食品生产（food_production） |
+| nightcross | 鸦锻重工集团 | Ravenforge Works | VEN | industry | company.sector.nightcross.heavy_industry | 语义行业：重工业（heavy_industry） |
+| nightcross | 暗羽诊所 | Darkwing Clinic | DCL | medical_research | company.sector.nightcross.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| nightcross | 夜鸦 | Nightraven | GHT | resources | company.sector.nightcross.mining | 语义行业：采矿（mining） |
+| nightcross | 星痕 | Starscar | STB | resources | company.sector.nightcross.refining | 语义行业：精炼（refining） |
 
 #### [nomads.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/nomads.csv) · 游牧民族
 
