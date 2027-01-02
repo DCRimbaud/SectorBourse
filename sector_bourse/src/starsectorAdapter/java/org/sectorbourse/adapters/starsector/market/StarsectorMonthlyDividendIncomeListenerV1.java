@@ -43,6 +43,7 @@ import org.sectorbourse.contracts.risk.StockRiskResultV1;
 import org.sectorbourse.contracts.risk.StockRiskSnapshotV1;
 import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
 import org.sectorbourse.contracts.runtime.MonthlyReportDividendClaimV1;
+import org.sectorbourse.ui.localization.CompanyNameLocalePacksV1;
 
 /** 把月度模拟股息写入原版月报的 EconomyTickListener。 */
 public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyTickListener {
@@ -253,6 +254,14 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
       if (entry.isPresent()) {
         CompanyCatalogEntryV1 catalogEntry = entry.get();
         String baseName = catalogEntry.displayName(locale);
+        if (!catalogEntry.displayNameOverride().isPresent()) {
+          baseName =
+              CompanyNameLocalePacksV1.resolve(
+                  catalogEntry.companyId(),
+                  locale,
+                  catalogEntry.chineseName(),
+                  catalogEntry.englishName());
+        }
         String name = displayNameOverrides.resolve(companyId, locale, baseName);
         return name + " (" + catalogEntry.ticker() + ")";
       }

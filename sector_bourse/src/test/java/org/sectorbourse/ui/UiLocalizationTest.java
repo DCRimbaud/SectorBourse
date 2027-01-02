@@ -193,8 +193,16 @@ class UiLocalizationTest {
             "TIG",
             "CURATED_DEFAULT",
             "DORMANT");
-    assertEquals("圣约工业集团", curated.displayName("zh-Hans"));
-    assertEquals("Testament Industrial Group", curated.displayName("en-US"));
+    assertEquals("旧基础名", curated.displayName("zh-Hans"));
+    assertEquals("Old Base Name", curated.displayName("en-US"));
+    assertEquals(
+        "圣约工业集团",
+        CompanyNameLocalePacksV1.resolve(
+            curated.companyId(), "zh-Hans", curated.chineseName(), curated.englishName()));
+    assertEquals(
+        "Testament Industrial Group",
+        CompanyNameLocalePacksV1.resolve(
+            curated.companyId(), "en-US", curated.chineseName(), curated.englishName()));
 
     CompanyCatalogEntryV1 dynamic =
         new CompanyCatalogEntryV1(

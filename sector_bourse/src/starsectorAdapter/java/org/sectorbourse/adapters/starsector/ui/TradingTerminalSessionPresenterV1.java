@@ -131,6 +131,7 @@ import org.sectorbourse.ui.PriceChartViewportV1;
 import org.sectorbourse.ui.RuntimeSnapshotDisplayPolicyV1;
 import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 import org.sectorbourse.ui.WorkspaceId;
+import org.sectorbourse.ui.localization.CompanyNameLocalePacksV1;
 import org.sectorbourse.uireadmodel.CompanyCatalogMigrationUiPort;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
@@ -1146,7 +1147,13 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   String catalogCompanyDisplayName(CompanyCatalogEntryV1 entry, String locale) {
-    return companyDisplayNames.resolve(entry.companyId(), locale, entry.displayName(locale));
+    String baseName = entry.displayName(locale);
+    if (!entry.displayNameOverride().isPresent()) {
+      baseName =
+          CompanyNameLocalePacksV1.resolve(
+              entry.companyId(), locale, entry.chineseName(), entry.englishName());
+    }
+    return companyDisplayNames.resolve(entry.companyId(), locale, baseName);
   }
 
   static String companyInstrumentSelectionKey(String instrumentId) {
@@ -2069,7 +2076,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
       }
       String catalogDisplayName =
           catalogEntry.isPresent()
-              ? catalogEntry.get().displayName(localization.requestedLocale())
+              ? catalogCompanyDisplayName(catalogEntry.get(), localization.requestedLocale())
               : defaultDisplayName;
       return companyDisplayNames.resolve(
           company.identity().companyId(), localization.requestedLocale(), catalogDisplayName);

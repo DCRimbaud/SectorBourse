@@ -516,6 +516,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     String displayName = target.displayName(locale);
     for (CompanyCatalogEntryV1 entry : session().companyCatalog.entries()) {
       if ((!target.ticker().isEmpty() && target.ticker().equalsIgnoreCase(entry.ticker()))
+          || displayName.equals(session().catalogCompanyDisplayName(entry, locale))
           || displayName.equals(entry.displayName(locale))) {
         return session().catalogCompanyNameColor(entry);
       }
