@@ -60,6 +60,34 @@ pwsh -File tools\naming\render_company_catalog_doc.ps1
 - 这些规则由 `test_refresh_curated_sector_catalogs.py` 的命名终审门禁强制检查，修改人工表后必须
   通过该测试，不能只依赖人工印象。
 
+### 国际化随机品牌池
+
+随机品牌的国际化不是把英文音译成拗口中文，也不是逐词直译。当前词库采用两类互补素材：
+
+- 人工现代词根与国际化语义概念：英文由简短、可读、有意义的现代词组合（如语义双词品牌），
+  中文采用自然品牌字面或原创短品牌，不强迫逐词对应；
+- 既有主题词根与搭配：只用于补足背景化、工业化和专有主题，不能再把“合作社、诊所、工坊、
+  家居、百货、零售、消费品、收藏品”等旧形态带进新目录。
+
+九个语义行业各自有独立形态白名单；运行时对同一批生成使用全局品牌去重、两字品牌前缀复用
+控制，并对同一势力避开重复企业尾部。国际化概念表由脚本确定性生成，修改生成规则后必须运行
+检查和 Python 定向测试：
+
+```powershell
+python tools\naming\generate_international_brand_roots.py
+python tools\naming\generate_international_brand_roots.py --check
+python -m unittest discover -s tools\naming -p "test_*.py"
+```
+
+公司运行时探针用生产命名函数为一批势力生成九行业目录，用于审查真实随机构建结果而不是
+只看静态词表：
+
+```powershell
+cargo run --manifest-path rust/Cargo.toml -p sxb-application `
+  --example company_naming_probe -- `
+  build\naming\generation-input.json build\naming\random-generation-v3.json
+```
+
 ```powershell
 python tools\naming\refresh_curated_sector_catalogs.py
 python tools\naming\refresh_curated_sector_catalogs.py --check

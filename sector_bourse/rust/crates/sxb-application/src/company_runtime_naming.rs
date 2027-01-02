@@ -25,7 +25,7 @@ use sxb_corporate::{
 };
 
 /// 当前运行时命名与准入策略版本。
-pub const COMPANY_RUNTIME_NAMING_POLICY_VERSION_V1: &str = "company-runtime-naming-v2";
+pub const COMPANY_RUNTIME_NAMING_POLICY_VERSION_V1: &str = "company-runtime-naming-v3";
 /// 运行时生成目录条目的来源标签。
 pub const COMPANY_RUNTIME_GENERATED_CATALOG_SOURCE_V1: &str = "RUNTIME_GENERATED";
 /// 运行时生成目录条目的初始展示状态。
@@ -133,6 +133,178 @@ const GENERIC_FALLBACK_FORM_IDS_V1: [&str; 4] = [
     "form.generic_holdings",
     "form.generic_group",
     "form.generic_enterprises",
+];
+
+// 九个行业各自锚定不同商品，不能只按宽类别复用同一批形态。食品可以是粮油或渔业，
+// 舰队勤务只能是船员、兵员与舰队保障，医药只能落到药品、器官与生命科学，先进材料只能
+// 落到精密材料、部件与制造；每个列表末尾保留四个通用企业形态，供无主题证据时安全兜底。
+const SECTOR_FORM_IDS_V1: [(&str, &[&str]); 9] = [
+    (
+        "food_production",
+        &[
+            "form.food_group",
+            "form.food_industries",
+            "form.grain_oil_group",
+            "form.agrifood_group",
+            "form.agriculture_group",
+            "form.fisheries_group",
+            "form.agritech",
+            "form.nutrition_group",
+            "form.food_systems",
+            "form.generic_group",
+            "form.generic_holdings",
+            "form.generic_enterprises",
+            "form.company",
+        ],
+    ),
+    (
+        "consumer_goods",
+        &[
+            "form.generic_group",
+            "form.generic_holdings",
+            "form.generic_enterprises",
+            "form.company",
+            "form.holdings",
+            "form.international",
+            "form.shares",
+            "form.holding_group",
+            "form.international_group",
+            "form.enterprise_group",
+        ],
+    ),
+    (
+        "mining",
+        &[
+            "form.mining_group",
+            "form.resources_group",
+            "form.resource_development",
+            "form.resource_holdings",
+            "form.mineral_development",
+            "form.mineral_exploration",
+            "form.mining_industries",
+            "form.extraction_group",
+            "form.generic_group",
+            "form.generic_holdings",
+            "form.generic_enterprises",
+            "form.company",
+        ],
+    ),
+    (
+        "refining",
+        &[
+            "form.materials_group",
+            "form.materials_industries",
+            "form.materials_tech",
+            "form.materials_engineering",
+            "form.chemical_group",
+            "form.metallurgy_group",
+            "form.alloy_works",
+            "form.specialty_chemicals",
+            "form.industrial_materials",
+            "form.generic_group",
+            "form.generic_holdings",
+            "form.generic_enterprises",
+            "form.company",
+        ],
+    ),
+    (
+        "energy_processing",
+        &[
+            "form.energy_group",
+            "form.energy_tech",
+            "form.energy_industries",
+            "form.energy_systems",
+            "form.power_group",
+            "form.power_engineering",
+            "form.dynamics",
+            "form.fuels_group",
+            "form.fuel_company",
+            "form.generic_group",
+            "form.generic_holdings",
+            "form.generic_enterprises",
+            "form.company",
+        ],
+    ),
+    (
+        "heavy_industry",
+        &[
+            "form.heavy_group",
+            "form.heavy_systems",
+            "form.manufacturing_group",
+            "form.precision_casting",
+            "form.fabrication",
+            "form.shipbuilding_group",
+            "form.shipbuilding_industries",
+            "form.dockyard_industries",
+            "form.machinery_group",
+            "form.defense_group",
+            "form.ordnance_group",
+            "form.shipbuilding_systems",
+            "form.generic_group",
+            "form.generic_holdings",
+            "form.generic_enterprises",
+            "form.company",
+        ],
+    ),
+    (
+        "advanced_materials",
+        &[
+            "form.precision_materials",
+            "form.advanced_materials",
+            "form.precision_parts",
+            "form.precision_industries",
+            "form.precision_systems",
+            "form.precision_optics",
+            "form.precision_technology",
+            "form.standard_parts",
+            "form.material_systems",
+            "form.materials_engineering",
+            "form.generic_group",
+            "form.generic_holdings",
+            "form.generic_enterprises",
+            "form.company",
+        ],
+    ),
+    (
+        "fleet_services",
+        &[
+            "form.fleet_services",
+            "form.fleet_support",
+            "form.fleet_operations",
+            "form.crew_services",
+            "form.crew_management",
+            "form.personnel_services",
+            "form.personnel_group",
+            "form.troop_services",
+            "form.troop_operations",
+            "form.mercenary_group",
+            "form.maritime_services",
+            "form.operations_group",
+            "form.generic_group",
+            "form.generic_holdings",
+            "form.generic_enterprises",
+            "form.company",
+        ],
+    ),
+    (
+        "medical_sciences",
+        &[
+            "form.biopharma",
+            "form.pharma_tech",
+            "form.life_sciences",
+            "form.biotech",
+            "form.bio_group",
+            "form.bio_engineering",
+            "form.therapeutics",
+            "form.biologicals",
+            "form.clinical_research",
+            "form.medical_research",
+            "form.generic_group",
+            "form.generic_holdings",
+            "form.generic_enterprises",
+            "form.company",
+        ],
+    ),
 ];
 
 /// 单个势力显式公司政策。
@@ -337,6 +509,8 @@ struct BrandRootV1 {
     tag_mask: u128,
     category_mask: u8,
     brand_class: u8,
+    /// 0=国际化语义概念，1=现代补充词根，2=旧词根；排序只作质量偏好，不影响身份。
+    brand_tier: u8,
     pinyin: Vec<PinyinSyllableV1>,
 }
 
@@ -455,18 +629,36 @@ struct CompiledLexiconV1 {
 static PRODUCTION_LEXICON_V1: OnceLock<Result<CompiledLexiconV1, String>> = OnceLock::new();
 
 fn production_lexicon() -> Result<&'static CompiledLexiconV1, &'static str> {
-    match PRODUCTION_LEXICON_V1.get_or_init(|| {
-        build_lexicon(
-            include_str!("../data/company_naming/brand_roots.tsv"),
-            include_str!("../data/company_naming/brand_modifiers.tsv"),
-            include_str!("../data/company_naming/brand_heads.tsv"),
-            include_str!("../data/company_naming/company_forms.tsv"),
-            include_str!("../data/company_naming/theme_aliases.tsv"),
-        )
-    }) {
+    match PRODUCTION_LEXICON_V1.get_or_init(build_production_lexicon) {
         Ok(value) => Ok(value),
         Err(_) => Err("company runtime naming lexicon is invalid"),
     }
+}
+
+/// 合并手工现代词根与生成的国际化语义概念，再构造运行时只读词库。
+///
+/// 国际化表只提供完整品牌概念，不参与行业形态决策；形态仍由九行业白名单决定，
+/// 防止品牌词悄悄改变舰队勤务、医药或先进材料的业务边界。
+fn build_production_lexicon() -> Result<CompiledLexiconV1, String> {
+    let base_roots = include_str!("../data/company_naming/brand_roots.tsv");
+    let international_roots = include_str!("../data/company_naming/brand_roots_intl.tsv");
+    let mut combined_roots =
+        String::with_capacity(base_roots.len() + international_roots.len() + 1);
+    combined_roots.push_str(base_roots);
+    combined_roots.push('\n');
+    for line in international_roots.lines().skip(1) {
+        if !line.trim().is_empty() {
+            combined_roots.push_str(line);
+            combined_roots.push('\n');
+        }
+    }
+    build_lexicon(
+        &combined_roots,
+        include_str!("../data/company_naming/brand_modifiers.tsv"),
+        include_str!("../data/company_naming/brand_heads.tsv"),
+        include_str!("../data/company_naming/company_forms.tsv"),
+        include_str!("../data/company_naming/theme_aliases.tsv"),
+    )
 }
 
 fn tag_index(tag: &str) -> Option<usize> {
@@ -633,12 +825,20 @@ fn build_lexicon(
         } else {
             BRAND_CLASS_ROOT_V1
         };
+        let brand_tier = if id.starts_with("root.i") {
+            0
+        } else if id.starts_with("root.m") {
+            1
+        } else {
+            2
+        };
         roots.push(BrandRootV1 {
             zh,
             en,
             tag_mask,
             category_mask,
             brand_class,
+            brand_tier,
             pinyin,
         });
     }
@@ -1123,6 +1323,17 @@ fn is_generic_fallback_form_id(form_id: &str) -> bool {
     GENERIC_FALLBACK_FORM_IDS_V1.contains(&form_id)
 }
 
+/// 返回九个已批准语义行业的专属形态白名单。
+///
+/// 随机品牌可以跨行业复用词根，但企业形态必须服从当前商品锚：舰队勤务不能落成普通
+/// 物流公司，医药生科不能落成诊所，先进材料不能落成泛网络公司。未知或历史行业返回
+/// `None`，继续沿用旧的主题一致性检查，避免把新规则误用到未批准行业。
+fn approved_sector_form_ids(sector_id: &str) -> Option<&'static [&'static str]> {
+    SECTOR_FORM_IDS_V1
+        .iter()
+        .find_map(|(sector, form_ids)| (*sector == sector_id.trim()).then_some(*form_ids))
+}
+
 fn category_affinity_mask(category: &str) -> u128 {
     let tags: &[&str] = match category {
         "civil" => &[
@@ -1504,6 +1715,24 @@ fn materialize_candidate(
     }
 }
 
+/// 只取候选品牌的前两个中文字符，用于全批前缀多样性排序。
+///
+/// 不构造完整字符串，避免候选池很大时为了排序制造大量临时分配；组合候选与物化结果
+/// 保持同一拼接顺序：修饰词在前、中心词在后。
+fn candidate_zh_prefix(lexicon: &CompiledLexiconV1, key: CandidateKeyV1) -> Option<String> {
+    match key {
+        CandidateKeyV1::Root(index) => {
+            let root = lexicon.roots.get(index as usize)?;
+            Some(root.zh.chars().take(2).collect())
+        }
+        CandidateKeyV1::Combo(modifier_index, head_index) => {
+            let modifier = lexicon.modifiers.get(modifier_index as usize)?;
+            let head = lexicon.heads.get(head_index as usize)?;
+            Some(modifier.zh.chars().chain(head.zh.chars()).take(2).collect())
+        }
+    }
+}
+
 fn stable_u64(parts: &[&str]) -> u64 {
     // 命名排序只需稳定且分布均匀的非加密摘要；用 FNV-1a 避免每个候选都做一次 SHA-256。
     let mut value = 0xcbf2_9ce4_8422_2325_u64;
@@ -1683,6 +1912,10 @@ fn generate_with_lexicon(
     }
 
     let mut generated_count = 0_u32;
+    // 品牌候选在全批生成中只使用一次；否则几十个背景相似的势力会反复得到同一个头部品牌。
+    // 形态则按势力内部去重，允许不同势力自然使用相同公司形态。
+    let mut used_brand_keys: BTreeSet<CandidateKeyV1> = BTreeSet::new();
+    let mut brand_prefix_counts: BTreeMap<String, u16> = BTreeMap::new();
     for faction in factions {
         let source_mod_id = faction.source_mod_id.trim().to_owned();
         let faction_id = faction.faction_id.trim().to_owned();
@@ -1883,10 +2116,14 @@ fn generate_with_lexicon(
         let mut generated_categories = Vec::new();
         let mut still_missing = Vec::new();
         let mut neutral_fallback = false;
-        let mut used_brand_keys: BTreeSet<CandidateKeyV1> = BTreeSet::new();
+        // 同一势力跨行业生成时优先不复用相同企业形态，防止九家公司最后都落成“集团”。
+        let mut used_form_ids: BTreeSet<String> = BTreeSet::new();
+        let mut used_form_tails: BTreeSet<String> = BTreeSet::new();
         for (sector, category, profile_id) in missing {
             let sector_theme_evidence =
                 collect_theme_evidence_for_sector(lexicon, &faction, &sector);
+            // 已批准行业直接使用商品锚专属形态白名单；未知/历史行业保持旧的主题匹配路径。
+            let sector_form_ids = approved_sector_form_ids(&sector);
             if sector_theme_evidence.mask == 0 {
                 neutral_fallback = true;
             }
@@ -1925,29 +2162,53 @@ fn generate_with_lexicon(
                 if candidate_pool.is_empty() {
                     continue;
                 }
-                let mut ranked: Vec<(bool, u16, i32, u64, CandidateKeyV1)> = candidate_pool
-                    .into_iter()
-                    .filter(|(key, _, _, _)| !used_brand_keys.contains(key))
-                    .map(|(key, score, rhythm, both_match)| {
-                        (
-                            both_match,
-                            score,
-                            rhythm,
-                            stable_u64(&[&faction_id, &sector, &format!("{key:?}")]),
-                            key,
-                        )
-                    })
-                    .collect();
+                let mut ranked: Vec<(bool, u8, u8, bool, u16, i32, u64, CandidateKeyV1)> =
+                    candidate_pool
+                        .into_iter()
+                        .filter(|(key, _, _, _)| !used_brand_keys.contains(key))
+                        .map(|(key, score, rhythm, both_match)| {
+                            let prefix = candidate_zh_prefix(lexicon, key).unwrap_or_default();
+                            // 同一双字前缀最多保留三档差异：0 次、1 次、2 次以上。优先让全批
+                            // 612 家公司分散到不同品牌头部，同时不彻底封死少量优秀词根。
+                            let prefix_tier = brand_prefix_counts
+                                .get(&prefix)
+                                .copied()
+                                .unwrap_or(0)
+                                .min(2) as u8;
+                            let root_preferred = matches!(key, CandidateKeyV1::Root(_));
+                            let brand_tier = match key {
+                                CandidateKeyV1::Root(index) => lexicon
+                                    .roots
+                                    .get(index as usize)
+                                    .map(|root| root.brand_tier)
+                                    .unwrap_or(3),
+                                CandidateKeyV1::Combo(_, _) => 3,
+                            };
+                            (
+                                both_match,
+                                brand_tier,
+                                prefix_tier,
+                                root_preferred,
+                                score,
+                                rhythm,
+                                stable_u64(&[&faction_id, &sector, &format!("{key:?}")]),
+                                key,
+                            )
+                        })
+                        .collect();
                 ranked.sort_by(|left, right| {
                     right
                         .0
                         .cmp(&left.0)
-                        .then_with(|| right.1.cmp(&left.1))
-                        .then_with(|| right.2.cmp(&left.2))
-                        .then_with(|| left.3.cmp(&right.3))
-                        .then_with(|| left.4.cmp(&right.4))
+                        .then_with(|| left.1.cmp(&right.1))
+                        .then_with(|| left.2.cmp(&right.2))
+                        .then_with(|| right.3.cmp(&left.3))
+                        .then_with(|| right.4.cmp(&left.4))
+                        .then_with(|| right.5.cmp(&left.5))
+                        .then_with(|| left.6.cmp(&right.6))
+                        .then_with(|| left.7.cmp(&right.7))
                 });
-                'candidate_loop: for (_, _, _, _, key) in ranked {
+                'candidate_loop: for (_, _, _, _, _, _, _, key) in ranked {
                     if used_brand_keys.contains(&key) {
                         continue;
                     }
@@ -1958,16 +2219,27 @@ fn generate_with_lexicon(
                     else {
                         continue;
                     };
-                    let mut ordered_forms: Vec<(u8, i32, u64, usize)> = form_indices
+                    let mut ordered_forms: Vec<(bool, bool, u8, i32, u64, usize)> = form_indices
                         .iter()
                         .filter_map(|form_index| {
                             let form = lexicon.forms.get(*form_index)?;
                             if form.category_mask & category_mask == 0 {
                                 return None;
                             }
-                            // 类别没有任何主题证据时，中性品牌只能搭配通用公司形式；否则会凭空
-                            // 生成“某某生物科技”或“某某研究所”，把未观察到的业务写进玩家目录。
-                            if is_fallback && !is_generic_fallback_form_id(&form.id) {
+                            if let Some(allowed_form_ids) = sector_form_ids {
+                                if !allowed_form_ids
+                                    .iter()
+                                    .any(|allowed| *allowed == form.id.as_str())
+                                {
+                                    return None;
+                                }
+                            }
+                            // 已批准语义行业本身已是明确业务证据，可直接使用该行业的形态白名单；
+                            // 只有未知历史行业在缺少主题证据时才强制退回通用形态，避免凭空编造业务。
+                            if is_fallback
+                                && sector_form_ids.is_none()
+                                && !is_generic_fallback_form_id(&form.id)
+                            {
                                 return None;
                             }
                             let form_theme_filter = if sector_theme_evidence.industry_mask != 0 {
@@ -1976,26 +2248,31 @@ fn generate_with_lexicon(
                                 sector_theme_evidence.mask
                             };
                             let generic_form = is_generic_fallback_form_id(&form.id);
-                            if !generic_form
-                                && form.theme_mask != 0
-                                && form_theme_filter != 0
-                                && form.theme_mask & form_theme_filter == 0
-                            {
-                                return None;
-                            }
-                            // 品牌已经带有明确行业主题时，再叠同类行业形态会生成“矿业集团采掘工会”
-                            // 这类语义重复名称；此时优先使用中性公司形态或另一主题形态。
-                            if !generic_form
-                                && form.theme_mask != 0
-                                && view.theme_mask & form.theme_mask != 0
-                            {
-                                return None;
-                            }
-                            let theme_specificity = u8::from(
-                                form.theme_mask == 0
-                                    || form_theme_filter == 0
-                                    || form.theme_mask & form_theme_filter == 0,
-                            );
+                            let theme_specificity = if sector_form_ids.is_some() {
+                                // 白名单形态已由行业锚定；通用形态排到专属形态之后。
+                                u8::from(generic_form)
+                            } else {
+                                if !generic_form
+                                    && form.theme_mask != 0
+                                    && form_theme_filter != 0
+                                    && form.theme_mask & form_theme_filter == 0
+                                {
+                                    return None;
+                                }
+                                // 品牌已经带有明确行业主题时，再叠同类行业形态会生成“矿业集团采掘工会”
+                                // 这类语义重复名称；此时优先使用中性公司形态或另一主题形态。
+                                if !generic_form
+                                    && form.theme_mask != 0
+                                    && view.theme_mask & form.theme_mask != 0
+                                {
+                                    return None;
+                                }
+                                u8::from(
+                                    form.theme_mask == 0
+                                        || form_theme_filter == 0
+                                        || form.theme_mask & form_theme_filter == 0,
+                                )
+                            };
                             if form.accepted_brand_classes & view.brand_class == 0 {
                                 return None;
                             }
@@ -2009,7 +2286,14 @@ fn generate_with_lexicon(
                                 &chinese_name,
                                 &english_name,
                             )?;
+                            let form_characters: Vec<char> = form.zh.chars().collect();
+                            let form_tail: String = form_characters
+                                [form_characters.len().saturating_sub(2)..]
+                                .iter()
+                                .collect();
                             Some((
+                                used_form_ids.contains(&form.id),
+                                used_form_tails.contains(&form_tail),
                                 theme_specificity,
                                 rhythm.saturating_neg(),
                                 stable_u64(&[&faction_id, &sector, &format!("{key:?}"), &form.id]),
@@ -2017,10 +2301,12 @@ fn generate_with_lexicon(
                             ))
                         })
                         .collect();
-                    ordered_forms.sort_by_key(|(specificity, penalty, hash, index)| {
-                        (*specificity, *penalty, *hash, *index)
-                    });
-                    for (_, _, _, form_index) in ordered_forms {
+                    ordered_forms.sort_by_key(
+                        |(reused, tail_reused, specificity, penalty, hash, index)| {
+                            (*reused, *tail_reused, *specificity, *penalty, *hash, *index)
+                        },
+                    );
+                    for (_, _, _, _, _, form_index) in ordered_forms {
                         let form = &lexicon.forms[form_index];
                         let chinese_name = format!("{}{}", view.zh, form.zh);
                         let english_name = format!("{} {}", view.en, form.en);
@@ -2064,6 +2350,16 @@ fn generate_with_lexicon(
                         used_en.insert(english_name.to_lowercase());
                         used_tickers.insert(ticker);
                         used_brand_keys.insert(key);
+                        let prefix: String = view.zh.chars().take(2).collect();
+                        let prefix_entry = brand_prefix_counts.entry(prefix).or_insert(0);
+                        *prefix_entry = prefix_entry.saturating_add(1);
+                        used_form_ids.insert(form.id.clone());
+                        let form_characters: Vec<char> = form.zh.chars().collect();
+                        used_form_tails.insert(
+                            form_characters[form_characters.len().saturating_sub(2)..]
+                                .iter()
+                                .collect(),
+                        );
                         entries.push(entry.clone());
                         generated_count = generated_count
                             .checked_add(1)
@@ -2388,29 +2684,42 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
     }
 
     #[test]
-    fn anchor_without_matching_theme_uses_only_a_generic_company_form() {
+    fn approved_sector_without_theme_uses_sector_specific_form() {
         let lexicon = production_lexicon().expect("production lexicon");
         let mut observation = faction(
             "mod-a",
             "mining_only",
             "A mining and refining company focused only on ore extraction and furnaces.",
         );
-        observation.industries = vec![qualifying_industry(&["medical_sciences"])];
+        let mut industry = qualifying_industry(&["unmapped_theme"]);
+        industry.sector_id = "medical_sciences".to_owned();
+        observation.industries = vec![industry];
         let result = generate_with_lexicon(request(vec![observation]), lexicon)
             .expect("production generation");
         let medical = result
             .catalog
             .find_for_faction_sector("mining_only", "medical_research", "medical_sciences")
-            .expect("medical_research fallback company");
+            .expect("medical science company");
         let english = medical.english_name();
-        let allowed_suffixes = [" Company", " Capital Holdings", " Group", " Enterprises"];
+        let allowed_suffixes = [
+            " Biopharma",
+            " Pharma Technologies",
+            " Life Sciences",
+            " Biotech",
+            " Biotech Group",
+            " Bioengineering",
+            " Therapeutics",
+            " Biologics",
+            " Clinical Research",
+            " Pharmaceutical Research",
+        ];
         assert!(
             allowed_suffixes
                 .iter()
                 .any(|suffix| english.ends_with(suffix)),
-            "unexpected fallback form: {medical:?}"
+            "unexpected medical form: {medical:?}"
         );
-        assert!(!english.contains("Biotech"), "{medical:?}");
+        assert!(!english.ends_with(" Company"), "{medical:?}");
     }
 
     #[test]
@@ -2744,37 +3053,136 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
         let mut zh = BTreeSet::new();
         let mut en = BTreeSet::new();
         let mut tickers = BTreeSet::new();
+        let mut zh_prefixes = BTreeSet::new();
         for entry in result.catalog.entries() {
             assert!(company_ids.insert(entry.company_id().to_owned()));
             assert!(zh.insert(entry.chinese_name().to_owned()));
             assert!(en.insert(entry.english_name().to_lowercase()));
             assert!(tickers.insert(entry.ticker().to_owned()));
+            let prefix: String = entry.chinese_name().chars().take(2).collect();
+            assert!(
+                zh_prefixes.insert(prefix),
+                "generated Chinese prefix reused: {}",
+                entry.chinese_name()
+            );
             assert!(entry.chinese_name().chars().count() >= MIN_GENERATED_CHINESE_CHARS);
         }
     }
 
     #[test]
+    fn generated_names_follow_sector_anchor_style_for_all_nine_sectors() {
+        let lexicon = production_lexicon().expect("production lexicon");
+        let sectors = [
+            ("food_production", &["food_production", "agriculture"][..]),
+            ("mining", &["mining", "ore"][..]),
+            ("refining", &["refining", "metals"][..]),
+            ("energy_processing", &["fuel-production", "fuel"][..]),
+            ("heavy_industry", &["heavy_industry", "heavy_machinery"][..]),
+            ("consumer_goods", &["consumer_goods", "domestic_goods"][..]),
+            ("fleet_services", &["fleet_services", "crew", "marines"][..]),
+            (
+                "medical_sciences",
+                &["medical_sciences", "drugs", "organs"][..],
+            ),
+            (
+                "advanced_materials",
+                &["advanced_materials", "domain_artifacts"][..],
+            ),
+        ];
+        let mut observation = faction(
+            "mod-a",
+            "anchor_style",
+            "A diversified interstellar corporation with real commodity anchors.",
+        );
+        observation.industries = sectors
+            .iter()
+            .map(|(sector, tags)| {
+                let mut evidence = qualifying_industry(tags);
+                evidence.sector_id = (*sector).to_owned();
+                evidence
+            })
+            .collect();
+        let result =
+            generate_with_lexicon(request(vec![observation]), lexicon).expect("generation");
+        assert_eq!(
+            result.catalog.entries().len(),
+            9,
+            "{:?}",
+            result.diagnostics
+        );
+        let forbidden = [
+            "合作社",
+            "公社",
+            "工坊",
+            "诊所",
+            "医院",
+            "家居",
+            "百货",
+            "零售",
+            "商贸",
+            "供应",
+            "消费品",
+            "收藏品",
+            "奢侈品",
+            "生活科技",
+            "家庭科技",
+            "医疗",
+            "诊疗",
+            "反应堆",
+        ];
+        for (sector, _) in sectors {
+            let category = resolve_company_category(sector).expect("category");
+            let entry = result
+                .catalog
+                .find_for_faction_sector("anchor_style", &category, sector)
+                .expect("sector entry");
+            let allowed_forms = approved_sector_form_ids(sector).expect("approved sector forms");
+            let chinese = entry.chinese_name();
+            assert!(
+                allowed_forms.iter().any(|form_id| {
+                    lexicon
+                        .forms
+                        .iter()
+                        .find(|form| form.id == *form_id)
+                        .is_some_and(|form| chinese.ends_with(&form.zh))
+                }),
+                "sector {sector} used unexpected form: {entry:?}"
+            );
+            assert!(
+                forbidden.iter().all(|word| !chinese.contains(word)),
+                "generated name contains forbidden word: {entry:?}"
+            );
+        }
+    }
+
+    #[test]
     fn production_lexicon_builds_and_names_a_themed_faction() {
-        let lexicon = build_lexicon(
-            include_str!("../data/company_naming/brand_roots.tsv"),
-            include_str!("../data/company_naming/brand_modifiers.tsv"),
-            include_str!("../data/company_naming/brand_heads.tsv"),
-            include_str!("../data/company_naming/company_forms.tsv"),
-            include_str!("../data/company_naming/theme_aliases.tsv"),
-        )
-        .expect("production lexicon");
+        let lexicon = build_production_lexicon().expect("production lexicon");
         // 词库是运行时公司名称的唯一素材来源；用最低容量门禁防止后续整理时无意删薄，
         // 同时保留随业务继续扩张的空间，不把当前精确数量写死。
-        assert!(lexicon.roots.len() >= 430, "roots={}", lexicon.roots.len());
+        assert!(
+            lexicon.roots.len() >= 1_200,
+            "roots={}",
+            lexicon.roots.len()
+        );
+        assert!(
+            lexicon
+                .roots
+                .iter()
+                .filter(|root| root.brand_tier == 0)
+                .count()
+                >= 630,
+            "international roots are missing"
+        );
         assert!(
             lexicon.modifiers.len() >= 450,
             "modifiers={}",
             lexicon.modifiers.len()
         );
         assert!(lexicon.heads.len() >= 185, "heads={}", lexicon.heads.len());
-        assert!(lexicon.forms.len() >= 80, "forms={}", lexicon.forms.len());
+        assert!(lexicon.forms.len() >= 100, "forms={}", lexicon.forms.len());
         assert!(
-            lexicon.aliases.len() >= 950,
+            lexicon.aliases.len() >= 1_000,
             "aliases={}",
             lexicon.aliases.len()
         );
@@ -2795,10 +3203,90 @@ form.coop\t合作社\tCooperative\tcivil\tSHORT;ROOT;PLACE;FACILITY\the2 zuo4 sh
                 "missing generic form {form_id}"
             );
         }
+        for (sector, form_ids) in SECTOR_FORM_IDS_V1 {
+            assert!(
+                form_ids.len() >= 8,
+                "sector {sector} has too few approved forms"
+            );
+            for form_id in form_ids {
+                assert!(
+                    lexicon.forms.iter().any(|form| form.id == *form_id),
+                    "sector {sector} references missing form {form_id}"
+                );
+            }
+        }
+        for phrase in [
+            "合作社",
+            "公社",
+            "工坊",
+            "诊所",
+            "医院",
+            "家居",
+            "百货",
+            "零售",
+            "商贸",
+            "供应",
+            "消费品",
+            "收藏品",
+            "奢侈品",
+            "生活科技",
+            "家庭科技",
+            "医疗",
+            "诊疗",
+        ] {
+            assert!(
+                lexicon.forms.iter().all(|form| !form.zh.contains(phrase)),
+                "forbidden company form still present: {phrase}"
+            );
+        }
         let forbidden_legacy = [
-            "祖传", "驿站", "当铺", "仓廪", "古卷", "残灯", "药圃", "杏林", "暗渠", "驿路", "格物",
-            "寨", "邸", "圩", "酒窖", "稻浪", "麦浪", "青禾", "渔火", "桑田", "谷雨", "芒种",
-            "霜葡", "茶岭",
+            "祖传",
+            "驿站",
+            "当铺",
+            "仓廪",
+            "古卷",
+            "残灯",
+            "药圃",
+            "杏林",
+            "暗渠",
+            "驿路",
+            "格物",
+            "寨",
+            "邸",
+            "圩",
+            "酒窖",
+            "稻浪",
+            "麦浪",
+            "青禾",
+            "渔火",
+            "桑田",
+            "谷雨",
+            "芒种",
+            "霜葡",
+            "茶岭",
+            "橡堂",
+            "织巷",
+            "灯坊",
+            "票号",
+            "学院",
+            "书院",
+            "行会",
+            "市集",
+            "疫苗",
+            "免疫",
+            "临床",
+            "诊疗",
+            "医疗",
+            "健康",
+            "家居",
+            "优选",
+            "反应堆",
+            "机器人",
+            "采掘",
+            "精炼",
+            "安保",
+            "通信",
+            "船工",
         ];
         for token in forbidden_legacy {
             assert!(

@@ -1,85 +1,103 @@
 FormId	ZhHans	EnUS	AllowedCategories	AcceptedClasses	Pinyin
-form.civic_supply	民生供应	Civic Supply	C	SHORT;ROOT;PLACE;FACILITY	min2 sheng1 gong1 ying4
-form.civic_group	民生集团	Civic Group	civil	SHORT;ROOT;PLACE;FACILITY	min2 sheng1 ji2 tuan2
-form.commerce_network	商业网络	Commerce Network	C	SHORT;ROOT;PLACE;FACILITY	shang1 ye4 wang3 luo4
-form.general_holdings	综合控股	General Holdings	civil	SHORT;ROOT;PLACE;FACILITY	zong1 he2 kong4 gu3
-form.community_services	社区服务	Community Services	C	SHORT;ROOT;PLACE;FACILITY	she4 qu1 fu2 wu4
-form.united_services	联合服务	United Services	C	SHORT;ROOT;PLACE;FACILITY	lian2 he2 fu2 wu4
-form.retail_alliance	零售联盟	Retail Alliance	civil	SHORT;ROOT;PLACE;FACILITY	ling2 shou4 lian2 meng2
-form.consumer_enterprise	消费企业	Consumer Enterprise	civil	SHORT;ROOT;PLACE;FACILITY	xiao1 fei4 qi3 ye4
+form.company	公司	Company	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	gong1 si1
+form.generic_group	集团	Group	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	ji2 tuan2
+form.generic_holdings	控股公司	Capital Holdings	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	kong4 gu3 gong1 si1
+form.generic_enterprises	实业	Enterprises	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	shi2 ye4
+form.holdings	控股	Holdings	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	kong4 gu3
+form.international	国际	International	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	guo2 ji4
+form.shares	股份	Corporation	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	gu3 fen4
+form.holding_group	控股集团	Holdings Group	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	kong4 gu3 ji2 tuan2
+form.international_group	国际集团	International Group	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	guo2 ji4 ji2 tuan2
+form.enterprise_group	实业集团	Enterprise Group	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	shi2 ye4 ji2 tuan2
+form.industrial_group	工业集团	Industrial Group	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	gong1 ye4 ji2 tuan2
+form.tech_group	科技集团	Tech Group	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	ke1 ji4 ji2 tuan2
+form.industries	工业	Industries	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	gong1 ye4
+form.systems	系统	Systems	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	xi4 tong3
+form.food_group	食品集团	Foods Group	C	SHORT;ROOT;PLACE;FACILITY	shi2 pin3 ji2 tuan2
+form.food_industries	食品工业	Food Industries	C	SHORT;ROOT;PLACE;FACILITY	shi2 pin3 gong1 ye4
+form.grain_oil_group	粮油集团	Grain & Oil Group	C	SHORT;ROOT;PLACE;FACILITY	liang2 you2 ji2 tuan2
+form.agrifood_group	农产集团	Agrifoods Group	C	SHORT;ROOT;PLACE;FACILITY	nong2 chan3 ji2 tuan2
+form.agriculture_group	农业集团	Agriculture Group	C	SHORT;ROOT;PLACE;FACILITY	nong2 ye4 ji2 tuan2
+form.fisheries_group	渔业集团	Fisheries Group	C	SHORT;ROOT;PLACE;FACILITY	yu2 ye4 ji2 tuan2
+form.agritech	农业科技	Agritech	C	SHORT;ROOT;PLACE;FACILITY	nong2 ye4 ke1 ji4
+form.nutrition_group	营养集团	Nutrition Group	C	SHORT;ROOT;PLACE;FACILITY	ying2 yang3 ji2 tuan2
+form.food_systems	食品系统	Food Systems	C	SHORT;ROOT;PLACE;FACILITY	shi2 pin3 xi4 tong3
+form.fleet_services	舰队服务	Fleet Services	C	SHORT;ROOT;PLACE;FACILITY	jian4 dui4 fu2 wu4
+form.fleet_support	舰队保障	Fleet Support	C	SHORT;ROOT;PLACE;FACILITY	jian4 dui4 bao3 zhang4
+form.fleet_operations	舰队勤务	Fleet Operations	C	SHORT;ROOT;PLACE;FACILITY	jian4 dui4 qin2 wu4
+form.crew_services	船员服务	Crew Services	C	SHORT;ROOT;PLACE;FACILITY	chuan2 yuan2 fu2 wu4
+form.crew_management	船员管理	Crew Management	C	SHORT;ROOT;PLACE;FACILITY	chuan2 yuan2 guan3 li3
+form.personnel_services	人员服务	Personnel Services	C	SHORT;ROOT;PLACE;FACILITY	ren2 yuan2 fu2 wu4
+form.personnel_group	人力集团	Personnel Group	C	SHORT;ROOT;PLACE;FACILITY	ren2 li4 ji2 tuan2
+form.troop_services	兵员服务	Troop Services	C	SHORT;ROOT;PLACE;FACILITY	bing1 yuan2 fu2 wu4
+form.troop_operations	兵员勤务	Troop Operations	C	SHORT;ROOT;PLACE;FACILITY	bing1 yuan2 qin2 wu4
+form.mercenary_group	佣兵集团	Mercenary Group	C	SHORT;ROOT;PLACE;FACILITY	yong1 bing1 ji2 tuan2
+form.maritime_services	海事服务	Maritime Services	C	SHORT;ROOT;PLACE;FACILITY	hai3 shi4 fu2 wu4
+form.operations_group	勤务集团	Operations Group	C	SHORT;ROOT;PLACE;FACILITY	qin2 wu4 ji2 tuan2
+form.biopharma	生物医药	Biopharma	M	SHORT;ROOT;PLACE;FACILITY	sheng1 wu4 yi1 yao4
+form.pharma_tech	医药科技	Pharma Technologies	M	SHORT;ROOT;PLACE;FACILITY	yi1 yao4 ke1 ji4
+form.life_sciences	生命科学	Life Sciences	M	SHORT;ROOT;PLACE;FACILITY	sheng1 ming4 ke1 xue2
+form.biotech	生物科技	Biotech	M	SHORT;ROOT;PLACE;FACILITY	sheng1 wu4 ke1 ji4
+form.bio_group	生物集团	Biotech Group	M	SHORT;ROOT;PLACE;FACILITY	sheng1 wu4 ji2 tuan2
+form.bio_engineering	生物工程	Bioengineering	M	SHORT;ROOT;PLACE;FACILITY	sheng1 wu4 gong1 cheng2
+form.therapeutics	制药	Therapeutics	M	SHORT;ROOT;PLACE;FACILITY	zhi4 yao4
+form.biologicals	生物制品	Biologics	M	SHORT;ROOT;PLACE;FACILITY	sheng1 wu4 zhi4 pin3
+form.clinical_research	临床研究	Clinical Research	M	SHORT;ROOT;PLACE;FACILITY	lin2 chuang2 yan2 jiu1
+form.medical_research	医药研究	Pharmaceutical Research	M	SHORT;ROOT;PLACE;FACILITY	yi1 yao4 yan2 jiu1
 form.mining_group	矿业集团	Mining Group	R	SHORT;ROOT;PLACE;FACILITY	kuang4 ye4 ji2 tuan2
-form.mineral_development	矿产开发	Mineral Development	R	SHORT;ROOT;PLACE;FACILITY	kuang4 chan3 kai1 fa1
-form.extraction_corp	开采公司	Extraction Corp	resources	SHORT;ROOT;PLACE;FACILITY	kai1 cai3 gong1 si1
-form.resource_alliance	资源联盟	Resource Alliance	R	SHORT;ROOT;PLACE;FACILITY	zi1 yuan2 lian2 meng2
+form.resources_group	资源集团	Resources Group	R	SHORT;ROOT;PLACE;FACILITY	zi1 yuan2 ji2 tuan2
+form.resource_development	资源开发	Resource Development	R	SHORT;ROOT;PLACE;FACILITY	zi1 yuan2 kai1 fa1
 form.resource_holdings	资源控股	Resource Holdings	R	SHORT;ROOT;PLACE;FACILITY	zi1 yuan2 kong4 gu3
-form.fuels_company	燃料公司	Fuels Company	resources	SHORT;ROOT;PLACE;FACILITY	ran2 liao4 gong1 si1
-form.seabed_industries	海床工业	Seabed Industries	resources	SHORT;ROOT;PLACE;FACILITY	hai3 chuang2 gong1 ye4
-form.quarry_group	采石集团	Quarry Group	resources	SHORT;ROOT;PLACE;FACILITY	cai3 shi2 ji2 tuan2
+form.mineral_development	矿产开发	Mineral Development	R	SHORT;ROOT;PLACE;FACILITY	kuang4 chan3 kai1 fa1
+form.mineral_exploration	矿产勘探	Mineral Exploration	R	SHORT;ROOT;PLACE;FACILITY	kuang4 chan3 kan1 tan4
+form.mining_industries	采矿工业	Mining Industries	R	SHORT;ROOT;PLACE;FACILITY	cai3 kuang4 gong1 ye4
+form.extraction_group	采掘集团	Extraction Group	R	SHORT;ROOT;PLACE;FACILITY	cai3 jue2 ji2 tuan2
+form.materials_group	材料集团	Materials Group	R;I	SHORT;ROOT;PLACE;FACILITY	cai2 liao4 ji2 tuan2
+form.materials_industries	材料工业	Materials Industries	R;I	SHORT;ROOT;PLACE;FACILITY	cai2 liao4 gong1 ye4
+form.materials_tech	材料科技	Materials Technologies	R;I	SHORT;ROOT;PLACE;FACILITY	cai2 liao4 ke1 ji4
+form.materials_engineering	材料工程	Materials Engineering	R;I	SHORT;ROOT;PLACE;FACILITY	cai2 liao4 gong1 cheng2
+form.chemical_group	化学工业	Chemical Industries	R	SHORT;ROOT;PLACE;FACILITY	hua4 xue2 gong1 ye4
+form.metallurgy_group	冶金集团	Metallurgy Group	R	SHORT;ROOT;PLACE;FACILITY	ye3 jin1 ji2 tuan2
+form.alloy_works	合金制造	Alloy Works	R;I	SHORT;ROOT;PLACE;FACILITY	he2 jin1 zhi4 zao4
+form.specialty_chemicals	特种化学	Specialty Chemicals	R	SHORT;ROOT;PLACE;FACILITY	te4 zhong3 hua4 xue2
+form.industrial_materials	工业材料	Industrial Materials	R;I	SHORT;ROOT;PLACE;FACILITY	gong1 ye4 cai2 liao4
+form.energy_group	能源集团	Energy Group	R;I	SHORT;ROOT;PLACE;FACILITY	neng2 yuan2 ji2 tuan2
+form.energy_tech	能源科技	Energy Technologies	R;I	SHORT;ROOT;PLACE;FACILITY	neng2 yuan2 ke1 ji4
+form.energy_industries	能源工业	Energy Industries	R	SHORT;ROOT;PLACE;FACILITY	neng2 yuan2 gong1 ye4
+form.energy_systems	能源系统	Energy Systems	R;I	SHORT;ROOT;PLACE;FACILITY	neng2 yuan2 xi4 tong3
+form.power_group	动力集团	Power Group	R;I	SHORT;ROOT;PLACE;FACILITY	dong4 li4 ji2 tuan2
+form.power_engineering	电力工程	Power Engineering	R	SHORT;ROOT;PLACE;FACILITY	dian4 li4 gong1 cheng2
+form.dynamics	动力系统	Dynamics	R;I	SHORT;ROOT;PLACE;FACILITY	dong4 li4 xi4 tong3
+form.fuels_group	燃料集团	Fuels Group	R	SHORT;ROOT;PLACE;FACILITY	ran2 liao4 ji2 tuan2
+form.fuel_company	燃料公司	Fuels Company	R	SHORT;ROOT;PLACE;FACILITY	ran2 liao4 gong1 si1
+form.heavy_group	重工集团	Heavy Industries	I	SHORT;ROOT;PLACE;FACILITY	zhong4 gong1 ji2 tuan2
 form.heavy_systems	重工系统	Heavy Systems	I	SHORT;ROOT;PLACE;FACILITY	zhong4 gong1 xi4 tong3
-form.manufacturing_group	制造集团	Manufacturing Group	industry	SHORT;ROOT;PLACE;FACILITY	zhi4 zao4 ji2 tuan2
+form.manufacturing_group	制造集团	Manufacturing Group	I	SHORT;ROOT;PLACE;FACILITY	zhi4 zao4 ji2 tuan2
 form.precision_casting	精密铸造	Precision Casting	I	SHORT;ROOT;PLACE;FACILITY	jing1 mi4 zhu4 zao4
-form.fabrication	精密制造	Precision Fabrication	industry	SHORT;ROOT;PLACE;FACILITY	jing1 mi4 zhi4 zao4
-form.industries	工业	Industries	industry	SHORT;ROOT;PLACE;FACILITY	gong1 ye4
-form.industrial_center	工业中心	Industrial Center	I	SHORT;ROOT;PLACE;FACILITY	gong1 ye4 zhong1 xin1
-form.dockyard_systems	船坞系统	Dockyard Systems	I	SHORT;ROOT;PLACE;FACILITY	chuan2 wu4 xi4 tong3
-form.engineering_group	工程集团	Engineering Group	I	SHORT;ROOT;PLACE;FACILITY	gong1 cheng2 ji2 tuan2
-form.life_sciences	生命科学	Life Sciences	medical_research	SHORT;ROOT;PLACE;FACILITY	sheng1 ming4 ke1 xue2
-form.research_center	研究中心	Research Center	M	SHORT;ROOT;PLACE;FACILITY	yan2 jiu1 zhong1 xin1
-form.medical_systems	医疗系统	Medical Systems	M	SHORT;ROOT;PLACE;FACILITY	yi1 liao2 xi4 tong3
-form.laboratories	实验室	Laboratories	medical_research	SHORT;ROOT;PLACE;FACILITY	shi2 yan4 shi4
-form.biotech	生物科技	Biotech	medical_research	SHORT;ROOT;PLACE;FACILITY	sheng1 wu4 ke1 ji4
-form.clinics_group	医疗集团	Clinics Group	medical_research	SHORT;ROOT;PLACE;FACILITY	yi1 liao2 ji2 tuan2
-form.medical_analytics	医疗数据	Medical Analytics	M	SHORT;ROOT;PLACE;FACILITY	yi1 liao2 shu4 ju4
-form.therapeutics	制药	Therapeutics	medical_research	SHORT;ROOT;PLACE;FACILITY	zhi4 yao4
-form.deep_space	深空探索	Deep Space	frontier	SHORT;ROOT;PLACE;FACILITY	shen1 kong1 tan4 suo3
+form.fabrication	精密制造	Precision Fabrication	I	SHORT;ROOT;PLACE;FACILITY	jing1 mi4 zhi4 zao4
+form.shipbuilding_group	造船集团	Shipbuilding Group	I	SHORT;ROOT;PLACE;FACILITY	zao4 chuan2 ji2 tuan2
+form.shipbuilding_industries	船舶工业	Shipbuilding Industries	I	SHORT;ROOT;PLACE;FACILITY	chuan2 bo2 gong1 ye4
+form.dockyard_industries	船舶重工	Heavy Shipbuilding	I	SHORT;ROOT;PLACE;FACILITY	chuan2 bo2 zhong4 gong1
+form.machinery_group	机械集团	Machinery Group	I	SHORT;ROOT;PLACE;FACILITY	ji1 xie4 ji2 tuan2
+form.defense_group	军工集团	Defense Group	I	SHORT;ROOT;PLACE;FACILITY	jun1 gong1 ji2 tuan2
+form.ordnance_group	军备工业	Ordnance Industries	I	SHORT;ROOT;PLACE;FACILITY	jun1 bei4 gong1 ye4
+form.shipbuilding_systems	造船系统	Shipbuilding Systems	I	SHORT;ROOT;PLACE;FACILITY	zao4 chuan2 xi4 tong3
+form.precision_materials	精密材料	Precision Materials	I	SHORT;ROOT;PLACE;FACILITY	jing1 mi4 cai2 liao4
+form.advanced_materials	先进材料	Advanced Materials	I	SHORT;ROOT;PLACE;FACILITY	xian1 jin4 cai2 liao4
+form.precision_parts	精密部件	Precision Components	I	SHORT;ROOT;PLACE;FACILITY	jing1 mi4 bu4 jian4
+form.precision_industries	精密工业	Precision Industries	I	SHORT;ROOT;PLACE;FACILITY	jing1 mi4 gong1 ye4
+form.precision_systems	精密系统	Precision Systems	I	SHORT;ROOT;PLACE;FACILITY	jing1 mi4 xi4 tong3
+form.precision_optics	精密光学	Precision Optics	I	SHORT;ROOT;PLACE;FACILITY	jing1 mi4 guang1 xue2
+form.precision_technology	精密科技	Precision Technologies	I	SHORT;ROOT;PLACE;FACILITY	jing1 mi4 ke1 ji4
+form.standard_parts	标准部件	Standard Components	I	SHORT;ROOT;PLACE;FACILITY	biao1 zhun3 bu4 jian4
+form.material_systems	材料系统	Materials Systems	I	SHORT;ROOT;PLACE;FACILITY	cai2 liao4 xi4 tong3
+form.domain_tech	源域科技	Domain Technologies	I	SHORT;ROOT;PLACE;FACILITY	yuan2 yu4 ke1 ji4
+form.quantum_systems	量子系统	Quantum Systems	I	SHORT;ROOT;PLACE;FACILITY	liang4 zi3 xi4 tong3
+form.deep_space	深空探索	Deep Space	F	SHORT;ROOT;PLACE;FACILITY	shen1 kong1 tan4 suo3
 form.expedition_systems	远征系统	Expedition Systems	F	SHORT;ROOT;PLACE;FACILITY	yuan3 zheng1 xi4 tong3
 form.colonial_development	殖民开发	Colonial Development	F	SHORT;ROOT;PLACE;FACILITY	zhi2 min2 kai1 fa1
 form.outpost_systems	前哨系统	Outpost Systems	F	SHORT;ROOT;PLACE;FACILITY	qian2 shao4 xi4 tong3
 form.pioneer_systems	开拓系统	Pioneer Systems	F	SHORT;ROOT;PLACE;FACILITY	kai1 tuo4 xi4 tong3
-form.border_services	边疆服务	Border Services	frontier	SHORT;ROOT;PLACE;FACILITY	bian1 jiang1 fu2 wu4
-form.survey_network	勘测网络	Survey Network	F	SHORT;ROOT;PLACE;FACILITY	kan1 ce4 wang3 luo4
-form.frontier_holdings	控股	Holdings	frontier	SHORT;ROOT;PLACE;FACILITY	kong4 gu3
-form.company	公司	Company	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	gong1 si1
-form.commerce_alliance	商业联盟	Commerce Alliance	C	SHORT;ROOT;PLACE;FACILITY	shang1 ye4 lian2 meng2
-form.trade_network	贸易网络	Trade Network	C;R	SHORT;ROOT;PLACE;FACILITY	mao4 yi4 wang3 luo4
-form.shipbuilding_systems	造船系统	Shipbuilding Systems	I	SHORT;ROOT;PLACE;FACILITY	zao4 chuan2 xi4 tong3
-form.mining_systems	采矿系统	Mining Systems	R	SHORT;ROOT;PLACE;FACILITY	cai3 kuang4 xi4 tong3
-form.medical_network	医疗网络	Medical Network	M	SHORT;ROOT;PLACE;FACILITY	yi1 liao2 wang3 luo4
-form.frontier_development	边疆开发	Frontier Development	F	SHORT;ROOT;PLACE;FACILITY	bian1 jiang1 kai1 fa1
-form.generic_holdings	控股公司	Capital Holdings	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	kong4 gu3 gong1 si1
-form.generic_group	集团	Group	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	ji2 tuan2
-form.generic_enterprises	企业	Enterprises	C;R;I;M;F	SHORT;ROOT;PLACE;FACILITY	qi3 ye4
-form.tech_group	科技集团	Tech Group	C;I;M	SHORT;ROOT;PLACE;FACILITY	ke1 ji4 ji2 tuan2
-form.digital_network	数字网络	Digital Network	C;I	SHORT;ROOT;PLACE;FACILITY	shu4 zi4 wang3 luo4
-form.energy_group	能源集团	Energy Group	R;I	SHORT;ROOT;PLACE;FACILITY	neng2 yuan2 ji2 tuan2
-form.systems	系统	Systems	C;I;M;F	SHORT;ROOT;PLACE;FACILITY	xi4 tong3
-form.networks	网络	Networks	C;I	SHORT;ROOT;PLACE;FACILITY	wang3 luo4
-form.dynamics	动力系统	Dynamics	I;R	SHORT;ROOT;PLACE;FACILITY	dong4 li4 xi4 tong3
-form.robotic_systems	机器系统	Robotic Systems	I;M	SHORT;ROOT;PLACE;FACILITY	ji1 qi4 xi4 tong3
-form.aerospace	宇航	Aerospace	I;F	SHORT;ROOT;PLACE;FACILITY	yu3 hang2
-form.ship_systems	舰船系统	Ship Systems	I;F	SHORT;ROOT;PLACE;FACILITY	jian4 chuan2 xi4 tong3
-form.health_sciences	健康科学	Health Sciences	M	SHORT;ROOT;PLACE;FACILITY	jian4 kang1 ke1 xue2
-form.bio_engineering	生物工程	Bioengineering	M	SHORT;ROOT;PLACE;FACILITY	sheng1 wu4 gong1 cheng2
-form.development	开发集团	Development	F;C	SHORT;ROOT;PLACE;FACILITY	kai1 fa1 ji2 tuan2
-form.industrial_partners	产业联合	Industrial Partners	I;C	SHORT;ROOT;PLACE;FACILITY	chan3 ye4 lian2 he2
-form.united_enterprises	联合系统	United Systems	C;R;I	SHORT;ROOT;PLACE;FACILITY	lian2 he2 xi4 tong3
-form.fleet_services	舰队服务	Fleet Services	C;I	SHORT;ROOT;PLACE;FACILITY	jian4 dui4 fu2 wu4
-form.crew_management	船员管理	Crew Management	C	SHORT;ROOT;PLACE;FACILITY	chuan2 yuan2 guan3 li3
-form.operations_group	勤务集团	Operations Group	C;I	SHORT;ROOT;PLACE;FACILITY	qin2 wu4 ji2 tuan2
-form.personnel_group	人力集团	Personnel Group	C	SHORT;ROOT;PLACE;FACILITY	ren2 li4 ji2 tuan2
-form.supply_network	供给网络	Supply Network	C;R	SHORT;ROOT;PLACE;FACILITY	gong1 ji3 wang3 luo4
-form.food_systems	食品系统	Food Systems	C	SHORT;ROOT;PLACE;FACILITY	shi2 pin3 xi4 tong3
-form.agritech	农业科技	Agritech	C	SHORT;ROOT;PLACE;FACILITY	nong2 ye4 ke1 ji4
-form.oceanic_group	海洋集团	Oceanic Group	C	SHORT;ROOT;PLACE;FACILITY	hai3 yang2 ji2 tuan2
-form.materials_group	材料集团	Materials Group	R;I	SHORT;ROOT;PLACE;FACILITY	cai2 liao4 ji2 tuan2
-form.alloy_works	合金制造	Alloy Works	R;I	SHORT;ROOT;PLACE;FACILITY	he2 jin1 zhi4 zao4
-form.power_network	能源网络	Power Network	R	SHORT;ROOT;PLACE;FACILITY	neng2 yuan2 wang3 luo4
-form.storage_group	储运集团	Storage Group	R;C	SHORT;ROOT;PLACE;FACILITY	chu3 yun4 ji2 tuan2
-form.hull_systems	船体系统	Hull Systems	I	SHORT;ROOT;PLACE;FACILITY	chuan2 ti3 xi4 tong3
-form.shipbuilding_group	造船集团	Shipbuilding Group	I	SHORT;ROOT;PLACE;FACILITY	zao4 chuan2 ji2 tuan2
-form.automation_group	自动化集团	Automation Group	I;F	SHORT;ROOT;PLACE;FACILITY	zi4 dong4 hua4 ji2 tuan2
-form.bio_group	生物集团	Bio Group	M	SHORT;ROOT;PLACE;FACILITY	sheng1 wu4 ji2 tuan2
-form.care_network	康护网络	Care Network	M;C	SHORT;ROOT;PLACE;FACILITY	kang1 hu4 wang3 luo4
-form.clinical_group	临床集团	Clinical Group	M	SHORT;ROOT;PLACE;FACILITY	lin2 chuang2 ji2 tuan2
-form.domain_tech	源域科技	Domain Technologies	I;F	SHORT;ROOT;PLACE;FACILITY	yuan2 yu4 ke1 ji4
-form.quantum_systems	量子系统	Quantum Systems	I;F	SHORT;ROOT;PLACE;FACILITY	liang4 zi3 xi4 tong3
+form.survey_group	勘测集团	Survey Group	F	SHORT;ROOT;PLACE;FACILITY	kan1 ce4 ji2 tuan2
+form.frontier_group	边疆集团	Frontier Group	F	SHORT;ROOT;PLACE;FACILITY	bian1 jiang1 ji2 tuan2
+form.development_group	开发集团	Development Group	F;C	SHORT;ROOT;PLACE;FACILITY	kai1 fa1 ji2 tuan2

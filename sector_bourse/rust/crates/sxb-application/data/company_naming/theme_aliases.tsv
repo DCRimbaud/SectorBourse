@@ -1031,3 +1031,51 @@ exploration	reconnaissance
 exploration	勘察
 cooperative	worker cooperative
 cooperative	互助合作
+high_tech	standard_parts
+manufacturing	standard_parts
+high_tech	precision_parts
+manufacturing	precision_parts
+high_tech	precision parts
+manufacturing	precision parts
+high_tech	advanced_materials
+manufacturing	advanced_materials
+domain	domain_artifacts
+domain	domain artifact
+manufacturing	heavy_machinery
+heavy_industry	heavy_machinery
+manufacturing	heavy machinery
+heavy_industry	heavy machinery
+heavy_industry	hand_weapons
+military	hand_weapons
+defense	hand_weapons
+heavy_industry	hand weapons
+military	hand weapons
+defense	hand weapons
+shipbuilding	ship_parts
+manufacturing	ship_parts
+shipbuilding	ship parts
+manufacturing	ship parts
+shipbuilding	hulls
+mining	nano_fragments
+mining	nano fragments
+refining	metals
+refining	rare_metals
+refining	tellurium
+refining	red_water
+refining	red water
+aquaculture	blue_lobster
+aquaculture	blue lobster
+consumer	pet_food
+consumer	pet food
+consumer	crafts
+consumer	craft goods
+consumer	wine
+services	crew_services
+services	personnel
+pharmaceuticals	drugs
+biotech	organs
+medicine	medical_sciences
+biotech	life_science
+biotech	life_sciences
+pharmaceuticals	biopharmaceutical
+pharmaceuticals	biopharmaceuticals
