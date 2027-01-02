@@ -1,13 +1,13 @@
 SourceModId	FactionId	SectorId	ChineseName	EnglishName
-adversary	adversary	food_production	垒垣食品	Bastion Foods
-adversary	adversary	consumer_goods	余温生活科技	Afterglow Living
-adversary	adversary	mining	寒垒矿业集团	Coldrampart Mining
-adversary	adversary	refining	灰垒材料实验室	Grayhold Materials
-adversary	adversary	energy_processing	极夜能源	Polar Night Energy
-adversary	adversary	heavy_industry	逆刃重工装备集团	Counterblade Heavy Industries
-adversary	adversary	advanced_materials	静默系统	Silent Systems
-adversary	adversary	fleet_services	远垒舰队勤务	Farhold Fleet Services
-adversary	adversary	medical_sciences	净区生命科学	Cleanzone Medical
+adversary	adversary	food_production	垒垣食品社	Bastion Foods Cooperative
+adversary	adversary	consumer_goods	余温生活	Afterglow Living
+adversary	adversary	mining	霜垣采掘	Frostwall Extraction
+adversary	adversary	refining	灰垒材料	Grayhold Materials
+adversary	adversary	energy_processing	长夜能源	Longnight Energy
+adversary	adversary	heavy_industry	逆锋工业	Counterward Industries
+adversary	adversary	advanced_materials	静默实验室	Silent Systems Lab
+adversary	adversary	fleet_services	远垒航务	Farhold Marine
+adversary	adversary	medical_sciences	净区诊所	Cleanzone Clinic
 FSF_MilitaryCorporation	aEP_FSF	food_production	速安	FastSafe
 FSF_MilitaryCorporation	aEP_FSF	consumer_goods	基石生活	Cornerstone Living
 FSF_MilitaryCorporation	aEP_FSF	mining	盾岩	Shieldrock
@@ -17,15 +17,15 @@ FSF_MilitaryCorporation	aEP_FSF	heavy_industry	快线造船厂	Fastline Shipyard
 FSF_MilitaryCorporation	aEP_FSF	advanced_materials	先备实验室	Forearmed Labs
 FSF_MilitaryCorporation	aEP_FSF	fleet_services	护航局	Convoy Bureau
 FSF_MilitaryCorporation	aEP_FSF	medical_sciences	野战诊所	Fieldwise Clinic
-apex_design	apex_design	food_production	沃合食品	Agroform Foods
-apex_design	apex_design	consumer_goods	匠居生活科技	Makerhab Living
-apex_design	apex_design	mining	岩匠矿业集团	Rockform Mining
-apex_design	apex_design	refining	铸流材料科技	Foundryline Materials
-apex_design	apex_design	energy_processing	聚能动力	Flux Energy
-apex_design	apex_design	heavy_industry	穹顶重工装备集团	Dome Works Heavy Industries
-apex_design	apex_design	advanced_materials	棱镜科技	Prism Technologies
-apex_design	apex_design	fleet_services	共航舰队勤务	Fleetline Services
-apex_design	apex_design	medical_sciences	善工医疗科技	Careform Medical
+apex_design	apex_design	food_production	沃合农社	Agroform Growers
+apex_design	apex_design	consumer_goods	匠居生活	Makerhab Living
+apex_design	apex_design	mining	岩匠矿业	Rockform Mining
+apex_design	apex_design	refining	铸流材料社	Foundryline Materials
+apex_design	apex_design	energy_processing	聚能合作社	Flux Cooperative
+apex_design	apex_design	heavy_industry	群峰船工社	Summit Shipwrights
+apex_design	apex_design	advanced_materials	棱镜实验室	Prism Labs
+apex_design	apex_design	fleet_services	共航勤务	Fleetline Services
+apex_design	apex_design	medical_sciences	善工医疗社	Careform Medical
 Avali_Mod_Core	avali_explorer	food_production	三羽毛合作社	Three Feathers Cooperative
 Avali_Mod_Core	avali_explorer	consumer_goods	云巢	Cloudnest
 Avali_Mod_Core	avali_explorer	mining	砾星	Gravelstar
@@ -35,15 +35,15 @@ Avali_Mod_Core	avali_explorer	heavy_industry	信风造船厂	Tradewind Shipyard
 Avali_Mod_Core	avali_explorer	advanced_materials	翎光	Plumelight
 Avali_Mod_Core	avali_explorer	fleet_services	迁鸟航务	Wayflock Marine
 Avali_Mod_Core	avali_explorer	medical_sciences	栖巢诊所	Roost Clinic
-blackrock_driveyards	blackrock_driveyards	food_production	苔原食品	Mossfield Foods
-blackrock_driveyards	blackrock_driveyards	consumer_goods	炉居生活科技	Hearthrock Living
-blackrock_driveyards	blackrock_driveyards	mining	砾脉矿业集团	Shalegrid Mining
-blackrock_driveyards	blackrock_driveyards	refining	碳岩材料实验室	Carborock Materials
-blackrock_driveyards	blackrock_driveyards	energy_processing	熔核能源系统	Forgecore Energy
-blackrock_driveyards	blackrock_driveyards	heavy_industry	乌钢重工装备集团	Ebonyard Heavy Industries
-blackrock_driveyards	blackrock_driveyards	advanced_materials	暗道系统	Darkrun Systems
-blackrock_driveyards	blackrock_driveyards	fleet_services	坞链舰队勤务	Dockchain Fleet Services
-blackrock_driveyards	blackrock_driveyards	medical_sciences	白房医疗科技	Whitebay Medical
+blackrock_driveyards	blackrock_driveyards	food_production	苔庭农产	Mossgard Farms
+blackrock_driveyards	blackrock_driveyards	consumer_goods	玄炉家居	Hearthrock Home
+blackrock_driveyards	blackrock_driveyards	mining	砾脉矿业	Shalegrid Mining
+blackrock_driveyards	blackrock_driveyards	refining	碳岩材料	Carborock Materials
+blackrock_driveyards	blackrock_driveyards	energy_processing	熔核能源	Forgecore Energy
+blackrock_driveyards	blackrock_driveyards	heavy_industry	黑曜船业	Obsidian Shipworks
+blackrock_driveyards	blackrock_driveyards	advanced_materials	暗道实验室	Darkrun Labs
+blackrock_driveyards	blackrock_driveyards	fleet_services	坞链航务	Dockchain Marine
+blackrock_driveyards	blackrock_driveyards	medical_sciences	白房医院	Whitebay Hospital
 BlueSeaFisher	BlueSeaFisher	food_production	蓝海渔业合作社	Blue Sea Fisheries Cooperative
 BlueSeaFisher	BlueSeaFisher	consumer_goods	港湾	Harbor
 BlueSeaFisher	BlueSeaFisher	mining	礁床采掘	Shoalbed Extraction
@@ -89,15 +89,15 @@ CjyToyBox	ctb_trader	heavy_industry	常青机械厂	Evergreen Machinery Works
 CjyToyBox	ctb_trader	advanced_materials	生元实验室	Biogenesis Labs
 CjyToyBox	ctb_trader	fleet_services	方舟航运	Arkline Shipping
 CjyToyBox	ctb_trader	medical_sciences	露芽生物	Dewsprout Bio
-diableavionics	diableavionics	food_production	赤禾食品科技	Redsheaf Foods
-diableavionics	diableavionics	consumer_goods	绯庭生活系统	Scarlet Court Living
-diableavionics	diableavionics	mining	赤脉矿业集团	Redvein Mining
-diableavionics	diableavionics	refining	绯钢材料实验室	Crimsonsteel Materials
+diableavionics	diableavionics	food_production	赤禾食品厂	Redsheaf Foods
+diableavionics	diableavionics	consumer_goods	绯庭家居	Scarlet Court Home
+diableavionics	diableavionics	mining	赤脉矿业	Redvein Mining
+diableavionics	diableavionics	refining	绯钢材料厂	Crimsonsteel Works
 diableavionics	diableavionics	energy_processing	炽流能源	Blazeflux Energy
-diableavionics	diableavionics	heavy_industry	翼刃重工装备集团	Wingblade Heavy Industries
-diableavionics	diableavionics	advanced_materials	绯星科技	Crimsonstar Technologies
-diableavionics	diableavionics	fleet_services	翔翼舰队勤务	Soarwing Fleet Services
-diableavionics	diableavionics	medical_sciences	隼卫医疗科技	Kestrelguard Medical
+diableavionics	diableavionics	heavy_industry	翼刃军工集团	Wingblade Arms Group
+diableavionics	diableavionics	advanced_materials	绯星航电	Crimsonstar Avionics
+diableavionics	diableavionics	fleet_services	翔翼航务	Soarwing Marine
+diableavionics	diableavionics	medical_sciences	隼卫医院	Kestrelguard Hospital
 domhist	domhist	food_production	史穗食品科技	Annalsheaf Foods
 domhist	domhist	consumer_goods	故庭生活服务	Eldercourt Living
 domhist	domhist	mining	库岩矿业集团	Vaultrock Mining
@@ -575,39 +575,39 @@ vanilla	tritachyon	heavy_industry	远洋重工装备	Pelagic Heavy Industries
 vanilla	tritachyon	advanced_materials	量子系统科技	Quantis Systems
 vanilla	tritachyon	fleet_services	三态舰队勤务	Tristate Fleet Services
 vanilla	tritachyon	medical_sciences	双螺旋生命科学	Genespire Biosciences
-TTSC	TTSC	food_production	密穗食品	Ciphersheaf Foods
-TTSC	TTSC	consumer_goods	隐市生活服务	Cryptomarket Living
-TTSC	TTSC	mining	暗流矿业集团	Underflow Mining
+TTSC	TTSC	food_production	密穗食品社	Ciphersheaf Foods
+TTSC	TTSC	consumer_goods	隐市百货	Cryptomarket Goods
+TTSC	TTSC	mining	暗流矿业	Underflow Mining
 TTSC	TTSC	refining	密钢材料	Ciphersteel Materials
-TTSC	TTSC	energy_processing	默能动力	Silentflow Power
-TTSC	TTSC	heavy_industry	特勤重工装备	Specialworks Heavy Industries
-TTSC	TTSC	advanced_materials	无声科技系统	Traceless Technologies
-TTSC	TTSC	fleet_services	潜航舰队勤务	Silentrun Fleet Services
-TTSC	TTSC	medical_sciences	缄默医疗中心	Silentwatch Medical
-XhanEmpire	unitedpamed	food_production	收获农产	Harvest Accord Agrifoods
-XhanEmpire	unitedpamed	consumer_goods	协居生活服务	Accord Living
-XhanEmpire	unitedpamed	mining	协和矿业集团	Concord Mining
-XhanEmpire	unitedpamed	refining	协晶材料实验室	Concordia Materials
-XhanEmpire	unitedpamed	energy_processing	共荣能源系统	Sharedglory Energy
-XhanEmpire	unitedpamed	heavy_industry	高塔重工装备	Towerworks Heavy Industries
-XhanEmpire	unitedpamed	advanced_materials	联研智能系统	United Research Systems
-XhanEmpire	unitedpamed	fleet_services	帕梅舰队勤务	Pamed Fleet Operations
-XhanEmpire	unitedpamed	medical_sciences	共同生命科学	Commons Health Sciences
-TouchOfVanilla_vri	vri	food_production	复疆食品	Revoldia Foods
-TouchOfVanilla_vri	vri	consumer_goods	返居生活服务	Reclaimhome Living
-TouchOfVanilla_vri	vri	mining	返土矿业集团	Reclaimsoil Mining
-TouchOfVanilla_vri	vri	refining	复铸材料实验室	Refound Materials
-TouchOfVanilla_vri	vri	energy_processing	旧壤动力	Oldsoil Power
-TouchOfVanilla_vri	vri	heavy_industry	重铸重工装备	Reforge Heavy Industries
-TouchOfVanilla_vri	vri	advanced_materials	回春科技	Renewal Technologies
-TouchOfVanilla_vri	vri	fleet_services	旧疆舰队勤务	Oldreach Fleet Operations
-TouchOfVanilla_vri	vri	medical_sciences	新生医疗院	Newbirth Medical
-XhanEmpire	xhanempire	food_production	教义农产	Doctrine Agrifoods
-XhanEmpire	xhanempire	consumer_goods	教居生活服务	Dogma Living
-XhanEmpire	xhanempire	mining	锡罕矿业集团	Xhan Mining
+TTSC	TTSC	energy_processing	默能电力	Silentflow Power
+TTSC	TTSC	heavy_industry	特勤船业	Specialworks Shipyard
+TTSC	TTSC	advanced_materials	无声实验室	Traceless Labs
+TTSC	TTSC	fleet_services	潜航勤务	Silentrun Services
+TTSC	TTSC	medical_sciences	缄默诊所	Silentwatch Clinic
+XhanEmpire	unitedpamed	food_production	丰约农庄	Accord Harvest
+XhanEmpire	unitedpamed	consumer_goods	鎏金家居	Gilded Living
+XhanEmpire	unitedpamed	mining	象牙矿业	Ivory Dawn Mining
+XhanEmpire	unitedpamed	refining	协晶材料	Concordia Materials
+XhanEmpire	unitedpamed	energy_processing	共同体能源	Shared Grid Energy
+XhanEmpire	unitedpamed	heavy_industry	高塔重工	Towerworks Industries
+XhanEmpire	unitedpamed	advanced_materials	联合研究院	United Research Institute
+XhanEmpire	unitedpamed	fleet_services	帕梅德航务	Pamed Marine Operations
+XhanEmpire	unitedpamed	medical_sciences	共济医院	Commons Hospital
+TouchOfVanilla_vri	vri	food_production	复疆农社	Revoldia Farms
+TouchOfVanilla_vri	vri	consumer_goods	返居百货	Reclaimhome Goods
+TouchOfVanilla_vri	vri	mining	返土采掘	Reclaimsoil Extraction
+TouchOfVanilla_vri	vri	refining	复铸材料厂	Refound Materials Works
+TouchOfVanilla_vri	vri	energy_processing	旧壤电站	Oldsoil Power
+TouchOfVanilla_vri	vri	heavy_industry	重铸造船厂	Reforge Shipyard
+TouchOfVanilla_vri	vri	advanced_materials	回春实验室	Renewal Labs
+TouchOfVanilla_vri	vri	fleet_services	旧疆航务	Oldreach Marine
+TouchOfVanilla_vri	vri	medical_sciences	新生医院	Newbirth Hospital
+XhanEmpire	xhanempire	food_production	教义农庄	Doctrine Farms
+XhanEmpire	xhanempire	consumer_goods	信众百货	Dogma Goods
+XhanEmpire	xhanempire	mining	锡罕矿业	Xhan Mining
 XhanEmpire	xhanempire	refining	主权材料	Sovereign Materials
-XhanEmpire	xhanempire	energy_processing	锡能动力	Xhangrid Energy
-XhanEmpire	xhanempire	heavy_industry	钧权重工装备	Glaive Heavy Industries
-XhanEmpire	xhanempire	advanced_materials	国教科技系统	Doctrinal Systems
-XhanEmpire	xhanempire	fleet_services	律令舰队勤务	Statutefleet Services
-XhanEmpire	xhanempire	medical_sciences	教廷医疗院	Ecclesia Medical
+XhanEmpire	xhanempire	energy_processing	锡能电站	Xhangrid Power
+XhanEmpire	xhanempire	heavy_industry	钧衡重工集团	Glaive Industries Group
+XhanEmpire	xhanempire	advanced_materials	国教实验室	Doctrinal Labs
+XhanEmpire	xhanempire	fleet_services	律令航务	Statute Marine
+XhanEmpire	xhanempire	medical_sciences	教廷医院	Ecclesia Hospital
