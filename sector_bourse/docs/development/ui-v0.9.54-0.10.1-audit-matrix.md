@@ -1,4 +1,4 @@
-# 交易终端 UI 审计矩阵（v0.9.54-preview 至 0.10.18）
+# 交易终端 UI 审计矩阵（v0.9.54-preview 至 0.10.19）
 
 本文档对账 v0.9.54-preview 之后到当前工作树的玩家界面，权威入口是生产 `Presenter → Content → retained View → UiRoot` 链路与唯一的滚动预览集 `docs/assets/previews/current`。状态术语：
 
