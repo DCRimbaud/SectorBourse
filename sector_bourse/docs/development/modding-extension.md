@@ -46,7 +46,7 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | `CategoryId` | 宽口径经济类别，如 `civil`、`resources`、`industry`；非空、最多 64 个 UTF-16 code unit |
 | `ChineseName` | 简体中文显示名，非空、最多 10 个 Unicode code point |
 | `EnglishName` | 英文显示名，非空、最多 64 个 code point |
-| `Ticker` | `2–5` 个大写 ASCII 字母或数字，例如 `FRC` |
+| `Ticker` | `2–5` 个大写 ASCII 字母或数字，例如 `WRG` |
 | `CatalogSource` | 目录来源标记，非空、最多 64 个 UTF-16 code unit；常见值有 `MANUAL`、`DEFAULT_FACTION_TEMPLATE` |
 | `RuntimeState` | 建议生命周期状态；常用状态包括 `PUBLIC`、`ELIGIBLE_UNLISTED`、`DORMANT`、`CANDIDATE`、`LISTING_REVIEW`、`LISTING_APPROVED`、`PENDING_LISTING` |
 

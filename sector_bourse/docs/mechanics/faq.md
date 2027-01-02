@@ -30,7 +30,7 @@
 
 ### 玩家自己的采矿业对应哪家公司？
 
-在默认公司目录中，采矿业归入资源类别，玩家势力对应公司为 **织流资源开发（Weftstream Resources，FRC）**；重工业对应 **构境精密重工（FCI）**，其他类别也有各自的玩家默认公司。公司名称可以通过配置覆盖，但稳定公司 ID 不变。
+玩家势力按九个语义行业分别维护固定公司，不再使用旧五宽类默认公司。采矿业对应 **织岩资源集团（Weftrock Resource Group，WRG）**，语义档案为 `company.sector.player.mining`；重工业对应 **构境精密工业（Worldframe Precision Industries，WPI）**，语义档案为 `company.sector.player.heavy_industry`。完整九家玩家公司及各自画像编号见 [公司名称与适配目录](../development/company-name-catalog.md)。公司名称可以通过配置覆盖，但稳定公司 ID 不变。
 
 ### 为什么我的玩家公司一开始不能上市？
 
