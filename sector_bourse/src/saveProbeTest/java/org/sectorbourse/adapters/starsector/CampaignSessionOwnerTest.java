@@ -32,9 +32,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.apache.log4j.Logger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.diagnostics.StarsectorDiagnosticIncidentSessionV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketClockScript;
@@ -126,6 +128,37 @@ class CampaignSessionOwnerTest {
     assertEquals("", first.diagnostics.recentUiLines());
     second.diagnostics.appendUiLog("SUMMARY", "fresh-second");
     assertTrue(second.diagnostics.recentUiLines().contains("fresh-second"));
+  }
+
+  @Test
+  void explicitWorkerDiagnosticsDoNotWaitForPluginClassMonitor() throws Exception {
+    StarsectorCampaignDiagnosticsV1 diagnostics = new StarsectorCampaignDiagnosticsV1(true, false);
+    SectorBourseModPlugin.modVersion();
+    Throwable[] failure = new Throwable[1];
+    synchronized (SectorBourseModPlugin.class) {
+      Thread worker =
+          new Thread(
+              () -> {
+                try {
+                  SectorBourseDiagnosticLog.developerFor(
+                      Logger.getLogger(CampaignSessionOwnerTest.class),
+                      "SXB-DEV-WORKER-TEST",
+                      "ctx=class-monitor-probe",
+                      diagnostics);
+                } catch (Throwable error) {
+                  failure[0] = error;
+                }
+              },
+              "SXB-Diagnostic-Worker-Test");
+      worker.setDaemon(true);
+      worker.start();
+      worker.join(1_000L);
+      assertFalse(
+          worker.isAlive(),
+          "worker diagnostic logging must not wait for SectorBourseModPlugin class monitor");
+    }
+    assertNull(failure[0]);
+    diagnostics.close();
   }
 
   @Test

@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
+import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.company.InstrumentLifecycle;
 import org.sectorbourse.contracts.company.MarketExistence;
@@ -82,6 +83,19 @@ public final class CompanyObservationDiagnosticsV1 {
       int stateCount,
       int observationCount,
       EconomySectorClassificationBatchV1 classification) {
+    auditAssembly(
+        logger, phase, gameDay, visibleMarkets, stateCount, observationCount, classification, null);
+  }
+
+  static void auditAssembly(
+      Logger logger,
+      String phase,
+      long gameDay,
+      int visibleMarkets,
+      int stateCount,
+      int observationCount,
+      EconomySectorClassificationBatchV1 classification,
+      StarsectorCampaignDiagnosticsV1 diagnostics) {
     // 正常公司日每天都有非零观察；锚点统计要遍历全部行业分类，只在真正疑似丢光观察时计算，
     // 不把纯诊断成本放进每个游戏日的主线程热路径。诊断字段与错误分支保持完全一致。
     if (observationCount == 0) {
@@ -100,11 +114,13 @@ public final class CompanyObservationDiagnosticsV1 {
               + " observations="
               + observationCount;
       if (anchorCount > 0) {
-        SectorBourseDiagnosticLog.error(logger, "SXB-COMPANY-DAY-ANCHOR-DROPPED", context);
+        SectorBourseDiagnosticLog.errorFor(
+            logger, "SXB-COMPANY-DAY-ANCHOR-DROPPED", context, diagnostics);
         return;
       }
       if (stateCount == 0 && visibleMarkets > 0) {
-        SectorBourseDiagnosticLog.severeWarning(logger, "SXB-COMPANY-DAY-NO-COMPANIES", context);
+        SectorBourseDiagnosticLog.severeWarningFor(
+            logger, "SXB-COMPANY-DAY-NO-COMPANIES", context, diagnostics);
       }
     }
   }
@@ -122,6 +138,17 @@ public final class CompanyObservationDiagnosticsV1 {
       EconomySectorClassificationBatchV1 classification,
       List<CompanyLifecycleStateV1> states,
       SxbMarketAdvanceCompanyDayObservationDtoV1T observation) {
+    auditDailyMobile(logger, gameDay, capture, classification, states, observation, null);
+  }
+
+  static void auditDailyMobile(
+      Logger logger,
+      long gameDay,
+      StarsectorEconomyObserver.CaptureV1 capture,
+      EconomySectorClassificationBatchV1 classification,
+      List<CompanyLifecycleStateV1> states,
+      SxbMarketAdvanceCompanyDayObservationDtoV1T observation,
+      StarsectorCampaignDiagnosticsV1 diagnostics) {
     SxbCompanyDayMobileOperatingObservationRequestV1T[] rows =
         observation == null ? null : observation.getMobileOperatingObservations();
     int rowCount = rows == null ? 0 : rows.length;
@@ -154,32 +181,38 @@ public final class CompanyObservationDiagnosticsV1 {
               + " sector="
               + (row == null ? "" : nonBlank(row.getNormalizedSector()));
       if (companyId.isEmpty() || sourceMarketId.isEmpty()) {
-        SectorBourseDiagnosticLog.error(logger, "SXB-MOBILE-ROW-INCOMPLETE", context);
+        SectorBourseDiagnosticLog.errorFor(
+            logger, "SXB-MOBILE-ROW-INCOMPLETE", context, diagnostics);
         continue;
       }
       if (!mobileMarketIds.contains(sourceMarketId)) {
-        SectorBourseDiagnosticLog.error(logger, "SXB-MOBILE-UNCLASSIFIED-SOURCE", context);
+        SectorBourseDiagnosticLog.errorFor(
+            logger, "SXB-MOBILE-UNCLASSIFIED-SOURCE", context, diagnostics);
       }
       if (!seenSources.add(companyId + '\u0000' + sourceMarketId)) {
-        SectorBourseDiagnosticLog.error(logger, "SXB-MOBILE-DUPLICATE-SOURCE", context);
+        SectorBourseDiagnosticLog.errorFor(
+            logger, "SXB-MOBILE-DUPLICATE-SOURCE", context, diagnostics);
       }
       CompanyLifecycleStateV1 state = listedByCompany.get(companyId);
       if (state == null) {
-        SectorBourseDiagnosticLog.error(logger, "SXB-MOBILE-COMPANY-NOT-LISTED", context);
+        SectorBourseDiagnosticLog.errorFor(
+            logger, "SXB-MOBILE-COMPANY-NOT-LISTED", context, diagnostics);
       } else if (!state
           .identity()
           .normalizedSector()
           .equalsIgnoreCase(nonBlank(row.getNormalizedSector()))) {
-        SectorBourseDiagnosticLog.error(logger, "SXB-MOBILE-SECTOR-MISMATCH", context);
+        SectorBourseDiagnosticLog.errorFor(
+            logger, "SXB-MOBILE-SECTOR-MISMATCH", context, diagnostics);
       }
       if (row.getEconomicFlowProxy() < 0L || row.getAssetProxy() < 0L) {
-        SectorBourseDiagnosticLog.error(logger, "SXB-MOBILE-NEGATIVE-PROXY", context);
+        SectorBourseDiagnosticLog.errorFor(
+            logger, "SXB-MOBILE-NEGATIVE-PROXY", context, diagnostics);
       }
     }
     if (rowCount == 0
         && hasMobileAnchor(classification, mobileMarketIds)
         && !listedByCompany.isEmpty()) {
-      SectorBourseDiagnosticLog.severeWarning(
+      SectorBourseDiagnosticLog.severeWarningFor(
           logger,
           "SXB-MOBILE-NO-CONTRIBUTION",
           "day="
@@ -187,7 +220,8 @@ public final class CompanyObservationDiagnosticsV1 {
               + " mobileMarkets="
               + mobileMarketIds.size()
               + " listedCompanies="
-              + listedByCompany.size());
+              + listedByCompany.size(),
+          diagnostics);
     }
   }
 
@@ -199,12 +233,23 @@ public final class CompanyObservationDiagnosticsV1 {
    */
   static void auditCommittedStates(
       Logger logger, long gameDay, List<CompanyLifecycleStateV1> states) {
+    auditCommittedStates(logger, gameDay, states, null);
+  }
+
+  static void auditCommittedStates(
+      Logger logger,
+      long gameDay,
+      List<CompanyLifecycleStateV1> states,
+      StarsectorCampaignDiagnosticsV1 diagnostics) {
     Set<String> companyIds = new HashSet<String>();
     for (CompanyLifecycleStateV1 state : states) {
       String companyId = state.identity().companyId();
       if (!companyIds.add(companyId)) {
-        SectorBourseDiagnosticLog.error(
-            logger, "SXB-COMPANY-DUPLICATE-STATE", committedStateContext(gameDay, state));
+        SectorBourseDiagnosticLog.errorFor(
+            logger,
+            "SXB-COMPANY-DUPLICATE-STATE",
+            committedStateContext(gameDay, state),
+            diagnostics);
       }
       if (state.listed()
           && (state.instrumentLifecycle() != InstrumentLifecycle.ACTIVE
@@ -212,27 +257,39 @@ public final class CompanyObservationDiagnosticsV1 {
               || state.observationQuality() != ObservationQuality.VALID
               || state.ownershipReview() == OwnershipReview.REVIEW
               || !state.blockers().isEmpty())) {
-        SectorBourseDiagnosticLog.error(
-            logger, "SXB-COMPANY-LISTED-INVALID-DIMENSION", committedStateContext(gameDay, state));
+        SectorBourseDiagnosticLog.errorFor(
+            logger,
+            "SXB-COMPANY-LISTED-INVALID-DIMENSION",
+            committedStateContext(gameDay, state),
+            diagnostics);
       }
       if (state.marketExistence() == MarketExistence.REPLACED
           && state.instrumentLifecycle() != InstrumentLifecycle.DELIST_PENDING) {
-        SectorBourseDiagnosticLog.error(
-            logger, "SXB-COMPANY-REPLACED-NOT-DELISTING", committedStateContext(gameDay, state));
+        SectorBourseDiagnosticLog.errorFor(
+            logger,
+            "SXB-COMPANY-REPLACED-NOT-DELISTING",
+            committedStateContext(gameDay, state),
+            diagnostics);
       }
       if (state.marketExistence() == MarketExistence.TOMBSTONE_CONFIRMED
           && state.instrumentLifecycle() != InstrumentLifecycle.DELIST_PENDING
           && state.instrumentLifecycle() != InstrumentLifecycle.SETTLED) {
-        SectorBourseDiagnosticLog.error(
-            logger, "SXB-COMPANY-TOMBSTONE-ACTIVE", committedStateContext(gameDay, state));
+        SectorBourseDiagnosticLog.errorFor(
+            logger,
+            "SXB-COMPANY-TOMBSTONE-ACTIVE",
+            committedStateContext(gameDay, state),
+            diagnostics);
       }
       if (!state.coveredMarketIds().containsAll(state.missingMarketIds())) {
-        SectorBourseDiagnosticLog.error(
-            logger, "SXB-COMPANY-MISSING-OUTSIDE-COVERAGE", committedStateContext(gameDay, state));
+        SectorBourseDiagnosticLog.errorFor(
+            logger,
+            "SXB-COMPANY-MISSING-OUTSIDE-COVERAGE",
+            committedStateContext(gameDay, state),
+            diagnostics);
       }
       if (state.mobileEconomicFlowProxy() > state.economicFlowProxy()
           || state.mobileAssetProxy() > state.assetProxy()) {
-        SectorBourseDiagnosticLog.error(
+        SectorBourseDiagnosticLog.errorFor(
             logger,
             "SXB-COMPANY-MOBILE-EXCEEDS-TOTAL",
             committedStateContext(gameDay, state)
@@ -243,7 +300,8 @@ public final class CompanyObservationDiagnosticsV1 {
                 + " mobileAssets="
                 + state.mobileAssetProxy()
                 + " totalAssets="
-                + state.assetProxy());
+                + state.assetProxy(),
+            diagnostics);
       }
     }
   }
@@ -267,6 +325,15 @@ public final class CompanyObservationDiagnosticsV1 {
       long gameDay,
       Map<String, CompanyLifecycleStateV1> previous,
       List<CompanyLifecycleStateV1> current) {
+    auditStateTransitions(logger, gameDay, previous, current, null);
+  }
+
+  static void auditStateTransitions(
+      Logger logger,
+      long gameDay,
+      Map<String, CompanyLifecycleStateV1> previous,
+      List<CompanyLifecycleStateV1> current,
+      StarsectorCampaignDiagnosticsV1 diagnostics) {
     for (CompanyLifecycleStateV1 state : current) {
       String companyId = state.identity().companyId();
       CompanyLifecycleStateV1 before = previous.get(companyId);
@@ -274,26 +341,29 @@ public final class CompanyObservationDiagnosticsV1 {
         continue;
       }
       if (before.listed() && !state.listed() && state.blockers().isEmpty()) {
-        SectorBourseDiagnosticLog.error(
+        SectorBourseDiagnosticLog.errorFor(
             logger,
             "SXB-COMPANY-UNLISTED-WITHOUT-BLOCKER",
-            transitionContext(gameDay, companyId, before, state));
+            transitionContext(gameDay, companyId, before, state),
+            diagnostics);
       }
       if (before.instrumentLifecycle() != InstrumentLifecycle.SETTLED
           && before.instrumentLifecycle() != InstrumentLifecycle.DELIST_PENDING
           && state.instrumentLifecycle() == InstrumentLifecycle.SETTLED) {
-        SectorBourseDiagnosticLog.error(
+        SectorBourseDiagnosticLog.errorFor(
             logger,
             "SXB-COMPANY-SETTLED-WITHOUT-REVIEW",
-            transitionContext(gameDay, companyId, before, state));
+            transitionContext(gameDay, companyId, before, state),
+            diagnostics);
       }
       if (before.instrumentLifecycle() == InstrumentLifecycle.SETTLED
           && state.instrumentLifecycle() == InstrumentLifecycle.ACTIVE
           && state.identity().generation() <= before.identity().generation()) {
-        SectorBourseDiagnosticLog.error(
+        SectorBourseDiagnosticLog.errorFor(
             logger,
             "SXB-REBIRTH-GENERATION-NOT-ADVANCED",
-            transitionContext(gameDay, companyId, before, state));
+            transitionContext(gameDay, companyId, before, state),
+            diagnostics);
       }
     }
   }

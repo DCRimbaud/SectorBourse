@@ -20,6 +20,7 @@ import java.util.Optional;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.StarsectorCampaignStartSettings;
 import org.sectorbourse.adapters.starsector.StarsectorOrderSettings;
+import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.GameIndustryObservation;
@@ -78,6 +79,14 @@ public final class StarsectorFreshSessionBootstrap {
    */
   public static FreshBootstrapPlanV1 prepare(
       SectorAPI sector, StarsectorPublicMarketSignalAdapter publicSignalAdapter) {
+    return prepare(sector, publicSignalAdapter, null);
+  }
+
+  /** 准备首个 ABI114 host bootstrap 请求，并把当前战役诊断状态绑定到后续日开来源。 */
+  public static FreshBootstrapPlanV1 prepare(
+      SectorAPI sector,
+      StarsectorPublicMarketSignalAdapter publicSignalAdapter,
+      StarsectorCampaignDiagnosticsV1 diagnostics) {
     Objects.requireNonNull(sector, "sector");
     Objects.requireNonNull(publicSignalAdapter, "publicSignalAdapter");
     StarsectorEconomyObserver economyObserver = new StarsectorEconomyObserver();
@@ -159,7 +168,7 @@ public final class StarsectorFreshSessionBootstrap {
     String runtimeId = "runtime-" + shortHash(identity.campaignSeed(), identity.playerName());
     StarsectorMarketDayOpenSource initialDaySource =
         new StarsectorMarketDayOpenSource(
-            sector, generation, campaignStartConfiguration, publicSignalAdapter);
+            sector, generation, campaignStartConfiguration, publicSignalAdapter, diagnostics);
     StarsectorMarketDayOpenSource.RawDayOpenPlanV1 rawPlan =
         initialDaySource.observeRawInitialDay(day, bootstrapMarkets);
     SxbOp114BootstrapHostRuntimeRequestV1T request =

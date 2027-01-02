@@ -162,12 +162,21 @@ public final class SectorBourseDiagnosticLog {
    * 严重度与独立稳定键。典型场景是日开没有任何可交易标的、移动殖民地有合格产业却没有任何已上市公司可承接，或 完整/轻量采集路径丢掉了分类必需事实。
    */
   public static void severeWarning(Logger logger, String code, String context) {
-    emitInvariant(logger, code, context, null, false);
+    emitInvariant(logger, code, context, null, null, false);
   }
 
   /** 记录带异常对象的严重警告；只有开发者模式输出异常堆栈。 */
   public static void severeWarning(Logger logger, String code, String context, Throwable failure) {
-    emitInvariant(logger, code, context, failure, false);
+    emitInvariant(logger, code, context, failure, null, false);
+  }
+
+  /** 使用调用方所属战役的诊断状态记录严重警告，禁止异步 worker 再查询静态当前会话。 */
+  public static void severeWarningFor(
+      Logger logger,
+      String code,
+      String context,
+      StarsectorCampaignDiagnosticsV1 explicitDiagnostics) {
+    emitInvariant(logger, code, context, null, explicitDiagnostics, false);
   }
 
   /**
@@ -177,17 +186,32 @@ public final class SectorBourseDiagnosticLog {
    * ERROR 严重度，但本方法仍只观察、不修改业务状态。
    */
   public static void error(Logger logger, String code, String context) {
-    emitInvariant(logger, code, context, null, true);
+    emitInvariant(logger, code, context, null, null, true);
   }
 
   /** 记录带异常对象的契约错误；普通模式仍只输出压缩摘要，开发者模式附异常堆栈。 */
   public static void error(Logger logger, String code, String context, Throwable failure) {
-    emitInvariant(logger, code, context, failure, true);
+    emitInvariant(logger, code, context, failure, null, true);
+  }
+
+  /** 使用调用方所属战役的诊断状态记录契约错误，禁止异步 worker 再查询静态当前会话。 */
+  public static void errorFor(
+      Logger logger,
+      String code,
+      String context,
+      StarsectorCampaignDiagnosticsV1 explicitDiagnostics) {
+    emitInvariant(logger, code, context, null, explicitDiagnostics, true);
   }
 
   private static void emitInvariant(
-      Logger logger, String code, String context, Throwable failure, boolean error) {
-    StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
+      Logger logger,
+      String code,
+      String context,
+      Throwable failure,
+      StarsectorCampaignDiagnosticsV1 explicitDiagnostics,
+      boolean error) {
+    StarsectorCampaignDiagnosticsV1 diagnostics =
+        explicitDiagnostics != null ? explicitDiagnostics : currentCampaignDiagnostics();
     LogPolicyV1 bootstrapPolicy = diagnostics == null ? loadPolicy() : null;
     boolean enabled = diagnostics == null ? bootstrapPolicy.enabled : diagnostics.logsEnabled();
     if (!enabled) {
@@ -243,7 +267,25 @@ public final class SectorBourseDiagnosticLog {
    * @param context 单行上下文
    */
   public static void developer(Logger logger, String code, String context) {
-    StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
+    developerWithDiagnostics(logger, code, context, null);
+  }
+
+  /** 使用调用方所属战役的诊断状态记录开发者阶段日志，禁止异步 worker 再查询静态当前会话。 */
+  public static void developerFor(
+      Logger logger,
+      String code,
+      String context,
+      StarsectorCampaignDiagnosticsV1 explicitDiagnostics) {
+    developerWithDiagnostics(logger, code, context, explicitDiagnostics);
+  }
+
+  private static void developerWithDiagnostics(
+      Logger logger,
+      String code,
+      String context,
+      StarsectorCampaignDiagnosticsV1 explicitDiagnostics) {
+    StarsectorCampaignDiagnosticsV1 diagnostics =
+        explicitDiagnostics != null ? explicitDiagnostics : currentCampaignDiagnostics();
     LogPolicyV1 bootstrapPolicy = diagnostics == null ? loadPolicy() : null;
     boolean enabled = diagnostics == null ? bootstrapPolicy.enabled : diagnostics.logsEnabled();
     boolean developerMode =

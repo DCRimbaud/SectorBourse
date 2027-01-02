@@ -11,6 +11,7 @@
 package org.sectorbourse.adapters.starsector.market;
 
 import com.fs.starfarer.api.campaign.SectorAPI;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -23,6 +24,7 @@ import java.util.TreeSet;
 import java.util.function.Supplier;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
+import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.observation.CompanyObservationDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyCompanyProjectionAdapterV1;
@@ -91,6 +93,10 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
   private final SxbNpcEquityBootstrapPlanValuationPolicyViewV1T bootstrapValuationPolicy;
   private final StarsectorNpcEquityBootstrapClientV1 bootstrapClient;
   private final StarsectorPublicMarketSignalAdapter publicSignalAdapter;
+
+  /** 所属战役诊断状态；异步日切 worker 直接使用该引用，禁止回查插件类锁。 */
+  private final StarsectorCampaignDiagnosticsV1 diagnostics;
+
   private final ParticipantMarketBootstrapServiceV1 participantBootstrapService =
       new ParticipantMarketBootstrapServiceV1();
 
@@ -100,6 +106,21 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
       GenerationId generationId,
       CampaignStartConfigurationV1 configuration,
       StarsectorPublicMarketSignalAdapter publicSignalAdapter) {
+    this(sector, generationId, configuration, publicSignalAdapter, null);
+  }
+
+  /** 创建绑定当前战役诊断状态的后续开盘来源。 */
+  @SuppressFBWarnings(
+      value = "EI_EXPOSE_REP2",
+      justification =
+          "Diagnostics is the session-owned logging sink intentionally shared with the day-open"
+              + " worker; it is never returned or exposed.")
+  public StarsectorMarketDayOpenSource(
+      SectorAPI sector,
+      GenerationId generationId,
+      CampaignStartConfigurationV1 configuration,
+      StarsectorPublicMarketSignalAdapter publicSignalAdapter,
+      StarsectorCampaignDiagnosticsV1 diagnostics) {
     this.sector = Objects.requireNonNull(sector, "sector");
     this.generationId = Objects.requireNonNull(generationId, "generationId");
     this.campaignStartConfiguration = Objects.requireNonNull(configuration, "configuration");
@@ -117,6 +138,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
             configuration);
     this.bootstrapClient = StarsectorNpcEquityBootstrapClientV1.INSTANCE;
     this.publicSignalAdapter = Objects.requireNonNull(publicSignalAdapter, "publicSignalAdapter");
+    this.diagnostics = diagnostics;
   }
 
   /** 已退役的完整下一日交易包入口；生产调用 fail closed，改用 {@link #observeRawNextDay}。 */
@@ -411,11 +433,12 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
         if (projections.companyCount() > 0 || selections.size() > projections.companyCount()) {
           // 已有可投影公司却没有选中标的，或选择数反超公司数，都是计划结果与投影事实不一致；
           // 此时全部或部分行情通道会冻结/丢标的，必须作为可定位 ERROR 而不是普通计时信息。
-          SectorBourseDiagnosticLog.error(LOG, "SXB-MARKET-DAY-PLAN-MISMATCH", diagnosticContext);
+          SectorBourseDiagnosticLog.errorFor(
+              LOG, "SXB-MARKET-DAY-PLAN-MISMATCH", diagnosticContext, diagnostics);
         } else {
           // 没有可投影公司通常来自经济覆盖、Mod 兼容或轻量采集退化；运行仍可继续，但次日行情将缺少更新。
-          SectorBourseDiagnosticLog.severeWarning(
-              LOG, "SXB-MARKET-DAY-NO-SELECTIONS", diagnosticContext);
+          SectorBourseDiagnosticLog.severeWarningFor(
+              LOG, "SXB-MARKET-DAY-NO-SELECTIONS", diagnosticContext, diagnostics);
         }
       }
     }
@@ -448,8 +471,8 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     return Math.max(0L, (System.nanoTime() - startedNanos) / 1_000L);
   }
 
-  private static void logDayTiming(String context) {
-    SectorBourseDiagnosticLog.developer(LOG, "SXB-DEV-DAY-SLOW", context);
+  private void logDayTiming(String context) {
+    SectorBourseDiagnosticLog.developerFor(LOG, "SXB-DEV-DAY-SLOW", context, diagnostics);
   }
 
   private static SxbMarketAdvanceRawDayOpenLaneDtoV1T encodeObservedRawLane(

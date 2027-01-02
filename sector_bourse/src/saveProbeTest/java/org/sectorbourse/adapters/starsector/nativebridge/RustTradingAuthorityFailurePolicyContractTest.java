@@ -68,6 +68,18 @@ class RustTradingAuthorityFailurePolicyContractTest {
         authoritySource
             .substring(commitFence, catchStart)
             .contains("request.setExpectedSequence(commitFence.sequence())"));
+    String dayOpenSource =
+        readSource(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/"
+                + "StarsectorMarketDayOpenSource.java");
+    assertTrue(dayOpenSource.contains("SectorBourseDiagnosticLog.developerFor("));
+    assertTrue(dayOpenSource.contains("StarsectorCampaignDiagnosticsV1 diagnostics"));
+    String companyObserver =
+        readSource(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
+                + "StarsectorCompanyLifecycleObserver.java");
+    assertTrue(companyObserver.contains("SectorBourseDiagnosticLog.developerFor("));
+    assertTrue(companyObserver.contains("StarsectorCampaignDiagnosticsV1 diagnostics"));
 
     String pluginSource =
         readSource(

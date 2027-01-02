@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
+import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyDailyObservationContextV1;
@@ -34,6 +35,10 @@ public final class StarsectorCompanyLifecycleObserver {
   private final Supplier<CompanyCatalogV1> companyCatalogLoader;
   private final EconomyCompanyProjectionPolicyV1 projectionPolicy;
   private final StarsectorCompanyDayObservationProjectionV1 observationProjection;
+
+  /** 所属战役诊断状态；异步 worker 直接使用该引用，禁止回查插件类锁。 */
+  private final StarsectorCampaignDiagnosticsV1 diagnostics;
+
   private Map<String, CompanyLifecycleStateV1> previousCommittedStates = Collections.emptyMap();
 
   /**
@@ -67,6 +72,14 @@ public final class StarsectorCompanyLifecycleObserver {
   /** 创建绑定当前战役会话与公司资格策略的观察器。 */
   public StarsectorCompanyLifecycleObserver(
       SectorAPI sector, EconomyCompanyProjectionPolicyV1 projectionPolicy) {
+    this(sector, projectionPolicy, null);
+  }
+
+  /** 创建绑定当前战役会话、诊断状态与公司资格策略的观察器。 */
+  public StarsectorCompanyLifecycleObserver(
+      SectorAPI sector,
+      EconomyCompanyProjectionPolicyV1 projectionPolicy,
+      StarsectorCampaignDiagnosticsV1 diagnostics) {
     // 目录会进入 ABI138 身份闭包并参与日切快照比较，这里只能带 canonical 条目；玩家设置的
     // 显示名覆盖由 UI 缓存单独投影，不能改变权威公司身份。
     this(
@@ -74,7 +87,8 @@ public final class StarsectorCompanyLifecycleObserver {
         new StarsectorEconomyObserver(),
         CompanyCatalogSettings::loadCanonical,
         projectionPolicy,
-        StarsectorCompanyDayObservationProjectionV1.INSTANCE);
+        StarsectorCompanyDayObservationProjectionV1.INSTANCE,
+        diagnostics);
   }
 
   StarsectorCompanyLifecycleObserver(
@@ -83,6 +97,22 @@ public final class StarsectorCompanyLifecycleObserver {
       Supplier<CompanyCatalogV1> companyCatalogLoader,
       EconomyCompanyProjectionPolicyV1 projectionPolicy,
       StarsectorCompanyDayObservationProjectionV1 observationProjection) {
+    this(
+        sector,
+        economyObserver,
+        companyCatalogLoader,
+        projectionPolicy,
+        observationProjection,
+        null);
+  }
+
+  StarsectorCompanyLifecycleObserver(
+      SectorAPI sector,
+      StarsectorEconomyObserver economyObserver,
+      Supplier<CompanyCatalogV1> companyCatalogLoader,
+      EconomyCompanyProjectionPolicyV1 projectionPolicy,
+      StarsectorCompanyDayObservationProjectionV1 observationProjection,
+      StarsectorCampaignDiagnosticsV1 diagnostics) {
     this.sector = Objects.requireNonNull(sector, "sector");
     this.economyObserver = Objects.requireNonNull(economyObserver, "economyObserver");
     this.companyCatalogLoader =
@@ -90,6 +120,7 @@ public final class StarsectorCompanyLifecycleObserver {
     this.projectionPolicy = Objects.requireNonNull(projectionPolicy, "projectionPolicy");
     this.observationProjection =
         Objects.requireNonNull(observationProjection, "observationProjection");
+    this.diagnostics = diagnostics;
   }
 
   /**
@@ -111,9 +142,9 @@ public final class StarsectorCompanyLifecycleObserver {
     long startedNanos = System.nanoTime();
     List<CompanyLifecycleStateV1> states = context.states();
     long auditStartedNanos = System.nanoTime();
-    CompanyObservationDiagnosticsV1.auditCommittedStates(LOG, gameDay, states);
+    CompanyObservationDiagnosticsV1.auditCommittedStates(LOG, gameDay, states, diagnostics);
     CompanyObservationDiagnosticsV1.auditStateTransitions(
-        LOG, gameDay, previousCommittedStates, states);
+        LOG, gameDay, previousCommittedStates, states, diagnostics);
     long auditUs = elapsedUs(auditStartedNanos);
     Optional<IndustryDisruptionLedgerSnapshotV1> ledger = context.industryDisruptionLedger();
     long captureStartedNanos = System.nanoTime();
@@ -123,9 +154,16 @@ public final class StarsectorCompanyLifecycleObserver {
     long projectStartedNanos = System.nanoTime();
     sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T result =
         observationProjection.project(
-            capture, classification, states, companyCatalog, projectionPolicy, gameDay, ledger);
+            capture,
+            classification,
+            states,
+            companyCatalog,
+            projectionPolicy,
+            gameDay,
+            ledger,
+            diagnostics);
     long projectUs = elapsedUs(projectStartedNanos);
-    SectorBourseDiagnosticLog.developer(
+    SectorBourseDiagnosticLog.developerFor(
         LOG,
         "SXB-DEV-DAY-SLOW",
         "ctx=company-day day="
@@ -141,7 +179,8 @@ public final class StarsectorCompanyLifecycleObserver {
             + " states="
             + states.size()
             + " markets="
-            + capture.visibleMarketCount());
+            + capture.visibleMarketCount(),
+        diagnostics);
     // 只有 ABI138 完整返回后才推进前态；异常重试仍与上一次成功观察比较，不能吞掉真正跳过的生命周期阶段。
     previousCommittedStates =
         Collections.unmodifiableMap(CompanyObservationDiagnosticsV1.indexStates(states));
@@ -178,9 +217,9 @@ public final class StarsectorCompanyLifecycleObserver {
     long startedNanos = System.nanoTime();
     List<CompanyLifecycleStateV1> states = context.states();
     long auditStartedNanos = System.nanoTime();
-    CompanyObservationDiagnosticsV1.auditCommittedStates(LOG, gameDay, states);
+    CompanyObservationDiagnosticsV1.auditCommittedStates(LOG, gameDay, states, diagnostics);
     CompanyObservationDiagnosticsV1.auditStateTransitions(
-        LOG, gameDay, captured.previousStates(), states);
+        LOG, gameDay, captured.previousStates(), states, diagnostics);
     long auditUs = elapsedUs(auditStartedNanos);
     Optional<IndustryDisruptionLedgerSnapshotV1> ledger = context.industryDisruptionLedger();
     long captureStartedNanos = System.nanoTime();
@@ -196,9 +235,10 @@ public final class StarsectorCompanyLifecycleObserver {
             captured.companyCatalog(),
             projectionPolicy,
             gameDay,
-            ledger);
+            ledger,
+            diagnostics);
     long projectUs = elapsedUs(projectStartedNanos);
-    SectorBourseDiagnosticLog.developer(
+    SectorBourseDiagnosticLog.developerFor(
         LOG,
         "SXB-DEV-DAY-SLOW",
         "ctx=company-day-worker day="
@@ -214,7 +254,8 @@ public final class StarsectorCompanyLifecycleObserver {
             + " states="
             + states.size()
             + " markets="
-            + capture.visibleMarketCount());
+            + capture.visibleMarketCount(),
+        diagnostics);
     return result;
   }
 

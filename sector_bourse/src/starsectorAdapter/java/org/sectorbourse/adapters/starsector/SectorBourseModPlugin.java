@@ -784,7 +784,9 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       int targetTick = StarsectorCampaignTime.tickForCalendar(clock, ticksPerDay);
       StarsectorCompanyLifecycleObserver observer =
           new StarsectorCompanyLifecycleObserver(
-              Global.getSector(), StarsectorCompanySettings.loadProjectionPolicy());
+              Global.getSector(),
+              StarsectorCompanySettings.loadProjectionPolicy(),
+              currentCampaignDiagnostics());
       boolean advanced =
           authority.advanceMarketClockTo(
               gameDay,
@@ -2091,7 +2093,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
           freshPlan =
               StarsectorFreshSessionBootstrap.prepare(
                   Global.getSector(),
-                  new StarsectorPublicMarketSignalAdapter(session.campaignEventJournal));
+                  new StarsectorPublicMarketSignalAdapter(session.campaignEventJournal),
+                  session.diagnostics);
         } finally {
           recordPersistenceStage(
               session,
@@ -2164,7 +2167,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               Global.getSector(),
               restoredGeneration,
               configuration,
-              new StarsectorPublicMarketSignalAdapter(session.campaignEventJournal));
+              new StarsectorPublicMarketSignalAdapter(session.campaignEventJournal),
+              session.diagnostics);
       session.activeCampaignStartConfiguration = configuration;
       session.activeMarketDayOpenSource = restoredDayOpenSource;
       RustTradingAuthorityV1 authority =
@@ -2549,7 +2553,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
           StarsectorMarketRuntimeSettings.loadMaximumCatchUpTicksPerFrame();
       StarsectorCompanyLifecycleObserver companyLifecycleObserver =
           new StarsectorCompanyLifecycleObserver(
-              sector, StarsectorCompanySettings.loadProjectionPolicy());
+              sector, StarsectorCompanySettings.loadProjectionPolicy(), session.diagnostics);
       StarsectorMarketClockScript clockScript =
           new StarsectorMarketClockScript(
               () ->

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import org.apache.log4j.Logger;
+import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientException;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedCallV1;
@@ -52,6 +53,26 @@ final class StarsectorCompanyDayObservationProjectionV1 {
       EconomyCompanyProjectionPolicyV1 projectionPolicy,
       long gameDay,
       Optional<IndustryDisruptionLedgerSnapshotV1> ledger) {
+    return project(
+        capture,
+        classification,
+        companyStates,
+        companyCatalog,
+        projectionPolicy,
+        gameDay,
+        ledger,
+        null);
+  }
+
+  SxbMarketAdvanceCompanyDayObservationDtoV1T project(
+      StarsectorEconomyObserver.CaptureV1 capture,
+      EconomySectorClassificationBatchV1 classification,
+      List<CompanyLifecycleStateV1> companyStates,
+      CompanyCatalogV1 companyCatalog,
+      EconomyCompanyProjectionPolicyV1 projectionPolicy,
+      long gameDay,
+      Optional<IndustryDisruptionLedgerSnapshotV1> ledger,
+      StarsectorCampaignDiagnosticsV1 diagnostics) {
     Objects.requireNonNull(capture, "capture");
     Objects.requireNonNull(classification, "classification");
     Objects.requireNonNull(companyStates, "companyStates");
@@ -125,9 +146,10 @@ final class StarsectorCompanyDayObservationProjectionV1 {
         capture.visibleMarketCount(),
         companyStates.size(),
         observationCount,
-        classification);
+        classification,
+        diagnostics);
     CompanyObservationDiagnosticsV1.auditDailyMobile(
-        LOG, gameDay, capture, classification, companyStates, observationResult);
+        LOG, gameDay, capture, classification, companyStates, observationResult, diagnostics);
     return observationResult;
   }
 
