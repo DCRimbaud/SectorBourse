@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import unittest
 from collections import defaultdict
 from pathlib import Path
@@ -37,6 +38,114 @@ class CuratedCompanyCatalogTest(unittest.TestCase):
                 9,
                 len(set(english_brands)),
                 f"重复英文品牌首词: {faction} {english_brands}",
+            )
+
+    def test_names_follow_interstellar_corporate_style(self) -> None:
+        """终审名称必须是星区级企业，而不是裸短名、地方作坊或地面零售店。"""
+
+        curated = refresh.load_curated_names()
+        forbidden_tail = re.compile(
+            r"(?:合作社|公社|工坊|诊所|医院|农庄|食品社|食品行|机械厂|造船厂|"
+            r"冶炼厂|电站|矿场|服务社|家居|百货|零售|商贸|供应|消费|生活)$"
+        )
+        consumer_forbidden = re.compile(
+            r"消费品|收藏品|奢侈品|生活集团|工艺集团|味业集团|家居|百货|零售|"
+            r"商贸|供应|消费科技|生活科技|家庭科技|消费系统|生活用品|日用品"
+        )
+        consumer_forms = (
+            "集团",
+            "实业",
+            "控股",
+            "国际",
+            "股份",
+            "实业集团",
+            "控股集团",
+            "国际集团",
+        )
+        fleet_forms = (
+            "航务",
+            "勤务",
+            "服务",
+            "保障",
+            "船员服务",
+            "兵员服务",
+            "人员服务",
+            "舰队服务",
+            "佣兵服务",
+            "海事",
+            "船务",
+        )
+        medical_forms = (
+            "生物医药",
+            "医药科技",
+            "生命科学",
+            "生物科技",
+            "生物",
+            "医药",
+        )
+        advanced_forms = (
+            "先进材料",
+            "精密材料",
+            "材料科技",
+            "材料工业",
+            "材料系统",
+            "材料工程",
+            "工业材料",
+            "精密系统",
+            "精密部件",
+            "精密制造",
+            "精密工业",
+            "精密工程",
+            "精密光学",
+            "标准部件",
+        )
+        by_faction: dict[tuple[str, str], list[tuple[str, str]]] = defaultdict(list)
+        for (source_mod, faction, sector), (chinese, _english) in curated.items():
+            self.assertGreaterEqual(
+                len(chinese), 4, f"公司名过短，像项目代号: {source_mod}/{faction}/{sector} {chinese}"
+            )
+            self.assertIsNone(
+                forbidden_tail.search(chinese),
+                f"仍含小机构或地面渠道尾部: {source_mod}/{faction}/{sector} {chinese}",
+            )
+            if sector == "consumer_goods":
+                self.assertTrue(
+                    chinese.endswith(consumer_forms),
+                    f"消费行业须使用真实公司形态: {source_mod}/{faction} {chinese}",
+                )
+                self.assertIsNone(
+                    consumer_forbidden.search(chinese),
+                    f"消费行业禁止品类伪后缀或地面渠道词: {source_mod}/{faction} {chinese}",
+                )
+            if sector == "fleet_services":
+                self.assertTrue(
+                    chinese.endswith(fleet_forms),
+                    f"舰队勤务锚定船员与陆战队员，不得写成普通物流: {source_mod}/{faction} {chinese}",
+                )
+            if sector == "medical_sciences":
+                self.assertTrue(
+                    chinese.endswith(medical_forms),
+                    f"医药生科锚定药品、器官与研究，不得写成诊疗机构: {source_mod}/{faction} {chinese}",
+                )
+            if sector == "advanced_materials":
+                self.assertTrue(
+                    chinese.endswith(advanced_forms),
+                    f"先进材料锚定高端零部件与精密制造: {source_mod}/{faction} {chinese}",
+                )
+            by_faction[(source_mod, faction)].append((chinese, _english))
+
+        for faction, names in by_faction.items():
+            group_count = sum(1 for chinese, _ in names if chinese.endswith("集团"))
+            self.assertLessEqual(
+                group_count,
+                3,
+                f"集团后缀过度统一: {faction} ({group_count}/9)",
+            )
+            distinct_tails = {chinese[-2:] for chinese, _ in names}
+            self.assertGreaterEqual(
+                len(distinct_tails),
+                3,
+                f"企业尾部过于单一: {faction} {sorted(distinct_tails)}",
             )
 
     def test_repository_catalogs_match_hand_curated_table(self) -> None:
