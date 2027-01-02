@@ -299,7 +299,9 @@ def generate_rows(
     faction_file: Dict[Tuple[str, str], Path] = {}
     used_zh: Set[str] = set()
     used_en: Set[str] = set()
-    used_tickers: Set[str] = set()
+    legacy_tickers: Set[str] = set()
+    existing_curated_by_profile: Dict[Tuple[str, str, str], Dict[str, str]] = {}
+    existing_curated_tickers: Set[str] = set()
 
     # 先收集所有势力原有的五条宽类回退记录；它们决定哪些势力属于已适配。
     for path in files:
@@ -307,6 +309,29 @@ def generate_rows(
         data[path] = rows
         for row in rows:
             if row["ProfileId"].startswith("company.sector."):
+                # 已生成的行业行是 Ticker 稳定性的输入证据：先完整收集并检查格式和
+                # 重复，稍后只给“英文品牌未变”的行保留代码，避免改一批名称时顺带
+                # 把其他势力的代码滚动到别的 Ticker。
+                source_mod = row["SourceModId"].strip()
+                faction = row["FactionId"].strip()
+                profile = row["ProfileId"].strip()
+                ticker = row["Ticker"].strip()
+                if not re.fullmatch(r"[A-Z]{3}", ticker):
+                    raise ValueError(
+                        f"invalid existing curated Ticker: {(source_mod, faction, profile)} {ticker}"
+                    )
+                if ticker in existing_curated_tickers:
+                    raise ValueError(f"existing curated Ticker collision: {ticker}")
+                existing_curated_tickers.add(ticker)
+                profile_key = (source_mod, faction, profile)
+                if profile_key in existing_curated_by_profile:
+                    raise ValueError(
+                        f"duplicate existing curated profile: {profile_key}"
+                    )
+                existing_curated_by_profile[profile_key] = {
+                    "EnglishName": row["EnglishName"].strip(),
+                    "Ticker": ticker,
+                }
                 continue
             key = (row["SourceModId"], row["FactionId"])
             previous = faction_file.get(key)
@@ -318,11 +343,33 @@ def generate_rows(
                 raise ValueError(f"legacy catalog name collision: {key}")
             if not re.fullmatch(r"[A-Z]{3}", row["Ticker"]):
                 raise ValueError(f"invalid legacy Ticker: {key} {row['Ticker']}")
-            if row["Ticker"] in used_tickers:
+            if row["Ticker"] in legacy_tickers:
                 raise ValueError(f"legacy catalog Ticker collision: {row['Ticker']}")
             used_zh.add(row["ChineseName"])
             used_en.add(row["EnglishName"].lower())
-            used_tickers.add(row["Ticker"])
+            legacy_tickers.add(row["Ticker"])
+
+    overlapping_tickers = legacy_tickers & existing_curated_tickers
+    if overlapping_tickers:
+        raise ValueError(
+            f"curated and legacy catalog Ticker collision: {sorted(overlapping_tickers)[0]}"
+        )
+
+    # 只有英文品牌仍与人工表一致的行才锚定旧 Ticker；本批改名的行释放旧代码，
+    # 再从未被回退名和未改名行业占用的代码中重新分配。
+    used_tickers: Set[str] = set(legacy_tickers)
+    stable_tickers: Dict[Tuple[str, str, str], str] = {}
+    for source_mod, faction in legacy_by_faction:
+        for sector in SECTOR_ORDER:
+            profile = (
+                f"company.sector.{sanitize_profile_component(faction)}.{sector}"
+            )
+            current = existing_curated_by_profile.get((source_mod, faction, profile))
+            curated_english = curated_names[(source_mod, faction, sector)][1]
+            if current is None or current["EnglishName"] != curated_english:
+                continue
+            stable_tickers[(source_mod, faction, profile)] = current["Ticker"]
+            used_tickers.add(current["Ticker"])
 
     # 人工名称必须恰好覆盖全部已适配势力 x 9 个行业，缺项和多余项都要显式失败。
     expected_keys = {
@@ -352,13 +399,14 @@ def generate_rows(
                 )
             used_zh.add(chinese)
             used_en.add(english.lower())
-            ticker = allocate_ticker(english, used_tickers)
-            used_tickers.add(ticker)
-
             category = CATEGORY_BY_SECTOR[sector]
             profile = (
                 f"company.sector.{sanitize_profile_component(faction)}.{sector}"
             )
+            ticker = stable_tickers.get((source_mod, faction, profile))
+            if ticker is None:
+                ticker = allocate_ticker(english, used_tickers)
+                used_tickers.add(ticker)
             generated_by_file[faction_file[(source_mod, faction)]].append(
                 {
                     "CompanyId": portable_company_id(

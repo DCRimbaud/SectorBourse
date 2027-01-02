@@ -5,6 +5,7 @@ from __future__ import annotations
 import unittest
 from collections import defaultdict
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import refresh_curated_sector_catalogs as refresh
 
@@ -60,6 +61,58 @@ class CuratedCompanyCatalogTest(unittest.TestCase):
         self.assertRegex(second, r"^[A-Z]{3}$")
         self.assertNotEqual(first, second)
         self.assertNotIn(second, refresh.RESERVED_TICKERS)
+
+    def test_regenerating_preserves_tickers_for_unchanged_brands(self) -> None:
+        """只改一批品牌名时，其余行业的已发布 Ticker 必须保持不动。"""
+
+        legacy = {
+            "CompanyId": "company.v1.legacy",
+            "ProfileId": "company.civil",
+            "SourceModId": "SampleMod",
+            "FactionId": "sample",
+            "CategoryId": "civil",
+            "ChineseName": "样本文娱",
+            "EnglishName": "Sample Civil",
+            "Ticker": "SAM",
+            "CatalogSource": "MANUAL",
+            "RuntimeState": "ACTIVE",
+        }
+        curated = {
+            ("SampleMod", "sample", sector): (f"样本{sector[:2]}", f"Brand {sector}")
+            for sector in refresh.SECTOR_ORDER
+        }
+        with TemporaryDirectory() as temporary:
+            catalog = Path(temporary) / "sample.csv"
+            refresh.write_rows(catalog, [legacy])
+            baseline_rows, _, _ = refresh.generate_rows([catalog], curated)
+            refresh.write_rows(catalog, baseline_rows[catalog])
+            baseline_tickers = {
+                row["ProfileId"]: row["Ticker"] for row in baseline_rows[catalog]
+            }
+
+            curated[("SampleMod", "sample", "food_production")] = (
+                "样本新名",
+                "Renamed Provisions",
+            )
+            changed_rows, _, _ = refresh.generate_rows([catalog], curated)
+            changed_by_profile = {
+                row["ProfileId"]: row for row in changed_rows[catalog]
+            }
+
+        self.assertEqual(
+            changed_by_profile["company.sector.sample.food_production"]["Ticker"],
+            "REN",
+        )
+        for sector in refresh.SECTOR_ORDER:
+            profile = f"company.sector.sample.{sector}"
+            if sector == "food_production":
+                self.assertNotEqual(
+                    baseline_tickers[profile], changed_by_profile[profile]["Ticker"]
+                )
+            else:
+                self.assertEqual(
+                    baseline_tickers[profile], changed_by_profile[profile]["Ticker"]
+                )
 
 
 if __name__ == "__main__":
