@@ -27,6 +27,9 @@ class LunaSettingsChoiceLabelsV1Test {
       for (String locale : catalog.supportedLocales()) {
         Set<String> labels = new HashSet<String>();
         for (String key : keys) {
+          assertTrue(
+              catalog.contains(locale, key),
+              locale + " is missing direct option localization key: " + key);
           String label = catalog.resolve(locale, key).text().trim();
           assertFalse(label.isEmpty(), locale + " has blank option label: " + key);
           assertFalse(label.contains(","), locale + " option label must not contain comma: " + key);
