@@ -2,17 +2,20 @@
 //!
 //! 职责：从目录条目与当前生命周期身份计算尚未被代表的公开候选，并保持稳定可见性、
 //! 可移植身份校验和排序。边界：不创建市场、工具、订单、持仓或存档状态。
+//! 不变量：`DORMANT` 只是目录占位态，不得在开局冒充真实公司；同一势力、同一宽类已有
+//! `company.sector.*` 语义行业条目时，旧宽类行只作为历史身份回退，不能再作为独立候选出现。
 
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
+use sxb_corporate::company_catalog_sector_profile_id;
 
 use crate::company_category::resolve_company_category;
 
 const PORTABLE_ID_DOMAIN: &str = "sxb.company.identity.v1";
-const VISIBLE_RUNTIME_STATES: [&str; 7] = [
+const SECTOR_PROFILE_PREFIX: &str = "company.sector.";
+const VISIBLE_RUNTIME_STATES: [&str; 6] = [
     "PUBLIC",
     "ELIGIBLE_UNLISTED",
-    "DORMANT",
     "CANDIDATE",
     "LISTING_REVIEW",
     "LISTING_APPROVED",
@@ -101,6 +104,15 @@ impl CompanyCatalogCandidateErrorV1 {
 }
 
 /// 返回尚未被当前生命周期身份代表的公开目录公司编号。
+///
+/// 输入目录中的每一项先做非空校验；随后把所有当前公司身份映射成目录公司编号，避免同一
+/// 公司同时出现在生命周期列表和候选列表中。输出仅保留仍可公开显示的运行时状态，并过滤：
+///
+/// - `DORMANT` 目录占位项：没有真实生命周期身份时不能凭空出现在公司页；
+/// - 被同势力、同宽类语义行业条目覆盖的旧宽类回退项：这些行只服务旧身份和旧存档回退，
+///   不是另一家独立公司。
+///
+/// 返回结果按势力、宽类、公司编号稳定排序；该函数只读，不修改任何市场、账本或存档状态。
 pub fn company_catalog_candidates(
     catalog: &[CompanyCandidateCatalogEntryV1],
     identities: &[CompanyCandidateIdentityV1],
@@ -130,6 +142,7 @@ pub fn company_catalog_candidates(
         .filter(|entry| {
             VISIBLE_RUNTIME_STATES.contains(&entry.runtime_state.to_uppercase().as_str())
                 && !represented.contains(&entry.company_id)
+                && !legacy_entry_shadowed_by_sector_entry(entry, catalog)
         })
         .collect::<Vec<_>>();
     selected.sort_by(|left, right| {
@@ -149,6 +162,45 @@ pub fn company_catalog_candidates(
         .collect())
 }
 
+/// 判断旧宽类回退行是否已被同势力、同宽类的语义行业条目替代。
+///
+/// `company.sector.*` 是九行业目录的规范 profile 前缀。只要同一势力同一宽类下至少存在一条
+/// 语义行业条目，旧宽类行就只能用于回退旧身份，不能再作为独立候选展示；否则玩家会在开局
+/// 同时看到真实语义行业公司和一条永远不会挂牌的旧公司。这里不检查运行时状态，因为即使语义
+/// 行业条目当前为 `DORMANT`，它也仍然代表该类别已经被新目录契约接管。
+fn legacy_entry_shadowed_by_sector_entry(
+    entry: &CompanyCandidateCatalogEntryV1,
+    catalog: &[CompanyCandidateCatalogEntryV1],
+) -> bool {
+    if is_sector_profile_entry(entry) {
+        return false;
+    }
+    catalog.iter().any(|candidate| {
+        is_sector_profile_entry(candidate)
+            && candidate
+                .faction_id
+                .eq_ignore_ascii_case(entry.faction_id.trim())
+            && candidate
+                .category_id
+                .eq_ignore_ascii_case(entry.category_id.trim())
+    })
+}
+
+/// 以统一前缀识别语义行业目录行；前缀大小写归一化后比较，避免外部 CSV 的大小写差异。
+fn is_sector_profile_entry(entry: &CompanyCandidateCatalogEntryV1) -> bool {
+    entry
+        .profile_id
+        .trim()
+        .to_ascii_lowercase()
+        .starts_with(SECTOR_PROFILE_PREFIX)
+}
+
+/// 计算当前生命周期身份在目录中实际代表的公司编号。
+///
+/// `CatalogPortableCompany` 必须精确命中自身公司编号并校验目录来源字段；旧式
+/// `FactionSectorConsortium` 则先按规范化势力与行业匹配 `company.sector.<faction>.<sector>`，
+/// 只有没有对应语义行业行时才回退到同势力同宽类的旧行。该顺序与公司日投影的
+/// `find_for_faction_sector` 保持一致，避免先出现的旧宽类行错误吞掉语义行业身份。
 fn portable_company_id(
     identity: &CompanyCandidateIdentityV1,
     catalog: &[CompanyCandidateCatalogEntryV1],
@@ -198,10 +250,26 @@ fn portable_company_id(
     }
     let category = resolve_company_category(&identity.normalized_sector)
         .map_err(|_| CompanyCatalogCandidateErrorV1::InvalidSector)?;
-    let entry = catalog.iter().find(|entry| {
-        entry.faction_id.eq_ignore_ascii_case(&identity.faction_id)
-            && entry.category_id.eq_ignore_ascii_case(&category)
-    });
+    let expected_profile =
+        company_catalog_sector_profile_id(&identity.faction_id, &identity.normalized_sector);
+    let entry = catalog
+        .iter()
+        .find(|entry| {
+            is_sector_profile_entry(entry)
+                && entry.faction_id.eq_ignore_ascii_case(&identity.faction_id)
+                && entry.category_id.eq_ignore_ascii_case(&category)
+                && entry
+                    .profile_id
+                    .trim()
+                    .eq_ignore_ascii_case(&expected_profile)
+        })
+        .or_else(|| {
+            catalog.iter().find(|entry| {
+                !is_sector_profile_entry(entry)
+                    && entry.faction_id.eq_ignore_ascii_case(&identity.faction_id)
+                    && entry.category_id.eq_ignore_ascii_case(&category)
+            })
+        });
     let Some(entry) = entry else {
         return Ok(None);
     };
@@ -302,9 +370,90 @@ mod tests {
             catalog_origin: None,
         };
         let result = company_catalog_candidates(&catalog, &[identity]).expect("candidates");
-        assert_eq!(
-            result,
-            vec![public.company_id, dormant.company_id, eligible.company_id]
+        assert_eq!(result, vec![public.company_id, eligible.company_id]);
+        assert!(!result.contains(&dormant.company_id));
+    }
+
+    #[test]
+    fn sector_specific_identity_prefers_sector_row_over_earlier_legacy_row() {
+        let legacy = entry(
+            "red_stripe",
+            "industry",
+            "company.red_stripe.testament_industrial_group",
+            "PUBLIC",
+        );
+        let sector = entry(
+            "red_stripe",
+            "industry",
+            "company.sector.red_stripe.heavy_industry",
+            "ELIGIBLE_UNLISTED",
+        );
+        let catalog = vec![legacy.clone(), sector.clone()];
+        let identity = CompanyCandidateIdentityV1 {
+            company_id: legacy.company_id.clone(),
+            aggregation_kind: CompanyIdentityAggregationKindV1::FactionSectorConsortium,
+            faction_id: "red_stripe".to_owned(),
+            normalized_sector: "heavy_industry".to_owned(),
+            independent_market_id: None,
+            catalog_origin: None,
+        };
+        let candidates = company_catalog_candidates(&catalog, &[identity]).expect("candidates");
+        assert!(
+            candidates.is_empty(),
+            "语义行业身份应代表 sector 行，且旧宽类行不得作为独立候选漏出"
+        );
+    }
+
+    #[test]
+    fn legacy_fallback_is_not_visible_when_sector_entries_exist() {
+        let legacy = entry(
+            "red_stripe",
+            "industry",
+            "company.red_stripe.testament_industrial_group",
+            "PUBLIC",
+        );
+        let dormant_sector = entry(
+            "red_stripe",
+            "industry",
+            "company.sector.red_stripe.heavy_industry",
+            "DORMANT",
+        );
+        let catalog = vec![legacy, dormant_sector];
+        let candidates = company_catalog_candidates(&catalog, &[]).expect("candidates");
+        assert!(
+            candidates.is_empty(),
+            "旧宽类行已被语义行业目录接管，且 DORMANT 占位行不得在开局出现"
+        );
+    }
+
+    #[test]
+    fn dormant_sector_entry_requires_live_identity_to_be_present() {
+        let dormant_sector = entry(
+            "red_stripe_vower",
+            "industry",
+            "company.sector.red_stripe_vower.heavy_industry",
+            "DORMANT",
+        );
+        assert!(company_catalog_candidates(&[dormant_sector.clone()], &[])
+            .expect("candidates")
+            .is_empty());
+        let live_identity = CompanyCandidateIdentityV1 {
+            company_id: dormant_sector.company_id.clone(),
+            aggregation_kind: CompanyIdentityAggregationKindV1::CatalogPortableCompany,
+            faction_id: "red_stripe_vower".to_owned(),
+            normalized_sector: "heavy_industry".to_owned(),
+            independent_market_id: None,
+            catalog_origin: Some(CompanyCatalogOriginV1 {
+                source_mod_id: dormant_sector.source_mod_id.clone(),
+                faction_id: dormant_sector.faction_id.clone(),
+                category_id: dormant_sector.category_id.clone(),
+                profile_id: dormant_sector.profile_id.clone(),
+            }),
+        };
+        assert!(
+            company_catalog_candidates(&[dormant_sector], &[live_identity])
+                .expect("candidates")
+                .is_empty()
         );
     }
 

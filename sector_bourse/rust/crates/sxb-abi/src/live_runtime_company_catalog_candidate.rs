@@ -208,7 +208,7 @@ mod tests {
     #[test]
     fn projects_visible_entries_in_stable_order_without_identities() {
         let result = parse(&project_json(
-            r#"{"catalogEntries":[{"companyId":"company-b","profileId":"p-b","sourceModId":"m","factionId":"HeGemony","categoryId":"Industry","runtimeState":"PUBLIC"},{"companyId":"company-a","profileId":"p-a","sourceModId":"m","factionId":"hegemony","categoryId":"civil","runtimeState":"DORMANT"},{"companyId":"hidden","profileId":"p-h","sourceModId":"m","factionId":"hegemony","categoryId":"civil","runtimeState":"HIDDEN"}],"identities":[]}"#,
+            r#"{"catalogEntries":[{"companyId":"company-b","profileId":"p-b","sourceModId":"m","factionId":"HeGemony","categoryId":"Industry","runtimeState":"PUBLIC"},{"companyId":"company-a","profileId":"p-a","sourceModId":"m","factionId":"hegemony","categoryId":"civil","runtimeState":"ELIGIBLE_UNLISTED"},{"companyId":"dormant","profileId":"p-d","sourceModId":"m","factionId":"hegemony","categoryId":"resources","runtimeState":"DORMANT"},{"companyId":"hidden","profileId":"p-h","sourceModId":"m","factionId":"hegemony","categoryId":"civil","runtimeState":"HIDDEN"}],"identities":[]}"#,
         ));
         assert_eq!(result["status"], "PROJECTED");
         assert_eq!(result["companyIds"][0], "company-a");
