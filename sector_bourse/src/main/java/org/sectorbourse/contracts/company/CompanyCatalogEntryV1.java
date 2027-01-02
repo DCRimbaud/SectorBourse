@@ -157,8 +157,7 @@ public final class CompanyCatalogEntryV1 {
   /**
    * 返回当前语言的目录名称。
    *
-   * <p>玩家覆盖名优先；其次按稳定 CompanyId 查询已安装的 i18n 公司名语言包，未收录的
-   * 运行期随机公司继续使用条目自带的中英文基础名。语言包只影响显示，不进入业务哈希。
+   * <p>玩家覆盖名优先；其次按稳定 CompanyId 查询已安装的 i18n 公司名语言包，未收录的 运行期随机公司继续使用条目自带的中英文基础名。语言包只影响显示，不进入业务哈希。
    */
   public String displayName(String locale) {
     if (displayNameOverride != null) {

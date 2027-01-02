@@ -109,18 +109,15 @@ class CompanyCatalogResourceContractTest {
           "portable company id drifted: " + entry.profileId());
     }
     assertEquals(
-        new HashSet<String>(
-            Arrays.asList("civil", "resources", "industry", "medical_research")),
+        new HashSet<String>(Arrays.asList("civil", "resources", "industry", "medical_research")),
         categories(entries));
-    CompanyCatalogEntryV1 testament =
-        find(entries, "company.sector.red_stripe.heavy_industry");
+    CompanyCatalogEntryV1 testament = find(entries, "company.sector.red_stripe.heavy_industry");
     assertEquals("Red_stripe", testament.sourceModId());
     assertEquals("red_stripe", testament.factionId());
     assertEquals("圣约工业集团", testament.chineseName());
     assertEquals("Testament Industrial Group", testament.englishName());
     assertEquals("TIG", testament.ticker());
-    CompanyCatalogEntryV1 vower =
-        find(entries, "company.sector.red_stripe_vower.heavy_industry");
+    CompanyCatalogEntryV1 vower = find(entries, "company.sector.red_stripe_vower.heavy_industry");
     assertEquals("Red_stripe", vower.sourceModId());
     assertEquals("red_stripe_vower", vower.factionId());
     assertEquals("折桅船舶", vower.chineseName());

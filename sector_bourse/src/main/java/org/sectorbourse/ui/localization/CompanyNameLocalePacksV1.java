@@ -22,9 +22,8 @@ public final class CompanyNameLocalePacksV1 {
   /**
    * 解析公司显示名。
    *
-   * <p>只有 canonical 语言包确实包含该 CompanyId 时才走语言包，运行期动态生成且尚未进入任何
-   * 语言包的公司继续使用调用方提供的中英文基础名，避免拼出不存在或空白的 key。语言父级回退
-   * 由 UiLocalizationCatalog 负责，因此新增 partial locale 时未翻译条目自动回退英文 canonical。
+   * <p>只有 canonical 语言包确实包含该 CompanyId 时才走语言包，运行期动态生成且尚未进入任何 语言包的公司继续使用调用方提供的中英文基础名，避免拼出不存在或空白的
+   * key。语言父级回退 由 UiLocalizationCatalog 负责，因此新增 partial locale 时未翻译条目自动回退英文 canonical。
    */
   public static String resolve(
       String companyId, String locale, String chineseFallback, String englishFallback) {

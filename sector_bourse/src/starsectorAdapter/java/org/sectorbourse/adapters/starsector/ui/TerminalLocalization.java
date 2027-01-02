@@ -72,13 +72,14 @@ public final class TerminalLocalization {
 
   private static UiLocalizationCatalog loadCatalog() throws IOException {
     // Starsector 脚本 classloader 禁止直接访问 classpath 资源；使用游戏自有读取器，同时解析已启用 Mod 目录中的文件。
-    UiLocalizationCatalog catalog = UiLocalizationLoader.load(
-        new UiLocalizationLoader.ResourceReader() {
-          @Override
-          public String read(String path) throws IOException {
-            return Global.getSettings().loadText(path);
-          }
-        });
+    UiLocalizationCatalog catalog =
+        UiLocalizationLoader.load(
+            new UiLocalizationLoader.ResourceReader() {
+              @Override
+              public String read(String path) throws IOException {
+                return Global.getSettings().loadText(path);
+              }
+            });
     // 公司目录 DTO 不持有终端对象；把同一只读语言目录发布给显示名解析桥，避免 DTO 反向读取游戏 API。
     CompanyNameLocalePacksV1.install(catalog);
     return catalog;
