@@ -1095,9 +1095,48 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
       if (!entry.isPresent()) {
         throw new IllegalStateException("projected catalog candidate is missing: " + companyId);
       }
-      result.add(entry.get());
+      CompanyCatalogEntryV1 candidate = entry.get();
+      // 目录候选是展示层可见事实，只做后置契约观察，不在 UI 侧修复公司归属或改写列表。
+      // 休眠占位行若漏到候选列表，会让未经营公司开局凭空出现；旧宽类行在已有语义行业
+      // 条目时漏出，则会把回退公司当成第二家真实公司，必须留下可定位的稳定诊断码。
+      if ("DORMANT".equalsIgnoreCase(candidate.runtimeState())) {
+        SectorBourseDiagnosticLog.error(
+            LOG,
+            "SXB-CATALOG-DORMANT-CANDIDATE",
+            "companyId="
+                + candidate.companyId()
+                + ";factionId="
+                + candidate.factionId()
+                + ";profileId="
+                + candidate.profileId());
+      }
+      if (!candidate.profileId().startsWith("company.sector.")
+          && hasSectorCatalogEntry(candidate.factionId(), candidate.categoryId())) {
+        SectorBourseDiagnosticLog.error(
+            LOG,
+            "SXB-CATALOG-LEGACY-CANDIDATE",
+            "companyId="
+                + candidate.companyId()
+                + ";factionId="
+                + candidate.factionId()
+                + ";profileId="
+                + candidate.profileId());
+      }
+      result.add(candidate);
     }
     return result;
+  }
+
+  /** 判断同一势力、同一宽类是否已有语义行业目录行；仅用于候选可见性后置诊断。 */
+  private boolean hasSectorCatalogEntry(String factionId, String categoryId) {
+    for (CompanyCatalogEntryV1 entry : companyCatalog.entries()) {
+      if (entry.profileId().startsWith("company.sector.")
+          && entry.factionId().equalsIgnoreCase(factionId)
+          && entry.categoryId().equalsIgnoreCase(categoryId)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   Optional<CompanyCatalogEntryV1> selectedCatalogCompanyEntry() {
