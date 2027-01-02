@@ -78,6 +78,17 @@ python tools/naming/render_company_name_locale_packs.py --check
 
 语言参数只影响显示文本，不写入市场、账户、订单、公司、存档或业务哈希。不要为新增语言新增业务枚举、存档字段或 Rust 分支。
 
+## 语言如何生效
+
+默认配置 `display.language = auto`，运行期按以下顺序选择区域：
+
+1. 游戏区域覆盖值或核心本地化包 `localization_version.json` 只要声明为简体中文，就使用 `zh-Hans`；
+2. 否则优先使用核心本地化包声明的有效区域；
+3. 没有本地化包声明时使用游戏区域覆盖值；
+4. 两者都不可用时回退 `en-US`。
+
+因此新增第三语言时，除了把语言加入 `catalog.json`，还需要让游戏区域覆盖值或本地化包声明为该语言的规范标签（例如 `ja-JP`）。LunaLib 玩家设置页不提供单独语言选择，`display.language` 只是兼容保留的内部回退项。安装包元数据中的语言只影响 `mod_info.json` 展示，不会反向决定运行期界面语言。
+
 ## 公司名称语言包
 
 已适配势力的固定公司名按稳定 `CompanyId` 放入各语言的 `company-names.json` 分片，键名为

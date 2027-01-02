@@ -18,7 +18,7 @@
 
 | 配置 | 作用 |
 |---|---|
-| `display.language` | 界面语言（自动 / 英文 / 简体中文） |
+| `display.language` | 兼容保留的内部回退项；默认 `auto` 跟随游戏区域与本地化包声明，LunaLib 不提供单独语言选择 |
 | `display.directionColorConvention` | 涨跌方向配色口径（中国市场红涨绿跌 / 国际市场绿涨红跌） |
 | `display.abbreviateLargeCreditAmounts` | 大额信用点缩写显示 |
 | `display.initialWorkspace` | 启动后默认工作区 |
@@ -129,7 +129,7 @@
 
 ## 6. 建议的配置流程
 
-1. 正常游玩前，在 LunaLib 里确认语言、涨跌颜色、显示密度与交易默认数量。
+1. 正常游玩前，在 LunaLib 里确认涨跌配色、终端外观、大额缩写、初始工作区、交易默认数量与诊断开关；界面语言自动跟随游戏，不在本模组面板单独选择，列表密度由终端布局固定。
 2. 使用保证金或做空前，确认 `trading.marginLongEnabled`、`shortSellingEnabled` 与 `maximumLeverage`；
    测试版默认上限与权威硬上限以游戏内界面显示为准。
 3. 想自定义玩家公司名时，修改 `companyNames.*` 或显示名覆盖；只影响显示，不影响稳定 ID。

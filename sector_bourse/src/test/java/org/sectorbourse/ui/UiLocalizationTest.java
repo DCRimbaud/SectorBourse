@@ -150,6 +150,8 @@ class UiLocalizationTest {
     assertEquals(UiLocale.SIMPLIFIED_CHINESE, UiLocale.normalizeOrNull("简体中文"));
     assertEquals(UiLocale.SIMPLIFIED_CHINESE, UiLocale.resolveAutoLocale("en_US", "zh-Hans"));
     assertEquals(UiLocale.SIMPLIFIED_CHINESE, UiLocale.resolveAutoLocale("zh_CN", "en-US"));
+    assertEquals("ja-JP", UiLocale.resolveAutoLocale("ja_JP", ""));
+    assertEquals("ja-JP", UiLocale.resolveAutoLocale("en_US", "ja-JP"));
     assertEquals(UiLocale.CANONICAL, UiLocale.resolveAutoLocale("en_US", "en-US"));
     assertEquals(UiLocale.CANONICAL, UiLocale.resolveAutoLocale("", ""));
     assertEquals("总览", catalog.resolve("zh_CN", "sxb.ui.nav.overview").text());
