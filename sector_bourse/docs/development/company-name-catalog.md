@@ -1010,15 +1010,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | orks | 岩脊工业集团 | Rokridge Industries | RKI | industry | company.orks.rokridge_industries | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | orks | 岩脉医疗队 | Rockline Medical | ADC | medical_research | company.orks.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | orks | 布塔赫新业联合体 | Bultach Ventures | ADD | frontier | company.orks.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| orks | 布塔科技 | Bultach Technologies | BUL | industry | company.sector.orks.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| orks | 粗麦生活系统 | Roughgrain Living | ROL | civil | company.sector.orks.consumer_goods | 语义行业：消费品（consumer_goods） |
+| orks | 布塔实验室 | Bultach Labs | BUL | industry | company.sector.orks.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| orks | 粗麦公社 | Roughgrain Commune | RCO | civil | company.sector.orks.consumer_goods | 语义行业：消费品（consumer_goods） |
 | orks | 地火能源 | Underfire Energy | UND | resources | company.sector.orks.energy_processing | 语义行业：能源加工（energy_processing） |
-| orks | 岩群舰队勤务 | Rockflotilla Services | SER | civil | company.sector.orks.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| orks | 岩灶食品 | Rockhearth Foods | ROF | civil | company.sector.orks.food_production | 语义行业：食品生产（food_production） |
-| orks | 岩脊重工集团 | Rokridge Heavy Industries | ROH | industry | company.sector.orks.heavy_industry | 语义行业：重工业（heavy_industry） |
-| orks | 碎石医疗所 | Rubble Medical | RUB | medical_research | company.sector.orks.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| orks | 岩垒矿业集团 | Rokworks Mining | ROK | resources | company.sector.orks.mining | 语义行业：采矿（mining） |
-| orks | 熔岩材料工业 | Lavacast Materials | LAV | resources | company.sector.orks.refining | 语义行业：精炼（refining） |
+| orks | 岩群航务 | Rockflotilla Marine | ROM | civil | company.sector.orks.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| orks | 岩灶食品社 | Rockhearth Foodworks | ROF | civil | company.sector.orks.food_production | 语义行业：食品生产（food_production） |
+| orks | 岩脊重工集团 | Rokridge Industries Group | RGI | industry | company.sector.orks.heavy_industry | 语义行业：重工业（heavy_industry） |
+| orks | 碎石医院 | Rubble Hospital | RUB | medical_research | company.sector.orks.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| orks | 岩垒矿业 | Rokworks Mining | ROK | resources | company.sector.orks.mining | 语义行业：采矿（mining） |
+| orks | 熔岩铸造 | Lavacast Foundry | LAV | resources | company.sector.orks.refining | 语义行业：精炼（refining） |
 
 #### [Polaris_Prime.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Polaris_Prime.csv) · 北极星之首（Polaris Prime）
 
@@ -1029,14 +1029,14 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | plsp | 寒矢系统集团 | Cryovector Systems | CVS | industry | company.plsp.cryovector_systems | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | plsp | 寒区生医中心 | Coldfield Biomedical | ADE | medical_research | company.plsp.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | plsp | 北极新业系统 | Polaris Ventures | ADF | frontier | company.plsp.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| plsp | 霜轨智能系统 | Frostrail Technologies | FRT | industry | company.sector.plsp.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| plsp | 寒居生活科技 | Frosthome Living | FRL | civil | company.sector.plsp.consumer_goods | 语义行业：消费品（consumer_goods） |
-| plsp | 冰核能源系统 | Cryocore Energy | CRE | resources | company.sector.plsp.energy_processing | 语义行业：能源加工（energy_processing） |
-| plsp | 北境舰队勤务 | Norward Fleet Services | NOF | civil | company.sector.plsp.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| plsp | 静雪食品 | Hushsnow Foods | HUF | civil | company.sector.plsp.food_production | 语义行业：食品生产（food_production） |
-| plsp | 寒矢重工装备 | Cryovector Heavy Industries | CRH | industry | company.sector.plsp.heavy_industry | 语义行业：重工业（heavy_industry） |
-| plsp | 冻土医疗中心 | Permafield Medical | PEM | medical_research | company.sector.plsp.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| plsp | 极星矿业集团 | Guiding Star Mining | GUI | resources | company.sector.plsp.mining | 语义行业：采矿（mining） |
+| plsp | 霜轨实验室 | Frostrail Labs | FRO | industry | company.sector.plsp.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| plsp | 寒区百货 | Coldfield Goods | CGO | civil | company.sector.plsp.consumer_goods | 语义行业：消费品（consumer_goods） |
+| plsp | 冰核能源 | Cryocore Energy | CRE | resources | company.sector.plsp.energy_processing | 语义行业：能源加工（energy_processing） |
+| plsp | 北境航务 | Norward Marine | NOM | civil | company.sector.plsp.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| plsp | 静雪食品厂 | Hushsnow Foods | HUF | civil | company.sector.plsp.food_production | 语义行业：食品生产（food_production） |
+| plsp | 开阳重工集团 | Alkaid Industries Group | ALK | industry | company.sector.plsp.heavy_industry | 语义行业：重工业（heavy_industry） |
+| plsp | 冻土医院 | Permafield Hospital | PEH | medical_research | company.sector.plsp.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| plsp | 天枢矿业 | Tianshu Mining | TIA | resources | company.sector.plsp.mining | 语义行业：采矿（mining） |
 | plsp | 冷锻材料 | Coldforge Materials | CMA | resources | company.sector.plsp.refining | 语义行业：精炼（refining） |
 
 #### [Red_stripe.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Red_stripe.csv) · 红条骑士团
@@ -1053,24 +1053,24 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | red_stripe_vower | 断桅船台 | Brokenmast Slipways | BMS | industry | company.red_stripe_vower.vowbound_industrial_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | red_stripe_vower | 苦修野战医团 | Ascetic Field Medical Corps | AFC | medical_research | company.red_stripe_vower.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | red_stripe_vower | 破誓控股 | Oathbreak Holdings | OBH | frontier | company.red_stripe_vower.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| red_stripe | 真理科技系统 | Veritas Technologies | VET | industry | company.sector.red_stripe.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| red_stripe | 诚居生活服务 | Creedhome Living | CRL | civil | company.sector.red_stripe.consumer_goods | 语义行业：消费品（consumer_goods） |
+| red_stripe | 真理研究院 | Veritas Institute | VIN | industry | company.sector.red_stripe.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| red_stripe | 诚居生活 | Creedhome Living | CRL | civil | company.sector.red_stripe.consumer_goods | 语义行业：消费品（consumer_goods） |
 | red_stripe | 誓焰能源 | Vowflame Energy | VOE | resources | company.sector.red_stripe.energy_processing | 语义行业：能源加工（energy_processing） |
-| red_stripe | 红誓舰队勤务 | Redvow Fleet Services | RFL | civil | company.sector.red_stripe.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| red_stripe | 穗信食品 | Grainfaith Foods | FOO | civil | company.sector.red_stripe.food_production | 语义行业：食品生产（food_production） |
-| red_stripe | 约盾重工装备 | Pactshield Heavy Industries | PAH | industry | company.sector.red_stripe.heavy_industry | 语义行业：重工业（heavy_industry） |
-| red_stripe | 怜悯医疗中心 | Mercyside Medical | MEM | medical_research | company.sector.red_stripe.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| red_stripe | 誓岩矿业集团 | Vowrock Mining | VOM | resources | company.sector.red_stripe.mining | 语义行业：采矿（mining） |
-| red_stripe | 圣卷材料 | Scrollsteel Materials | CRO | resources | company.sector.red_stripe.refining | 语义行业：精炼（refining） |
-| red_stripe_vower | 苦修科技系统 | Ascetic Technologies | ASC | industry | company.sector.red_stripe_vower.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| red_stripe_vower | 归庭生活科技 | Reclaim Living | RLI | civil | company.sector.red_stripe_vower.consumer_goods | 语义行业：消费品（consumer_goods） |
+| red_stripe | 红誓航务 | Redvow Marine | EDV | civil | company.sector.red_stripe.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| red_stripe | 穗信食品行 | Grainfaith Foodworks | FOO | civil | company.sector.red_stripe.food_production | 语义行业：食品生产（food_production） |
+| red_stripe | 圣约工业 | Testament Industries | TES | industry | company.sector.red_stripe.heavy_industry | 语义行业：重工业（heavy_industry） |
+| red_stripe | 怜悯医院 | Mercyside Hospital | MEH | medical_research | company.sector.red_stripe.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| red_stripe | 誓岩矿业 | Vowrock Mining | VOM | resources | company.sector.red_stripe.mining | 语义行业：采矿（mining） |
+| red_stripe | 圣卷冶金 | Scrollsteel Metallurgy | SME | resources | company.sector.red_stripe.refining | 语义行业：精炼（refining） |
+| red_stripe_vower | 苦修实验室 | Ascetic Labs | ASC | industry | company.sector.red_stripe_vower.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| red_stripe_vower | 归庭生活 | Reclaim Living | RLI | civil | company.sector.red_stripe_vower.consumer_goods | 语义行业：消费品（consumer_goods） |
 | red_stripe_vower | 余烬动力 | Ashen Power | APO | resources | company.sector.red_stripe_vower.energy_processing | 语义行业：能源加工（energy_processing） |
-| red_stripe_vower | 誓砧舰队勤务 | Oathforge Fleet Services | OAT | civil | company.sector.red_stripe_vower.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| red_stripe_vower | 归曙农产 | Dawnreturn Agrifoods | DAA | civil | company.sector.red_stripe_vower.food_production | 语义行业：食品生产（food_production） |
-| red_stripe_vower | 折桅重工装备 | Brokenkeel Heavy Industries | BRH | industry | company.sector.red_stripe_vower.heavy_industry | 语义行业：重工业（heavy_industry） |
-| red_stripe_vower | 赎罪医疗院 | Penance Medical | PME | medical_research | company.sector.red_stripe_vower.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| red_stripe_vower | 砾誓矿业集团 | Gravelvow Mining | GRM | resources | company.sector.red_stripe_vower.mining | 语义行业：采矿（mining） |
-| red_stripe_vower | 断梁材料实验室 | Brokenbeam Materials | BRO | resources | company.sector.red_stripe_vower.refining | 语义行业：精炼（refining） |
+| red_stripe_vower | 旧誓航务 | Oldoath Marine | OLM | civil | company.sector.red_stripe_vower.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| red_stripe_vower | 归曙农社 | Dawnreturn Farms | DFA | civil | company.sector.red_stripe_vower.food_production | 语义行业：食品生产（food_production） |
+| red_stripe_vower | 折桅船厂 | Brokenmast Shipyard | BSH | industry | company.sector.red_stripe_vower.heavy_industry | 语义行业：重工业（heavy_industry） |
+| red_stripe_vower | 赎罪医院 | Penance Hospital | HOS | medical_research | company.sector.red_stripe_vower.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| red_stripe_vower | 砾誓矿业 | Gravelvow Mining | GRM | resources | company.sector.red_stripe_vower.mining | 语义行业：采矿（mining） |
+| red_stripe_vower | 断梁材料 | Brokenbeam Materials | BRO | resources | company.sector.red_stripe_vower.refining | 语义行业：精炼（refining） |
 
 #### [roider.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/roider.csv) · 星岩工会
 
@@ -1100,15 +1100,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | SCY | 根界轨道工坊 | Worldroot Orbital Works | WRC | industry | company.scy.worldroot_research_cooperative | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | SCY | 根界生医系统 | Worldroot Biomedical | ADH | medical_research | company.scy.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | SCY | 根界新业研究 | Worldroot Ventures | ADI | frontier | company.scy.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| SCY | 根网智能系统 | Rootgrid Systems | RSY | industry | company.sector.scy.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| SCY | 树居生活科技 | Treehome Living | TRL | civil | company.sector.scy.consumer_goods | 语义行业：消费品（consumer_goods） |
-| SCY | 根能动力 | Rootcore Energy | ROE | resources | company.sector.scy.energy_processing | 语义行业：能源加工（energy_processing） |
-| SCY | 枝航舰队勤务 | Branchfleet Services | BRS | civil | company.sector.scy.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| SCY | 根穗食品 | Rootgrain Foods | OOT | civil | company.sector.scy.food_production | 语义行业：食品生产（food_production） |
-| SCY | 枝构重工集团 | Branchworks Heavy Industries | BRA | industry | company.sector.scy.heavy_industry | 语义行业：重工业（heavy_industry） |
-| SCY | 森芯生命科学 | Forestcore Biosciences | FOB | medical_research | company.sector.scy.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| SCY | 根脉矿业集团 | Rootvein Mining | OTV | resources | company.sector.scy.mining | 语义行业：采矿（mining） |
-| SCY | 年轮材料实验室 | Ringwood Materials | ING | resources | company.sector.scy.refining | 语义行业：精炼（refining） |
+| SCY | 世界树实验室 | Yggdrasill Labs | YGG | industry | company.sector.scy.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| SCY | 树居生活社 | Treehome Society | TSO | civil | company.sector.scy.consumer_goods | 语义行业：消费品（consumer_goods） |
+| SCY | 根能动力 | Rootcore Power | ROP | resources | company.sector.scy.energy_processing | 语义行业：能源加工（energy_processing） |
+| SCY | 枝航勤务 | Branchfleet Services | BRS | civil | company.sector.scy.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| SCY | 根穗合作社 | Rootgrain Cooperative | OOT | civil | company.sector.scy.food_production | 语义行业：食品生产（food_production） |
+| SCY | 赫菲斯托斯船厂 | Hephaestus Shipyard | HEP | industry | company.sector.scy.heavy_industry | 语义行业：重工业（heavy_industry） |
+| SCY | 森芯生物 | Forestcore Bio | FOB | medical_research | company.sector.scy.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| SCY | 根脉采掘 | Rootvein Extraction | ROE | resources | company.sector.scy.mining | 语义行业：采矿（mining） |
+| SCY | 年轮材料 | Ringwood Materials | ING | resources | company.sector.scy.refining | 语义行业：精炼（refining） |
 
 #### [SGB.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/SGB.csv) · 链戍集团军
 
@@ -1119,15 +1119,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | SGB | 链卫安保集团 | Chainward Security Group | CWG | industry | company.sgb.chainward_security_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | SGB | 链医勤务系统 | Chainmed Service Systems | ADK | medical_research | company.sgb.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | SGB | 链戍新业集团 | Shackles Ventures | ADL | frontier | company.sgb.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| SGB | 链网科技系统 | Chainmesh Technologies | CHT | industry | company.sector.sgb.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| SGB | 戍堡生活服务 | Bastionline Living | BAL | civil | company.sector.sgb.consumer_goods | 语义行业：消费品（consumer_goods） |
+| SGB | 链网实验室 | Chainmesh Labs | CHL | industry | company.sector.sgb.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| SGB | 戍堡服务社 | Bastionline Services | BSE | civil | company.sector.sgb.consumer_goods | 语义行业：消费品（consumer_goods） |
 | SGB | 栅能动力 | Gridlock Power | GRI | resources | company.sector.sgb.energy_processing | 语义行业：能源加工（energy_processing） |
-| SGB | 监航舰队勤务 | Watchchain Fleet Services | ATC | civil | company.sector.sgb.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| SGB | 监航勤务集团 | Watchchain Services Group | WGS | civil | company.sector.sgb.fleet_services | 语义行业：舰队勤务（fleet_services） |
 | SGB | 锁穗食品 | Chainsheaf Foods | CHA | civil | company.sector.sgb.food_production | 语义行业：食品生产（food_production） |
-| SGB | 枷铸重工装备 | Shackleforge Heavy Industries | IND | industry | company.sector.sgb.heavy_industry | 语义行业：重工业（heavy_industry） |
-| SGB | 链甲医疗所 | Chainmed Clinic | CHC | medical_research | company.sector.sgb.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| SGB | 链轨矿业集团 | Chainrail Mining | CHM | resources | company.sector.sgb.mining | 语义行业：采矿（mining） |
-| SGB | 锁钢材料实验室 | Locksteel Materials | LOC | resources | company.sector.sgb.refining | 语义行业：精炼（refining） |
+| SGB | 枷铸重工集团 | Shackleforge Industries Group | SGI | industry | company.sector.sgb.heavy_industry | 语义行业：重工业（heavy_industry） |
+| SGB | 链甲诊所 | Chainmed Clinic | CHC | medical_research | company.sector.sgb.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| SGB | 链轨矿业 | Chainrail Mining | CHM | resources | company.sector.sgb.mining | 语义行业：采矿（mining） |
+| SGB | 锁钢材料 | Locksteel Materials | LOC | resources | company.sector.sgb.refining | 语义行业：精炼（refining） |
 
 #### [shadow_ships.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/shadow_ships.csv) · 暗影重建局（WISP版）
 
@@ -1176,15 +1176,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | Imperium_of_Man | 维拉工业集团 | Veyra Industrial Group | VEI | industry | company.imperium_of_man.veyra_industrial_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | Imperium_of_Man | 以太系统集团 | Aetheric Systems Group | ASG | medical_research | company.imperium_of_man.aetheric_systems_group | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | Imperium_of_Man | 人类帝国诺维斯 | Novus Ventures Group | AAN | frontier | company.imperium_of_man.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| Imperium_of_Man | 机魂科技 | Machinspirit Technologies | MTE | industry | company.sector.imperium_of_man.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| Imperium_of_Man | 帝舍生活服务 | Regia Living | EGI | civil | company.sector.imperium_of_man.consumer_goods | 语义行业：消费品（consumer_goods） |
+| Imperium_of_Man | 机魂实验室 | Machinspirit Labs | MAL | industry | company.sector.imperium_of_man.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| Imperium_of_Man | 帝舍家居 | Regia Home | REH | civil | company.sector.imperium_of_man.consumer_goods | 语义行业：消费品（consumer_goods） |
 | Imperium_of_Man | 神烛能源 | Votive Energy | VOT | resources | company.sector.imperium_of_man.energy_processing | 语义行业：能源加工（energy_processing） |
-| Imperium_of_Man | 星诏舰队勤务 | Starwrit Fleet Services | TAR | civil | company.sector.imperium_of_man.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| Imperium_of_Man | 诺仓食品 | Novgranary Foods | OVG | civil | company.sector.imperium_of_man.food_production | 语义行业：食品生产（food_production） |
-| Imperium_of_Man | 铁权重工装备集团 | Ironsee Heavy Industries | IRH | industry | company.sector.imperium_of_man.heavy_industry | 语义行业：重工业（heavy_industry） |
-| Imperium_of_Man | 圣愈医疗科技 | Sanctcare Medical | CTC | medical_research | company.sector.imperium_of_man.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| Imperium_of_Man | 赤钯矿业集团 | Redpall Mining | EDP | resources | company.sector.imperium_of_man.mining | 语义行业：采矿（mining） |
-| Imperium_of_Man | 圣钢材料实验室 | Sanctsteel Materials | NCT | resources | company.sector.imperium_of_man.refining | 语义行业：精炼（refining） |
+| Imperium_of_Man | 星诏航务 | Starwrit Marine | SMA | civil | company.sector.imperium_of_man.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| Imperium_of_Man | 诺仓农业社 | Novgranary Farms | NOV | civil | company.sector.imperium_of_man.food_production | 语义行业：食品生产（food_production） |
+| Imperium_of_Man | 铁权重工集团 | Ironsee Industries Group | IGI | industry | company.sector.imperium_of_man.heavy_industry | 语义行业：重工业（heavy_industry） |
+| Imperium_of_Man | 圣愈医院 | Sanctcare Hospital | SAH | medical_research | company.sector.imperium_of_man.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| Imperium_of_Man | 赤钯矿业 | Redpall Mining | EDP | resources | company.sector.imperium_of_man.mining | 语义行业：采矿（mining） |
+| Imperium_of_Man | 圣钢材料 | Sanctsteel Materials | NCT | resources | company.sector.imperium_of_man.refining | 语义行业：精炼（refining） |
 
 #### [stardustventures.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/stardustventures.csv) · 星尘风险投资公司（星尘冒险船包）
 
@@ -1214,15 +1214,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | sylphon | 风轨工业集团 | Sylph Rail Industries | SYR | industry | company.sylphon.sylphon_research_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | sylphon | 风栖生医系统 | Sylph Biomedical | ADN | medical_research | company.sylphon.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | sylphon | 希尔芬新业研究 | Sylphon Ventures | ADO | frontier | company.sylphon.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| sylphon | 风铃科技系统 | Windbell Technologies | WIT | industry | company.sector.sylphon.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| sylphon | 铃居生活科技 | Bellhome Living | BEL | civil | company.sector.sylphon.consumer_goods | 语义行业：消费品（consumer_goods） |
+| sylphon | 希尔芬实验室 | Sylphon Labs | SYL | industry | company.sector.sylphon.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| sylphon | 铃居生活 | Bellhome Living | BEL | civil | company.sector.sylphon.consumer_goods | 语义行业：消费品（consumer_goods） |
 | sylphon | 风轨动力 | Windrail Power | WIP | resources | company.sector.sylphon.energy_processing | 语义行业：能源加工（energy_processing） |
-| sylphon | 轻风舰队勤务 | Zephyrfleet Services | ZEP | civil | company.sector.sylphon.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| sylphon | 轻风航务 | Zephyrfleet Marine | ZEP | civil | company.sector.sylphon.fleet_services | 语义行业：舰队勤务（fleet_services） |
 | sylphon | 风麦食品 | Windgrain Foods | WIF | civil | company.sector.sylphon.food_production | 语义行业：食品生产（food_production） |
-| sylphon | 气动重工装备 | Aeroforge Heavy Industries | AER | industry | company.sector.sylphon.heavy_industry | 语义行业：重工业（heavy_industry） |
-| sylphon | 清息医疗中心 | Calmbreath Medical | ALM | medical_research | company.sector.sylphon.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| sylphon | 气流矿业集团 | Aircurrent Mining | AIR | resources | company.sector.sylphon.mining | 语义行业：采矿（mining） |
-| sylphon | 风晶材料实验室 | Galecrystal Materials | GAL | resources | company.sector.sylphon.refining | 语义行业：精炼（refining） |
+| sylphon | 气动重工集团 | Aeroforge Industries Group | AER | industry | company.sector.sylphon.heavy_industry | 语义行业：重工业（heavy_industry） |
+| sylphon | 清息医院 | Calmbreath Hospital | CAL | medical_research | company.sector.sylphon.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| sylphon | 气流矿业 | Aircurrent Mining | AIR | resources | company.sector.sylphon.mining | 语义行业：采矿（mining） |
+| sylphon | 风晶材料 | Galecrystal Materials | GAL | resources | company.sector.sylphon.refining | 语义行业：精炼（refining） |
 
 #### [TouchOfVanilla_vri.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/TouchOfVanilla_vri.csv) · 沃兰缇亚归复局
 
