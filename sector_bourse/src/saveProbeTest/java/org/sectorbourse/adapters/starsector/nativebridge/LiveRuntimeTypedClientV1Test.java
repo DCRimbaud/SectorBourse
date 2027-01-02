@@ -355,6 +355,16 @@ class LiveRuntimeTypedClientV1Test {
     }
   }
 
+  @Test
+  void ownerWaitDeadlineReturnsFalseInsteadOfBlockingForever() {
+    CountDownLatch neverReleased = new CountDownLatch(1);
+
+    assertFalse(LiveRuntimeDomainAdapterV1.awaitUninterruptibly(neverReleased, 20_000_000L));
+
+    neverReleased.countDown();
+    assertTrue(LiveRuntimeDomainAdapterV1.awaitUninterruptibly(neverReleased, 20_000_000L));
+  }
+
   private static LiveRuntimeTypedClientV1 bootstrapWithTransport(ResponseFactory factory) {
     LiveRuntimeTypedClientV1.Transport transport =
         (handleId, operation, body, context, diagnosticSessionHandleId) -> {

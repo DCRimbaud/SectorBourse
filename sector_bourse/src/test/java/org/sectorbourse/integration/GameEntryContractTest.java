@@ -597,6 +597,10 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
                 + "RustTradingAuthorityV1.java");
+    String liveAdapter =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+                + "LiveRuntimeDomainAdapterV1.java");
     assertFalse(authority.contains("marketSource"));
     assertFalse(authority.contains("canSafelyRebootstrap"));
     assertFalse(authority.contains("sxb-restore-align-"));
@@ -614,6 +618,12 @@ class GameEntryContractTest {
     assertFalse(authority.contains("restoreCommittedRequest("));
     assertTrue(authority.contains("cashSession.advanceMarketSession("));
     assertTrue(authority.contains("cashSession.liveRuntimeClient()"));
+    assertTrue(authority.contains("WORKER_STALL_TIMEOUT_NANOS"));
+    assertTrue(authority.contains("SXB-MARKET-WORKER-TIMEOUT"));
+    assertTrue(authority.contains("ownerWaitTimedOut()"));
+    assertTrue(liveAdapter.contains("SXB-Market-Hang-Watchdog"));
+    assertTrue(liveAdapter.contains("SXB-LIVE-HANDLE-TIMEOUT"));
+    assertTrue(liveAdapter.contains("quarantinedAfterWorkerTimeout"));
     assertTrue(authority.contains("public static boolean isTerminalRecoveryFailure"));
     assertTrue(plugin.contains("campaignSession.rustAuthorityRebindTerminal"));
     assertTrue(plugin.contains("adoptRustTradingAuthority(session, authority, true)"));

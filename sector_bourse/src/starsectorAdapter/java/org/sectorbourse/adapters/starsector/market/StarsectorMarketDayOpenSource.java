@@ -268,6 +268,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     long startedNanos = System.nanoTime();
     List<String> instrumentIds =
         mergeDayOpenInstrumentIds(requestedInstrumentIds, inputs.selections.keySet());
+    logDayTiming("ctx=day-participants-start day=" + targetDay + " lanes=" + instrumentIds.size());
     long participantsStartedNanos = System.nanoTime();
     List<SxbMarketAdvanceRawDayOpenLaneDtoV1T> lanes =
         new ArrayList<SxbMarketAdvanceRawDayOpenLaneDtoV1T>();

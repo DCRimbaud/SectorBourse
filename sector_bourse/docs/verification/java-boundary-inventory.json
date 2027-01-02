@@ -17,7 +17,7 @@
     "productionFiles": 658,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 209428,
+    "totalLines": 209636,
     "categories": {
       "delete-legacy": 2,
       "host-required": 376,
@@ -3558,7 +3558,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/StarsectorMarketDayOpenSource.java",
       "package": "org.sectorbourse.adapters.starsector.market",
       "className": "StarsectorMarketDayOpenSource",
-      "lineCount": 712,
+      "lineCount": 713,
       "category": "host-required",
       "owner": "WP1/CLK-01",
       "reason": "Starsector clock hook, catch-up script, or day-open wrapper observes host campaign time and must stay thin."
@@ -3630,7 +3630,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/LiveRuntimeDomainAdapterV1.java",
       "package": "org.sectorbourse.adapters.starsector.nativebridge",
       "className": "LiveRuntimeDomainAdapterV1",
-      "lineCount": 7609,
+      "lineCount": 7764,
       "category": "host-required",
       "owner": "WP1/WP3",
       "reason": "Owner-thread typed FlatBuffers transport, handle lifecycle, and generated DTO mapping only; framing, dispatch, business rules, and error semantics remain authoritative in Rust."
@@ -3783,7 +3783,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/RustTradingAuthorityV1.java",
       "package": "org.sectorbourse.adapters.starsector.nativebridge",
       "className": "RustTradingAuthorityV1",
-      "lineCount": 2099,
+      "lineCount": 2151,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Owner-thread live handle bridge, fail-closed error mapping, read port, or immutable DTO boundary only; day-end plans, fund/commodity rules, and state transitions live in Rust."

@@ -3,7 +3,10 @@
  * 边界：Java 只提供原始日开观察与公司观察输入，不再持有可写的第二套报价、tick 或日游标。
  * 失败语义：任一 fence、推进、快照或 native 闭包失败都设置写锁并停止后续交易。
  * 线程与异步：全部 owner 决策仍在战役主线程；市场日切允许单一 worker 在一次性 handle 租约内
- * 完成无状态投影与 ABI117 提交，主线程只在完成后归并、发布基金/商品并进入同一失败策略。
+ * 完成日开与公司日投影、ABI117 提交，主线程只在完成后归并、发布基金/商品并进入同一失败策略。
+ * 已知坑：worker 会连续发起 ABI126/ABI137 与 ABI117 多次 JNI 调用；若任一 Native 调用不返回，
+ * owner 对 pending lease 的等待绝不能无限持续。2 秒告警输出相关线程栈，5 秒后 fail-closed 隔离
+ * handle 并恢复主线程响应；不得用回退同步整日来掩盖该问题，否则会重新引入 170–230ms 的过日卡顿。
  * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
@@ -54,6 +57,13 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   }
 
   private static final Logger LOG = Logger.getLogger(RustTradingAuthorityV1.class);
+
+  /**
+   * 后台市场日切的最长允许耗时；超过后主线程停止等待并把 authority 置为隔离失败态。
+   *
+   * <p>正常日切为 0.2–0.5 秒，留出极慢 Mod 的余量后仍必须在有界时间内恢复主线程， 不能再次出现 UI 永久等待一个永不返回的 worker。
+   */
+  static final long WORKER_STALL_TIMEOUT_NANOS = 5_000_000_000L;
 
   /** Rust 配置与宿主输入使用的稳定账户身份。 */
   private final String accountId;
@@ -707,10 +717,12 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     private boolean completed;
     private boolean cancelled;
     private boolean afterAdvanceInvoked;
+    private boolean ownerWaitTimedOut;
     private long captureUs;
     private long captureMainUs;
     private long companyContextUs;
     private long eventsCaptureUs;
+    private long workerStartedNanos;
 
     private MarketAdvanceTaskV1(
         CashTradingObservationV1 initialObservation,
@@ -826,6 +838,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
           cashSession.beginAsyncMarketAdvanceSession(this::onWorkerOutcomeMergedOnOwnerThread);
       workerLease = lease;
       workerStarted = true;
+      workerStartedNanos = System.nanoTime();
       activeAsyncAdvance = this;
       try {
         executor.execute(() -> lease.executeOnWorker(shadow -> prepareAndCommitOnWorker(shadow)));
@@ -862,6 +875,22 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       }
       if (!workerStarted || workerLease == null) {
         return Optional.empty();
+      }
+      if (!ownerWaitTimedOut
+          && System.nanoTime() - workerStartedNanos >= WORKER_STALL_TIMEOUT_NANOS) {
+        ownerWaitTimedOut = true;
+        IllegalStateException timeout =
+            new IllegalStateException(
+                "market advance worker exceeded "
+                    + (WORKER_STALL_TIMEOUT_NANOS / 1_000_000_000L)
+                    + "s; authority quarantined fail-closed");
+        recordAdvanceFailure(timeout);
+        SectorBourseDiagnosticLog.warnWithReason(
+            LOG,
+            "SXB-MARKET-WORKER-TIMEOUT",
+            "targetDay=" + targetDay + " targetTick=" + targetTick + " worker lease timed out",
+            timeout);
+        throw timeout;
       }
       Optional<WorkerOutcome> polled;
       try {
@@ -932,6 +961,11 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       } else if (!workerStarted) {
         cancelBeforeWorkerStartOnOwnerThread();
       }
+    }
+
+    /** 主线程等待已超时；此时不得再触碰仍被卡死 worker 持有的原生 handle。 */
+    boolean ownerWaitTimedOut() {
+      return ownerWaitTimedOut;
     }
 
     private void completeAuthorityOutcomeOnOwnerThread(WorkerOutcome outcome) {
@@ -1934,11 +1968,26 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       return;
     }
     Throwable pendingFailure = null;
-    if (activeAsyncAdvance != null) {
+    MarketAdvanceTaskV1 active = activeAsyncAdvance;
+    if (active != null) {
+      if (active.ownerWaitTimedOut()) {
+        closed = true;
+        LOG.warn(
+            "[SXB][HANG] Closing authority without native close because a market advance worker"
+                + " lease is quarantined.");
+        return;
+      }
       try {
-        activeAsyncAdvance.awaitCompletedOnOwnerThread();
+        active.awaitCompletedOnOwnerThread();
       } catch (Throwable failure) {
         pendingFailure = failure;
+      }
+      if (active.ownerWaitTimedOut()) {
+        closed = true;
+        LOG.warn(
+            "[SXB][HANG] Authority quarantined after market advance worker timeout; native close"
+                + " skipped to keep the main thread responsive.");
+        return;
       }
     }
     Throwable closeFailure = null;
@@ -2047,6 +2096,9 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   private void requireOpen() {
     requireOwnerThread();
     if (!completingAsyncAdvance && activeAsyncAdvance != null) {
+      if (failureDiagnostic != null) {
+        throw new IllegalStateException(failureDiagnostic);
+      }
       activeAsyncAdvance.awaitCompletedOnOwnerThread();
     }
     if (closed || cashSession.isClosed()) {

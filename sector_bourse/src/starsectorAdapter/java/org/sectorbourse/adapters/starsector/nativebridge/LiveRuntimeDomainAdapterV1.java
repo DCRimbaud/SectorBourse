@@ -3,6 +3,8 @@
  * 边界：所有 wire 编解码、字段校验、业务规则与持久化均在 Rust；本类不解析 JSON 或动态字段树。
  * 线程/生命周期：owner-thread handle 由 LiveRuntimeTypedClientV1 持有，失败关闭且不发布半响应；
  * 市场日切可通过唯一 pending worker 租约临时移交，期间任一主线程入口先阻塞收敛再继续。
+ * 已知坑：worker 一旦在 JNI 内失去返回，不能靠主线程无限等待或强杀线程恢复；后台租约必须在 2 秒后
+ * 输出相关线程栈，并由上层 5 秒失败关闭隔离 handle，避免再次把整个游戏主线程永久挂住。
  * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
@@ -19,8 +21,15 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.TreeMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import org.apache.log4j.Logger;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyDailyObservationContextV1;
@@ -105,6 +114,19 @@ public final class LiveRuntimeDomainAdapterV1
 
   static final int COMMODITY_ABI_SCHEMA_VERSION = 1;
 
+  private static final Logger LOG = Logger.getLogger(LiveRuntimeDomainAdapterV1.class);
+  private static final long WORKER_HANG_WARN_DELAY_SECONDS = 2L;
+  private static final long WORKER_HANG_WARN_INTERVAL_SECONDS = 3L;
+  private static final int MAX_WORKER_HANG_DUMPS = 3;
+  private static final long OWNER_WAIT_TIMEOUT_NANOS = 5_000_000_000L;
+  private static final ScheduledExecutorService WORKER_HANG_WATCHDOG =
+      Executors.newSingleThreadScheduledExecutor(
+          runnable -> {
+            Thread thread = new Thread(runnable, "SXB-Market-Hang-Watchdog");
+            thread.setDaemon(true);
+            return thread;
+          });
+
   final long handleId;
   final Thread ownerThread;
   final LiveRuntimeTypedClientV1 typedCore;
@@ -113,6 +135,9 @@ public final class LiveRuntimeDomainAdapterV1
 
   /** 同一时刻至多一个受控 worker 租约；普通主线程入口必须先把它收敛回 owner 状态。 */
   private AsyncMarketAdvanceStateV1 pendingAsyncAdvance;
+
+  /** worker 超时后永久隔离 adapter；不得继续读取或关闭仍由卡死线程持有的原生 handle。 */
+  private boolean quarantinedAfterWorkerTimeout;
 
   private final LiveRuntimeDomainOrdersV1 ordersDomain;
   private final LiveRuntimeDomainRiskV1 riskDomain;
@@ -180,6 +205,22 @@ public final class LiveRuntimeDomainAdapterV1
       Throwable failure = null;
       Object result = null;
       boolean claimed = false;
+      state.workerThread = Thread.currentThread();
+      AtomicReference<ScheduledFuture<?>> watchdogRef = new AtomicReference<ScheduledFuture<?>>();
+      ScheduledFuture<?> watchdog =
+          WORKER_HANG_WATCHDOG.scheduleAtFixedRate(
+              () -> {
+                if (!reportStalledWorker(state)) {
+                  ScheduledFuture<?> current = watchdogRef.get();
+                  if (current != null) {
+                    current.cancel(false);
+                  }
+                }
+              },
+              WORKER_HANG_WARN_DELAY_SECONDS,
+              WORKER_HANG_WARN_INTERVAL_SECONDS,
+              TimeUnit.SECONDS);
+      watchdogRef.set(watchdog);
       try {
         owner.typedCore.claimWorkerLeaseOnWorkerThread(state.leaseToken);
         claimed = true;
@@ -201,6 +242,7 @@ public final class LiveRuntimeDomainAdapterV1
             }
           }
         }
+        watchdog.cancel(false);
       }
       state.failure = failure;
       state.result = failure == null ? result : null;
@@ -292,7 +334,17 @@ public final class LiveRuntimeDomainAdapterV1
   private Object finishPendingAsyncAdvanceOnOwnerThread(
       AsyncMarketAdvanceStateV1 state, boolean claimResult) {
     requireOwnerThreadOnly();
-    awaitUninterruptibly(state.done);
+    if (!awaitUninterruptibly(state.done, OWNER_WAIT_TIMEOUT_NANOS)) {
+      quarantinedAfterWorkerTimeout = true;
+      pendingAsyncAdvance = null;
+      LOG.warn(
+          "[SXB][HANG] Owner stopped waiting for market advance worker after "
+              + (OWNER_WAIT_TIMEOUT_NANOS / 1_000_000_000L)
+              + "s; handle="
+              + handleId
+              + " is quarantined fail-closed.");
+      throw workerTimeoutFailure();
+    }
     Throwable failure = state.failure;
     try {
       if (failure != null) {
@@ -331,18 +383,111 @@ public final class LiveRuntimeDomainAdapterV1
     }
   }
 
-  private static void awaitUninterruptibly(CountDownLatch latch) {
+  static boolean awaitUninterruptibly(CountDownLatch latch, long timeoutNanos) {
     boolean interrupted = false;
-    while (true) {
-      try {
-        latch.await();
-        break;
-      } catch (InterruptedException interruptedFailure) {
-        interrupted = true;
+    long deadline = System.nanoTime() + timeoutNanos;
+    try {
+      while (true) {
+        long remaining = deadline - System.nanoTime();
+        if (remaining <= 0L) {
+          return false;
+        }
+        try {
+          if (latch.await(remaining, TimeUnit.NANOSECONDS)) {
+            return true;
+          }
+        } catch (InterruptedException interruptedFailure) {
+          interrupted = true;
+        }
+      }
+    } finally {
+      if (interrupted) {
+        Thread.currentThread().interrupt();
       }
     }
-    if (interrupted) {
-      Thread.currentThread().interrupt();
+  }
+
+  private LiveRuntimeClientException workerTimeoutFailure() {
+    return new LiveRuntimeClientException(
+        "SXB-LIVE-HANDLE-TIMEOUT",
+        "",
+        "market advance worker exceeded owner wait deadline; handle is quarantined",
+        observation,
+        null,
+        LiveRuntimeErrorContractV1.hostLifecycleFailure(),
+        null);
+  }
+
+  /**
+   * 在后台租约超过 2 秒仍未完成时输出相关线程栈，最多三次。
+   *
+   * <p>看门狗只观察状态和线程栈，不回收租约、不触碰 handle，也不阻塞 worker；真正超时隔离由 authority 的 5 秒 owner
+   * 闸门完成。这样既能保留原生调用现场的排障证据，也不会让诊断逻辑 自身参与原生锁顺序。
+   */
+  private static boolean reportStalledWorker(AsyncMarketAdvanceStateV1 state) {
+    if (state.done.getCount() == 0L) {
+      return false;
+    }
+    int dump = state.watchdogDumps.incrementAndGet();
+    if (dump > MAX_WORKER_HANG_DUMPS) {
+      return false;
+    }
+    LOG.warn(
+        "[SXB][HANG] Market advance worker still pending after at least "
+            + WORKER_HANG_WARN_DELAY_SECONDS
+            + "s; dump="
+            + dump
+            + "/"
+            + MAX_WORKER_HANG_DUMPS
+            + " handle="
+            + state.owner.handleId
+            + "\n"
+            + formatRelevantThreads(state));
+    return dump < MAX_WORKER_HANG_DUMPS;
+  }
+
+  private static String formatRelevantThreads(AsyncMarketAdvanceStateV1 state) {
+    StringBuilder output = new StringBuilder(8192);
+    Thread worker = state.workerThread;
+    Thread owner = state.owner.ownerThread;
+    appendThreadStack(output, "worker", worker);
+    appendThreadStack(output, "owner", owner);
+    for (Map.Entry<Thread, StackTraceElement[]> entry : Thread.getAllStackTraces().entrySet()) {
+      Thread thread = entry.getKey();
+      if (thread == worker || thread == owner || thread == Thread.currentThread()) {
+        continue;
+      }
+      if (stackTouchesSectorBourse(entry.getValue())) {
+        appendThreadStack(output, "related", thread);
+      }
+    }
+    return output.toString();
+  }
+
+  private static boolean stackTouchesSectorBourse(StackTraceElement[] stack) {
+    for (StackTraceElement frame : stack) {
+      if (frame.getClassName().startsWith("org.sectorbourse.")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static void appendThreadStack(StringBuilder output, String role, Thread thread) {
+    if (thread == null) {
+      output.append('[').append(role).append("] <unavailable>\n");
+      return;
+    }
+    output
+        .append('[')
+        .append(role)
+        .append("] \"")
+        .append(thread.getName())
+        .append("\" state=")
+        .append(thread.getState())
+        .append('\n');
+    for (StackTraceElement frame : thread.getStackTrace()) {
+      output.append("    at ").append(frame).append('\n');
     }
   }
 
@@ -362,6 +507,8 @@ public final class LiveRuntimeDomainAdapterV1
     final ObservationV1 startObservation;
     final CountDownLatch done = new CountDownLatch(1);
     final AtomicBoolean started = new AtomicBoolean();
+    final AtomicInteger watchdogDumps = new AtomicInteger();
+    volatile Thread workerThread;
     volatile LiveRuntimeDomainAdapterV1 shadow;
     volatile Object result;
     volatile Throwable failure;
@@ -613,6 +760,11 @@ public final class LiveRuntimeDomainAdapterV1
   @Override
   public void close() {
     requireOwnerThreadOnly();
+    if (quarantinedAfterWorkerTimeout) {
+      closed = true;
+      LOG.warn("[SXB][HANG] Skipping native close for quarantined live handle " + handleId + ".");
+      return;
+    }
     Throwable pendingFailure = null;
     if (pendingAsyncAdvance != null) {
       try {
@@ -803,6 +955,9 @@ public final class LiveRuntimeDomainAdapterV1
 
   void requireOwnerThread() {
     requireOwnerThreadOnly();
+    if (quarantinedAfterWorkerTimeout) {
+      throw workerTimeoutFailure();
+    }
     drainPendingAsyncAdvanceOnOwnerThread();
   }
 
