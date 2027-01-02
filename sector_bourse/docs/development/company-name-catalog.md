@@ -465,15 +465,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | Farsight_Drive | 远视系统集团 | Farsight Systems Group | FSY | industry | company.farsight_drive.farsight_systems_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | Farsight_Drive | 盲区生医集团 | Blindspot Biomedical | LVG | medical_research | company.farsight_drive.longview_medical_group | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | Farsight_Drive | 远视新业系统 | Farsight Ventures | ABH | frontier | company.farsight_drive.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| Farsight_Drive | 镜域科技 | Scope Technologies | SCO | industry | company.sector.farsight_drive.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| Farsight_Drive | 远望生活科技 | Farview Living | FAR | civil | company.sector.farsight_drive.consumer_goods | 语义行业：消费品（consumer_goods） |
-| Farsight_Drive | 聚像能源系统 | Focusline Energy | FOC | resources | company.sector.farsight_drive.energy_processing | 语义行业：能源加工（energy_processing） |
-| Farsight_Drive | 航视舰队勤务 | Pilotview Fleet Services | PFS | civil | company.sector.farsight_drive.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| Farsight_Drive | 视田食品 | Vistafield Foods | VIS | civil | company.sector.farsight_drive.food_production | 语义行业：食品生产（food_production） |
-| Farsight_Drive | 远目重工装备集团 | Longsight Heavy Industries | LHI | industry | company.sector.farsight_drive.heavy_industry | 语义行业：重工业（heavy_industry） |
-| Farsight_Drive | 生物镜生命科学 | Biolens Medical | BIM | medical_research | company.sector.farsight_drive.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| Farsight_Drive | 矢脉矿业集团 | Vectorline Mining | VEC | resources | company.sector.farsight_drive.mining | 语义行业：采矿（mining） |
-| Farsight_Drive | 深析材料实验室 | Deepscan Materials | DEE | resources | company.sector.farsight_drive.refining | 语义行业：精炼（refining） |
+| Farsight_Drive | 镜域科技 | Scopewell Technologies | SCO | industry | company.sector.farsight_drive.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| Farsight_Drive | 远望 | Farview | FAR | civil | company.sector.farsight_drive.consumer_goods | 语义行业：消费品（consumer_goods） |
+| Farsight_Drive | 聚像 | Focusline | FOC | resources | company.sector.farsight_drive.energy_processing | 语义行业：能源加工（energy_processing） |
+| Farsight_Drive | 航视 | Pilotview | PIL | civil | company.sector.farsight_drive.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| Farsight_Drive | 视田 | Vistafield | VIS | civil | company.sector.farsight_drive.food_production | 语义行业：食品生产（food_production） |
+| Farsight_Drive | 远目重工 | Longsight Industries | LOI | industry | company.sector.farsight_drive.heavy_industry | 语义行业：重工业（heavy_industry） |
+| Farsight_Drive | 复明医疗 | Relumen Medical | MED | medical_research | company.sector.farsight_drive.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| Farsight_Drive | 矢脉 | Vectorline | VEC | resources | company.sector.farsight_drive.mining | 语义行业：采矿（mining） |
+| Farsight_Drive | 深析材料 | Deepscan Materials | DEE | resources | company.sector.farsight_drive.refining | 语义行业：精炼（refining） |
 
 #### [fob.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/fob.csv) · 博尔肯基金会
 
@@ -503,15 +503,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | aEP_FSF | 战线安全集团 | Frontline Security Group | FSG | industry | company.aep_fsf.frontline_security_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | aEP_FSF | 实战医疗系统 | Fieldwise Medical Systems | AAS | medical_research | company.aep_fsf.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | aEP_FSF | 快线新业集团 | Fastline Ventures | AAT | frontier | company.aep_fsf.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| aEP_FSF | 战备科技系统 | Readiness Technologies | REA | industry | company.sector.aep_fsf.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| aEP_FSF | 宿营生活服务 | Bivouac Living | BIV | civil | company.sector.aep_fsf.consumer_goods | 语义行业：消费品（consumer_goods） |
-| aEP_FSF | 前哨能源 | Outpost Energy | OUT | resources | company.sector.aep_fsf.energy_processing | 语义行业：能源加工（energy_processing） |
-| aEP_FSF | 护航勤务 | Convoy Fleet Services | COF | civil | company.sector.aep_fsf.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| aEP_FSF | 安契食品科技 | Orderpact Foods | ORF | civil | company.sector.aep_fsf.food_production | 语义行业：食品生产（food_production） |
-| aEP_FSF | 锋线重工集团 | Frontedge Heavy Industries | FHI | industry | company.sector.aep_fsf.heavy_industry | 语义行业：重工业（heavy_industry） |
-| aEP_FSF | 战地医疗 | Fieldmed Health | FIE | medical_research | company.sector.aep_fsf.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| aEP_FSF | 岩盾矿业集团 | Rockguard Mining | ROM | resources | company.sector.aep_fsf.mining | 语义行业：采矿（mining） |
-| aEP_FSF | 锻链材料实验室 | Forgechain Materials | FOM | resources | company.sector.aep_fsf.refining | 语义行业：精炼（refining） |
+| aEP_FSF | 先备实验室 | Forearmed Labs | FOL | industry | company.sector.aep_fsf.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| aEP_FSF | 基石生活 | Cornerstone Living | CLI | civil | company.sector.aep_fsf.consumer_goods | 语义行业：消费品（consumer_goods） |
+| aEP_FSF | 前哨电站 | Outpost Power Station | OUT | resources | company.sector.aep_fsf.energy_processing | 语义行业：能源加工（energy_processing） |
+| aEP_FSF | 护航局 | Convoy Bureau | CON | civil | company.sector.aep_fsf.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| aEP_FSF | 速安 | FastSafe | AST | civil | company.sector.aep_fsf.food_production | 语义行业：食品生产（food_production） |
+| aEP_FSF | 快线造船厂 | Fastline Shipyard | FSH | industry | company.sector.aep_fsf.heavy_industry | 语义行业：重工业（heavy_industry） |
+| aEP_FSF | 野战诊所 | Fieldwise Clinic | FIE | medical_research | company.sector.aep_fsf.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| aEP_FSF | 盾岩 | Shieldrock | SHI | resources | company.sector.aep_fsf.mining | 语义行业：采矿（mining） |
+| aEP_FSF | 锻链材料 | Forgechain Materials | FOM | resources | company.sector.aep_fsf.refining | 语义行业：精炼（refining） |
 
 #### [Goat_Aviation_Bureau.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Goat_Aviation_Bureau.csv) · 羊头航务局
 
@@ -522,15 +522,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | Goat_Aviation_Bureau | 冠坞工业集团 | Crownyard Industries | CYI | industry | company.goat_aviation_bureau.crownyard_industries | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | Goat_Aviation_Bureau | 高港医疗集团 | Highport Medical Group | HPM | medical_research | company.goat_aviation_bureau.highport_medical_group | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | Goat_Aviation_Bureau | 航务新业集团 | Bureau Ventures | ABO | frontier | company.goat_aviation_bureau.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| Goat_Aviation_Bureau | 航标科技 | Beaconray Technologies | BEA | industry | company.sector.goat_aviation_bureau.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| Goat_Aviation_Bureau | 航栈生活服务 | Dockrest Living | DOL | civil | company.sector.goat_aviation_bureau.consumer_goods | 语义行业：消费品（consumer_goods） |
+| Goat_Aviation_Bureau | 航标 | Beaconray | BEA | industry | company.sector.goat_aviation_bureau.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| Goat_Aviation_Bureau | 航栈 | Dockrest | CKR | civil | company.sector.goat_aviation_bureau.consumer_goods | 语义行业：消费品（consumer_goods） |
 | Goat_Aviation_Bureau | 塔台能源 | Towerwatch Energy | TOE | resources | company.sector.goat_aviation_bureau.energy_processing | 语义行业：能源加工（energy_processing） |
-| Goat_Aviation_Bureau | 引航舰队勤务 | Pilotage Services | PIL | civil | company.sector.goat_aviation_bureau.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| Goat_Aviation_Bureau | 角港食品科技 | Hornport Foods | HOR | civil | company.sector.goat_aviation_bureau.food_production | 语义行业：食品生产（food_production） |
-| Goat_Aviation_Bureau | 坞铸重工集团 | Yardforge Heavy Industries | YHI | industry | company.sector.goat_aviation_bureau.heavy_industry | 语义行业：重工业（heavy_industry） |
-| Goat_Aviation_Bureau | 泊安医疗中心 | Portsafe Medical | POR | medical_research | company.sector.goat_aviation_bureau.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| Goat_Aviation_Bureau | 锚岩矿业集团 | Anchorrock Mining | ANM | resources | company.sector.goat_aviation_bureau.mining | 语义行业：采矿（mining） |
-| Goat_Aviation_Bureau | 港炉材料实验室 | Harborcell Materials | HAR | resources | company.sector.goat_aviation_bureau.refining | 语义行业：精炼（refining） |
+| Goat_Aviation_Bureau | 引航处 | Pilotage Board | PIB | civil | company.sector.goat_aviation_bureau.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| Goat_Aviation_Bureau | 角港 | Hornport | HOR | civil | company.sector.goat_aviation_bureau.food_production | 语义行业：食品生产（food_production） |
+| Goat_Aviation_Bureau | 坞铸船业 | Yardforge Shipworks | YAR | industry | company.sector.goat_aviation_bureau.heavy_industry | 语义行业：重工业（heavy_industry） |
+| Goat_Aviation_Bureau | 泊安医院 | Portsafe Hospital | POR | medical_research | company.sector.goat_aviation_bureau.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| Goat_Aviation_Bureau | 锚脊勘探 | Anchorridge Exploration | ANC | resources | company.sector.goat_aviation_bureau.mining | 语义行业：采矿（mining） |
+| Goat_Aviation_Bureau | 港炉 | Harborcell | HAR | resources | company.sector.goat_aviation_bureau.refining | 语义行业：精炼（refining） |
 
 #### [HaloDynamicsShipIndustry.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/HaloDynamicsShipIndustry.csv) · 光环动力舰船工业
 
@@ -541,15 +541,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | HSI | 光环动力工业集团 | Halo Dynamics Industrial Group | HDI | industry | company.hsi.halo_dynamics_industrial_group | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | HSI | 光环暗幕生医 | Vanta Biomedical Systems | AAQ | medical_research | company.hsi.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | HSI | 光环蜃景新业 | Mirage Ventures Group | AAR | frontier | company.hsi.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| HSI | 零域科技 | Nullfield Technologies | NUL | industry | company.sector.hsi.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| HSI | 暮居生活科技 | Duskward Living | DUS | civil | company.sector.hsi.consumer_goods | 语义行业：消费品（consumer_goods） |
-| HSI | 光弧能源 | Halolume Energy | HAL | resources | company.sector.hsi.energy_processing | 语义行业：能源加工（energy_processing） |
-| HSI | 瞬航舰队勤务 | Flashwake Fleet Services | FLA | civil | company.sector.hsi.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| HSI | 霓穗食品 | Prismgrain Foods | PRF | civil | company.sector.hsi.food_production | 语义行业：食品生产（food_production） |
-| HSI | 环翼重工装备集团 | Ringwing Heavy Industries | RIN | industry | company.sector.hsi.heavy_industry | 语义行业：重工业（heavy_industry） |
-| HSI | 帷光生命科学 | Veillight Medical | VME | medical_research | company.sector.hsi.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| HSI | 蜃岩矿业集团 | Shimmerrock Mining | SHM | resources | company.sector.hsi.mining | 语义行业：采矿（mining） |
-| HSI | 镜砂材料实验室 | Mirrorglass Materials | MIR | resources | company.sector.hsi.refining | 语义行业：精炼（refining） |
+| HSI | 零域实验室 | Nullfield Labs | NUL | industry | company.sector.hsi.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| HSI | 暮居生活 | Duskward Living | DUS | civil | company.sector.hsi.consumer_goods | 语义行业：消费品（consumer_goods） |
+| HSI | 光弧 | Halolume | HAL | resources | company.sector.hsi.energy_processing | 语义行业：能源加工（energy_processing） |
+| HSI | 瞬航勤务集团 | Flashwake Services | FLA | civil | company.sector.hsi.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| HSI | 霓穗 | Prismgrain | RIS | civil | company.sector.hsi.food_production | 语义行业：食品生产（food_production） |
+| HSI | 光环动力 | Halo Dynamics | HDY | industry | company.sector.hsi.heavy_industry | 语义行业：重工业（heavy_industry） |
+| HSI | 帷光 | Veillight | ILL | medical_research | company.sector.hsi.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| HSI | 蜃岩 | Shimmerrock | HIM | resources | company.sector.hsi.mining | 语义行业：采矿（mining） |
+| HSI | 镜砂 | Mirrorglass | MIR | resources | company.sector.hsi.refining | 语义行业：精炼（refining） |
 
 #### [Hdbyunm.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Hdbyunm.csv) · 威胁侵染
 
@@ -560,15 +560,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | threat_qr | 红线围控系统 | Redline Containment Systems | RDL | industry | company.threat_qr.redline_containment_systems | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | threat_qr | 隔离生医系统 | Quarantine Biomedical | ADV | medical_research | company.threat_qr.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | threat_qr | 侵染新业围控 | Threat Containment Ventures | ADW | frontier | company.threat_qr.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| threat_qr | 控维科技系统 | Hazegrid Technologies | HAZ | industry | company.sector.threat_qr.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| threat_qr | 隔居生活系统 | Contain Living | CLI | civil | company.sector.threat_qr.consumer_goods | 语义行业：消费品（consumer_goods） |
-| threat_qr | 封炉能源 | Sealforge Energy | SEE | resources | company.sector.threat_qr.energy_processing | 语义行业：能源加工（energy_processing） |
-| threat_qr | 检疫舰队勤务 | Quarantine Fleet Services | QFS | civil | company.sector.threat_qr.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| threat_qr | 净域食品 | Cleanzone Foods | CLF | civil | company.sector.threat_qr.food_production | 语义行业：食品生产（food_production） |
-| threat_qr | 红线重工装备 | Redline Heavy Industries | REH | industry | company.sector.threat_qr.heavy_industry | 语义行业：重工业（heavy_industry） |
+| threat_qr | 控维 | Hazegrid | HAZ | industry | company.sector.threat_qr.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| threat_qr | 隔居 | Containment | ONT | civil | company.sector.threat_qr.consumer_goods | 语义行业：消费品（consumer_goods） |
+| threat_qr | 封炉 | Sealforge | SEA | resources | company.sector.threat_qr.energy_processing | 语义行业：能源加工（energy_processing） |
+| threat_qr | 检疫勤务 | Quarantine Services | QSE | civil | company.sector.threat_qr.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| threat_qr | 净域 | Cleanzone | EAN | civil | company.sector.threat_qr.food_production | 语义行业：食品生产（food_production） |
+| threat_qr | 红线重工 | Redline Works | RWO | industry | company.sector.threat_qr.heavy_industry | 语义行业：重工业（heavy_industry） |
 | threat_qr | 净界医疗院 | Clearbound Medical | CLM | medical_research | company.sector.threat_qr.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| threat_qr | 炉群矿业集团 | Forgeswarm Mining | FMI | resources | company.sector.threat_qr.mining | 语义行业：采矿（mining） |
-| threat_qr | 纳晶材料实验室 | Nanocryst Materials | NAN | resources | company.sector.threat_qr.refining | 语义行业：精炼（refining） |
+| threat_qr | 熔炉群 | Forgeswarm | RGE | resources | company.sector.threat_qr.mining | 语义行业：采矿（mining） |
+| threat_qr | 纳晶实验室 | Nanocryst Labs | NAN | resources | company.sector.threat_qr.refining | 语义行业：精炼（refining） |
 
 #### [HMI_brighton.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/HMI_brighton.csv) · 布莱顿联邦
 
@@ -579,15 +579,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | brighton | 安港防务系统 | Haven Gate Defense Systems | HGD | industry | company.brighton.haven_gate_defense_systems | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | brighton | 庇护医疗合作社 | Haven Medical Cooperative | AAZ | medical_research | company.brighton.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | brighton | 新岸开发公司 | Newshore Development | ABA | frontier | company.brighton.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| brighton | 岸防科技 | Shoreguard Technologies | SHT | industry | company.sector.brighton.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| brighton | 安舍生活科技 | Hearthrest Living | HLI | civil | company.sector.brighton.consumer_goods | 语义行业：消费品（consumer_goods） |
-| brighton | 塔灯能源 | Lanternspire Energy | LAN | resources | company.sector.brighton.energy_processing | 语义行业：能源加工（energy_processing） |
-| brighton | 援航舰队勤务集团 | Aidway Fleet Services | AID | civil | company.sector.brighton.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| brighton | 归仓食品 | Homegranary Foods | HOM | civil | company.sector.brighton.food_production | 语义行业：食品生产（food_production） |
-| brighton | 门枢重工装备 | Gateforge Heavy Industries | GHI | industry | company.sector.brighton.heavy_industry | 语义行业：重工业（heavy_industry） |
-| brighton | 安护医疗中心 | Safeharbor Medical | SAF | medical_research | company.sector.brighton.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| brighton | 岸岩矿业集团 | Shorestone Mining | SHO | resources | company.sector.brighton.mining | 语义行业：采矿（mining） |
-| brighton | 港冶材料实验室 | Harborforge Materials | HAM | resources | company.sector.brighton.refining | 语义行业：精炼（refining） |
+| brighton | 岸防实验室 | Shoreguard Labs | SHL | industry | company.sector.brighton.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| brighton | 安舍生活 | Hearthrest Living | HLI | civil | company.sector.brighton.consumer_goods | 语义行业：消费品（consumer_goods） |
+| brighton | 塔灯电力 | Lanternspire Power | LAN | resources | company.sector.brighton.energy_processing | 语义行业：能源加工（energy_processing） |
+| brighton | 援航服务社 | Aidway Service Corps | AID | civil | company.sector.brighton.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| brighton | 归仓合作社 | Homegranary Cooperative | HOM | civil | company.sector.brighton.food_production | 语义行业：食品生产（food_production） |
+| brighton | 门枢船业 | Gateforge Shipworks | GAS | industry | company.sector.brighton.heavy_industry | 语义行业：重工业（heavy_industry） |
+| brighton | 安港医院 | Safeharbor Hospital | SAF | medical_research | company.sector.brighton.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| brighton | 岸岩 | Shorestone | SHO | resources | company.sector.brighton.mining | 语义行业：采矿（mining） |
+| brighton | 港冶材料 | Harborforge Materials | HAM | resources | company.sector.brighton.refining | 语义行业：精炼（refining） |
 
 #### [HMI.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/HMI.csv) · 风险矿业公司
 
@@ -598,15 +598,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | HMI | 拓险重工集团 | Prospector Heavy Industries | PHI | industry | company.hmi.prospector_heavy_industries | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | HMI | 红脉医疗系统 | Redvein Medical Systems | ABP | medical_research | company.hmi.medical_research_candidate | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | HMI | 风险新业集团 | Hazard Ventures | ABQ | frontier | company.hmi.frontier_candidate | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| HMI | 矿芯科技 | Orecore Technologies | ORE | industry | company.sector.hmi.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| HMI | 矿町生活服务 | Campstead Living | CAL | civil | company.sector.hmi.consumer_goods | 语义行业：消费品（consumer_goods） |
-| HMI | 险峰能源 | Ridgefire Energy | RID | resources | company.sector.hmi.energy_processing | 语义行业：能源加工（energy_processing） |
-| HMI | 野航舰队勤务 | Wildroute Services | WSE | civil | company.sector.hmi.fleet_services | 语义行业：舰队勤务（fleet_services） |
-| HMI | 荒穗食品科技 | Wildgrain Foods | WIL | civil | company.sector.hmi.food_production | 语义行业：食品生产（food_production） |
-| HMI | 探钻重工装备集团 | Drillward Heavy Industries | DRI | industry | company.sector.hmi.heavy_industry | 语义行业：重工业（heavy_industry） |
-| HMI | 红水医疗中心 | Redwater Medical | MED | medical_research | company.sector.hmi.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| HMI | 鸦岩矿业集团 | Ravenrock Mining | RAV | resources | company.sector.hmi.mining | 语义行业：采矿（mining） |
-| HMI | 赤矿材料科技 | Redore Materials | MAT | resources | company.sector.hmi.refining | 语义行业：精炼（refining） |
+| HMI | 矿芯实验室 | Orecore Labs | ORE | industry | company.sector.hmi.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| HMI | 矿町 | Campstead | AMP | civil | company.sector.hmi.consumer_goods | 语义行业：消费品（consumer_goods） |
+| HMI | 险峰 | Ridgefire | RID | resources | company.sector.hmi.energy_processing | 语义行业：能源加工（energy_processing） |
+| HMI | 野航勤务 | Wildroute Services | WSE | civil | company.sector.hmi.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| HMI | 荒穗食品 | Wildgrain Foods | WIL | civil | company.sector.hmi.food_production | 语义行业：食品生产（food_production） |
+| HMI | 探钻重工 | Drillward Industries | DRI | industry | company.sector.hmi.heavy_industry | 语义行业：重工业（heavy_industry） |
+| HMI | 红水 | Redwater | EDW | medical_research | company.sector.hmi.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| HMI | 鸦岩矿业 | Ravenrock Mining | RAV | resources | company.sector.hmi.mining | 语义行业：采矿（mining） |
+| HMI | 赤矿材料 | Redore Materials | MAT | resources | company.sector.hmi.refining | 语义行业：精炼（refining） |
 
 #### [Imperium.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Imperium.csv) · 星际帝国
 
@@ -617,15 +617,15 @@ CompanyId,ProfileId,SourceModId,FactionId,CategoryId,ChineseName,EnglishName,Tic
 | interstellarimperium | 执政官船坞 | Consular Shipyards | CSY | industry | company.imperium.consular_shipyards | 旧宽类回退：工业（industry）；运行时可按观察结果回退到重工业或先进材料 |
 | interstellarimperium | 禁卫野战医团 | Praetorian Field Medical Corps | PMC | medical_research | company.imperium.praetorian_medical | 旧宽类回退：医药科研（medical_research）；对应医药生科 |
 | interstellarimperium | 帝权拓殖公司 | Imperial Writ Ventures | IWV | frontier | company.imperium.imperial_writ | 旧宽类回退：前沿（frontier）；属于未归类备用名称 |
-| interstellarimperium | 法治科技 | Codex Technologies | COD | industry | company.sector.interstellarimperium.advanced_materials | 语义行业：先进材料（advanced_materials） |
-| interstellarimperium | 邸居生活科技 | Palatine Living | PAL | civil | company.sector.interstellarimperium.consumer_goods | 语义行业：消费品（consumer_goods） |
-| interstellarimperium | 金杖能源 | Scepter Energy | SCE | resources | company.sector.interstellarimperium.energy_processing | 语义行业：能源加工（energy_processing） |
-| interstellarimperium | 御旨舰队勤务 | Edict Fleet Services | EDI | civil | company.sector.interstellarimperium.fleet_services | 语义行业：舰队勤务（fleet_services） |
+| interstellarimperium | 法典实验室 | Codex Labs | COD | industry | company.sector.interstellarimperium.advanced_materials | 语义行业：先进材料（advanced_materials） |
+| interstellarimperium | 邸居 | Palatine | PAL | civil | company.sector.interstellarimperium.consumer_goods | 语义行业：消费品（consumer_goods） |
+| interstellarimperium | 金杖 | Scepter | SCE | resources | company.sector.interstellarimperium.energy_processing | 语义行业：能源加工（energy_processing） |
+| interstellarimperium | 御旨航务 | Edict Marine | EDI | civil | company.sector.interstellarimperium.fleet_services | 语义行业：舰队勤务（fleet_services） |
 | interstellarimperium | 御麦食品 | Regalis Foods | REG | civil | company.sector.interstellarimperium.food_production | 语义行业：食品生产（food_production） |
-| interstellarimperium | 鹰旗重工装备集团 | Aquiline Heavy Industries | AHI | industry | company.sector.interstellarimperium.heavy_industry | 语义行业：重工业（heavy_industry） |
-| interstellarimperium | 圣契医疗科技 | Sancta Medical | SAN | medical_research | company.sector.interstellarimperium.medical_sciences | 语义行业：医药生科（medical_sciences） |
-| interstellarimperium | 紫曜矿业集团 | Regalite Mining | EGA | resources | company.sector.interstellarimperium.mining | 语义行业：采矿（mining） |
-| interstellarimperium | 元老材料实验室 | Senator Materials | SEN | resources | company.sector.interstellarimperium.refining | 语义行业：精炼（refining） |
+| interstellarimperium | 鹰旗重工集团 | Aquiline Industries Group | AGI | industry | company.sector.interstellarimperium.heavy_industry | 语义行业：重工业（heavy_industry） |
+| interstellarimperium | 圣契医院 | Sancta Hospital | SAN | medical_research | company.sector.interstellarimperium.medical_sciences | 语义行业：医药生科（medical_sciences） |
+| interstellarimperium | 紫曜矿务 | Regalite Mining | EGA | resources | company.sector.interstellarimperium.mining | 语义行业：采矿（mining） |
+| interstellarimperium | 元老材料 | Senator Materials | SEN | resources | company.sector.interstellarimperium.refining | 语义行业：精炼（refining） |
 
 #### [Jadeite_design.csv](../../mod/sector_bourse/data/config/sector_bourse/company_catalog.d/Jadeite_design.csv) · 翡翠工程局
 
