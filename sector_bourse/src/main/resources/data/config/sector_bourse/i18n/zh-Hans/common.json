@@ -19,6 +19,306 @@
     "sxb.common.status.ready": {
       "text": "就绪",
       "maxLength": 20
+    },
+    "sxb.settings.tab.general": {
+      "text": "通用",
+      "maxLength": 64
+    },
+    "sxb.settings.tab.trading": {
+      "text": "交易",
+      "maxLength": 64
+    },
+    "sxb.settings.tab.diagnostics": {
+      "text": "诊断",
+      "maxLength": 64
+    },
+    "sxb.settings.general.scope": {
+      "text": "作用域：中途可改。修改显示选项后重开终端生效。",
+      "maxLength": 512
+    },
+    "sxb.settings.general.apply_note": {
+      "text": "显示设置重开终端生效；交易默认值对新票据生效。",
+      "maxLength": 512
+    },
+    "sxb.settings.direction.label": {
+      "text": "涨跌配色",
+      "maxLength": 64
+    },
+    "sxb.settings.direction.description": {
+      "text": "中国模式红涨绿跌；国际模式绿涨红跌。",
+      "maxLength": 512
+    },
+    "sxb.settings.option.direction.chinese": {
+      "text": "中国模式",
+      "maxLength": 64
+    },
+    "sxb.settings.option.direction.international": {
+      "text": "国际模式",
+      "maxLength": 64
+    },
+    "sxb.settings.option.direction.auto": {
+      "text": "自动",
+      "maxLength": 64
+    },
+    "sxb.settings.theme.label": {
+      "text": "终端外观",
+      "maxLength": 64
+    },
+    "sxb.settings.theme.description": {
+      "text": "深色使用炭黑面板和蓝色操作按钮；浅色使用白色面板和深蓝操作按钮。重开交易终端生效。",
+      "maxLength": 512
+    },
+    "sxb.settings.option.theme.dark": {
+      "text": "深色",
+      "maxLength": 64
+    },
+    "sxb.settings.option.theme.light": {
+      "text": "浅色",
+      "maxLength": 64
+    },
+    "sxb.settings.player_color.label": {
+      "text": "玩家势力公司颜色",
+      "maxLength": 64
+    },
+    "sxb.settings.player_color.description": {
+      "text": "玩家势力所属公司名的文字颜色；重开交易终端生效。",
+      "maxLength": 512
+    },
+    "sxb.settings.option.color.purple": {
+      "text": "紫色",
+      "maxLength": 64
+    },
+    "sxb.settings.option.color.blue": {
+      "text": "蓝色",
+      "maxLength": 64
+    },
+    "sxb.settings.option.color.cyan": {
+      "text": "青色",
+      "maxLength": 64
+    },
+    "sxb.settings.option.color.green": {
+      "text": "绿色",
+      "maxLength": 64
+    },
+    "sxb.settings.option.color.amber": {
+      "text": "琥珀色",
+      "maxLength": 64
+    },
+    "sxb.settings.option.color.red": {
+      "text": "红色",
+      "maxLength": 64
+    },
+    "sxb.settings.abbreviate.label": {
+      "text": "缩写信用点",
+      "maxLength": 64
+    },
+    "sxb.settings.abbreviate.description": {
+      "text": "大额信用点使用 K M B T 后缀。",
+      "maxLength": 512
+    },
+    "sxb.settings.initial_workspace.label": {
+      "text": "初始工作区",
+      "maxLength": 64
+    },
+    "sxb.settings.initial_workspace.description": {
+      "text": "默认打开的工作区。",
+      "maxLength": 512
+    },
+    "sxb.settings.option.workspace.overview": {
+      "text": "总览",
+      "maxLength": 64
+    },
+    "sxb.settings.option.workspace.markets": {
+      "text": "市场",
+      "maxLength": 64
+    },
+    "sxb.settings.option.workspace.instrument": {
+      "text": "行情",
+      "maxLength": 64
+    },
+    "sxb.settings.option.workspace.orders": {
+      "text": "订单",
+      "maxLength": 64
+    },
+    "sxb.settings.option.workspace.account": {
+      "text": "账户",
+      "maxLength": 64
+    },
+    "sxb.settings.option.workspace.company_research": {
+      "text": "公司研究",
+      "maxLength": 64
+    },
+    "sxb.settings.option.workspace.porthole": {
+      "text": "舷窗",
+      "maxLength": 64
+    },
+    "sxb.settings.option.workspace.diagnostics": {
+      "text": "诊断",
+      "maxLength": 64
+    },
+    "sxb.settings.reduce_motion.label": {
+      "text": "减少动态效果",
+      "maxLength": 64
+    },
+    "sxb.settings.reduce_motion.description": {
+      "text": "跳过入场标题交叉过渡，直接显示完整交易终端。",
+      "maxLength": 512
+    },
+    "sxb.settings.participants.label": {
+      "text": "市场参与者",
+      "maxLength": 64
+    },
+    "sxb.settings.participants.description": {
+      "text": "在详情中显示 NPC 压力、公开驱动和竞争证据。",
+      "maxLength": 512
+    },
+    "sxb.settings.economy.label": {
+      "text": "经济详情",
+      "maxLength": 64
+    },
+    "sxb.settings.economy.description": {
+      "text": "在公司详情中显示战役经济背景。",
+      "maxLength": 512
+    },
+    "sxb.settings.trading.header": {
+      "text": "交易默认值",
+      "maxLength": 64
+    },
+    "sxb.settings.trading.scope": {
+      "text": "作用域：中途可改，重开终端生效。最大杠杆、开关和默认值仅影响新建票据；已有订单和持仓保留原条款。",
+      "maxLength": 512
+    },
+    "sxb.settings.deposit.label": {
+      "text": "快捷存入",
+      "maxLength": 64
+    },
+    "sxb.settings.deposit.description": {
+      "text": "标准存入动作使用的金额。",
+      "maxLength": 512
+    },
+    "sxb.settings.withdrawal.label": {
+      "text": "快捷提取",
+      "maxLength": 64
+    },
+    "sxb.settings.withdrawal.description": {
+      "text": "标准提取动作使用的金额。",
+      "maxLength": 512
+    },
+    "sxb.settings.primary_quantity.label": {
+      "text": "主数量",
+      "maxLength": 64
+    },
+    "sxb.settings.primary_quantity.description": {
+      "text": "第一个快捷订单数量。",
+      "maxLength": 512
+    },
+    "sxb.settings.secondary_quantity.label": {
+      "text": "次数量",
+      "maxLength": 64
+    },
+    "sxb.settings.secondary_quantity.description": {
+      "text": "第二个快捷订单数量。",
+      "maxLength": 512
+    },
+    "sxb.settings.margin_long.label": {
+      "text": "保证金多头",
+      "maxLength": 64
+    },
+    "sxb.settings.margin_long.description": {
+      "text": "允许保证金多头买入票据。",
+      "maxLength": 512
+    },
+    "sxb.settings.max_leverage.label": {
+      "text": "最大杠杆",
+      "maxLength": 64
+    },
+    "sxb.settings.max_leverage.description": {
+      "text": "玩家可选最大杠杆，范围 1.0x 到 10.0x。",
+      "maxLength": 512
+    },
+    "sxb.settings.short_selling.label": {
+      "text": "股票做空",
+      "maxLength": 64
+    },
+    "sxb.settings.short_selling.description": {
+      "text": "允许新的借券空头；已有空头始终可以回补。",
+      "maxLength": 512
+    },
+    "sxb.settings.time_in_force.label": {
+      "text": "默认有效期",
+      "maxLength": 64
+    },
+    "sxb.settings.time_in_force.description": {
+      "text": "票据默认有效期。",
+      "maxLength": 512
+    },
+    "sxb.settings.option.time_in_force.gtc": {
+      "text": "撤单前有效",
+      "maxLength": 64
+    },
+    "sxb.settings.option.time_in_force.day": {
+      "text": "当日有效",
+      "maxLength": 64
+    },
+    "sxb.settings.stop_distance.label": {
+      "text": "止损距离",
+      "maxLength": 64
+    },
+    "sxb.settings.stop_distance.description": {
+      "text": "相对当前买价的止损距离。",
+      "maxLength": 512
+    },
+    "sxb.settings.stop_protection.label": {
+      "text": "止损保护",
+      "maxLength": 64
+    },
+    "sxb.settings.stop_protection.description": {
+      "text": "触发后允许的最差保护距离。",
+      "maxLength": 512
+    },
+    "sxb.settings.diagnostics.scope": {
+      "text": "作用域：中途可改，重开终端生效。修改不会改写已保存的战役数据。",
+      "maxLength": 512
+    },
+    "sxb.settings.diagnostics.show_workspace.label": {
+      "text": "显示诊断工作区",
+      "maxLength": 64
+    },
+    "sxb.settings.diagnostics.show_workspace.description": {
+      "text": "在交易工作台导航中显示面向开发者的诊断工作区。",
+      "maxLength": 512
+    },
+    "sxb.settings.diagnostics.ui_logging.label": {
+      "text": "界面运行日志",
+      "maxLength": 64
+    },
+    "sxb.settings.diagnostics.ui_logging.description": {
+      "text": "写入有上限的界面运行诊断日志，便于排查问题。",
+      "maxLength": 512
+    },
+    "sxb.settings.diagnostics.detailed_logging.label": {
+      "text": "详细界面日志",
+      "maxLength": 64
+    },
+    "sxb.settings.diagnostics.detailed_logging.description": {
+      "text": "记录详细的界面状态变化；正常游玩时建议关闭。",
+      "maxLength": 512
+    },
+    "sxb.settings.diagnostics.developer_mode.label": {
+      "text": "开发者诊断",
+      "maxLength": 64
+    },
+    "sxb.settings.diagnostics.developer_mode.description": {
+      "text": "启用详细运行日志和更完整的异常堆栈。",
+      "maxLength": 512
+    },
+    "sxb.settings.diagnostics.record_dataset.label": {
+      "text": "记录训练数据",
+      "maxLength": 64
+    },
+    "sxb.settings.diagnostics.record_dataset.description": {
+      "text": "在内存中暂存只读市场观察，游戏保存成功后才写入当前存档目录；训练集随该存档一起复制、备份或删除。",
+      "maxLength": 512
     }
   }
 }

@@ -14,18 +14,18 @@
     "delete-legacy": "Obsolete authority, compatibility, persistence, protocol, port, or out-of-scope path to delete in the listed WP."
   },
   "summary": {
-    "productionFiles": 659,
+    "productionFiles": 660,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 209741,
+    "totalLines": 210016,
     "categories": {
       "delete-legacy": 2,
-      "host-required": 376,
+      "host-required": 377,
       "migrate-rust": 28,
       "ui-host-required": 253
     },
     "owners": {
-      "WP1": 221,
+      "WP1": 222,
       "WP1/CLK-01": 7,
       "WP1/DATA-01": 3,
       "WP1/WP2": 3,
@@ -120,9 +120,9 @@
     },
     {
       "package": "org.sectorbourse.adapters.starsector.settings",
-      "files": 11,
+      "files": 12,
       "categories": {
-        "host-required": 9,
+        "host-required": 10,
         "migrate-rust": 2
       },
       "owners": [
@@ -4251,10 +4251,19 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/LunaSettingsBridge.java",
       "package": "org.sectorbourse.adapters.starsector.settings",
       "className": "LunaSettingsBridge",
-      "lineCount": 396,
+      "lineCount": 411,
       "category": "host-required",
       "owner": "WP1",
       "reason": "LunaLib settings bridge, foreign-entry guard, registrar, or strict ABI projection are host adaptation and must remain free of policy validation."
+    },
+    {
+      "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/LunaSettingsChoiceLabelsV1.java",
+      "package": "org.sectorbourse.adapters.starsector.settings",
+      "className": "LunaSettingsChoiceLabelsV1",
+      "lineCount": 187,
+      "category": "host-required",
+      "owner": "WP1",
+      "reason": "LunaLib radio controls persist display labels rather than stable ids; this host adapter maps translated labels back to existing configuration ids without computing policy or business results."
     },
     {
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/LunaSettingsForeignEntryGuardV1.java",
@@ -4269,7 +4278,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/LunaSettingsRegistrar.java",
       "package": "org.sectorbourse.adapters.starsector.settings",
       "className": "LunaSettingsRegistrar",
-      "lineCount": 363,
+      "lineCount": 431,
       "category": "host-required",
       "owner": "WP1",
       "reason": "LunaLib settings bridge, foreign-entry guard, registrar, or strict ABI projection are host adaptation and must remain free of policy validation."
@@ -6177,7 +6186,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TerminalLocalization.java",
       "package": "org.sectorbourse.adapters.starsector.ui",
       "className": "TerminalLocalization",
-      "lineCount": 145,
+      "lineCount": 150,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Starsector UI launch, input, clipboard, focus, hit dispatch, localization lookup, or host runtime logging is UI-host infrastructure."

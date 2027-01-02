@@ -1,6 +1,6 @@
 /*
  * 职责：自动发现生产 UI 源码中的静态本地化调用和全部 UiLocalizedTabV1 枚举，并核对目录中的每种语言。
- * 数据流：扫描生产 UI 目录与 catalog.json，按语言合并全部 JSON 分片后查找精确键，不维护语言白名单。
+ * 数据流：扫描生产 UI 与设置适配目录及 catalog.json，按语言合并全部 JSON 分片后查找精确键，不维护语言白名单。
  * 边界：只检查源码可静态确定的键；动态拼接键、占位符运行时格式和实机字体仍由对应门禁/实机验收负责。
  * 失败语义：新增页面、页签或语言若漏资源键，或多语言回退文案含中文，测试直接失败并列出缺失项。
  */
@@ -40,11 +40,22 @@ class UiStaticLocalizationKeyAuditTest {
                   "adapters",
                   "starsector",
                   "ui"),
+              Paths.get(
+                  "src",
+                  "starsectorAdapter",
+                  "java",
+                  "org",
+                  "sectorbourse",
+                  "adapters",
+                  "starsector",
+                  "settings"),
               Paths.get("src", "main", "java", "org", "sectorbourse", "ui")));
   private static final Path MAIN_JAVA_ROOT = Paths.get("src", "main", "java");
   private static final Pattern STATIC_LOCALIZATION_CALL =
       Pattern.compile(
-          "(?:\\b(?:label|productLabel)\\s*\\(\\s*|\\b(?:localization|localizer)\\.text\\s*\\(\\s*)"
+          "(?:\\b(?:label|productLabel)\\s*\\(\\s*"
+              + "|\\b(?:localization|localizer)\\.text\\s*\\(\\s*"
+              + "|\\btext\\.(?:value|tab)\\s*\\(\\s*)"
               + "\"(sxb\\.[a-z0-9_]+(?:\\.[a-z0-9_]+)+)\"",
           Pattern.DOTALL);
   private static final Pattern LOCALIZER_TEXT_CALL =

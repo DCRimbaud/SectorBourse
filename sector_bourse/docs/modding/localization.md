@@ -52,6 +52,8 @@ python tools/naming/render_company_name_locale_packs.py --bootstrap-locale ja-JP
 
 翻译时保留键名、`params` 参数名与类型、格式符和 `maxLength`。正文可以按语言习惯省略未使用的可选参数，也可以多次使用同一占位符，但只能使用 `params` 已声明的占位符，不能保留未替换的大括号字段。不要增加英文 canonical 中不存在的键，也不要手改生成出来的 `company-names.json`。
 
+LunaLib 玩家设置页的标签、说明和单选项也使用 `sxb.settings.*` 键，并随其他界面文本放在 `common.json`。单选选项译文不得包含英文逗号，同一字段的各选项在同一语言内不得重名；读取玩家配置时适配层会扫描全部已加载语言，把任意语言保存过的显示标签还原为稳定值，因此切换语言不会让旧设置失效。
+
 3. 生成固定公司名并校验，再运行构建验证：
 
 ```powershell

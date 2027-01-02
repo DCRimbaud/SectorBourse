@@ -243,6 +243,9 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'delete-legacy' 'WP2' 'Starsector PersistentData StateStore, bootstrap, or diagnostics path is replaced by one opaque Rust snapshot key.'
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.settings') {
+            if ($ClassName -eq 'LunaSettingsChoiceLabelsV1') {
+                return New-Decision 'host-required' 'WP1' 'LunaLib radio controls persist display labels rather than stable ids; this host adapter maps translated labels back to existing configuration ids without computing policy or business results.'
+            }
             $hostSettings = @(
                 'LunaSettingsBridge',
                 'LunaSettingsForeignEntryGuardV1',

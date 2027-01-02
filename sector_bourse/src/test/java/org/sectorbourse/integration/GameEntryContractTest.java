@@ -1321,7 +1321,7 @@ class GameEntryContractTest {
                 + "        return;\n"
                 + "      }\n"
                 + "      StarsectorCampaignSessionV1 session = currentSession();"));
-    assertTrue(lunaSettings.contains("String diagnostics = text.tab(\"Diagnostics\", \"诊断\");"));
+    assertTrue(lunaSettings.contains("\"sxb.settings.tab.diagnostics\""));
     assertTrue(lunaSettings.contains("sxb_marketDatasetRecordingEnabled"));
     assertTrue(lunaSettings.contains("Record training datasets"));
     assertTrue(lunaSettings.contains("记录训练数据"));

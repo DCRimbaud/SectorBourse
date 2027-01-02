@@ -3,7 +3,7 @@
  * 输入/输出：配置/游戏 locale 输出 TerminalLocalization；稳定 key 输出显示文本或安全英文回退。
  * 失败语义：目录加载失败不阻断终端，逐次返回 fallback，并记录明确告警。
  * 边界：本地化只影响呈现，不进入账本、订单、风险、root 或业务哈希；目录引用随实例释放，不保存进程级缓存。
- * 最近修改：2026-12-23。
+ * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -52,7 +52,7 @@ public final class TerminalLocalization {
   /** 使用游戏设置区域覆盖加载本地化；失败时返回英文安全降级门面。 */
   public static TerminalLocalization load() {
     try {
-      UiLocalizationCatalog catalog = loadCatalog();
+      UiLocalizationCatalog catalog = loadCatalogResources();
       JSONObject merged = LunaSettingsBridge.load(SETTINGS_PATH);
       JSONObject display = merged.optJSONObject(DISPLAY_SECTION);
       JSONObject source = display == null ? merged : display;
@@ -70,7 +70,12 @@ public final class TerminalLocalization {
     }
   }
 
-  private static UiLocalizationCatalog loadCatalog() throws IOException {
+  /**
+   * 只读取语言资源目录并发布公司名解析目录，不解析任何玩家设置。
+   *
+   * <p>设置桥在校验本地化单选项时必须扫描全部已加载语言，但终端语言选择又需要读取设置；拆分后设置桥可复用同一份目录而不产生递归加载。
+   */
+  public static UiLocalizationCatalog loadCatalogResources() throws IOException {
     // Starsector 脚本 classloader 禁止直接访问 classpath 资源；使用游戏自有读取器，同时解析已启用 Mod 目录中的文件。
     UiLocalizationCatalog catalog =
         UiLocalizationLoader.load(

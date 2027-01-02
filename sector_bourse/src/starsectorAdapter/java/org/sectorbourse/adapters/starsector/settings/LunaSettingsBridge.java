@@ -4,7 +4,7 @@
  * 失败语义：外部设置 API 缺失、类加载失败、字段缺失或类型错误时保持 JSON 原值，不阻断游戏。
  * 边界：缓存由当前 Campaign 会话持有并在替换/F8/关闭时清理；无会话调用不保留进程级副本。
  * 线程/生命周期：缓存读写由实例锁串行化；关闭后的缓存拒绝后续读取且不释放后复用。
- * 最近修改：2026-12-23。
+ * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.settings;
 
@@ -23,8 +23,10 @@ import org.json.JSONObject;
 import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
+import org.sectorbourse.adapters.starsector.ui.TerminalLocalization;
 import org.sectorbourse.ui.PlayerFactionColorPresetV1;
 import org.sectorbourse.ui.TerminalThemeModeV1;
+import org.sectorbourse.ui.localization.UiLocalizationCatalog;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
@@ -129,7 +131,14 @@ public final class LunaSettingsBridge {
     if (!isLunaEnabled()) {
       return EmptySource.INSTANCE;
     }
-    return DirectValueSource.INSTANCE;
+    UiLocalizationCatalog catalog = null;
+    try {
+      // 单选项显示文本会被 LunaLib 当作持久化值；扫描同一只读语言目录即可识别任意已加载语言保存的标签，不依赖当前界面语言。
+      catalog = TerminalLocalization.loadCatalogResources();
+    } catch (IOException | RuntimeException | LinkageError failure) {
+      LOG.debug("[SXB][SETTINGS] localized choice catalog unavailable; using legacy labels.");
+    }
+    return new DirectValueSource(catalog);
   }
 
   private static boolean isLunaEnabled() {
@@ -186,8 +195,12 @@ public final class LunaSettingsBridge {
     }
   }
 
-  private enum DirectValueSource implements ValueSource {
-    INSTANCE;
+  private static final class DirectValueSource implements ValueSource {
+    private final UiLocalizationCatalog catalog;
+
+    private DirectValueSource(UiLocalizationCatalog catalog) {
+      this.catalog = catalog;
+    }
 
     @Override
     public Optional<Object> read(String lunaKey, ValueType type) {
@@ -204,7 +217,9 @@ public final class LunaSettingsBridge {
             value = LunaSettings.getDouble(MOD_ID, lunaKey);
             break;
           case TEXT:
-            value = canonicalTextValue(lunaKey, LunaSettings.getString(MOD_ID, lunaKey));
+            value =
+                LunaSettingsChoiceLabelsV1.canonicalize(
+                    catalog, lunaKey, LunaSettings.getString(MOD_ID, lunaKey));
             break;
           default:
             return Optional.empty();

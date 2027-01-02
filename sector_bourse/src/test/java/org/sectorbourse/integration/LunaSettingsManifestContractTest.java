@@ -80,7 +80,8 @@ class LunaSettingsManifestContractTest {
     assertTrue(identifiers.contains("sxb_developerMode"));
     assertTrue(identifiers.contains("sxb_themeMode"));
     assertTrue(identifiers.contains("sxb_marketDatasetRecordingEnabled"));
-    assertTrue(registrar.contains("String diagnostics = text.tab(\"Diagnostics\", \"诊断\");"));
+    assertTrue(registrar.contains("\"sxb.settings.tab.diagnostics\""));
+    assertTrue(registrar.contains("\"sxb.settings.diagnostics.record_dataset.label\""));
     assertTrue(registrar.contains("Record training datasets"));
     assertTrue(registrar.contains("记录训练数据"));
     assertFalse(registrar.contains("Performance"));

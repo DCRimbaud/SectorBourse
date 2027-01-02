@@ -19,6 +19,306 @@
     "sxb.common.status.ready": {
       "text": "Ready",
       "maxLength": 20
+    },
+    "sxb.settings.tab.general": {
+      "text": "General",
+      "maxLength": 64
+    },
+    "sxb.settings.tab.trading": {
+      "text": "Trading",
+      "maxLength": 64
+    },
+    "sxb.settings.tab.diagnostics": {
+      "text": "Diagnostics",
+      "maxLength": 64
+    },
+    "sxb.settings.general.scope": {
+      "text": "Scope: mid-campaign adjustable. Reopen the terminal after changing display options.",
+      "maxLength": 512
+    },
+    "sxb.settings.general.apply_note": {
+      "text": "Display changes apply when reopening the terminal. Trading defaults apply to new tickets.",
+      "maxLength": 512
+    },
+    "sxb.settings.direction.label": {
+      "text": "Direction colors",
+      "maxLength": 64
+    },
+    "sxb.settings.direction.description": {
+      "text": "Chinese uses red up and green down. International uses green up and red down.",
+      "maxLength": 512
+    },
+    "sxb.settings.option.direction.chinese": {
+      "text": "Chinese",
+      "maxLength": 64
+    },
+    "sxb.settings.option.direction.international": {
+      "text": "International",
+      "maxLength": 64
+    },
+    "sxb.settings.option.direction.auto": {
+      "text": "Auto",
+      "maxLength": 64
+    },
+    "sxb.settings.theme.label": {
+      "text": "Terminal theme",
+      "maxLength": 64
+    },
+    "sxb.settings.theme.description": {
+      "text": "Dark uses charcoal panels with blue action buttons. Light uses white panels with dark-blue action buttons. Reopen the terminal to apply.",
+      "maxLength": 512
+    },
+    "sxb.settings.option.theme.dark": {
+      "text": "Dark",
+      "maxLength": 64
+    },
+    "sxb.settings.option.theme.light": {
+      "text": "Light",
+      "maxLength": 64
+    },
+    "sxb.settings.player_color.label": {
+      "text": "Player faction company color",
+      "maxLength": 64
+    },
+    "sxb.settings.player_color.description": {
+      "text": "Color used for company names owned by the player faction. Reopen the terminal to apply.",
+      "maxLength": 512
+    },
+    "sxb.settings.option.color.purple": {
+      "text": "Purple",
+      "maxLength": 64
+    },
+    "sxb.settings.option.color.blue": {
+      "text": "Blue",
+      "maxLength": 64
+    },
+    "sxb.settings.option.color.cyan": {
+      "text": "Cyan",
+      "maxLength": 64
+    },
+    "sxb.settings.option.color.green": {
+      "text": "Green",
+      "maxLength": 64
+    },
+    "sxb.settings.option.color.amber": {
+      "text": "Amber",
+      "maxLength": 64
+    },
+    "sxb.settings.option.color.red": {
+      "text": "Red",
+      "maxLength": 64
+    },
+    "sxb.settings.abbreviate.label": {
+      "text": "Abbreviate credits",
+      "maxLength": 64
+    },
+    "sxb.settings.abbreviate.description": {
+      "text": "Use K M B T suffixes for large credit amounts.",
+      "maxLength": 512
+    },
+    "sxb.settings.initial_workspace.label": {
+      "text": "Opening workspace",
+      "maxLength": 64
+    },
+    "sxb.settings.initial_workspace.description": {
+      "text": "Workspace opened by default.",
+      "maxLength": 512
+    },
+    "sxb.settings.option.workspace.overview": {
+      "text": "Overview",
+      "maxLength": 64
+    },
+    "sxb.settings.option.workspace.markets": {
+      "text": "Markets",
+      "maxLength": 64
+    },
+    "sxb.settings.option.workspace.instrument": {
+      "text": "Instrument",
+      "maxLength": 64
+    },
+    "sxb.settings.option.workspace.orders": {
+      "text": "Orders",
+      "maxLength": 64
+    },
+    "sxb.settings.option.workspace.account": {
+      "text": "Account",
+      "maxLength": 64
+    },
+    "sxb.settings.option.workspace.company_research": {
+      "text": "Company research",
+      "maxLength": 64
+    },
+    "sxb.settings.option.workspace.porthole": {
+      "text": "Porthole",
+      "maxLength": 64
+    },
+    "sxb.settings.option.workspace.diagnostics": {
+      "text": "Diagnostics",
+      "maxLength": 64
+    },
+    "sxb.settings.reduce_motion.label": {
+      "text": "Reduce motion",
+      "maxLength": 64
+    },
+    "sxb.settings.reduce_motion.description": {
+      "text": "Skip the opening title crossfade and show the full terminal immediately.",
+      "maxLength": 512
+    },
+    "sxb.settings.participants.label": {
+      "text": "Market participants",
+      "maxLength": 64
+    },
+    "sxb.settings.participants.description": {
+      "text": "Show NPC pressure, public drivers and competition evidence in detail views.",
+      "maxLength": 512
+    },
+    "sxb.settings.economy.label": {
+      "text": "Economy details",
+      "maxLength": 64
+    },
+    "sxb.settings.economy.description": {
+      "text": "Show campaign economy context in company details.",
+      "maxLength": 512
+    },
+    "sxb.settings.trading.header": {
+      "text": "Trading defaults",
+      "maxLength": 64
+    },
+    "sxb.settings.trading.scope": {
+      "text": "Scope: mid-campaign adjustable. Reopen the terminal to apply. Leverage cap, switches and defaults affect new tickets only; existing orders and positions keep their original terms.",
+      "maxLength": 512
+    },
+    "sxb.settings.deposit.label": {
+      "text": "Quick deposit",
+      "maxLength": 64
+    },
+    "sxb.settings.deposit.description": {
+      "text": "Amount used by the standard deposit action.",
+      "maxLength": 512
+    },
+    "sxb.settings.withdrawal.label": {
+      "text": "Quick withdrawal",
+      "maxLength": 64
+    },
+    "sxb.settings.withdrawal.description": {
+      "text": "Amount used by the standard withdrawal action.",
+      "maxLength": 512
+    },
+    "sxb.settings.primary_quantity.label": {
+      "text": "Primary quantity",
+      "maxLength": 64
+    },
+    "sxb.settings.primary_quantity.description": {
+      "text": "First quick-order quantity.",
+      "maxLength": 512
+    },
+    "sxb.settings.secondary_quantity.label": {
+      "text": "Secondary quantity",
+      "maxLength": 64
+    },
+    "sxb.settings.secondary_quantity.description": {
+      "text": "Second quick-order quantity.",
+      "maxLength": 512
+    },
+    "sxb.settings.margin_long.label": {
+      "text": "Margin long",
+      "maxLength": 64
+    },
+    "sxb.settings.margin_long.description": {
+      "text": "Allow margin-long buy tickets.",
+      "maxLength": 512
+    },
+    "sxb.settings.max_leverage.label": {
+      "text": "Maximum leverage",
+      "maxLength": 64
+    },
+    "sxb.settings.max_leverage.description": {
+      "text": "Player-enabled leverage cap from 1.0x to 10.0x.",
+      "maxLength": 512
+    },
+    "sxb.settings.short_selling.label": {
+      "text": "Short selling",
+      "maxLength": 64
+    },
+    "sxb.settings.short_selling.description": {
+      "text": "Allow new borrow-backed short positions. Existing shorts can always be covered.",
+      "maxLength": 512
+    },
+    "sxb.settings.time_in_force.label": {
+      "text": "Default duration",
+      "maxLength": 64
+    },
+    "sxb.settings.time_in_force.description": {
+      "text": "Default ticket duration.",
+      "maxLength": 512
+    },
+    "sxb.settings.option.time_in_force.gtc": {
+      "text": "Good-till-cancelled",
+      "maxLength": 64
+    },
+    "sxb.settings.option.time_in_force.day": {
+      "text": "Day",
+      "maxLength": 64
+    },
+    "sxb.settings.stop_distance.label": {
+      "text": "Stop distance",
+      "maxLength": 64
+    },
+    "sxb.settings.stop_distance.description": {
+      "text": "Trigger distance below the current bid.",
+      "maxLength": 512
+    },
+    "sxb.settings.stop_protection.label": {
+      "text": "Stop protection",
+      "maxLength": 64
+    },
+    "sxb.settings.stop_protection.description": {
+      "text": "Worst allowed distance after trigger.",
+      "maxLength": 512
+    },
+    "sxb.settings.diagnostics.scope": {
+      "text": "Scope: mid-campaign adjustable. Reopen the terminal to apply. Changes do not rewrite saved campaign data.",
+      "maxLength": 512
+    },
+    "sxb.settings.diagnostics.show_workspace.label": {
+      "text": "Show diagnostics workspace",
+      "maxLength": 64
+    },
+    "sxb.settings.diagnostics.show_workspace.description": {
+      "text": "Show the developer-facing diagnostics workspace in workstation navigation.",
+      "maxLength": 512
+    },
+    "sxb.settings.diagnostics.ui_logging.label": {
+      "text": "UI runtime logging",
+      "maxLength": 64
+    },
+    "sxb.settings.diagnostics.ui_logging.description": {
+      "text": "Write bounded UI runtime diagnostics for troubleshooting.",
+      "maxLength": 512
+    },
+    "sxb.settings.diagnostics.detailed_logging.label": {
+      "text": "Detailed UI logging",
+      "maxLength": 64
+    },
+    "sxb.settings.diagnostics.detailed_logging.description": {
+      "text": "Include detailed UI state transitions; keep off during normal play.",
+      "maxLength": 512
+    },
+    "sxb.settings.diagnostics.developer_mode.label": {
+      "text": "Developer diagnostics",
+      "maxLength": 64
+    },
+    "sxb.settings.diagnostics.developer_mode.description": {
+      "text": "Enable detailed runtime logs and fuller failure stacks.",
+      "maxLength": 512
+    },
+    "sxb.settings.diagnostics.record_dataset.label": {
+      "text": "Record training datasets",
+      "maxLength": 64
+    },
+    "sxb.settings.diagnostics.record_dataset.description": {
+      "text": "Queue read-only market observations in memory and write them only after a successful game save. Datasets live inside the current save folder and are copied, backed up, or deleted together with that save.",
+      "maxLength": 512
     }
   }
 }
