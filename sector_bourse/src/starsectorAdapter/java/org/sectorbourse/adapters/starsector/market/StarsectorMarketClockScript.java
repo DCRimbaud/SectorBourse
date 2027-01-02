@@ -6,6 +6,9 @@
  * 生命周期：绑定创建时的战役会话；关闭时丢弃未启动采集、等待已启动 worker 闭合并关闭单线程 executor。
  * 已知坑：约 50–75ms 宿主扫描、ABI126/139/138 与 ABI117 提交若同帧串行会造成可见尖峰；
  * 只能拆分调度并保持同一事务边界，不能放宽 Rust owner 线程校验，否则会破坏失败关闭与并发不变量。
+ * 已知坑：新档会在 GameState.TITLE 下先执行约 50 天的 isInNewGameAdvance 预演，之后才进入
+ * onGameLoad(true)；若加载期跟着预演时钟启动单日 worker，预演速度远高于提交速度，会表现为生涯加载卡死。
+ * 因此本脚本把宿主可玩门禁作为最高优先级前置条件，门禁关闭时不读取时钟、不启动新任务也不消耗 authority。
  * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.market;
@@ -58,12 +61,14 @@ public final class StarsectorMarketClockScript implements EveryFrameScript, Auto
   private final StarsectorCompanyLifecycleObserver capturedCompanyDaySource;
   private final Runnable afterAdvance;
   private final BooleanSupplier active;
+  private final BooleanSupplier hostReady;
 
   private long lastPollNanos;
   private long lastObservedCampaignDay = Long.MIN_VALUE;
   private int lastObservedCampaignTick = Integer.MIN_VALUE;
   private boolean catchUpPending;
   private boolean failureLogged;
+  private boolean hostGateLogged;
 
   private Phase phase = Phase.IDLE;
   private RustTradingAuthorityV1 activeAuthority;
@@ -150,11 +155,40 @@ public final class StarsectorMarketClockScript implements EveryFrameScript, Auto
       StarsectorCompanyLifecycleObserver capturedCompanyDaySource,
       Runnable afterAdvance,
       BooleanSupplier active) {
+    this(
+        authorityProvider,
+        maximumCatchUpTicksPerFrame,
+        companyDaySource,
+        capturedCompanyDaySource,
+        afterAdvance,
+        active,
+        () -> true);
+  }
+
+  /**
+   * 创建带宿主可玩门禁的异步时钟桥。
+   *
+   * <p>{@code hostReady} 必须只在当前 sector 已离开新档预演并进入稳定 CAMPAIGN 状态时返回 true。 门禁关闭期间保留已启动 worker
+   * 的结果，但主线程不读取 Campaign 时钟、不推进 authority，也不新建日切任务； 这样新档预演或读档过渡不会把加载期跳日误当成需要逐日提交的真实市场时间。
+   */
+  public StarsectorMarketClockScript(
+      Supplier<Optional<RustTradingAuthorityV1>> authorityProvider,
+      int maximumCatchUpTicksPerFrame,
+      BiFunction<
+              Long,
+              CompanyDailyObservationContextV1,
+              sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T>
+          companyDaySource,
+      StarsectorCompanyLifecycleObserver capturedCompanyDaySource,
+      Runnable afterAdvance,
+      BooleanSupplier active,
+      BooleanSupplier hostReady) {
     this.authorityProvider = Objects.requireNonNull(authorityProvider, "authorityProvider");
     this.companyDaySource = Objects.requireNonNull(companyDaySource, "companyDaySource");
     this.capturedCompanyDaySource = capturedCompanyDaySource;
     this.afterAdvance = Objects.requireNonNull(afterAdvance, "afterAdvance");
     this.active = Objects.requireNonNull(active, "active");
+    this.hostReady = Objects.requireNonNull(hostReady, "hostReady");
     if (maximumCatchUpTicksPerFrame < 1 || maximumCatchUpTicksPerFrame > 32) {
       throw new IllegalArgumentException("maximumCatchUpTicksPerFrame must be between 1 and 32");
     }
@@ -177,6 +211,14 @@ public final class StarsectorMarketClockScript implements EveryFrameScript, Auto
     if (!active.getAsBoolean()) {
       abandonPreparedCapture();
       return;
+    }
+    if (!hostReady.getAsBoolean()) {
+      pauseForHostGate();
+      return;
+    }
+    if (hostGateLogged) {
+      hostGateLogged = false;
+      SectorBourseDiagnosticLog.developer(LOG, "SXB-DEV-CLOCK-GATE", "ctx=open");
     }
     if (!(amount > 0f) || Float.isInfinite(amount)) {
       return;
@@ -242,6 +284,23 @@ public final class StarsectorMarketClockScript implements EveryFrameScript, Auto
       } else {
         logClockFailure(failure);
       }
+    }
+  }
+
+  /**
+   * 在标题/新档预演/加载过渡期间冻结市场时钟桥。
+   *
+   * <p>尚未交给 worker 的采集必须在 owner 线程取消，否则宿主进入 CAMPAIGN 后可能提交旧预演日； 已交给 worker
+   * 的任务则保持租约并等待恢复轮询，不在这里强杀，避免破坏 worker 收尾和 handle 所有权。
+   */
+  private void pauseForHostGate() {
+    abandonPreparedCapture();
+    catchUpPending = false;
+    lastObservedCampaignDay = Long.MIN_VALUE;
+    lastObservedCampaignTick = Integer.MIN_VALUE;
+    if (!hostGateLogged) {
+      hostGateLogged = true;
+      SectorBourseDiagnosticLog.developer(LOG, "SXB-DEV-CLOCK-GATE", "ctx=blocked");
     }
   }
 

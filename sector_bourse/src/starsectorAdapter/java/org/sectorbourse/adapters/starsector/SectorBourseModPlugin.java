@@ -5,12 +5,16 @@
  * 失败语义：命令级 native 拒绝只拒绝当前动作并保留 authority；传输、协议、恢复或发布状态不可证明时才锁定交易入口。
  * 市场推进：Java 只规划原始日开事实与公司日观察；跨日可先分帧冻结宿主快照，再由单 worker
  * 在受控 handle 租约内提交 ABI117，主线程完成归并与后置发布。
+ * 已知坑：新档先在 onNewGameAfterEconomyLoad 暴露玩家钱包，再在 GameState.TITLE 下执行约 50 天
+ * isInNewGameAdvance 预演，最后才进入 onGameLoad(true)。若提前创建 authority 或注册日切 worker，
+ * 预演时钟会远快于 worker 提交速度，表现为生涯加载卡死；运行时必须等宿主进入稳定 CAMPAIGN 再 bootstrap。
  * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector;
 
 import com.fs.starfarer.api.BaseModPlugin;
 import com.fs.starfarer.api.EveryFrameScript;
+import com.fs.starfarer.api.GameState;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.ModSpecAPI;
 import com.fs.starfarer.api.campaign.CampaignClockAPI;
@@ -140,6 +144,24 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     LOG.info("[SXB] Sector Bourse adapter loaded.");
   }
 
+  /**
+   * 新档请求时只回收上一战役的运行时，不在宿主尚未切换到新 sector 时提前安装新 authority。
+   *
+   * <p>宿主随后还会生成星域与执行 50 天预演；旧 authority 必须先按精确引用关闭，避免旧 worker 在生成期间继续持有原生 handle，同时让真正的运行时恢复统一落到
+   * post-time-pass 的 onGameLoad(true)。
+   */
+  @Override
+  public void onNewGame() {
+    StarsectorCampaignSessionV1 previous = activeSession;
+    activeSession = null;
+    if (previous != null) {
+      closeAndDetachCampaignSession(previous);
+    }
+    retryPendingDiagnosticCloses();
+    SectorBourseDiagnosticLog.developer(
+        LOG, "SXB-DEV-GAME-LOAD", "new game requested; prior runtime detached");
+  }
+
   @Override
   public void onGameLoad(boolean newGame) {
     replaceCampaignSession();
@@ -157,18 +179,16 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   @Override
   public void onNewGameAfterEconomyLoad() {
     retryPendingDiagnosticCloses();
-    StarsectorCampaignSessionV1 session = ensureCampaignSession();
-    SectorBourseDiagnosticLog.developer(LOG, "SXB-DEV-GAME-LOAD", "new game after economy load");
-    ensureCampaignEventListener();
-    ensureMonthlyDividendIncomeListener();
-    if (session != null
-        && (session.snapshotStore == null || session.hostRuntimePersistence == null)) {
-      bindPersistenceState();
-    }
-    restoreRuntimeSession();
-    ensureTerminalAbility();
-    ensureMarketClockScript();
-    ensureBootstrapRetryScript();
+    // 这里只标记宿主进入新档经济初始化，绝不创建 authority、市场时钟或 bootstrap 重试。
+    // 宿主接下来会在 TITLE 状态模拟约 50 天新档预演；此时运行时会看到日号持续前跳并把每个日切交给
+    // 单 worker，最终既耗尽加载时间又留下无法闭合的追赶队列。统一等到 onNewGameAfterTimePass 后的
+    // onGameLoad(true) 再绑定持久化与 authority，日期已经稳定且只 bootstrap 一次。
+    SectorBourseDiagnosticLog.developer(
+        LOG,
+        "SXB-DEV-GAME-LOAD",
+        "new game after economy load; runtime deferred until post-time-pass game load");
+    LOG.info(
+        "[SXB][SAVE] New-game runtime initialization deferred until the host finishes its pre-play time pass.");
   }
 
   @Override
@@ -2052,6 +2072,14 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
         return;
       }
       if (restored.status() == RustHostRuntimePersistenceV1.RestoreStatusV1.ABSENT) {
+        // 钱包在 onNewGameAfterEconomyLoad 阶段就会出现，但此时 Campaign 还在 TITLE 新档预演；
+        // 只有稳定进入 CAMPAIGN 后再 bootstrap，才能把 generation 的起始日锚在预演结束后的真实开局日。
+        if (!campaignRuntimeReady()) {
+          session.freshBootstrapDeferred = true;
+          LOG.info(
+              "[SXB][SAVE] Fresh runtime bootstrap deferred until the campaign reaches playable CAMPAIGN state.");
+          return;
+        }
         if (!playerWalletReady()) {
           session.freshBootstrapDeferred = true;
           LOG.info("[SXB][SAVE] Fresh runtime bootstrap deferred until the player wallet exists.");
@@ -2306,6 +2334,26 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
         && sector.getPlayerFleet().getCargo().getCredits() != null;
   }
 
+  /**
+   * 宿主是否已进入可安全初始化和推进市场运行时的稳定战斗外战役状态。
+   *
+   * <p>仅检查钱包或 player fleet 不够：新档预演期间两者都可能已经存在，但 GameState 仍是 TITLE， sector 仍处于
+   * isInNewGameAdvance。只有离开预演并切到 CAMPAIGN 后，Campaign 时钟才代表玩家可见的 真实日期；在该门禁之前创建 authority、bootstrap
+   * 或推进日切都会把宿主内部预演误当成市场时间。
+   */
+  static boolean campaignRuntimeReady() {
+    SectorAPI sector = Global.getSector();
+    if (sector == null || sector.isInNewGameAdvance()) {
+      return false;
+    }
+    try {
+      return Global.getCurrentState() == GameState.CAMPAIGN;
+    } catch (RuntimeException | LinkageError failure) {
+      // 离线探测或启动极早期可能尚未安装 SettingsAPI；此时按未就绪处理，等待后续帧重试。
+      return false;
+    }
+  }
+
   void ensureBootstrapRetryScript() {
     StarsectorCampaignSessionV1 session = currentSession();
     if (session == null || !session.freshBootstrapDeferred) {
@@ -2332,7 +2380,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
         new StarsectorBootstrapRetryScript(
             () -> retryDeferredBootstrap(session),
             System::nanoTime,
-            () -> isCampaignSessionCurrent(session));
+            () -> isCampaignSessionCurrent(session),
+            SectorBourseModPlugin::campaignRuntimeReady);
     session.bootstrapRetryScript = retryScript;
     sector.addTransientScript(retryScript);
     LOG.info("[SXB][SAVE] Deferred fresh runtime bootstrap retry registered.");
@@ -2348,6 +2397,9 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     if (expected.rustTradingAuthority != null) {
       expected.freshBootstrapDeferred = false;
       return true;
+    }
+    if (!campaignRuntimeReady()) {
+      return false;
     }
     if (!playerWalletReady()) {
       return false;
@@ -2508,7 +2560,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               companyLifecycleObserver::prepareObservation,
               companyLifecycleObserver,
               SectorBourseModPlugin::afterRustMarketAdvance,
-              () -> isCampaignSessionCurrent(session));
+              () -> isCampaignSessionCurrent(session),
+              SectorBourseModPlugin::campaignRuntimeReady);
       session.marketClockScript = clockScript;
       sector.addTransientScript(clockScript);
       SectorBourseDiagnosticLog.developer(

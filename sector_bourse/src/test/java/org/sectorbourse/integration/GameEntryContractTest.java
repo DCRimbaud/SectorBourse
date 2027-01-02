@@ -4246,6 +4246,12 @@ class GameEntryContractTest {
     assertTrue(script.contains("pollDue("));
     assertTrue(script.contains("catchUpPending"));
     assertTrue(script.contains("System.nanoTime()"));
+    assertTrue(script.contains("hostReady"));
+    assertTrue(script.contains("SXB-DEV-CLOCK-GATE"));
+    assertTrue(plugin.contains("campaignRuntimeReady()"));
+    assertTrue(plugin.contains("isInNewGameAdvance()"));
+    assertTrue(plugin.contains("SectorBourseModPlugin::campaignRuntimeReady"));
+    assertTrue(plugin.contains("New-game runtime initialization deferred"));
     assertTrue(script.contains("authority.advanceToCampaignDay("));
     assertTrue(script.contains("authority.advanceMarketClockTo("));
     assertTrue(script.contains("afterAdvance.run()"));

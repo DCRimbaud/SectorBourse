@@ -54,6 +54,28 @@ class StarsectorMarketClockScriptTest {
   }
 
   @Test
+  void hostGateBlocksClockAndAuthorityWorkDuringNewGameAdvance() {
+    AtomicInteger authorityLookups = new AtomicInteger();
+    StarsectorMarketClockScript script =
+        new StarsectorMarketClockScript(
+            () -> {
+              authorityLookups.incrementAndGet();
+              return Optional.empty();
+            },
+            1,
+            (closedDay, context) -> new SxbMarketAdvanceCompanyDayObservationDtoV1T(),
+            null,
+            () -> {},
+            () -> true,
+            () -> false);
+
+    // 新档预演会以 2.5 秒的 amount 推进 TITLE 时钟；门禁必须早于时钟和 authority 查询生效。
+    script.advance(2.5f);
+
+    assertEquals(0, authorityLookups.get());
+  }
+
+  @Test
   void clockBridgeDoesNotTickWhileCampaignPausedOrInCombat() {
     StarsectorMarketClockScript script =
         new StarsectorMarketClockScript(

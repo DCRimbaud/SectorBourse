@@ -129,6 +129,38 @@ class CampaignSessionOwnerTest {
   }
 
   @Test
+  void newGamePrePlayCallbacksDoNotCreateRuntimeOrClockBeforePostTimePassLoad() {
+    SectorBourseModPlugin plugin = new SectorBourseModPlugin();
+    FakeCampaign previousCampaign = new FakeCampaign("previous");
+    Global.setSector(previousCampaign.sector);
+    plugin.onGameLoad(false);
+    StarsectorCampaignSessionV1 previousSession = onlySession(previousCampaign);
+
+    plugin.onNewGame();
+    assertTrue(previousSession.closed);
+    assertNull(previousSession.rustTradingAuthority);
+    assertNull(previousSession.marketClockScript);
+
+    FakeCampaign newGame = new FakeCampaign("new-game-pre-play");
+    newGame.newGameAdvance = true;
+    Global.setSector(newGame.sector);
+    plugin.onNewGameAfterEconomyLoad();
+
+    // 宿主新档预演阶段尚未进入 onGameLoad(true)，不得建立会话、市场时钟或 bootstrap 重试。
+    assertTrue(newGame.manager.listenersOf(StarsectorCampaignSessionV1.class).isEmpty());
+    assertTrue(newGame.transientScripts.isEmpty());
+
+    newGame.newGameAdvance = false;
+    plugin.onGameLoad(true);
+    StarsectorCampaignSessionV1 session = onlySession(newGame);
+    assertNotNull(session.marketClockScript);
+    assertNotNull(session.bootstrapRetryScript);
+    assertTrue(session.freshBootstrapDeferred);
+    assertEquals(1, countTransientScripts(newGame, StarsectorMarketClockScript.class));
+    assertEquals(1, countTransientScripts(newGame, StarsectorBootstrapRetryScript.class));
+  }
+
+  @Test
   void newGameLoadAndF8ReplacementCyclesIsolateEveryOldSessionCallback() {
     SectorBourseModPlugin plugin = new SectorBourseModPlugin();
     FakeCampaign newGame = new FakeCampaign("new-game");
@@ -547,6 +579,7 @@ class CampaignSessionOwnerTest {
     final ScriptedClock clock = new ScriptedClock();
     final ScriptedListenerManager manager = new ScriptedListenerManager();
     final SectorAPI sector;
+    boolean newGameAdvance;
 
     FakeCampaign(String label) {
       sector =
@@ -567,6 +600,8 @@ class CampaignSessionOwnerTest {
                         return null;
                       case "getTransientScripts":
                         return new ArrayList<EveryFrameScript>(transientScripts);
+                      case "isInNewGameAdvance":
+                        return Boolean.valueOf(newGameAdvance);
                       case "addTransientScript":
                         if (!containsIdentity(transientScripts, arguments[0])) {
                           transientScripts.add((EveryFrameScript) arguments[0]);

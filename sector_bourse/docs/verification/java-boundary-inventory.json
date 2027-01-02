@@ -17,7 +17,7 @@
     "productionFiles": 658,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 209295,
+    "totalLines": 209428,
     "categories": {
       "delete-legacy": 2,
       "host-required": 376,
@@ -3549,7 +3549,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/StarsectorMarketClockScript.java",
       "package": "org.sectorbourse.adapters.starsector.market",
       "className": "StarsectorMarketClockScript",
-      "lineCount": 514,
+      "lineCount": 573,
       "category": "host-required",
       "owner": "WP1/CLK-01",
       "reason": "Starsector clock hook, catch-up script, or day-open wrapper observes host campaign time and must stay thin."
@@ -4206,7 +4206,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/SectorBourseModPlugin.java",
       "package": "org.sectorbourse.adapters.starsector",
       "className": "SectorBourseModPlugin",
-      "lineCount": 2521,
+      "lineCount": 2574,
       "category": "host-required",
       "owner": "WP1/WP5",
       "reason": "Campaign lifecycle, transient per-Sector session ownership, bootstrap scheduling, or host clock access is a thin Starsector boundary object."
@@ -4314,7 +4314,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/StarsectorBootstrapRetryScript.java",
       "package": "org.sectorbourse.adapters.starsector",
       "className": "StarsectorBootstrapRetryScript",
-      "lineCount": 101,
+      "lineCount": 122,
       "category": "host-required",
       "owner": "WP1/WP5",
       "reason": "Campaign lifecycle, transient per-Sector session ownership, bootstrap scheduling, or host clock access is a thin Starsector boundary object."
