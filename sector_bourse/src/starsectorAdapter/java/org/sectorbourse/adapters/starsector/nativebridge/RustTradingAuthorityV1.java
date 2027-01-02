@@ -65,6 +65,9 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
    */
   static final long WORKER_STALL_TIMEOUT_NANOS = 5_000_000_000L;
 
+  /** 单次日切的软预算；超过时市场仍可提交，但必须留下可检索的性能契约诊断。 */
+  static final long DAY_ADVANCE_SOFT_BUDGET_MICROS = 50_000L;
+
   /** Rust 配置与宿主输入使用的稳定账户身份。 */
   private final String accountId;
 
@@ -639,7 +642,17 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
         commodityUs = elapsedUs(commodityStartedNanos);
       }
       long totalUs = elapsedUs(startedNanos);
-      if (dayBoundary || totalUs >= 50_000L) {
+      // 超过软预算仍保留已提交的日切结果，但把异常耗时转成可检索诊断，避免只存在于开发者百分位日志。
+      if (totalUs >= DAY_ADVANCE_SOFT_BUDGET_MICROS) {
+        SectorBourseDiagnosticLog.severeWarning(
+            LOG,
+            "SXB-PERF-BUDGET-EXCEEDED",
+            "stage=day_advance_sync;softBudgetUs="
+                + DAY_ADVANCE_SOFT_BUDGET_MICROS
+                + ";mode="
+                + (dayBoundary ? "day" : "tick"));
+      }
+      if (dayBoundary || totalUs >= DAY_ADVANCE_SOFT_BUDGET_MICROS) {
         SectorBourseDiagnosticLog.developer(
             LOG,
             "SXB-DEV-DAY-SLOW",
@@ -999,6 +1012,16 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
         commodityUs = elapsedUs(commodityStarted);
       }
       long totalUs = elapsedUs(beganNanos);
+      // 异步路径的失败语义仍是完成即提交；这里仅后置记录超预算事实，不回滚、不重试。
+      if (totalUs >= DAY_ADVANCE_SOFT_BUDGET_MICROS) {
+        SectorBourseDiagnosticLog.severeWarning(
+            LOG,
+            "SXB-PERF-BUDGET-EXCEEDED",
+            "stage=day_advance_async;softBudgetUs="
+                + DAY_ADVANCE_SOFT_BUDGET_MICROS
+                + ";mode="
+                + (dayBoundary ? "day" : "tick"));
+      }
       SectorBourseDiagnosticLog.developer(
           LOG,
           "SXB-DEV-DAY-SLOW",

@@ -36,6 +36,7 @@ import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
 import org.sectorbourse.contracts.runtime.MonthlyReportDividendClaimV1;
 import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
 import org.sectorbourse.diagnostics.RuntimeJniStageV1;
+import org.sectorbourse.diagnostics.RuntimePerformanceSamplerV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
@@ -1162,11 +1163,22 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
     RuntimeJniStageV1 stage = RuntimeJniStageV1.fromCode(stageCode);
     long startedNanos = System.nanoTime();
     boolean developerMode = SectorBourseDiagnosticLog.developerMode();
+    long elapsedNanos = -1L;
     try {
       T result = read.get();
+      elapsedNanos = System.nanoTime() - startedNanos;
+      // JNI 读取超预算仍返回真实响应；固定阶段上下文由战役诊断去重，避免每次轮询刷屏。
+      if (elapsedNanos >= RuntimePerformanceSamplerV1.JNI_STAGE_SOFT_BUDGET_NANOS) {
+        SectorBourseDiagnosticLog.severeWarning(
+            LOG,
+            "SXB-PERF-BUDGET-EXCEEDED",
+            "stage=jni_read;stageCode="
+                + stageCode
+                + ";softBudgetUs="
+                + (RuntimePerformanceSamplerV1.JNI_STAGE_SOFT_BUDGET_NANOS / 1_000L));
+      }
       if (developerMode) {
-        long elapsedNanos = System.nanoTime() - startedNanos;
-        if (elapsedNanos >= 2_000_000L) {
+        if (elapsedNanos >= RuntimePerformanceSamplerV1.JNI_STAGE_SOFT_BUDGET_NANOS) {
           SectorBourseDiagnosticLog.developer(
               LOG,
               "SXB-DEV-STAGE-SLOW",
@@ -1184,7 +1196,8 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
                   : failure.getMessage()),
           failure);
     } finally {
-      recordJniStage(stage, System.nanoTime() - startedNanos);
+      long recordedNanos = elapsedNanos >= 0L ? elapsedNanos : System.nanoTime() - startedNanos;
+      recordJniStage(stage, Math.max(0L, recordedNanos));
     }
   }
 

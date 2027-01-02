@@ -53,14 +53,27 @@ public final class RuntimePerformanceTelemetryV1 {
 
   /** 记录一次终端渲染主体耗时。 */
   public static void recordRenderDuration(long durationNanos) {
+    warnRenderBudget(durationNanos);
     SAMPLER.recordRenderDuration(durationNanos);
   }
 
   /** 在指定战役诊断状态中记录一次终端渲染主体耗时。 */
   public static void recordRenderDuration(
       StarsectorCampaignDiagnosticsV1 diagnostics, long durationNanos) {
+    warnRenderBudget(durationNanos);
     if (diagnostics != null) {
       diagnostics.recordPerformanceRenderDuration(durationNanos);
+    }
+  }
+
+  private static void warnRenderBudget(long durationNanos) {
+    // 单帧超过 30 FPS 的最短帧时只记录稳定诊断，不中断绘制；同一战役的渲染阶段只保留首条。
+    if (durationNanos >= RuntimePerformanceSamplerV1.RENDER_SOFT_BUDGET_NANOS) {
+      SectorBourseDiagnosticLog.severeWarning(
+          LOG,
+          "SXB-PERF-BUDGET-EXCEEDED",
+          "stage=render;softBudgetMs="
+              + (RuntimePerformanceSamplerV1.RENDER_SOFT_BUDGET_NANOS / 1_000_000L));
     }
   }
 

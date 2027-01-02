@@ -17,7 +17,7 @@
     "productionFiles": 660,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 210016,
+    "totalLines": 210071,
     "categories": {
       "delete-legacy": 2,
       "host-required": 377,
@@ -2685,7 +2685,7 @@
       "path": "src/main/java/org/sectorbourse/diagnostics/RuntimePerformanceSamplerV1.java",
       "package": "org.sectorbourse.diagnostics",
       "className": "RuntimePerformanceSamplerV1",
-      "lineCount": 630,
+      "lineCount": 636,
       "category": "host-required",
       "owner": "WP1",
       "reason": "ABI154-156 contract boundary retains only immutable DTOs, pure enum metadata, narrow host ports, or generated typed mapping; all validation, ordering, formulas, hashes, and state transitions are single-sourced in Rust."
@@ -3486,7 +3486,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/diagnostics/RuntimePerformanceTelemetryV1.java",
       "package": "org.sectorbourse.adapters.starsector.diagnostics",
       "className": "RuntimePerformanceTelemetryV1",
-      "lineCount": 350,
+      "lineCount": 363,
       "category": "host-required",
       "owner": "WP1/WP6",
       "reason": "Host performance sampling and bounded diagnostic logging may remain Java only as observation/output plumbing."
@@ -3792,7 +3792,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/RustTradingAuthorityV1.java",
       "package": "org.sectorbourse.adapters.starsector.nativebridge",
       "className": "RustTradingAuthorityV1",
-      "lineCount": 2151,
+      "lineCount": 2174,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Owner-thread live handle bridge, fail-closed error mapping, read port, or immutable DTO boundary only; day-end plans, fund/commodity rules, and state transitions live in Rust."
@@ -3801,7 +3801,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/RustTradingRuntimeSessionV1.java",
       "package": "org.sectorbourse.adapters.starsector.nativebridge",
       "className": "RustTradingRuntimeSessionV1",
-      "lineCount": 1212,
+      "lineCount": 1225,
       "category": "host-required",
       "owner": "WP1",
       "reason": "Owner-thread live handle bridge, fail-closed error mapping, read port, or immutable DTO boundary only; day-end plans, fund/commodity rules, and state transitions live in Rust."

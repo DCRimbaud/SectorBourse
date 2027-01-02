@@ -18,6 +18,12 @@ public final class RuntimePerformanceSamplerV1 {
   /** 每类耗时保留的最近样本数。 */
   public static final int CAPACITY = 4096;
 
+  /** 单次 JNI 阶段读取的软预算；超过后仍可继续运行，但应留下性能契约诊断。 */
+  public static final long JNI_STAGE_SOFT_BUDGET_NANOS = 2_000_000L;
+
+  /** 单次终端主体绘制的软预算，按 30 FPS 的最短完整帧时计算。 */
+  public static final long RENDER_SOFT_BUDGET_NANOS = 33_333_333L;
+
   private static final int JNI_STAGE_COUNT = RuntimeJniStageV1.values().length;
   private static final int UI_STAGE_COUNT = RuntimeUiStageV1.values().length;
   private static final int PERSISTENCE_STAGE_COUNT = RuntimePersistenceStageV1.values().length;
