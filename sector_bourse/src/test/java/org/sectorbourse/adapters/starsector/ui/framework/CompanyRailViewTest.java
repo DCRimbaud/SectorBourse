@@ -47,6 +47,18 @@ class CompanyRailViewTest {
     assertFalse(context.texts().isEmpty());
     assertTrue(context.texts().stream().anyMatch(value -> value.contains("星际冶金")));
     assertTrue(context.texts().stream().anyMatch(value -> value.contains("正常")));
+    int statusDrawIndex = -1;
+    for (int index = 0; index < context.texts().size(); index++) {
+      String painted = context.texts().get(index);
+      if (painted.startsWith("正常:") && painted.contains(":default11:")) {
+        statusDrawIndex = index;
+        break;
+      }
+    }
+    assertTrue(statusDrawIndex >= 0, context.texts().toString());
+    assertTrue(
+        context.textBounds().get(statusDrawIndex).height() >= UiPillV1.DEFAULT_HEIGHT,
+        "row status armor slot must retain full readable line box");
     assertEquals(context.pushedClips().size(), context.popCount());
 
     click(root, view.filterButton(0).bounds());

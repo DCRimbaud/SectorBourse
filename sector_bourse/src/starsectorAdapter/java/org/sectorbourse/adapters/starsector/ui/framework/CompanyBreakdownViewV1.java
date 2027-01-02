@@ -388,7 +388,7 @@ final class CompanyBreakdownViewV1 extends UiContainer {
               1f);
       List<UiPillV1> created = new ArrayList<UiPillV1>();
       for (String chip : chipValues) {
-        created.add(new UiPillV1(chip, colors.focus(), false, 25));
+        created.add(new UiPillV1(chip, colors.focus(), false, UiPillV1.DEFAULT_HEIGHT));
       }
       chips = Collections.unmodifiableList(created);
       note =
@@ -442,7 +442,7 @@ final class CompanyBreakdownViewV1 extends UiContainer {
       for (int index = 0; index < chips.size(); index++) {
         UiLayoutPass.layoutChild(
             chips.get(index),
-            UiRect.of(x + index * (chipWidth + gap), chipY, chipWidth, 25),
+            UiRect.of(x + index * (chipWidth + gap), chipY, chipWidth, UiPillV1.DEFAULT_HEIGHT),
             context);
       }
       if (!chips.isEmpty()) {

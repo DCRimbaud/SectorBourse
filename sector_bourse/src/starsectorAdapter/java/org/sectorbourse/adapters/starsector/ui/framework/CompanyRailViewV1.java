@@ -4,7 +4,7 @@
  * 不变量：搜索框与行槽实例稳定；行池只按可见行预算创建；选中摘要不可点击；滚轮只更新窗口。
  * 边界：不读取运行时、不执行搜索/筛选/选择，不在 paint 中创建节点或重建树。
  * 失败语义：非正尺寸在构造期拒绝；搜索身份变化时 updateContent 拒绝并要求宿主重建整棵树。
- * 最近修改：2026-12-29。
+ * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
@@ -40,6 +40,11 @@ public final class CompanyRailViewV1 extends UiContainer {
   private static final int SCROLL_ROWS_PER_NOTCH = 3;
   private static final String TITLE_FONT = "insignia15LTaa";
   private static final String BODY_FONT = "default";
+  // 行内状态签曾用 default（逻辑 15px、视觉行盒 18px）直接塞进 20px 装甲板；
+  // 上下环带占用后只剩约 14px 面层，文字必然压住框线。改用共享可读小字号并给足 26px 高度。
+  private static final String STATUS_FONT = "default11";
+  private static final int STATUS_HEIGHT = UiPillV1.DEFAULT_HEIGHT;
+  private static final int STATUS_TOP_INSET = 4;
 
   private final int width;
   private final int height;
@@ -801,9 +806,10 @@ public final class CompanyRailViewV1 extends UiContainer {
           row.selected() ? 0.62f : hovered ? 0.26f : 0.04f);
       int statusWidth =
           Math.min(
-              74, Math.max(46, Math.round(context.textWidth(row.statusText(), BODY_FONT) + 14f)));
+              78, Math.max(46, Math.round(context.textWidth(row.statusText(), STATUS_FONT) + 14f)));
       int statusLeft = Math.round(rowRect.right() - 8f - statusWidth);
-      UiRect statusRect = UiRect.of(statusLeft, rowRect.y() + 9f, statusWidth, 20f);
+      UiRect statusRect =
+          UiRect.of(statusLeft, rowRect.y() + STATUS_TOP_INSET, statusWidth, STATUS_HEIGHT);
       int rawStatusTone = row.statusTone().argb();
       int statusSurface = TradingWorkstationPaletteV1.mixRgb(rowSurface, rawStatusTone, 0.16f);
       // 状态签先把 16% 语义色预合成到当前行面层，再用同一个不透明结果绘制面层和文字；
@@ -840,7 +846,7 @@ public final class CompanyRailViewV1 extends UiContainer {
           context,
           row.statusText(),
           statusRect,
-          BODY_FONT,
+          STATUS_FONT,
           colors.readableText(rawStatusTone, statusSurface),
           UiTextAlignment.CENTER);
     }

@@ -1,9 +1,9 @@
 /*
  * 职责：在 retained tree 中测量并绘制一段可换行、可省略的本地化文本，并可只高亮精确子串。
  * 输入/输出：文本内容、文本规格和父级约束输出行列表、自然尺寸和绘制命令。
- * 不变量：绘制行与测量行完全相同；文本不会越过节点内容区；代理对不会被切断。
+ * 不变量：绘制行与测量行完全相同；高亮换色间距先计入排版预算；文本不会越过节点内容区；代理对不会被切断。
  * 边界：不执行本地化、不创建 LabelAPI、不读取业务状态或交易命令。
- * 最近修改：2026-12-14。
+ * 最近修改：2027-01-02。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
@@ -20,6 +20,7 @@ public final class Text extends UiNode {
   private float opacity;
   private final List<UiTextHighlightV1> highlights;
   private UiTextLayoutV1 textLayout = UiTextLayoutV1.empty();
+  private int highlightGapBudget;
 
   /** 使用显式布局样式和文本规格创建文本节点。 */
   public Text(UiStyle style, String text, UiTextStyle textStyle, int colorArgb, float opacity) {
@@ -80,6 +81,7 @@ public final class Text extends UiNode {
     }
     text = next;
     textLayout = UiTextLayoutV1.empty();
+    highlightGapBudget = 0;
     invalidateLayout();
   }
 
@@ -95,6 +97,7 @@ public final class Text extends UiNode {
     }
     textStyle = next;
     textLayout = UiTextLayoutV1.empty();
+    highlightGapBudget = 0;
     invalidateLayout();
   }
 
@@ -133,9 +136,16 @@ public final class Text extends UiNode {
       MeasureSpec widthSpec, MeasureSpec heightSpec, UiTextMeasureContext context) {
     int padding = style().padding();
     int widthLimit = UiBoxes.contentLimit(widthSpec, padding);
-    textLayout = UiTextLayoutEngineV1.layout(text, textStyle, widthLimit, context);
+    highlightGapBudget = UiHighlightedTextV1.horizontalGapBudget(context, text, highlights);
+    int gapBudget = highlightGapBudget;
+    // 固定宽或父级限宽时，色段间隔必须从同一排版宽度中扣除；否则最后一字会在绘制阶段越过内容区。
+    int layoutWidthLimit =
+        widthLimit == Integer.MAX_VALUE ? widthLimit : Math.max(1, widthLimit - gapBudget);
+    textLayout = UiTextLayoutEngineV1.layout(text, textStyle, layoutWidthLimit, context);
     int desiredWidth =
-        UiBoxes.safeAdd((int) Math.ceil(textLayout.width()), UiBoxes.safeAdd(padding, padding));
+        UiBoxes.safeAdd(
+            UiBoxes.safeAdd((int) Math.ceil(textLayout.width()), gapBudget),
+            UiBoxes.safeAdd(padding, padding));
     int desiredHeight = UiBoxes.safeAdd(textLayout.height(), UiBoxes.safeAdd(padding, padding));
     return UiSizing.resolve(style(), widthSpec, heightSpec, desiredWidth, desiredHeight);
   }
@@ -143,8 +153,10 @@ public final class Text extends UiNode {
   @Override
   protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
     UiBoxes.Box content = UiBoxes.contentBox(assignedBounds, style().padding());
+    highlightGapBudget = UiHighlightedTextV1.horizontalGapBudget(context, text, highlights);
     textLayout =
-        UiTextLayoutEngineV1.layout(text, textStyle, Math.max(1, content.width()), context);
+        UiTextLayoutEngineV1.layout(
+            text, textStyle, Math.max(1, content.width() - highlightGapBudget), context);
   }
 
   @Override
@@ -154,9 +166,11 @@ public final class Text extends UiNode {
     if (!content.isPositive()) {
       return;
     }
-    if (Math.round(textLayout.width()) > content.width()) {
-      textLayout =
-          UiTextLayoutEngineV1.layout(text, textStyle, Math.max(1, content.width()), context);
+    int layoutWidth = Math.max(1, content.width() - highlightGapBudget);
+    if (Math.round(textLayout.width()) > layoutWidth) {
+      highlightGapBudget = UiHighlightedTextV1.horizontalGapBudget(context, text, highlights);
+      layoutWidth = Math.max(1, content.width() - highlightGapBudget);
+      textLayout = UiTextLayoutEngineV1.layout(text, textStyle, layoutWidth, context);
     }
     context.pushClip(UiRect.of(content.x(), content.y(), content.width(), content.height()));
     try {

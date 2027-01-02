@@ -259,7 +259,7 @@ class UiComponentKitTest {
     UiRoot root = new UiRoot(pill);
     UiFrameworkTestSupport.RecordingRenderContext context = context();
 
-    root.layout(UiRect.viewport(72f, 22f), context);
+    root.layout(UiRect.viewport(72f, UiPillV1.DEFAULT_HEIGHT), context);
     root.paint(context);
 
     int face = TradingWorkstationPaletteV1.mixRgb(colors.surface(), tone, 0.12f);
@@ -269,6 +269,19 @@ class UiComponentKitTest {
     assertTrue(
         context.texts().get(0).contains(":" + Integer.toHexString(expectedInk) + ":"),
         context.texts().get(0));
+    Text label = (Text) pill.children().get(0);
+    UiRect safe = UiRoundedGlassPaintV1.panelTextSafeBounds(pill.bounds());
+    float glyphTop = (pill.bounds().height() - label.textLayout().lineHeight()) * 0.5f;
+    assertTrue(label.bounds().x() >= safe.x(), label.bounds() + " vs " + safe);
+    assertTrue(label.bounds().right() <= safe.right(), label.bounds() + " vs " + safe);
+    assertTrue(
+        glyphTop >= safe.y() && glyphTop + label.textLayout().lineHeight() <= safe.bottom(),
+        "pill glyph line box must remain inside armor face: "
+            + glyphTop
+            + "+"
+            + label.textLayout().lineHeight()
+            + " vs "
+            + safe);
   }
 
   @Test
@@ -1864,7 +1877,9 @@ class UiComponentKitTest {
             "关闭 [ESC]",
             closes::incrementAndGet,
             navigation);
-    TradingWorkstationHeaderViewV1 view = new TradingWorkstationHeaderViewV1(1920, 48, content);
+    int headerHeight = (int) TradingWorkstationLayoutV1.HEADER_HEIGHT;
+    TradingWorkstationHeaderViewV1 view =
+        new TradingWorkstationHeaderViewV1(1920, headerHeight, content);
     UiRoot root = new UiRoot(view);
     for (Button button : view.navigationView().buttons()) {
       root.registerFocusTarget(button);
@@ -1872,9 +1887,10 @@ class UiComponentKitTest {
     root.registerFocusTarget(view.portholeButton());
     root.registerFocusTarget(view.closeButton());
     UiFrameworkTestSupport.RecordingRenderContext context = context();
-    root.layout(UiRect.viewport(1920f, 48f), context);
+    root.layout(UiRect.viewport(1920f, headerHeight), context);
 
-    TradingWorkstationHeaderLayoutV1 slots = TradingWorkstationHeaderLayoutV1.resolve(1920f, 48f);
+    TradingWorkstationHeaderLayoutV1 slots =
+        TradingWorkstationHeaderLayoutV1.resolve(1920f, headerHeight);
     List<UiNode> children = view.children();
     assertEquals(8, children.size());
     assertSame(view.navigationView(), children.get(0));
@@ -1884,11 +1900,11 @@ class UiComponentKitTest {
     assertSame(view.portholeButton(), children.get(6));
     assertSame(view.closeButton(), children.get(7));
     assertSameBounds(slots.navigation(), children.get(0).bounds());
-    assertSameBounds(slots.ticker(), children.get(1).bounds());
+    assertSameBounds(cardSafeBounds(slots.ticker()), children.get(1).bounds());
     assertSameBounds(slots.tradeDirector(), children.get(2).bounds());
     assertSameBounds(slots.index(), children.get(3).bounds());
-    assertSameBounds(slots.time(), children.get(4).bounds());
-    assertSameBounds(slots.account(), children.get(5).bounds());
+    assertSameBounds(cardSafeBounds(slots.time()), children.get(4).bounds());
+    assertSameBounds(cardSafeBounds(slots.account()), children.get(5).bounds());
     assertSameBounds(slots.porthole(), children.get(6).bounds());
     assertSameBounds(slots.close(), children.get(7).bounds());
     List<Button> navigationButtons = view.navigationView().buttons();
@@ -1900,7 +1916,11 @@ class UiComponentKitTest {
     for (Button button : view.navigationView().buttons()) {
       assertInsideHeaderSafeArea(slots.navigation(), button);
       assertEquals(55f, button.bounds().width(), 0.5f);
-      assertEquals(30f, button.bounds().height(), 0.5f);
+      assertEquals(
+          slots.navigation().height()
+              - TradingWorkstationHeaderLayoutV1.NAVIGATION_BUTTON_VERTICAL_INSET * 2f,
+          button.bounds().height(),
+          0.5f);
     }
     assertFalse(view.tradeDirectorButton().isEnabled());
     assertFalse(view.indexButton().isEnabled());
@@ -1912,7 +1932,7 @@ class UiComponentKitTest {
 
     view.setHoveredSlot(TradingWorkstationHeaderLayoutV1.SlotV1.NAVIGATION);
     UiFrameworkTestSupport.RecordingRenderContext hoverContext = context();
-    root.layout(UiRect.viewport(1920f, 48f), hoverContext);
+    root.layout(UiRect.viewport(1920f, headerHeight), hoverContext);
     assertEquals(navigationY, children.get(0).bounds().y());
 
     Button trade = view.navigationView().button("trade");
@@ -1974,11 +1994,13 @@ class UiComponentKitTest {
     assertEquals(
         Arrays.asList("sxb.workspace:company_research", "sxb.workspace:porthole"), actions);
 
-    TradingWorkstationHeaderViewV1 view = new TradingWorkstationHeaderViewV1(1920, 48, content);
+    int headerHeight = (int) TradingWorkstationLayoutV1.HEADER_HEIGHT;
+    TradingWorkstationHeaderViewV1 view =
+        new TradingWorkstationHeaderViewV1(1920, headerHeight, content);
     UiRoot root = new UiRoot(view);
     root.registerFocusTarget(view.closeButton());
     UiFrameworkTestSupport.RecordingRenderContext context = context();
-    root.layout(UiRect.viewport(1920f, 48f), context);
+    root.layout(UiRect.viewport(1920f, headerHeight), context);
     float closeX = view.closeButton().bounds().x() + view.closeButton().bounds().width() * 0.5f;
     float closeY = view.closeButton().bounds().y() + view.closeButton().bounds().height() * 0.5f;
     assertTrue(root.dispatchInput(UiInputEventV1.pointerDown(closeX, closeY, 0)));
@@ -2029,9 +2051,11 @@ class UiComponentKitTest {
             "关闭 [ESC]",
             UiComponentKitTest::noOp,
             navigation);
-    TradingWorkstationHeaderViewV1 view = new TradingWorkstationHeaderViewV1(1920, 52, content);
+    int headerHeight = (int) TradingWorkstationLayoutV1.HEADER_HEIGHT;
+    TradingWorkstationHeaderViewV1 view =
+        new TradingWorkstationHeaderViewV1(1920, headerHeight, content);
     UiRoot root = new UiRoot(view);
-    root.layout(UiRect.viewport(1920f, 52f), context());
+    root.layout(UiRect.viewport(1920f, headerHeight), context());
 
     Grid fundsGrid =
         (Grid)
@@ -2072,7 +2096,7 @@ class UiComponentKitTest {
     TradingWorkstationHeaderViewV1 englishView =
         new TradingWorkstationHeaderViewV1(
             1920,
-            52,
+            headerHeight,
             new TradingWorkstationHeaderViewV1.Content(
                 "Mar 26, 206",
                 "12:21",
@@ -2085,7 +2109,7 @@ class UiComponentKitTest {
                 UiComponentKitTest::noOp,
                 navigation));
     UiRoot englishRoot = new UiRoot(englishView);
-    englishRoot.layout(UiRect.viewport(1920f, 52f), context());
+    englishRoot.layout(UiRect.viewport(1920f, headerHeight), context());
     Grid englishFundsGrid =
         (Grid)
             englishView.children().stream()
@@ -2109,8 +2133,122 @@ class UiComponentKitTest {
     }
   }
 
+  @Test
+  void workstationHeaderArmorCardsKeepTickerClockAndFundsTextInsideSafeBounds() {
+    List<SectorBreadthTableViewV1.EntryV1> breadth =
+        Arrays.asList(
+            new SectorBreadthTableViewV1.EntryV1(
+                "农业", "+0.06%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+            new SectorBreadthTableViewV1.EntryV1(
+                "水产", "-0.12%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
+            new SectorBreadthTableViewV1.EntryV1(
+                "采矿", "+0.70%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+            new SectorBreadthTableViewV1.EntryV1(
+                "精炼", "+0.20%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+            new SectorBreadthTableViewV1.EntryV1(
+                "能源加工", "+0.31%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+            new SectorBreadthTableViewV1.EntryV1(
+                "重工业", "-0.44%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
+            new SectorBreadthTableViewV1.EntryV1(
+                "消费品", "+0.18%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+            new SectorBreadthTableViewV1.EntryV1(
+                "防务", "+0.42%", SectorBreadthTableViewV1.ToneV1.POSITIVE),
+            new SectorBreadthTableViewV1.EntryV1(
+                "航运", "-0.08%", SectorBreadthTableViewV1.ToneV1.NEGATIVE),
+            new SectorBreadthTableViewV1.EntryV1(
+                "金融", "+0.11%", SectorBreadthTableViewV1.ToneV1.POSITIVE));
+    TradingWorkstationHeaderViewV1.Navigation navigation =
+        new TradingWorkstationHeaderViewV1.Navigation(
+            Collections.singletonList(
+                new TradingNavigationViewV1.Item(
+                    "trade", "交易", true, true, UiComponentKitTest::noOp)),
+            null,
+            null,
+            null,
+            breadth);
+    TradingWorkstationHeaderViewV1.Content content =
+        new TradingWorkstationHeaderViewV1.Content(
+            "206-03-26",
+            "12:21",
+            Arrays.asList(
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("净资产", "289.00K cr"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("现金余额", "289.00K cr"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("总负债", "0.0000 cr"),
+                new TradingWorkstationHeaderViewV1.FundsMetricV1("可用保证金", "289.00K cr")),
+            "关闭 [ESC]",
+            UiComponentKitTest::noOp,
+            navigation);
+    int headerHeight = (int) TradingWorkstationLayoutV1.HEADER_HEIGHT;
+    TradingWorkstationHeaderViewV1 view =
+        new TradingWorkstationHeaderViewV1(1920, headerHeight, content);
+    UiRoot root = new UiRoot(view);
+    UiFrameworkTestSupport.RecordingRenderContext context = context();
+    root.layout(UiRect.viewport(1920f, headerHeight), context);
+    root.paint(context);
+
+    TradingWorkstationHeaderLayoutV1 slots =
+        TradingWorkstationHeaderLayoutV1.resolve(1920f, headerHeight);
+    List<Text> headerTexts = new ArrayList<Text>();
+    collectTextNodes(view, headerTexts);
+    assertTrue(
+        headerTexts.size() >= 26, "header cards should expose all ticker, clock and funds text");
+    assertTextInsideArmorSafeRect(slots.ticker(), headerTexts, "ticker");
+    assertTextInsideArmorSafeRect(slots.time(), headerTexts, "clock");
+    assertTextInsideArmorSafeRect(slots.account(), headerTexts, "funds");
+    for (Text text : headerTexts) {
+      if (text.text().isEmpty() || !text.bounds().isPositive()) {
+        continue;
+      }
+      assertTrue(
+          text.textLayout().height() <= text.bounds().height() + 0.5f,
+          text.text()
+              + " line box exceeds its header slot: "
+              + text.textLayout().height()
+              + " > "
+              + text.bounds().height());
+    }
+  }
+
   private static UiFrameworkTestSupport.RecordingRenderContext context() {
     return new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+  }
+
+  private static void collectTextNodes(UiNode node, List<Text> output) {
+    if (node instanceof Text) {
+      output.add((Text) node);
+      return;
+    }
+    if (node instanceof UiContainer) {
+      for (UiNode child : ((UiContainer) node).children()) {
+        collectTextNodes(child, output);
+      }
+    }
+  }
+
+  private static void assertTextInsideArmorSafeRect(
+      TradingWorkstationLayoutV1.Bounds slot, List<Text> texts, String label) {
+    UiRect outer = UiRect.hostBounds(slot.x(), slot.y(), slot.width(), slot.height());
+    UiRect safe = UiRoundedGlassPaintV1.panelTextSafeBounds(outer);
+    int matched = 0;
+    for (Text text : texts) {
+      UiRect bounds = text.bounds();
+      float centerX = (bounds.x() + bounds.right()) * 0.5f;
+      float centerY = (bounds.y() + bounds.bottom()) * 0.5f;
+      if (centerX < outer.x()
+          || centerX > outer.right()
+          || centerY < outer.y()
+          || centerY > outer.bottom()) {
+        continue;
+      }
+      matched++;
+      assertTrue(
+          bounds.x() >= safe.x() - 0.75f && bounds.right() <= safe.right() + 0.75f,
+          label + " text leaves horizontal armor safe area: " + bounds + " vs " + safe);
+      assertTrue(
+          bounds.y() >= safe.y() - 0.75f && bounds.bottom() <= safe.bottom() + 0.75f,
+          label + " text leaves vertical armor safe area: " + bounds + " vs " + safe);
+    }
+    assertTrue(matched > 0, label + " should contain measurable text");
   }
 
   private static TradingFormContentV1 multiResolutionFormContent() {
@@ -2271,6 +2409,18 @@ class UiComponentKitTest {
     assertEquals(expected.y(), actual.y(), 0.5f);
     assertEquals(expected.width(), actual.width(), 0.5f);
     assertEquals(expected.height(), actual.height(), 0.5f);
+  }
+
+  private static void assertSameBounds(UiRect expected, UiRect actual) {
+    assertEquals(expected.x(), actual.x(), 0.5f);
+    assertEquals(expected.y(), actual.y(), 0.5f);
+    assertEquals(expected.width(), actual.width(), 0.5f);
+    assertEquals(expected.height(), actual.height(), 0.5f);
+  }
+
+  private static UiRect cardSafeBounds(TradingWorkstationLayoutV1.Bounds slot) {
+    return UiRoundedGlassPaintV1.panelTextSafeBounds(
+        UiRect.hostBounds(slot.x(), slot.y(), slot.width(), slot.height()));
   }
 
   private static void noOp() {

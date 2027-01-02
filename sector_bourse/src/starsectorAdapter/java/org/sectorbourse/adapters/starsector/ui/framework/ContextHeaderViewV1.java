@@ -321,7 +321,10 @@ public final class ContextHeaderViewV1 extends UiContainer {
     if (text == null || text.isEmpty() || bounds.width() <= 0f) {
       return;
     }
-    String fitted = UiSingleLineTextFitV1.fit(context, text, font, bounds.width());
+    // 富文本着色会在非空白换色点插入 1px 间隔；先扣除同一预算再拟合，省略号才不会把最后一段推回裁剪区。
+    int highlightGapBudget = UiHighlightedTextV1.horizontalGapBudget(context, text, highlights);
+    float fitWidth = Math.max(0f, bounds.width() - highlightGapBudget);
+    String fitted = UiSingleLineTextFitV1.fit(context, text, font, fitWidth);
     if (fitted.isEmpty()) {
       return;
     }

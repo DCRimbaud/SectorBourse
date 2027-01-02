@@ -149,7 +149,9 @@ public final class CompanyInspectorViewV1 extends UiContainer {
               "insignia15LTaa",
               20,
               colors.text());
-      status = new UiPillV1(quote.statusLabel(), quote.statusTone().argb(colors), false, 22);
+      status =
+          new UiPillV1(
+              quote.statusLabel(), quote.statusTone().argb(colors), false, UiPillV1.DEFAULT_HEIGHT);
       price =
           text(
               UiStyle.weight(1f).fillHeight(true),
@@ -238,10 +240,13 @@ public final class CompanyInspectorViewV1 extends UiContainer {
               Math.min(
                   Math.max(92, w / 2),
                   status
-                          .measure(MeasureSpec.unspecified(), MeasureSpec.exactly(22), context)
+                          .measure(
+                              MeasureSpec.unspecified(),
+                              MeasureSpec.exactly(UiPillV1.DEFAULT_HEIGHT),
+                              context)
                           .width()
                       + 12));
-      int pillHeight = 22;
+      int pillHeight = UiPillV1.DEFAULT_HEIGHT;
       int titleWidth = Math.max(1, w - pillWidth - 8);
       UiLayoutPass.layoutChild(title, UiRect.of(x, y, titleWidth, 22), context);
       UiLayoutPass.layoutChild(
@@ -415,7 +420,12 @@ public final class CompanyInspectorViewV1 extends UiContainer {
               "insignia15LTaa",
               20,
               colors.text());
-      statusPill = new UiPillV1(status.statusLabel(), status.statusTone().argb(colors), false, 22);
+      statusPill =
+          new UiPillV1(
+              status.statusLabel(),
+              status.statusTone().argb(colors),
+              false,
+              UiPillV1.DEFAULT_HEIGHT);
       List<Text> createdLabels = new ArrayList<Text>();
       List<Text> createdValues = new ArrayList<Text>();
       for (CompanyInspectorContentV1.KeyValueV1 row : status.rows()) {
@@ -530,11 +540,15 @@ public final class CompanyInspectorViewV1 extends UiContainer {
               Math.min(
                   Math.max(110, w / 2),
                   statusPill
-                          .measure(MeasureSpec.unspecified(), MeasureSpec.exactly(22), context)
+                          .measure(
+                              MeasureSpec.unspecified(),
+                              MeasureSpec.exactly(UiPillV1.DEFAULT_HEIGHT),
+                              context)
                           .width()
                       + 12));
       UiLayoutPass.layoutChild(title, UiRect.of(x, y, Math.max(1, w - pillWidth - 8), 22), context);
-      UiLayoutPass.layoutChild(statusPill, UiRect.of(x + w - pillWidth, y, pillWidth, 22), context);
+      UiLayoutPass.layoutChild(
+          statusPill, UiRect.of(x + w - pillWidth, y, pillWidth, UiPillV1.DEFAULT_HEIGHT), context);
       int rowY = y + 34;
       for (int index = 0; index < labels.size(); index++) {
         int labelWidth = Math.max(1, Math.round(w * 0.58f));

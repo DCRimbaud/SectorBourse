@@ -347,7 +347,12 @@ final class CompanyOverviewViewV1 extends UiContainer {
               UiTextStyle.singleLine("insignia15LTaa", 15).ellipsize(true),
               colors.text(),
               1f);
-      stance = new UiPillV1(content.stanceLabel(), content.stanceTone().argb(colors), false, 22);
+      stance =
+          new UiPillV1(
+              content.stanceLabel(),
+              content.stanceTone().argb(colors),
+              false,
+              UiPillV1.DEFAULT_HEIGHT);
       balance = new SignalBalanceViewV1(content.balance());
       bullish =
           new Text(
@@ -450,10 +455,14 @@ final class CompanyOverviewViewV1 extends UiContainer {
               Math.min(
                   92,
                   stance
-                      .measure(MeasureSpec.unspecified(), MeasureSpec.exactly(22), context)
+                      .measure(
+                          MeasureSpec.unspecified(),
+                          MeasureSpec.exactly(UiPillV1.DEFAULT_HEIGHT),
+                          context)
                       .width()));
       UiLayoutPass.layoutChild(title, UiRect.of(x, y, Math.max(1, w - pillWidth - 8), 22), context);
-      UiLayoutPass.layoutChild(stance, UiRect.of(x + w - pillWidth, y, pillWidth, 22), context);
+      UiLayoutPass.layoutChild(
+          stance, UiRect.of(x + w - pillWidth, y, pillWidth, UiPillV1.DEFAULT_HEIGHT), context);
       UiLayoutPass.layoutChild(balance, UiRect.of(x, y + 30, w, 16), context);
       int labelW = Math.max(1, w / 2 - 3);
       UiLayoutPass.layoutChild(bullish, UiRect.of(x, y + 48, labelW, 18), context);
@@ -564,7 +573,7 @@ final class CompanyOverviewViewV1 extends UiContainer {
               1f);
       List<UiPillV1> createdPills = new ArrayList<UiPillV1>();
       for (String market : content.marketLabels()) {
-        createdPills.add(new UiPillV1(market, colors.focus(), false, 26));
+        createdPills.add(new UiPillV1(market, colors.focus(), false, UiPillV1.DEFAULT_HEIGHT));
       }
       marketPills = Collections.unmodifiableList(createdPills);
       sourcesTitle =

@@ -234,14 +234,14 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
 
     clockDate =
         new Text(
-            UiStyle.of().fillWidth(true).fillHeight(true),
+            UiStyle.of().fillWidth(true).withWeight(1f),
             checked.clockDate,
             CLOCK_DATE_STYLE,
             colors.mutedText(),
             1f);
     clockTime =
         new Text(
-            UiStyle.of().fillWidth(true).fillHeight(true),
+            UiStyle.of().fillWidth(true).withWeight(1f),
             checked.clockTime,
             CLOCK_TIME_STYLE,
             colors.text(),
@@ -298,13 +298,12 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
             : null;
 
     timeColumn =
-        new Column(
-            UiStyle.of().fillWidth(true).fillHeight(true).padding(4).gap(0), clockDate, clockTime);
-    // 与 0.10.0 对齐：每行两组“标签 + 右对齐数值”，中间保留空白列。标签和数值都使用
-    // 12px 内逻辑字号，避免旧 15px 位图字体把两行内容挤出 40px 卡片。
+        new Column(UiStyle.of().fillWidth(true).fillHeight(true).gap(0), clockDate, clockTime);
+    // 资金卡由外层装甲安全区统一扣边，Grid 本身不再重复加 padding；两行权重均分后，
+    // 标签与数值分别在各自行槽内垂直居中，装甲底边比顶边厚也不会挤掉第二行。
     fundsGrid =
         new Grid(
-            UiStyle.of().fillWidth(true).fillHeight(true).padding(4).gap(1),
+            UiStyle.of().fillWidth(true).fillHeight(true).gap(2),
             java.util.Arrays.asList(
                 GridTrack.weight(1.00f).min(70),
                 GridTrack.weight(0.90f).min(70),
@@ -521,15 +520,15 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
       MeasureSpec widthSpec, MeasureSpec heightSpec, UiTextMeasureContext context) {
     TradingWorkstationHeaderLayoutV1 header = layout();
     measureSlot(navigationView, header.navigation(), context);
-    measureSlot(sectorBreadthView, header.ticker(), context);
+    measureRect(sectorBreadthView, cardContentBounds(header.ticker()), context);
     if (tradeDirectorButton != null) {
       measureSlot(tradeDirectorButton, header.tradeDirector(), context);
     }
     if (indexButton != null) {
       measureSlot(indexButton, header.index(), context);
     }
-    measureSlot(timeColumn, header.time(), context);
-    measureSlot(fundsGrid, header.account(), context);
+    measureRect(timeColumn, cardContentBounds(header.time()), context);
+    measureRect(fundsGrid, cardContentBounds(header.account()), context);
     if (portholeButton != null) {
       measureSlot(portholeButton, header.porthole(), context);
     }
@@ -551,15 +550,15 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
             navigationItemWidth,
             navigationItemCount);
     layoutSlot(navigationView, header.navigation(), context);
-    layoutSlot(sectorBreadthView, header.ticker(), context);
+    layoutRect(sectorBreadthView, cardContentBounds(header.ticker()), context);
     if (tradeDirectorButton != null) {
       layoutSlot(tradeDirectorButton, header.tradeDirector(), context);
     }
     if (indexButton != null) {
       layoutSlot(indexButton, header.index(), context);
     }
-    layoutSlot(timeColumn, header.time(), context);
-    layoutSlot(fundsGrid, header.account(), context);
+    layoutRect(timeColumn, cardContentBounds(header.time()), context);
+    layoutRect(fundsGrid, cardContentBounds(header.account()), context);
     if (portholeButton != null) {
       layoutSlot(portholeButton, header.porthole(), context);
     }
@@ -636,6 +635,14 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
         context);
   }
 
+  /** 让卡片子节点按当前装甲高度扣边后的同一矩形测量；命中区仍保持父级完整卡片 bounds。 */
+  private static void measureRect(UiNode node, UiRect bounds, UiTextMeasureContext context) {
+    node.measure(
+        MeasureSpec.exactly(Math.max(1, Math.round(bounds.width()))),
+        MeasureSpec.exactly(Math.max(1, Math.round(bounds.height()))),
+        context);
+  }
+
   private static void layoutSlot(
       UiNode node, TradingWorkstationLayoutV1.Bounds bounds, UiTextMeasureContext context) {
     UiLayoutPass.layoutChild(
@@ -646,6 +653,23 @@ public final class TradingWorkstationHeaderViewV1 extends UiContainer {
             Math.max(1, Math.round(bounds.width())),
             Math.max(1, Math.round(bounds.height()))),
         context);
+  }
+
+  /** 将行业、时钟或资金内容放进 fillPanel 预留的安全区，视觉装甲仍由完整卡片边界绘制。 */
+  private static void layoutRect(UiNode node, UiRect bounds, UiTextMeasureContext context) {
+    UiLayoutPass.layoutChild(
+        node,
+        UiRect.of(
+            bounds.x(),
+            bounds.y(),
+            Math.max(1, Math.round(bounds.width())),
+            Math.max(1, Math.round(bounds.height()))),
+        context);
+  }
+
+  private static UiRect cardContentBounds(TradingWorkstationLayoutV1.Bounds bounds) {
+    return UiRoundedGlassPaintV1.panelTextSafeBounds(
+        UiRect.of(bounds.x(), bounds.y(), bounds.width(), bounds.height()));
   }
 
   private static String requireText(String value, String label) {

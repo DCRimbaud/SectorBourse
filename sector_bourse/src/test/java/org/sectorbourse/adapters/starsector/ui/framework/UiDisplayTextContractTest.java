@@ -16,6 +16,71 @@ import org.junit.jupiter.api.Test;
 
 class UiDisplayTextContractTest {
   @Test
+  void highlightedColorRunsKeepOpticalGapAndReserveItDuringWrapping() {
+    UiFrameworkTestSupport.RecordingRenderContext context =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    UiHighlightedTextV1.draw(
+        context,
+        "前公司名后",
+        UiRect.of(0f, 0f, 120f, 18f),
+        "body",
+        0xff010203,
+        1f,
+        UiTextAlignment.LEFT,
+        "公司名",
+        0xffaabbcc);
+
+    assertEquals(3, context.texts().size(), context.texts().toString());
+    UiRect prefix = context.textBounds().get(0);
+    UiRect company = context.textBounds().get(1);
+    UiRect suffix = context.textBounds().get(2);
+    assertEquals(1f, company.x() - prefix.right(), 0.001f);
+    assertEquals(1f, suffix.x() - company.right(), 0.001f);
+
+    // 原文本本来带空格时不应重复塞入额外间隔，否则英文短语会被撑成不自然的字距。
+    UiFrameworkTestSupport.RecordingRenderContext spaced =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    UiHighlightedTextV1.draw(
+        spaced,
+        "A Name B",
+        UiRect.of(0f, 0f, 120f, 18f),
+        "body",
+        0xff010203,
+        1f,
+        UiTextAlignment.LEFT,
+        "Name",
+        0xffaabbcc);
+    UiRect spacedPrefix = spaced.textBounds().get(0);
+    UiRect spacedCompany = spaced.textBounds().get(1);
+    UiRect spacedSuffix = spaced.textBounds().get(2);
+    assertEquals(0f, spacedCompany.x() - spacedPrefix.right(), 0.001f);
+    assertEquals(0f, spacedSuffix.x() - spacedCompany.right(), 0.001f);
+
+    // 5 个汉字原始宽度正好 70px，加两处换色间隔后应为 72px；排版必须提前在 70px 内换行，
+    // 不能等绘制时再把末字推出父级裁剪区。
+    Text text =
+        new Text(
+            UiStyle.fixed(70, 80),
+            "前公司名后",
+            UiTextStyle.singleLine("body", 16).wrap(true, 4).ellipsize(false),
+            0xff010203,
+            1f,
+            Collections.singletonList(new UiTextHighlightV1("公司名", 0xffaabbcc)));
+    UiRoot root = new UiRoot(text);
+    UiFrameworkTestSupport.RecordingRenderContext wrapped =
+        new UiFrameworkTestSupport.RecordingRenderContext(UiTheme.defaults());
+    root.layout(UiRect.viewport(70f, 80f), wrapped);
+    root.paint(wrapped);
+
+    assertEquals(2, text.textLayout().lines().size(), text.textLayout().lines().toString());
+    assertFalse(text.textLayout().truncated());
+    for (UiRect bounds : wrapped.textBounds()) {
+      assertTrue(bounds.x() >= 0f, bounds.toString());
+      assertTrue(bounds.right() <= 70f, bounds.toString());
+    }
+  }
+
+  @Test
   void sharedSingleLineFitUsesDisplayTextAndKeepsSurrogatePairsIntact() {
     Map<String, String> display = new HashMap<String, String>();
     display.put("原始标签😀", "EN😀LongLabel");

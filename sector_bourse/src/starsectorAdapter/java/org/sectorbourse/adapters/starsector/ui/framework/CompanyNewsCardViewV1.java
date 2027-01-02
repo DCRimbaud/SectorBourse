@@ -43,7 +43,11 @@ final class CompanyNewsCardViewV1 extends UiContainer {
     height = compact ? COMPACT_HEIGHT : FULL_HEIGHT;
     UiTheme.Colors colors = UiTheme.defaults().colors();
     categoryPill =
-        new UiPillV1(card.category(), categoryTone(card.categoryKind()).argb(colors), false, 21);
+        new UiPillV1(
+            card.category(),
+            categoryTone(card.categoryKind()).argb(colors),
+            false,
+            UiPillV1.DEFAULT_HEIGHT);
     UiTextStyle titleStyle =
         UiTextStyle.singleLine("insignia15LTaa", compact ? 14 : 16)
             .wrap(true, compact ? 1 : 2)
@@ -166,7 +170,10 @@ final class CompanyNewsCardViewV1 extends UiContainer {
             Math.min(
                 108,
                 categoryPill
-                    .measure(MeasureSpec.unspecified(), MeasureSpec.exactly(21), context)
+                    .measure(
+                        MeasureSpec.unspecified(),
+                        MeasureSpec.exactly(UiPillV1.DEFAULT_HEIGHT),
+                        context)
                     .width()));
     // 生产卡片日期是完整游戏日期（206-03-26），不能按预览短格式 03-26 定宽；
     // 以真实文本测量夹紧，既避免证据门禁报截断，也给英文月份格式留出稳定增量。
@@ -177,7 +184,8 @@ final class CompanyNewsCardViewV1 extends UiContainer {
     int contentX = x + pillWidth + 8;
     int contentWidth = Math.max(1, w - pillWidth - 8);
 
-    UiLayoutPass.layoutChild(categoryPill, UiRect.of(x, y, pillWidth, 21), context);
+    UiLayoutPass.layoutChild(
+        categoryPill, UiRect.of(x, y, pillWidth, UiPillV1.DEFAULT_HEIGHT), context);
     UiLayoutPass.layoutChild(
         title,
         UiRect.of(contentX, y - 1, Math.max(1, w - pillWidth - dateWidth - 16), compact ? 20 : 38),

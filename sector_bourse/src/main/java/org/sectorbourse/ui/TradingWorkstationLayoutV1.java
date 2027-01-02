@@ -3,7 +3,7 @@
  * 输入/输出：按 1920x1080 母版比例输出 header、内嵌导航槽及左右/中央区域边界。
  * 不变量：主区域不重叠；导航槽位于 header 内；所有分辨率保持同一结构，不切换紧凑布局。
  * 失败语义：非有限尺寸或低于支持视口时拒绝解析。
- * 最近修改：2026-12-17。
+ * 最近修改：2027-01-02。
  */
 package org.sectorbourse.ui;
 
@@ -21,9 +21,9 @@ public final class TradingWorkstationLayoutV1 {
   public static final float WINDOW_FIT_RATIO = 0.92f;
 
   /** 唯一单行命令栏高度；不再按分辨率切换紧凑/标准结构。 */
-  // 顶栏承载两行行业行情、时间和四组资金指标；字号提升到可读下限后必须同步增高，
-  // 否则第二行文字会被固定行槽裁剪。增加的 10px 从下方主内容区扣除，不改变整窗尺寸。
-  public static final float HEADER_HEIGHT = 58f;
+  // 顶栏承载行业行情、两行时钟和两行资金指标。卡片使用实体装甲后，外沿与倒角会向内占用
+  // 约 4–6px；64px 给内部内容保留完整安全区，同时不挤占下方主图的既有高度预算。
+  public static final float HEADER_HEIGHT = 64f;
 
   /** 1920 母版中的左轨 300px、右轨 400px；其他尺寸沿用同一比例。 */
   public static final float MARKET_WIDTH_RATIO = 300f / BASE_WIDTH;

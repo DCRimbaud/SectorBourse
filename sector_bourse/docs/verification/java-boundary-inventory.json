@@ -17,7 +17,7 @@
     "productionFiles": 660,
     "packageCount": 36,
     "unclassifiedFiles": 0,
-    "totalLines": 210282,
+    "totalLines": 210507,
     "categories": {
       "delete-legacy": 2,
       "host-required": 377,
@@ -4665,7 +4665,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/CompanyInspectorViewV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "CompanyInspectorViewV1",
-      "lineCount": 653,
+      "lineCount": 667,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -4683,7 +4683,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/CompanyNewsBoardViewV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "CompanyNewsBoardViewV1",
-      "lineCount": 251,
+      "lineCount": 256,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -4692,7 +4692,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/CompanyNewsCardViewV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "CompanyNewsCardViewV1",
-      "lineCount": 276,
+      "lineCount": 284,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -4710,7 +4710,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/CompanyOverviewViewV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "CompanyOverviewViewV1",
-      "lineCount": 849,
+      "lineCount": 858,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -4737,7 +4737,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/CompanyRailViewV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "CompanyRailViewV1",
-      "lineCount": 1014,
+      "lineCount": 1020,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -4791,7 +4791,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/ContextHeaderViewV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "ContextHeaderViewV1",
-      "lineCount": 344,
+      "lineCount": 347,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -5268,7 +5268,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/Text.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "Text",
-      "lineCount": 187,
+      "lineCount": 201,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -5385,7 +5385,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/TradingWorkstationHeaderViewV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "TradingWorkstationHeaderViewV1",
-      "lineCount": 658,
+      "lineCount": 682,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -5511,7 +5511,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/UiHighlightedTextV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "UiHighlightedTextV1",
-      "lineCount": 186,
+      "lineCount": 309,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -5646,7 +5646,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/UiPillV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "UiPillV1",
-      "lineCount": 120,
+      "lineCount": 122,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."
@@ -5700,7 +5700,7 @@
       "path": "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/UiRoundedGlassPaintV1.java",
       "package": "org.sectorbourse.adapters.starsector.ui.framework",
       "className": "UiRoundedGlassPaintV1",
-      "lineCount": 1420,
+      "lineCount": 1437,
       "category": "ui-host-required",
       "owner": "WP6",
       "reason": "Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure."

@@ -202,8 +202,8 @@ class TradingWorkstationLayoutV1Test {
     assertTrue(layout.chart().width() >= 1366f * 0.58f);
     assertTrue(layout.chart().height() >= 585f);
     assertTrue(budget.primaryPlotHeight() >= 260f);
-    // 顶栏为两行 18px 行业行情及可读时间/资金卡预留 58px，主图预算仍由下方断言守住。
-    assertEquals(58f, layout.header().height());
+    // 顶栏为装甲后的行业行情及可读时间/资金卡预留 64px，主图预算仍由下方断言守住。
+    assertEquals(64f, layout.header().height());
     assertEquals(52f, layout.quote().height());
     assertEquals(768f - TradingWorkstationLayoutV1.GUTTER, layout.chart().bottom(), 0.001f);
     assertTrue(layout.navigation().y() >= layout.header().y());

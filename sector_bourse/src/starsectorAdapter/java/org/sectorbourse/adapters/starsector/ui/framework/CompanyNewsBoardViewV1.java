@@ -75,7 +75,7 @@ public final class CompanyNewsBoardViewV1 extends UiContainer {
             content.periodLabel().isEmpty() ? "-" : content.periodLabel(),
             colors.mutedText(),
             false,
-            24);
+            UiPillV1.DEFAULT_HEIGHT);
 
     List<CompanyNewsCardViewV1> createdCards =
         new ArrayList<CompanyNewsCardViewV1>(content.cards().size());
@@ -193,7 +193,10 @@ public final class CompanyNewsBoardViewV1 extends UiContainer {
                 Math.max(
                     54,
                     periodPill
-                        .measure(MeasureSpec.unspecified(), MeasureSpec.exactly(24), context)
+                        .measure(
+                            MeasureSpec.unspecified(),
+                            MeasureSpec.exactly(UiPillV1.DEFAULT_HEIGHT),
+                            context)
                         .width()));
     int titleWidth = Math.min(124, Math.max(88, w / 6));
     UiLayoutPass.layoutChild(title, UiRect.of(x, y + 5, titleWidth, 28), context);
@@ -212,7 +215,9 @@ public final class CompanyNewsBoardViewV1 extends UiContainer {
     }
     if (periodWidth > 0) {
       UiLayoutPass.layoutChild(
-          periodPill, UiRect.of(x + w - periodWidth, y + 10, periodWidth, 24), context);
+          periodPill,
+          UiRect.of(x + w - periodWidth, y + 8, periodWidth, UiPillV1.DEFAULT_HEIGHT),
+          context);
     }
     int bodyY = y + HEADER_HEIGHT;
     int bodyHeight = Math.max(0, Math.round(assignedBounds.bottom()) - 8 - bodyY);

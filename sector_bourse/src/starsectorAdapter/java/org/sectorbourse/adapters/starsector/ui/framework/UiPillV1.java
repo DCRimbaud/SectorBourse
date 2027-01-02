@@ -12,8 +12,10 @@ import org.sectorbourse.ui.TradingWorkstationPaletteV1;
 
 /** 只读短标签；使用小切角而非圆角胶囊，与按钮和卡片共享同一装甲几何语言。 */
 final class UiPillV1 extends UiContainer {
-  static final int DEFAULT_HEIGHT = 22;
-  private static final String FONT = "insignia15LTaa";
+  // 只读状态签同样使用三层实体装甲，21–25px 的旧高度会被上下环带吃掉面层。
+  // 统一到 28px 并改用可读的逻辑字号后，完整字形与 1px 呼吸量仍留在面层内部，不再压住装甲边。
+  static final int DEFAULT_HEIGHT = 28;
+  private static final String FONT = "default11";
   private static final int FONT_SIZE = 12;
   private static final int HORIZONTAL_PADDING = 7;
 

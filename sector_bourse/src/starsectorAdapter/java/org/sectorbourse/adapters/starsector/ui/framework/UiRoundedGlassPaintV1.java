@@ -1358,6 +1358,23 @@ final class UiRoundedGlassPaintV1 {
         Math.max(1f, bounds.height() - top - bottom));
   }
 
+  /**
+   * 返回常规装甲面板内部可安全放置文字与数据的最小内容区。
+   *
+   * <p>fillPanel 的外沿与金属倒角都会压到 bounds 内部，且底边有意比顶边更厚；调用方若仍按 0–4px
+   * 内边距直接排字，实机缩放后会与框线粘连。这里把当前高度对应的两层几何厚度加上 1px 视觉呼吸量 统一扣除，使卡片排版与绘制共用同一尺寸来源，后续调整装甲厚度时也不会留下页面级手工补丁。
+   */
+  static UiRect panelTextSafeBounds(UiRect bounds) {
+    if (bounds == null || !bounds.isPositive()) {
+      return UiRect.EMPTY;
+    }
+    float scale = plateScale(bounds.height());
+    float side = (PLATE_OUTER_SIDE + PLATE_BEVEL_SIDE) * scale + 1f;
+    float top = (PLATE_OUTER_TOP + PLATE_BEVEL_TOP) * scale + 1f;
+    float bottom = (PLATE_OUTER_BOTTOM + PLATE_BEVEL_BOTTOM) * scale + 1f;
+    return insetAsymmetric(bounds, side, top, bottom);
+  }
+
   private static float insetCut(float cut, float horizontalInset, float verticalInset) {
     return TradingWorkstationChromeV1.insetArmorRingCut(cut, horizontalInset, verticalInset);
   }
